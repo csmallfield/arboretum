@@ -8,6 +8,7 @@ import type { ProjectSnapshot } from '@/store/snapshot'
 import { compose } from '@/lib/compose'
 import { seedCounters, nextId } from '@/lib/idAllocator'
 import { autoLayoutConversation } from '@/lib/layout'
+import { WORLD_CENTER } from '@/lib/world'
 import { useHistoryStore } from '@/store/historyStore'
 import { useValidationStore } from '@/store/validationStore'
 
@@ -371,11 +372,11 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           link_policy: 'collect_valid', false_condition_action: 'Passthrough',
           is_root: true, is_group: false,
           fields: [{ title: 'DialogueText', value: '', type: 'Text' }], check: null,
-          canvas: { x: 200, y: 160 },
+          canvas: { x: WORLD_CENTER - NODE_W / 2, y: WORLD_CENTER - NODE_H / 2 },
         }
         return m
       })
-      set(st => ({ idCounters: counters, positions: { ...st.positions, [rk]: { x: 200, y: 160 } } }))
+      set(st => ({ idCounters: counters, positions: { ...st.positions, [rk]: { x: WORLD_CENTER - NODE_W / 2, y: WORLD_CENTER - NODE_H / 2 } } }))
       afterMutate()
       return ck
     },
@@ -432,6 +433,24 @@ export function snapshotProject() {
 
 /* Convenience selectors (non-hook) */
 export function roleSwatch(role: Role): string { return ROLE_META[role].swatch }
+
+/*
+ * assetDisplayName — the human label for an asset. Prefers an explicit
+ * DisplayName field, then composes FirstName + LastName (so a Character with
+ * only first/last names still reads naturally), then a lone Name, then the
+ * external_id, then a type+id fallback. Used by the Library, Inspector, and
+ * node speaker chips so they all agree.
+ */
+export function assetDisplayName(a: { type: string; id: number; external_id?: string; fields: BdfField[] }): string {
+  const get = (t: string) => a.fields.find(f => f.title === t)?.value?.trim() || ''
+  const display = get('DisplayName')
+  if (display) return display
+  const composed = [get('FirstName'), get('LastName')].filter(Boolean).join(' ')
+  if (composed) return composed
+  const name = get('Name')
+  if (name) return name
+  return a.external_id || `${a.type} ${a.id}`
+}
 export function entryConvKey(entryKey: Key): Key {
   const s = useProjectStore.getState()
   const e = s.model?.entries[entryKey]

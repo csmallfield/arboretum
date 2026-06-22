@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react'
-import { useProjectStore, NODE_W } from '@/store/projectStore'
+import { useProjectStore, NODE_W, assetDisplayName } from '@/store/projectStore'
 import { useSelectionStore } from '@/store/selectionStore'
 import { useGraphStore } from '@/store/graphStore'
 import { useValidationStore } from '@/store/validationStore'
@@ -85,8 +85,7 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
     if (entry.speaker_module === undefined || entry.speaker_ref === undefined) return null
     const a = assets?.[key(entry.speaker_module, entry.speaker_ref)]
     if (!a) return `${entry.speaker_module}:${entry.speaker_ref}`
-    const dn = a.fields.find(f => f.title === 'DisplayName')?.value
-    return dn || a.external_id || `${a.type} ${a.id}`
+    return assetDisplayName(a)
   })()
 
   const onSelect = (e: React.MouseEvent) => {

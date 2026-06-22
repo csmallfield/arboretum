@@ -10,11 +10,14 @@
 
 import type { ComposedModel, Key } from '@/types/model'
 import { key } from '@/types/model'
+import { WORLD_CENTER } from '@/lib/world'
 
 const COL_W = 340
 const ROW_H = 150
-const ORIGIN_X = 200
-const ORIGIN_Y = 160
+// Lay out around the world centre — the default viewport is centred there, so
+// content placed here is visible on load even before any framing runs.
+const ORIGIN_X = WORLD_CENTER - 400
+const ORIGIN_Y = WORLD_CENTER - 300
 
 export function autoLayoutConversation(model: ComposedModel, convKey: Key): Record<Key, { x: number; y: number }> {
   const conv = model.conversations[convKey]

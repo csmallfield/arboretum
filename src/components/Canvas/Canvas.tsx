@@ -128,13 +128,16 @@ export function Canvas() {
     setCanvasMenu({ x: payload.clientX, y: payload.clientY, wx: x, wy: y })
   })
 
-  // register shell for shared screenToWorld + center viewport on mount
+  // register shell for shared screenToWorld; center on the world only when
+  // there's no conversation to frame yet (otherwise frame-on-switch wins).
   useEffect(() => {
     const shell = canvasShellRef.current
     if (!shell) return
     registerShell(shell)
-    const rect = shell.getBoundingClientRect()
-    setViewport({ x: WORLD_CENTER - rect.width / 2, y: WORLD_CENTER - rect.height / 2, zoom: 1 })
+    if (!useGraphStore.getState().activeConversation) {
+      const rect = shell.getBoundingClientRect()
+      setViewport({ x: WORLD_CENTER - rect.width / 2, y: WORLD_CENTER - rect.height / 2, zoom: 1 })
+    }
     return () => registerShell(null)
   }, [setViewport])
 
@@ -238,8 +241,12 @@ export function Canvas() {
   useEffect(() => { if (frameCommand > 0) frameAll() // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [frameCommand])
 
-  // frame on conversation switch
-  useEffect(() => { const t = setTimeout(frameAll, 0); return () => clearTimeout(t) // eslint-disable-next-line react-hooks/exhaustive-deps
+  // frame on conversation switch (rAF so it runs after layout commits and
+  // after any StrictMode double-mount, rather than racing the mount effect)
+  useEffect(() => {
+    const id = requestAnimationFrame(() => frameAll())
+    return () => cancelAnimationFrame(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [convKey])
 
   // shortcuts

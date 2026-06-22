@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useGraphStore } from '@/store/graphStore'
-import { useProjectStore, snapshotProject } from '@/store/projectStore'
+import { useProjectStore, snapshotProject, assetDisplayName } from '@/store/projectStore'
 import { ENTRY_ROLES, ROLE_META, key, parseKey } from '@/types/model'
 import type { Key, Role, EntryRec, AssetRec, LinkRec } from '@/types/model'
 import type { AssetTypeDef, AssetFieldDef, BdfCheck, BdfField } from '@/types/bdf'
@@ -437,7 +437,7 @@ function LinkInspector({ link }: { link: LinkRec }) {
 /* ───────────────────────────────── helpers ─────────────────────────────── */
 
 function assetLabel(a: AssetRec): string {
-  return a.fields.find(f => f.title === 'DisplayName')?.value || a.external_id || `${a.type} ${a.id}`
+  return assetDisplayName(a)
 }
 
 function entrySummary(e: EntryRec): string {

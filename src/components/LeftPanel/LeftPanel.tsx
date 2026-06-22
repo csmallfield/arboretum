@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useProjectStore } from '@/store/projectStore'
+import { useProjectStore, assetDisplayName } from '@/store/projectStore'
 import { useGraphStore } from '@/store/graphStore'
 import { useSelectionStore } from '@/store/selectionStore'
 import { key } from '@/types/model'
@@ -41,8 +41,7 @@ export function LeftPanel() {
   const firstContentModule = model.contentOrder[0]
   const firstLibraryModule = model.libraryOrder[0]
 
-  const assetName = (a: typeof model.assets[Key]) =>
-    a.fields.find(f => f.title === 'DisplayName')?.value || a.external_id || `${a.type} ${a.id}`
+  const assetName = (a: typeof model.assets[Key]) => assetDisplayName(a)
 
   return (
     <aside className={styles.panel}>
