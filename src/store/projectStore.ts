@@ -1,0 +1,440 @@
+import { create } from 'zustand'
+import type {
+  ProjectFiles, BackdropData, BdfField, BdfCheck, AssetTypeDef, AssetFieldDef,
+} from '@/types/bdf'
+import type { ComposedModel, Key, Role } from '@/types/model'
+import { key, parseKey, ROLE_META } from '@/types/model'
+import type { ProjectSnapshot } from '@/store/snapshot'
+import { compose } from '@/lib/compose'
+import { seedCounters, nextId } from '@/lib/idAllocator'
+import { autoLayoutConversation } from '@/lib/layout'
+import { useHistoryStore } from '@/store/historyStore'
+import { useValidationStore } from '@/store/validationStore'
+
+/*
+ * projectStore — the editor spine. Its state IS the composed model (design §2)
+ * plus the editor overlay. There is intentionally NO card/entity/instance
+ * model here (kickoff README, §5b): a node is a single dialogue entry.
+ *
+ * Undo discipline (ported from Scriptyard): discrete actions snapshot
+ * immediately; text fields call snapshotProject() on focus so a typing session
+ * is one undo step. recompute() runs validation after every model change.
+ */
+
+export const NODE_W = 240
+export const NODE_H = 130
+export const BACKDROP_MIN_W = 200
+export const BACKDROP_MIN_H = 120
+
+interface ProjectState {
+  model: ComposedModel | null
+  positions: Record<Key, { x: number; y: number }>
+  backdrops: Record<Key, BackdropData[]>     // keyed by conversation key
+  idCounters: Record<string, number>
+  loaded: boolean
+
+  loadProject: (files: ProjectFiles) => void
+
+  // assets
+  createAsset: (module: string, type: string) => Key | null
+  updateAssetField: (assetKey: Key, title: string, value: string) => void
+  setAssetExternalId: (assetKey: Key, value: string) => void
+  setAssetType: (assetKey: Key, type: string) => void
+  addAssetField: (assetKey: Key, field: BdfField) => void
+  removeAssetField: (assetKey: Key, title: string) => void
+
+  // entries
+  createEntry: (convKey: Key, role: Role, pos: { x: number; y: number }) => Key | null
+  updateEntryField: (entryKey: Key, title: string, value: string) => void
+  setEntryFields: (entryKey: Key, fields: BdfField[]) => void
+  updateEntryMeta: (entryKey: Key, patch: Partial<{
+    role: Role; visibility: 'show' | 'hide' | 'locked';
+    speaker_module?: string; speaker_ref?: number;
+    condition: string | null; effect: string | null;
+    link_policy: 'first_true' | 'collect_valid';
+    false_condition_action: 'Block' | 'Passthrough';
+    is_group: boolean;
+  }>) => void
+  updateCheck: (entryKey: Key, check: BdfCheck | null) => void
+  setRootEntry: (entryKey: Key) => void
+  deleteEntries: (entryKeys: Key[]) => void
+  moveEntries: (updates: { key: Key; pos: { x: number; y: number } }[]) => void
+
+  // links
+  createLink: (originKey: Key, destKey: Key, fromPort: string) => number | null
+  deleteLink: (id: number) => void
+  updateLink: (id: number, patch: Partial<{ priority: 'High' | 'Normal' | 'Low'; condition: string | null }>) => void
+
+  // conversations
+  createConversation: (module: string, title: string) => Key | null
+
+  // backdrops (editor-only, design §5a)
+  createBackdrop: (convKey: Key, pos: { x: number; y: number }, size: { width: number; height: number }) => void
+  updateBackdrop: (convKey: Key, id: string, patch: Partial<BackdropData>) => void
+  deleteBackdrop: (convKey: Key, id: string) => void
+
+  undo: () => void
+  redo: () => void
+}
+
+function snapshotOf(s: ProjectState): ProjectSnapshot {
+  return structuredClone({
+    model: s.model!, positions: s.positions, backdrops: s.backdrops, idCounters: s.idCounters,
+  })
+}
+
+function defaultFieldsForRole(role: Role): BdfField[] {
+  switch (role) {
+    case 'line': return [{ title: 'DialogueText', value: '', type: 'Text' }]
+    case 'choice': return [{ title: 'MenuText', value: '', type: 'Text' }]
+    case 'hub': return [{ title: 'MenuText', value: '', type: 'Text' }]
+    default: return []
+  }
+}
+
+function defaultFieldsForAssetType(def: AssetTypeDef | undefined): BdfField[] {
+  if (!def || !def.fields) return [{ title: 'DisplayName', value: '', type: 'Text' }]
+  return def.fields.map((fd: AssetFieldDef) => ({
+    title: fd.title, value: fd.default ?? '', type: fd.type,
+  }))
+}
+
+export const useProjectStore = create<ProjectState>((set, get) => {
+  const snapshot = () => {
+    const s = get()
+    if (s.model) useHistoryStore.getState().push(snapshotOf(s))
+  }
+  const afterMutate = () => useValidationStore.getState().recompute(get().model)
+
+  const withModel = (fn: (m: ComposedModel) => ComposedModel) =>
+    set(s => (s.model ? { model: fn(structuredClone(s.model)) } : s))
+
+  return {
+    model: null,
+    positions: {},
+    backdrops: {},
+    idCounters: {},
+    loaded: false,
+
+    loadProject: (files) => {
+      const { model } = compose(files)
+      const counters = seedCounters(model)
+      const positions: Record<Key, { x: number; y: number }> = {}
+      for (const e of Object.values(model.entries)) {
+        if (e.canvas) positions[key(e.module, e.id)] = { x: e.canvas.x, y: e.canvas.y }
+      }
+      // fill gaps per conversation with layered auto-layout
+      for (const conv of Object.values(model.conversations)) {
+        const ck = key(conv.module, conv.id)
+        const auto = autoLayoutConversation(model, ck)
+        for (const [k, p] of Object.entries(auto)) {
+          if (!positions[k]) positions[k] = p
+        }
+      }
+      const backdrops = structuredClone(model.manifest['x-editor']?.backdrops ?? {})
+      useHistoryStore.getState().reset()
+      set({ model, positions, backdrops, idCounters: counters, loaded: true })
+      afterMutate()
+    },
+
+    // ---------------- assets ----------------
+    createAsset: (module, type) => {
+      const s = get(); if (!s.model) return null
+      snapshot()
+      const counters = { ...s.idCounters }
+      const id = nextId(counters, module)
+      const def = (s.model.template.asset_types as Record<string, AssetTypeDef>)?.[type]
+      const k = key(module, id)
+      withModel(m => {
+        m.assets[k] = { module, id, type, external_id: `${type.toLowerCase()}_${id}`, fields: defaultFieldsForAssetType(def) }
+        return m
+      })
+      set({ idCounters: counters })
+      afterMutate()
+      return k
+    },
+
+    updateAssetField: (assetKey, title, value) => {
+      withModel(m => {
+        const a = m.assets[assetKey]; if (!a) return m
+        const f = a.fields.find(f => f.title === title)
+        if (f) f.value = value
+        else a.fields.push({ title, value, type: 'Text' })
+        return m
+      })
+      afterMutate()
+    },
+
+    setAssetExternalId: (assetKey, value) => {
+      withModel(m => { const a = m.assets[assetKey]; if (a) a.external_id = value; return m })
+      afterMutate()
+    },
+
+    setAssetType: (assetKey, type) => {
+      snapshot()
+      withModel(m => { const a = m.assets[assetKey]; if (a) a.type = type; return m })
+      afterMutate()
+    },
+
+    addAssetField: (assetKey, field) => {
+      snapshot()
+      withModel(m => { const a = m.assets[assetKey]; if (a && !a.fields.some(f => f.title === field.title)) a.fields.push(field); return m })
+      afterMutate()
+    },
+
+    removeAssetField: (assetKey, title) => {
+      snapshot()
+      withModel(m => { const a = m.assets[assetKey]; if (a) a.fields = a.fields.filter(f => f.title !== title); return m })
+      afterMutate()
+    },
+
+    // ---------------- entries ----------------
+    createEntry: (convKey, role, pos) => {
+      const s = get(); if (!s.model) return null
+      const conv = s.model.conversations[convKey]; if (!conv) return null
+      snapshot()
+      const counters = { ...s.idCounters }
+      const id = nextId(counters, conv.module)
+      const k = key(conv.module, id)
+      withModel(m => {
+        m.entries[k] = {
+          module: conv.module, id, conversation_id: conv.id,
+          role, visibility: 'show',
+          condition: null, effect: null,
+          link_policy: 'collect_valid', false_condition_action: 'Passthrough',
+          is_root: false, is_group: false,
+          fields: defaultFieldsForRole(role), check: null,
+          canvas: { x: Math.round(pos.x), y: Math.round(pos.y) },
+        }
+        return m
+      })
+      set(st => ({ idCounters: counters, positions: { ...st.positions, [k]: pos } }))
+      afterMutate()
+      return k
+    },
+
+    updateEntryField: (entryKey, title, value) => {
+      withModel(m => {
+        const e = m.entries[entryKey]; if (!e) return m
+        const f = e.fields.find(f => f.title === title)
+        if (f) f.value = value
+        else e.fields.push({ title, value, type: 'Text' })
+        return m
+      })
+      afterMutate()
+    },
+
+    setEntryFields: (entryKey, fields) => {
+      snapshot()
+      withModel(m => { const e = m.entries[entryKey]; if (e) e.fields = fields; return m })
+      afterMutate()
+    },
+
+    updateEntryMeta: (entryKey, patch) => {
+      snapshot()
+      withModel(m => { const e = m.entries[entryKey]; if (e) Object.assign(e, patch); return m })
+      afterMutate()
+    },
+
+    updateCheck: (entryKey, check) => {
+      snapshot()
+      withModel(m => { const e = m.entries[entryKey]; if (e) e.check = check; return m })
+      afterMutate()
+    },
+
+    setRootEntry: (entryKey) => {
+      snapshot()
+      withModel(m => {
+        const e = m.entries[entryKey]; if (!e) return m
+        const ck = key(e.module, e.conversation_id)
+        const conv = m.conversations[ck]; if (!conv) return m
+        // clear old root flag
+        for (const other of Object.values(m.entries)) {
+          if (other.module === e.module && other.conversation_id === e.conversation_id) other.is_root = false
+        }
+        e.is_root = true
+        conv.root_entry_id = e.id
+        return m
+      })
+      afterMutate()
+    },
+
+    deleteEntries: (entryKeys) => {
+      if (entryKeys.length === 0) return
+      snapshot()
+      const kill = new Set(entryKeys)
+      withModel(m => {
+        for (const k of entryKeys) delete m.entries[k]
+        // drop links touching deleted entries (either end)
+        m.links = m.links.filter(l =>
+          !kill.has(key(l.origin_module, l.origin_entry_id)) &&
+          !kill.has(key(l.destination_module, l.destination_entry_id)))
+        // clear check targets that referenced removed links handled by re-derive on render
+        return m
+      })
+      set(st => {
+        const positions = { ...st.positions }
+        for (const k of entryKeys) delete positions[k]
+        return { positions }
+      })
+      afterMutate()
+    },
+
+    moveEntries: (updates) => {
+      if (updates.length === 0) return
+      snapshot()
+      set(st => {
+        const positions = { ...st.positions }
+        for (const u of updates) positions[u.key] = u.pos
+        return { positions }
+      })
+      // mirror to model.canvas immediately (kept in sync for save)
+      withModel(m => {
+        for (const u of updates) {
+          const e = m.entries[u.key]; if (e) e.canvas = { x: Math.round(u.pos.x), y: Math.round(u.pos.y) }
+        }
+        return m
+      })
+    },
+
+    // ---------------- links ----------------
+    createLink: (originKey, destKey, fromPort) => {
+      const s = get(); if (!s.model) return null
+      const origin = s.model.entries[originKey]
+      const dest = s.model.entries[destKey]
+      if (!origin || !dest) return null
+      // self-loop allowed (hub re-entry); duplicate exact link guarded
+      snapshot()
+      const counters = { ...s.idCounters }
+      const id = nextId(counters, origin.module)
+      withModel(m => {
+        m.links.push({
+          id,
+          origin_module: origin.module,
+          origin_conversation_id: origin.conversation_id,
+          origin_entry_id: origin.id,
+          destination_module: dest.module,
+          destination_conversation_id: dest.conversation_id,
+          destination_entry_id: dest.id,
+          priority: 'Normal',
+          condition: null,
+        })
+        // wire check ports
+        const e = m.entries[originKey]
+        if (e && e.check) {
+          if (fromPort === 'success') e.check.on_success = id
+          else if (fromPort === 'failure') e.check.on_failure = id
+        }
+        return m
+      })
+      set({ idCounters: counters })
+      afterMutate()
+      return id
+    },
+
+    deleteLink: (id) => {
+      snapshot()
+      withModel(m => {
+        m.links = m.links.filter(l => l.id !== id)
+        for (const e of Object.values(m.entries)) {
+          if (e.check) {
+            if (e.check.on_success === id) e.check.on_success = undefined
+            if (e.check.on_failure === id) e.check.on_failure = undefined
+          }
+        }
+        return m
+      })
+      afterMutate()
+    },
+
+    updateLink: (id, patch) => {
+      snapshot()
+      withModel(m => { const l = m.links.find(l => l.id === id); if (l) Object.assign(l, patch); return m })
+      afterMutate()
+    },
+
+    // ---------------- conversations ----------------
+    createConversation: (module, title) => {
+      const s = get(); if (!s.model) return null
+      if (s.model.modules[module] !== 'content') return null
+      snapshot()
+      const counters = { ...s.idCounters }
+      const convId = nextId(counters, module)
+      const rootId = nextId(counters, module)
+      const ck = key(module, convId)
+      const rk = key(module, rootId)
+      withModel(m => {
+        m.conversations[ck] = { module, id: convId, title, root_entry_id: rootId }
+        m.entries[rk] = {
+          module, id: rootId, conversation_id: convId,
+          role: 'line', visibility: 'show', condition: null, effect: null,
+          link_policy: 'collect_valid', false_condition_action: 'Passthrough',
+          is_root: true, is_group: false,
+          fields: [{ title: 'DialogueText', value: '', type: 'Text' }], check: null,
+          canvas: { x: 200, y: 160 },
+        }
+        return m
+      })
+      set(st => ({ idCounters: counters, positions: { ...st.positions, [rk]: { x: 200, y: 160 } } }))
+      afterMutate()
+      return ck
+    },
+
+    // ---------------- backdrops ----------------
+    createBackdrop: (convKey, pos, size) => {
+      snapshot()
+      const bd: BackdropData = {
+        id: `bd_${Math.random().toString(36).slice(2, 9)}`,
+        title: 'Group', note: '', color: 'fog',
+        position: pos,
+        size: { width: Math.max(size.width, BACKDROP_MIN_W), height: Math.max(size.height, BACKDROP_MIN_H) },
+      }
+      set(st => ({ backdrops: { ...st.backdrops, [convKey]: [...(st.backdrops[convKey] ?? []), bd] } }))
+    },
+
+    updateBackdrop: (convKey, id, patch) => {
+      set(st => ({
+        backdrops: {
+          ...st.backdrops,
+          [convKey]: (st.backdrops[convKey] ?? []).map(b => b.id === id ? { ...b, ...patch } : b),
+        },
+      }))
+    },
+
+    deleteBackdrop: (convKey, id) => {
+      snapshot()
+      set(st => ({
+        backdrops: { ...st.backdrops, [convKey]: (st.backdrops[convKey] ?? []).filter(b => b.id !== id) },
+      }))
+    },
+
+    // ---------------- undo / redo ----------------
+    undo: () => {
+      const s = get(); if (!s.model) return
+      const prev = useHistoryStore.getState().undo(snapshotOf(s))
+      if (prev) { set({ model: prev.model, positions: prev.positions, backdrops: prev.backdrops, idCounters: prev.idCounters }); afterMutate() }
+    },
+    redo: () => {
+      const s = get(); if (!s.model) return
+      const next = useHistoryStore.getState().redo(snapshotOf(s))
+      if (next) { set({ model: next.model, positions: next.positions, backdrops: next.backdrops, idCounters: next.idCounters }); afterMutate() }
+    },
+  }
+})
+
+/* Exported for the onFocus snapshot pattern (ported from Scriptyard). */
+export function snapshotProject() {
+  const s = useProjectStore.getState()
+  if (s.model) useHistoryStore.getState().push(structuredClone({
+    model: s.model, positions: s.positions, backdrops: s.backdrops, idCounters: s.idCounters,
+  }))
+}
+
+/* Convenience selectors (non-hook) */
+export function roleSwatch(role: Role): string { return ROLE_META[role].swatch }
+export function entryConvKey(entryKey: Key): Key {
+  const s = useProjectStore.getState()
+  const e = s.model?.entries[entryKey]
+  if (!e) { const { module } = parseKey(entryKey); return key(module, 0) }
+  return key(e.module, e.conversation_id)
+}

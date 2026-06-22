@@ -1,0 +1,183 @@
+/*
+ * lib/validate.ts — live validation. TS port of bdf_validate.py `step_refcheck`
+ * (design §13) plus the §10a asset-field lint.
+ *
+ * The Python uses light pattern extraction (dotted identifiers, has_item),
+ * deliberately conservative so it never false-positives on operators. We match
+ * that exactly — the editor is not yet a full expression parser (Phase 4
+ * structured builder is deferred).
+ */
+
+import type { ComposedModel, Key } from '@/types/model'
+import { key } from '@/types/model'
+import type { AssetTypeDef } from '@/types/bdf'
+
+export type Severity = 'error' | 'warning'
+
+export interface Problem {
+  severity: Severity
+  message: string
+  /** what the problem attaches to, for inline badges */
+  target:
+    | { kind: 'entry'; key: Key }
+    | { kind: 'link'; id: number }
+    | { kind: 'variable'; name: string }
+    | { kind: 'asset'; key: Key }
+    | { kind: 'conversation'; key: Key }
+}
+
+const DOTTED = /\b([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+)\b/g
+const HASITEM = /has_item\(\s*['"]([^'"]+)['"]\s*\)/g
+const ORDERED_CMP = /([A-Za-z_][A-Za-z0-9_.]*)\s*(>=|<=|>|<)\s*'([^']+)'/g
+const BUILTINS = new Set(['has_item', 'item_count', 'visit_count', 'visited', 'random', 'faction_rank'])
+
+function nameRefs(expr: string | null): string[] {
+  if (!expr) return []
+  const out = new Set<string>()
+  let m: RegExpExecArray | null
+  DOTTED.lastIndex = 0
+  while ((m = DOTTED.exec(expr)) !== null) {
+    const id = m[1]
+    if (!BUILTINS.has(id.split('.')[0])) out.add(id)
+  }
+  return [...out]
+}
+
+export function validate(model: ComposedModel): Problem[] {
+  const problems: Problem[] = []
+  const tplTypes = model.template.variable_types ?? {}
+  const assetTypes: Record<string, AssetTypeDef> = (model.template.asset_types as Record<string, AssetTypeDef>) ?? {}
+  const presetRes = new Set(Object.values(model.template.check_presets ?? {}).map(p => p.resolution))
+  const knownNames = new Set([...Object.keys(model.variables), ...Object.keys(model.computed)])
+  const extIds = new Set(
+    Object.values(model.assets).map(a => a.external_id).filter((x): x is string => Boolean(x)),
+  )
+
+  // of_type conformance + default sanity
+  for (const v of Object.values(model.variables)) {
+    const t = tplTypes[v.of_type]
+    if (!t) {
+      problems.push({ severity: 'error', message: `variable '${v.name}' has of_type '${v.of_type}' not defined in template`, target: { kind: 'variable', name: v.name } })
+      continue
+    }
+    const d = v.default
+    if (t.base === 'enum' && d !== null && d !== undefined && !(t.members ?? []).includes(String(d))) {
+      problems.push({ severity: 'error', message: `variable '${v.name}' default '${String(d)}' is not a member of enum type '${v.of_type}'`, target: { kind: 'variable', name: v.name } })
+    }
+    if (t.base === 'number' && typeof d === 'number') {
+      if (t.min !== undefined && d < t.min) problems.push({ severity: 'warning', message: `variable '${v.name}' default ${d} below type min ${t.min}`, target: { kind: 'variable', name: v.name } })
+      if (t.max !== undefined && d > t.max) problems.push({ severity: 'warning', message: `variable '${v.name}' default ${d} above type max ${t.max}`, target: { kind: 'variable', name: v.name } })
+    }
+  }
+
+  // entry-level checks
+  for (const e of Object.values(model.entries)) {
+    const ek = key(e.module, e.id)
+    // speaker resolves
+    if (e.speaker_ref !== undefined && e.speaker_ref !== null) {
+      const sk = key(e.speaker_module ?? e.module, e.speaker_ref)
+      if (!model.assets[sk]) {
+        problems.push({ severity: 'error', message: `entry ${ek} speaker ${sk} does not resolve to a known asset`, target: { kind: 'entry', key: ek } })
+      }
+    }
+    for (const expr of [e.condition, e.effect]) {
+      for (const ref of nameRefs(expr)) {
+        if (ref.startsWith('pc.')) continue
+        if (!knownNames.has(ref)) {
+          problems.push({ severity: 'error', message: `entry ${ek} references unknown variable '${ref}'`, target: { kind: 'entry', key: ek } })
+        }
+      }
+      if (expr) {
+        ORDERED_CMP.lastIndex = 0
+        let m: RegExpExecArray | null
+        while ((m = ORDERED_CMP.exec(expr)) !== null) {
+          const vv = model.variables[m[1]]
+          if (vv) {
+            const t = tplTypes[vv.of_type]
+            if (t && t.base === 'enum' && !t.ordered) {
+              problems.push({ severity: 'error', message: `entry ${ek} uses '${m[2]}' on unordered enum '${m[1]}'`, target: { kind: 'entry', key: ek } })
+            }
+          }
+        }
+        HASITEM.lastIndex = 0
+        while ((m = HASITEM.exec(expr)) !== null) {
+          if (!extIds.has(m[1])) {
+            problems.push({ severity: 'error', message: `entry ${ek} has_item('${m[1]}') has no matching asset external_id`, target: { kind: 'entry', key: ek } })
+          }
+        }
+      }
+    }
+    if (e.check) {
+      const res = e.check.resolution
+      if (!model.resolution_models[res] && !presetRes.has(res)) {
+        problems.push({ severity: 'error', message: `entry ${ek} check uses unknown resolution '${res}'`, target: { kind: 'entry', key: ek } })
+      }
+    }
+
+    // §10a asset-field lint (required-but-empty advisory)
+    if (e.role) { /* entries have role fields, not asset schemas — skip */ }
+  }
+
+  // §10a asset field lint
+  for (const a of Object.values(model.assets)) {
+    const def = assetTypes[a.type]
+    if (!def || !def.fields) continue
+    const byTitle = new Map(a.fields.map(f => [f.title, f]))
+    for (const fd of def.fields) {
+      const got = byTitle.get(fd.title)
+      if (fd.required && (!got || got.value.trim() === '')) {
+        problems.push({ severity: 'warning', message: `asset ${a.external_id ?? key(a.module, a.id)} missing required field '${fd.title}'`, target: { kind: 'asset', key: key(a.module, a.id) } })
+      }
+      if (got && fd.options && fd.options.length > 0 && got.value && !fd.options.includes(got.value)) {
+        problems.push({ severity: 'warning', message: `asset ${a.external_id ?? key(a.module, a.id)} field '${fd.title}' value '${got.value}' outside declared options`, target: { kind: 'asset', key: key(a.module, a.id) } })
+      }
+    }
+  }
+
+  // link destinations resolve (cross-module aware)
+  for (const l of model.links) {
+    const dk = key(l.destination_module, l.destination_entry_id)
+    if (!model.entries[dk]) {
+      problems.push({ severity: 'error', message: `link ${l.id} (origin ${l.origin_module}) → ${dk} does not resolve to a known entry`, target: { kind: 'link', id: l.id } })
+    }
+  }
+
+  // roots exist + reachability (unreachable = warning)
+  const adj = new Map<Key, Key[]>()
+  for (const l of model.links) {
+    const ok = key(l.origin_module, l.origin_entry_id)
+    const dk = key(l.destination_module, l.destination_entry_id)
+    if (!adj.has(ok)) adj.set(ok, [])
+    adj.get(ok)!.push(dk)
+  }
+  for (const conv of Object.values(model.conversations)) {
+    const ck = key(conv.module, conv.id)
+    const root = key(conv.module, conv.root_entry_id)
+    if (!model.entries[root]) {
+      problems.push({ severity: 'error', message: `conversation (${conv.module},${conv.id}) root_entry_id ${conv.root_entry_id} missing`, target: { kind: 'conversation', key: ck } })
+      continue
+    }
+    const seen = new Set<Key>()
+    const stack = [root]
+    while (stack.length) {
+      const n = stack.pop()!
+      if (seen.has(n)) continue
+      seen.add(n)
+      for (const nx of adj.get(n) ?? []) stack.push(nx)
+    }
+    for (const e of Object.values(model.entries)) {
+      if (e.module === conv.module && e.conversation_id === conv.id && !seen.has(key(e.module, e.id))) {
+        problems.push({ severity: 'warning', message: `entry ${key(e.module, e.id)} is unreachable from conversation root ${root}`, target: { kind: 'entry', key: key(e.module, e.id) } })
+      }
+    }
+  }
+
+  return problems
+}
+
+export function problemsForEntry(problems: Problem[], k: Key): Problem[] {
+  return problems.filter(p => p.target.kind === 'entry' && p.target.key === k)
+}
+export function problemsForLink(problems: Problem[], id: number): Problem[] {
+  return problems.filter(p => p.target.kind === 'link' && p.target.id === id)
+}

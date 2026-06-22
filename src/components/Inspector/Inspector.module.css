@@ -1,0 +1,235 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 320px;
+  flex: 0 0 320px;
+  background: var(--color-surface-base);
+  border-left: 1px solid var(--color-border);
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4) var(--space-6);
+  gap: var(--space-1);
+}
+
+.empty {
+  color: var(--color-text-secondary);
+  font-family: var(--font-ui);
+  font-size: 0.9rem;
+  margin-top: var(--space-6);
+  text-align: center;
+}
+.emptyHint {
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+  text-align: center;
+  margin-top: var(--space-2);
+  padding: 0 var(--space-4);
+  line-height: var(--leading-normal);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0 var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: var(--space-2);
+}
+.headDot {
+  width: 12px; height: 12px;
+  border-radius: var(--radius-full);
+  flex: 0 0 auto;
+  background: var(--swatch-fog, var(--color-accent));
+}
+.headDot[data-swatch="sky"]    { background: var(--swatch-cobalt); }
+.headDot[data-swatch="amber"]  { background: var(--swatch-amber); }
+.headDot[data-swatch="violet"] { background: var(--swatch-lavender); }
+.headDot[data-swatch="teal"]   { background: var(--swatch-jade); }
+.headDot[data-swatch="rose"]   { background: var(--swatch-rose); }
+.headDot[data-swatch="sage"]   { background: var(--swatch-sage); }
+.headDot[data-swatch="gold"]   { background: var(--swatch-gold); }
+.headDot[data-swatch="fog"]    { background: var(--swatch-fog); }
+.headTitle {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+.headId {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+.headModule {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--color-text-muted);
+  background: var(--color-surface-inset);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
+.sectionHead {
+  font-family: var(--font-ui);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+  margin: var(--space-4) 0 var(--space-2);
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+.rowLabel {
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+}
+
+.input {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--color-surface-inset);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  padding: var(--space-2);
+  transition: border-color var(--duration-fast) var(--easing-standard);
+}
+.input:focus {
+  outline: none;
+  border-color: var(--color-border-focus);
+}
+.textarea {
+  resize: vertical;
+  min-height: 64px;
+  line-height: var(--leading-normal);
+}
+.mono { font-family: var(--font-mono); font-size: 0.8rem; }
+
+.toggleRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.toggle input { cursor: pointer; }
+.toggle input:disabled { cursor: default; }
+
+.muted {
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+  font-style: italic;
+  padding: var(--space-1) 0;
+}
+
+.addBtn {
+  background: var(--color-surface-inset);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  padding: var(--space-2);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--easing-standard);
+}
+.addBtn:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  color: var(--color-text-primary);
+}
+.addBtn:disabled { opacity: 0.5; cursor: default; }
+
+.dangerBtn {
+  background: var(--color-status-error-surface);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--color-status-error);
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  padding: var(--space-2);
+  cursor: pointer;
+  margin-top: var(--space-3);
+  width: 100%;
+  transition: border-color var(--duration-fast) var(--easing-standard);
+}
+.dangerBtn:hover { border-color: var(--color-status-error); }
+
+.checkBox {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  background: var(--color-surface-inset);
+}
+.checkPortsNote {
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+  line-height: var(--leading-normal);
+  margin: var(--space-2) 0;
+}
+
+.extraRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+.extraRow .row { flex: 1; }
+.removeFieldBtn {
+  flex: 0 0 auto;
+  width: 28px; height: 32px;
+  background: var(--color-surface-inset);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  margin-bottom: var(--space-2);
+}
+.removeFieldBtn:hover { color: var(--color-status-error); border-color: var(--color-status-error); }
+
+.addFieldRow {
+  display: flex;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+}
+.addFieldRow .input { flex: 1; }
+.addFieldRow .addBtn { flex: 0 0 auto; padding: var(--space-2) var(--space-3); }
+
+.linkPath {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  background: var(--color-surface-inset);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+.linkEnd { display: flex; flex-direction: column; gap: 2px; }
+.linkEndLabel {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-muted);
+}
+.linkEndVal {
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  color: var(--color-text-primary);
+}
+.linkArrow { color: var(--color-text-muted); text-align: center; font-size: 0.9rem; }

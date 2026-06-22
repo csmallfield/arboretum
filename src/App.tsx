@@ -1,0 +1,77 @@
+import { useEffect } from 'react'
+import { useProjectStore } from '@/store/projectStore'
+import { useGraphStore } from '@/store/graphStore'
+import { useProjectFiles } from '@/hooks/useProjectFiles'
+import { key } from '@/types/model'
+import { Toolbar } from '@/components/Toolbar/Toolbar'
+import { LeftPanel } from '@/components/LeftPanel/LeftPanel'
+import { Canvas } from '@/components/Canvas/Canvas'
+import { Inspector } from '@/components/Inspector/Inspector'
+import { ProblemsPanel } from '@/components/ProblemsPanel/ProblemsPanel'
+import { AtomStrip } from '@/components/AtomStrip/AtomStrip'
+import { ToastStack } from '@/components/Toast/Toast'
+import styles from './App.module.css'
+
+/*
+ * App — the shell. useProjectFiles() loads the bundled example on first mount;
+ * once a model exists we steer the canvas to a sensible opening conversation
+ * (the first one in the first content module). Layout is the conventional
+ * editor cross: toolbar on top, library left, canvas centre with the atom strip
+ * and problems dock beneath it, inspector right.
+ */
+
+export function App() {
+  const { importProject, saveBundle, exportForEngine } = useProjectFiles()
+
+  const model = useProjectStore(s => s.model)
+  const loaded = useProjectStore(s => s.loaded)
+  const undo = useProjectStore(s => s.undo)
+  const redo = useProjectStore(s => s.redo)
+  const leftPanelOpen = useGraphStore(s => s.leftPanelOpen)
+  const activeConversation = useGraphStore(s => s.activeConversation)
+  const setActiveConversation = useGraphStore(s => s.setActiveConversation)
+
+  // Pick an opening conversation once the model is in place.
+  useEffect(() => {
+    if (!model || activeConversation) return
+    const firstContent = model.contentOrder[0]
+    const convs = Object.values(model.conversations)
+    const pick = convs
+      .filter(c => !firstContent || c.module === firstContent)
+      .sort((a, b) => a.id - b.id)[0] ?? convs.sort((a, b) => a.id - b.id)[0]
+    if (pick) setActiveConversation(key(pick.module, pick.id))
+  }, [model, activeConversation, setActiveConversation])
+
+  // Global undo / redo.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement
+      const typing = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable
+      if (typing) return
+      const mod = e.metaKey || e.ctrlKey
+      if (!mod) return
+      if (e.key === 'z' && !e.shiftKey) { e.preventDefault(); undo() }
+      else if ((e.key === 'z' && e.shiftKey) || e.key === 'y') { e.preventDefault(); redo() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [undo, redo])
+
+  return (
+    <div className={styles.app}>
+      <Toolbar onImport={importProject} onSave={saveBundle} onExport={exportForEngine} />
+      <div className={styles.body}>
+        {leftPanelOpen && <LeftPanel />}
+        <div className={styles.center}>
+          <div className={styles.canvasWrap}>
+            {loaded ? <Canvas /> : <div className={styles.booting}>Loading project…</div>}
+          </div>
+          <AtomStrip />
+          <ProblemsPanel />
+        </div>
+        <Inspector />
+      </div>
+      <ToastStack />
+    </div>
+  )
+}

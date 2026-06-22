@@ -1,0 +1,349 @@
+/*
+ * Brainboard Design Tokens
+ */
+
+/* ==========================================================================
+   Raw Palette — internal reference only
+   ========================================================================== */
+
+:root {
+  /* Neutrals */
+  --_raw-black:      #09090b;
+  --_raw-near-black: #0f0f11;
+  --_raw-ink-1:      #131316;
+  --_raw-ink-2:      #161619;
+  --_raw-ink-3:      #1c1c20;
+  --_raw-ink-4:      #232327;
+  --_raw-ink-5:      #2e2e33;
+  --_raw-ink-6:      #3d3d44;
+  --_raw-muted-1:    #5a5a66;
+  --_raw-muted-2:    #7a7a8a;
+  --_raw-muted-3:    #a0a0b4;
+  --_raw-off-white:  #eeeef4;
+  --_raw-white:      #f6f6fa;
+
+  /* Accent */
+  --_raw-accent-400:  #818cf8;
+  --_raw-accent-500:  #6366f1;
+  --_raw-accent-600:  #4f52d4;
+
+  /* === ORIGINAL 8 MUTED SWATCHES === */
+  --_raw-amber:         #c98a12;
+  --_raw-amber-dark:    rgba(201, 138, 18, 0.2);
+  --_raw-sage:          #4f8e62;
+  --_raw-sage-dark:     rgba(79, 142, 98, 0.2);
+  --_raw-sky:           #3d80b8;
+  --_raw-sky-dark:      rgba(61, 128, 184, 0.2);
+  --_raw-sand:          #a08860;
+  --_raw-sand-dark:     rgba(160, 136, 96, 0.2);
+  --_raw-violet:        #8060b4;
+  --_raw-violet-dark:   rgba(128, 96, 180, 0.2);
+  --_raw-rose:          #b06070;
+  --_raw-rose-dark:     rgba(176, 96, 112, 0.2);
+  --_raw-slate:         #507090;
+  --_raw-slate-dark:    rgba(80, 112, 144, 0.2);
+  --_raw-fog:           #686878;
+  --_raw-fog-dark:      rgba(104, 104, 120, 0.2);
+
+  /* === SATURATED 4 === */
+  --_raw-crimson:       #c0192a;
+  --_raw-crimson-dark:  rgba(192, 25, 42, 0.15);
+  --_raw-emerald:       #1a9e5a;
+  --_raw-emerald-dark:  rgba(26, 158, 90, 0.15);
+  --_raw-cobalt:        #1e56c8;
+  --_raw-cobalt-dark:   rgba(30, 86, 200, 0.15);
+  --_raw-gold:          #c87800;
+  --_raw-gold-dark:     rgba(200, 120, 0, 0.15);
+
+  /* === NEW 12 === */
+  --_raw-coral:           #c05548;
+  --_raw-coral-dark:      rgba(192, 85, 72, 0.14);
+  --_raw-lilac:           #9868cc;
+  --_raw-lilac-dark:      rgba(152, 104, 204, 0.13);
+  --_raw-teal:            #2a9898;
+  --_raw-teal-dark:       rgba(42, 152, 152, 0.13);
+  --_raw-pine:            #3a7a50;
+  --_raw-pine-dark:       rgba(58, 122, 80, 0.13);
+  --_raw-rust:            #c06030;
+  --_raw-rust-dark:       rgba(192, 96, 48, 0.14);
+  --_raw-mauve:           #a85080;
+  --_raw-mauve-dark:      rgba(168, 80, 128, 0.13);
+  --_raw-periwinkle:      #6878d8;
+  --_raw-periwinkle-dark: rgba(104, 120, 216, 0.13);
+  --_raw-mint:            #30a890;
+  --_raw-mint-dark:       rgba(48, 168, 144, 0.13);
+  --_raw-ochre:           #b08820;
+  --_raw-ochre-dark:      rgba(176, 136, 32, 0.13);
+  --_raw-lavender:        #8890d0;
+  --_raw-lavender-dark:   rgba(136, 144, 208, 0.13);
+  --_raw-jade:            #28a070;
+  --_raw-jade-dark:       rgba(40, 160, 112, 0.13);
+  --_raw-wine:            #902040;
+  --_raw-wine-dark:       rgba(144, 32, 64, 0.14);
+}
+
+
+/* ==========================================================================
+   Dark Theme
+   ========================================================================== */
+
+[data-theme="dark"] {
+  --color-surface-base:    var(--_raw-near-black);
+  --color-surface-canvas:  var(--_raw-ink-1);
+  --color-surface-raised:  var(--_raw-ink-3);
+  --color-surface-overlay: var(--_raw-ink-4);
+  --color-surface-inset:   var(--_raw-ink-2);
+  --color-surface-hover:   var(--_raw-ink-5);
+
+  --color-text-primary:    var(--_raw-off-white);
+  --color-text-secondary:  var(--_raw-muted-3);
+  --color-text-muted:      var(--_raw-muted-1);
+  --color-text-disabled:   var(--_raw-ink-6);
+  --color-text-on-accent:  var(--_raw-white);
+
+  --color-border:          rgba(255, 255, 255, 0.07);
+  --color-border-strong:   rgba(255, 255, 255, 0.13);
+  --color-border-focus:    var(--color-accent);
+
+  --color-accent:          var(--_raw-accent-500);
+  --color-accent-hover:    var(--_raw-accent-400);
+  --color-accent-muted:    rgba(99, 102, 241, 0.18);
+  --color-accent-subtle:   rgba(99, 102, 241, 0.08);
+
+  --color-selection-ring:   var(--_raw-accent-500);
+  --color-selection-fill:   rgba(99, 102, 241, 0.08);
+  --color-selection-stroke: rgba(99, 102, 241, 0.5);
+
+  --color-status-warning:         #c49a20;
+  --color-status-warning-surface: rgba(196, 154, 32, 0.12);
+  --color-status-error:           #c05040;
+  --color-status-error-surface:   rgba(192, 80, 64, 0.12);
+  --color-status-success:         #4a9460;
+  --color-status-success-surface: rgba(74, 148, 96, 0.12);
+
+  --color-grid-dot:  rgba(255, 255, 255, 0.12);
+  --color-grid-size: 24px;
+
+  --shadow-sm:            0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-md:            0 4px 12px rgba(0, 0, 0, 0.6);
+  --shadow-lg:            0 8px 32px rgba(0, 0, 0, 0.7);
+  --shadow-card:          0 2px 8px rgba(0, 0, 0, 0.55),
+                          0 0 0 1px rgba(255, 255, 255, 0.07);
+  --shadow-card-raised:   0 8px 28px rgba(0, 0, 0, 0.75),
+                          0 0 0 1px rgba(255, 255, 255, 0.11);
+  --shadow-card-selected: 0 8px 28px rgba(0, 0, 0, 0.75),
+                          0 0 0 2px var(--color-selection-ring);
+  --shadow-card-dragging: 0 16px 48px rgba(0, 0, 0, 0.85),
+                          0 0 0 1px rgba(255, 255, 255, 0.14);
+  --shadow-overlay:       0 8px 32px rgba(0, 0, 0, 0.8),
+                          0 0 0 1px rgba(255, 255, 255, 0.09);
+}
+
+
+/* ==========================================================================
+   Light Theme
+   ========================================================================== */
+
+[data-theme="light"] {
+  --color-surface-base:    #94B0CA;
+  --color-surface-canvas:  #D6CECB;
+  --color-surface-raised:  #D2C6C1;
+  --color-surface-overlay: #D2C6C1;
+  --color-surface-inset:   #E3DCD9;
+  --color-surface-hover:   #e2e2ea;
+
+  --color-text-primary:    #18181c;
+  --color-text-secondary:  #44445a;
+  --color-text-muted:      #888898;
+  --color-text-disabled:   #b8b8c8;
+  --color-text-on-accent:  #ffffff;
+
+  --color-border:          rgba(0, 0, 0, 0.09);
+  --color-border-strong:   rgba(0, 0, 0, 0.16);
+  --color-border-focus:    var(--color-accent);
+
+  --color-accent:          var(--_raw-accent-600);
+  --color-accent-hover:    var(--_raw-accent-500);
+  --color-accent-muted:    rgba(79, 82, 212, 0.14);
+  --color-accent-subtle:   rgba(79, 82, 212, 0.07);
+
+  --color-selection-ring:   var(--_raw-accent-600);
+  --color-selection-fill:   rgba(79, 82, 212, 0.07);
+  --color-selection-stroke: rgba(79, 82, 212, 0.4);
+
+  --color-status-warning:         #a07800;
+  --color-status-warning-surface: rgba(160, 120, 0, 0.1);
+  --color-status-error:           #b83020;
+  --color-status-error-surface:   rgba(184, 48, 32, 0.08);
+  --color-status-success:         #247840;
+  --color-status-success-surface: rgba(36, 120, 64, 0.08);
+
+  /* Darker dots on light canvas */
+  --color-grid-dot:  rgba(0, 0, 0, 0.3);
+  --color-grid-size: 24px;
+
+  --shadow-sm:            0 1px 3px rgba(0, 0, 0, 0.1);
+  --shadow-md:            0 4px 12px rgba(0, 0, 0, 0.12);
+  --shadow-lg:            0 8px 32px rgba(0, 0, 0, 0.16);
+  --shadow-card:          0 2px 8px rgba(0, 0, 0, 0.1),
+                          0 0 0 1px rgba(0, 0, 0, 0.07);
+  --shadow-card-raised:   0 8px 28px rgba(0, 0, 0, 0.16),
+                          0 0 0 1px rgba(0, 0, 0, 0.09);
+  --shadow-card-selected: 0 8px 28px rgba(0, 0, 0, 0.16),
+                          0 0 0 2px var(--color-selection-ring);
+  --shadow-card-dragging: 0 16px 48px rgba(0, 0, 0, 0.22),
+                          0 0 0 1px rgba(0, 0, 0, 0.11);
+  --shadow-overlay:       0 8px 32px rgba(0, 0, 0, 0.18),
+                          0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+
+/* ==========================================================================
+   Theme-independent tokens
+   ========================================================================== */
+
+:root {
+  /* === ALL 24 SWATCHES === */
+  /* Originals */
+  --swatch-amber:          var(--_raw-amber);
+  --swatch-amber-surface:  var(--_raw-amber-dark);
+  --swatch-sage:           var(--_raw-sage);
+  --swatch-sage-surface:   var(--_raw-sage-dark);
+  --swatch-sky:            var(--_raw-sky);
+  --swatch-sky-surface:    var(--_raw-sky-dark);
+  --swatch-sand:           var(--_raw-sand);
+  --swatch-sand-surface:   var(--_raw-sand-dark);
+  --swatch-violet:         var(--_raw-violet);
+  --swatch-violet-surface: var(--_raw-violet-dark);
+  --swatch-rose:           var(--_raw-rose);
+  --swatch-rose-surface:   var(--_raw-rose-dark);
+  --swatch-slate:          var(--_raw-slate);
+  --swatch-slate-surface:  var(--_raw-slate-dark);
+  --swatch-fog:            var(--_raw-fog);
+  --swatch-fog-surface:    var(--_raw-fog-dark);
+  /* Saturated */
+  --swatch-crimson:          var(--_raw-crimson);
+  --swatch-crimson-surface:  var(--_raw-crimson-dark);
+  --swatch-emerald:          var(--_raw-emerald);
+  --swatch-emerald-surface:  var(--_raw-emerald-dark);
+  --swatch-cobalt:           var(--_raw-cobalt);
+  --swatch-cobalt-surface:   var(--_raw-cobalt-dark);
+  --swatch-gold:             var(--_raw-gold);
+  --swatch-gold-surface:     var(--_raw-gold-dark);
+  /* New 12 */
+  --swatch-coral:            var(--_raw-coral);
+  --swatch-coral-surface:    var(--_raw-coral-dark);
+  --swatch-lilac:            var(--_raw-lilac);
+  --swatch-lilac-surface:    var(--_raw-lilac-dark);
+  --swatch-teal:             var(--_raw-teal);
+  --swatch-teal-surface:     var(--_raw-teal-dark);
+  --swatch-pine:             var(--_raw-pine);
+  --swatch-pine-surface:     var(--_raw-pine-dark);
+  --swatch-rust:             var(--_raw-rust);
+  --swatch-rust-surface:     var(--_raw-rust-dark);
+  --swatch-mauve:            var(--_raw-mauve);
+  --swatch-mauve-surface:    var(--_raw-mauve-dark);
+  --swatch-periwinkle:       var(--_raw-periwinkle);
+  --swatch-periwinkle-surface: var(--_raw-periwinkle-dark);
+  --swatch-mint:             var(--_raw-mint);
+  --swatch-mint-surface:     var(--_raw-mint-dark);
+  --swatch-ochre:            var(--_raw-ochre);
+  --swatch-ochre-surface:    var(--_raw-ochre-dark);
+  --swatch-lavender:         var(--_raw-lavender);
+  --swatch-lavender-surface: var(--_raw-lavender-dark);
+  --swatch-jade:             var(--_raw-jade);
+  --swatch-jade-surface:     var(--_raw-jade-dark);
+  --swatch-wine:             var(--_raw-wine);
+  --swatch-wine-surface:     var(--_raw-wine-dark);
+
+  /* Typography */
+  --font-ui:      'Inter Variable', 'Inter', system-ui, sans-serif;
+  --font-display: 'Fraunces Variable', 'Fraunces', Georgia, serif;
+  --font-mono:    'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+
+  /* Type scale */
+  --text-2xs:  10px;
+  --text-xs:   11px;
+  --text-sm:   13px;
+  --text-base: 15px;
+  --text-md:   16px;
+  --text-lg:   18px;
+  --text-xl:   21px;
+  --text-2xl:  26px;
+  --text-3xl:  32px;
+
+  /* Font weights */
+  --weight-regular:   400;
+  --weight-medium:    500;
+  --weight-semibold:  600;
+  --weight-bold:      700;
+
+  /* Line heights */
+  --leading-none:   1;
+  --leading-tight:  1.2;
+  --leading-snug:   1.35;
+  --leading-normal: 1.55;
+  --leading-loose:  1.75;
+
+  /* Spacing */
+  --space-px:  1px;
+  --space-0:   2px;
+  --space-1:   4px;
+  --space-2:   8px;
+  --space-3:   12px;
+  --space-4:   16px;
+  --space-5:   20px;
+  --space-6:   24px;
+  --space-7:   28px;
+  --space-8:   32px;
+  --space-10:  40px;
+  --space-12:  48px;
+  --space-16:  64px;
+  --space-20:  80px;
+
+  /* Border radius */
+  --radius-xs:   3px;
+  --radius-sm:   5px;
+  --radius-md:   8px;
+  --radius-lg:   12px;
+  --radius-xl:   16px;
+  --radius-2xl:  20px;
+  --radius-full: 9999px;
+
+  /* Card dimensions */
+  --card-width-default:   240px;
+  --card-height-default:  180px;
+  --card-width-min:       160px;
+  --card-height-min:      120px;
+  --card-border-accent:   3px;
+  --card-padding:         var(--space-4);
+  --card-title-size:      var(--text-lg);
+  --card-title-weight:    var(--weight-semibold);
+
+  /* Toolbar */
+  --toolbar-height:       48px;
+  --toolbar-padding-x:    var(--space-4);
+
+  /* Motion */
+  --duration-instant:  80ms;
+  --duration-fast:     120ms;
+  --duration-normal:   200ms;
+  --duration-slow:     300ms;
+  --duration-flip:     320ms;
+
+  --easing-standard:  cubic-bezier(0.2, 0, 0, 1);
+  --easing-spring:    cubic-bezier(0.34, 1.56, 0.64, 1);
+  --easing-out:       cubic-bezier(0, 0, 0.2, 1);
+  --easing-flip:      cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Z-index ladder */
+  --z-canvas:         0;
+  --z-card-base:      1;
+  --z-card-hover:     50;
+  --z-card-selected:  100;
+  --z-card-dragging:  200;
+  --z-toolbar:        1000;
+  --z-context-menu:   1100;
+  --z-toast:          1200;
+  --z-modal:          1300;
+}
