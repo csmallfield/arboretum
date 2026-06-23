@@ -11,6 +11,11 @@
   position:         absolute;
   left:             0;
   top:              0;
+  /* .cardLayer is pointer-events:none so empty-canvas clicks reach the world;
+     each node must opt back in or it receives no clicks, drags, or port events
+     (Selecto still selects it geometrically, which is why the border can
+     highlight while the click handler that sets the Inspector never fires). */
+  pointer-events:   auto;
   will-change:      transform;
   display:          flex;
   flex-direction:   column;

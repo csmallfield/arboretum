@@ -2,6 +2,8 @@
   position:         absolute;
   left:             0;
   top:              0;
+  /* opt back in: .cardLayer is pointer-events:none (see Node.module.css) */
+  pointer-events:   auto;
   display:          flex;
   align-items:      center;
   gap:              var(--space-2);

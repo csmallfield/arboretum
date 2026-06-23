@@ -3,6 +3,7 @@ import { useProjectStore } from '@/store/projectStore'
 import { useSelectionStore } from '@/store/selectionStore'
 import { edgesTouching } from '@/lib/edgeRegistry'
 import { edgePath } from '@/lib/geometry'
+import { derivePortalPos } from '@/lib/viewGraph'
 
 /*
  * useNodeDrag — ported from Scriptyard's useCardDrag (design §5b: node UX ≈
@@ -76,7 +77,19 @@ export function useNodeDrag(nodeId: string, getViewerZoom: () => number, isOpen:
       }
       for (const edge of connected) {
         const from = livePos(edge.fromNodeId, dx, dy)
-        const to = livePos(edge.toNodeId, dx, dy)
+        // A portal endpoint isn't in `positions` (its position is derived from
+        // its origin node). When the origin is what we're dragging, recompute
+        // the portal's spot the same way PortalNode does and move it too, so
+        // the wire stays attached instead of snapping to world-origin (0,0).
+        let to: { x: number; y: number }
+        if (edge.toNodeId.startsWith('portal:') && !positions[edge.toNodeId]) {
+          to = derivePortalPos(from, edge.fromOffset.y)
+          const pEl = document.querySelector<HTMLElement>(
+            `[data-node-root][data-node-id="${CSS.escape(edge.toNodeId)}"]`)
+          if (pEl) pEl.style.transform = `translate(${to.x}px, ${to.y}px)`
+        } else {
+          to = livePos(edge.toNodeId, dx, dy)
+        }
         const path = document.querySelector<SVGPathElement>(`path[data-link-id="${edge.linkId}"]`)
         if (path) {
           path.setAttribute('d', edgePath(

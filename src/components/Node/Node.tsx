@@ -68,6 +68,55 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
     document.addEventListener('pointerup', onUp)
   }, [entryKey, createLink])
 
+  // Grab an existing wire by its destination (input) end: drag onto another
+  // input to reconnect, or release in empty space to disconnect. Unambiguous
+  // for single-input nodes; on a hub (many inputs) it grabs the most recently
+  // added wire.
+  const onInputPortDown = useCallback((e: React.PointerEvent, _portId: string) => {
+    if (e.button !== 0) return
+    const store = useProjectStore.getState()
+    const m = store.model
+    const self = m?.entries[entryKey]
+    if (!m || !self) return
+    const incoming = m.links.filter(l => l.destination_module === self.module && l.destination_entry_id === self.id)
+    if (incoming.length === 0) return            // nothing to grab; ignore
+    e.stopPropagation()
+    e.preventDefault()
+    const grabbed = incoming.reduce((a, b) => (b.id > a.id ? b : a))
+    const originKey = key(grabbed.origin_module, grabbed.origin_entry_id)
+    const originEntry = m.entries[originKey]
+    const originPos = store.positions[originKey]
+    if (!originEntry || !originPos) return
+    const layout = portLayout(originEntry, m.links)
+    const originPort = layout.linkPort[grabbed.id] ?? 'out'
+    const off = layout.offsets[originPort] ?? { x: NODE_W, y: 22 }
+    const from = { x: originPos.x + off.x, y: originPos.y + off.y }
+    const connect = useConnectStore.getState()
+    connect.begin({ fromNodeId: originKey, fromPort: originPort, from, to: from, reconnectLinkId: grabbed.id })
+
+    const startX = e.clientX, startY = e.clientY
+    let moved = false
+    const onMove = (me: PointerEvent) => {
+      if (!moved && Math.hypot(me.clientX - startX, me.clientY - startY) < 4) return
+      moved = true
+      connect.moveTo(screenToWorld(me.clientX, me.clientY))
+    }
+    const onUp = (ue: PointerEvent) => {
+      document.removeEventListener('pointermove', onMove)
+      document.removeEventListener('pointerup', onUp)
+      connect.clear()
+      if (!moved) return                          // a click, not a drag — leave the wire
+      const el = document.elementFromPoint(ue.clientX, ue.clientY) as HTMLElement | null
+      const portEl = el?.closest('[data-port][data-port-side="in"]') as HTMLElement | null
+      const targetNode = portEl?.getAttribute('data-node-id')
+      const s2 = useProjectStore.getState()
+      s2.deleteLink(grabbed.id)
+      if (targetNode) s2.createLink(originKey, targetNode, originPort)  // reconnect; else disconnect
+    }
+    document.addEventListener('pointermove', onMove)
+    document.addEventListener('pointerup', onUp)
+  }, [entryKey])
+
   if (!entry || !pos) return null
 
   const meta = ROLE_META[entry.role === 'group' ? 'line' : entry.role]
@@ -109,14 +158,15 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
       onPointerDown={onDragDown}
       onClick={onSelect}
     >
-      {/* input port */}
+      {/* input port — press+drag to detach/reconnect the incoming wire */}
       <div
         data-port=""
         data-port-side="in"
         data-port-id="in"
         data-node-id={entryKey}
         className={`${styles.port} ${styles.portIn}`}
-        title="input"
+        title="input — drag off to disconnect"
+        onPointerDown={(e) => onInputPortDown(e, 'in')}
       />
 
       <div className={styles.header}>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useProjectStore, assetDisplayName } from '@/store/projectStore'
+import { Tooltip } from '@/components/Tooltip/Tooltip'
 import { useGraphStore } from '@/store/graphStore'
 import { useSelectionStore } from '@/store/selectionStore'
 import { key } from '@/types/model'
@@ -47,7 +48,9 @@ export function LeftPanel() {
     <aside className={styles.panel}>
       <section className={styles.section}>
         <header className={styles.sectionHead}>
-          <span className={styles.sectionTitle}>Graphs</span>
+          <Tooltip text="Conversations in this project. Each graph is exactly one conversation; cross-conversation links appear as portals." placement="bottom">
+            <span className={styles.sectionTitle}>Graphs</span>
+          </Tooltip>
           <button className={styles.addBtn} title="New conversation"
             disabled={!firstContentModule}
             onClick={() => setNewConvOpen(v => !v)}>+</button>
@@ -85,14 +88,18 @@ export function LeftPanel() {
 
       <section className={styles.section}>
         <header className={styles.sectionHead}>
-          <span className={styles.sectionTitle}>Library</span>
+          <Tooltip text="Reusable assets — characters, items, locations — referenced by nodes (e.g. a line\u2019s speaker). Assets are references, not graph nodes." placement="bottom">
+            <span className={styles.sectionTitle}>Library</span>
+          </Tooltip>
         </header>
         {[...knownTypes].sort().map(type => {
           const items = (assetsByType.get(type) ?? []).sort((a, b) => a.id - b.id)
           return (
             <div key={type} className={styles.group}>
               <div className={styles.groupHead}>
-                <span className={styles.groupTitle}>{assetTypes[type]?.label ?? type}</span>
+                <Tooltip text={`Assets of type \u201c${assetTypes[type]?.label ?? type}\u201d. Use + to add one; nodes reference these (e.g. as a speaker).`} placement="right">
+                  <span className={styles.groupTitle}>{assetTypes[type]?.label ?? type}</span>
+                </Tooltip>
                 <button className={styles.addBtnSm} title={`New ${type}`}
                   disabled={!firstLibraryModule}
                   onClick={() => {

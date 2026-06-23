@@ -306,9 +306,37 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       if (!origin || !dest) return null
       // self-loop allowed (hub re-entry); duplicate exact link guarded
       snapshot()
+
+      // Connection cardinality:
+      //  - OUTPUTS fan out freely. The only single-occupancy outputs are a
+      //    check's success/failure, because the format stores those as scalar
+      //    link ids (on_success/on_failure) — so a new wire there replaces.
+      //  - INPUTS are single by default: drawing into an already-connected
+      //    node replaces its incoming link. The exception is `hub`, the
+      //    convergence role (design §8: the wheel centre other nodes jump back
+      //    to), which gathers many inputs.
+      const replaceIds: number[] = []
+      if (fromPort === 'success' && origin.check?.on_success != null) replaceIds.push(origin.check.on_success)
+      if (fromPort === 'failure' && origin.check?.on_failure != null) replaceIds.push(origin.check.on_failure)
+      if (dest.role !== 'hub') {
+        for (const l of s.model.links) {
+          if (l.destination_module === dest.module && l.destination_entry_id === dest.id) replaceIds.push(l.id)
+        }
+      }
+
       const counters = { ...s.idCounters }
       const id = nextId(counters, origin.module)
       withModel(m => {
+        if (replaceIds.length) {
+          const rm = new Set(replaceIds)
+          m.links = m.links.filter(l => !rm.has(l.id))
+          for (const e of Object.values(m.entries)) {
+            if (e.check) {
+              if (e.check.on_success != null && rm.has(e.check.on_success)) e.check.on_success = undefined
+              if (e.check.on_failure != null && rm.has(e.check.on_failure)) e.check.on_failure = undefined
+            }
+          }
+        }
         m.links.push({
           id,
           origin_module: origin.module,

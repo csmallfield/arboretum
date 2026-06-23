@@ -67,6 +67,7 @@ export function Canvas() {
   const createEntry = useProjectStore(s => s.createEntry)
   const createBackdrop = useProjectStore(s => s.createBackdrop)
   const deleteEntries = useProjectStore(s => s.deleteEntries)
+  const deleteLink = useProjectStore(s => s.deleteLink)
   const undo = useProjectStore(s => s.undo)
   const redo = useProjectStore(s => s.redo)
   const { clearSelection, selectMany } = useSelectionStore()
@@ -260,14 +261,17 @@ export function Canvas() {
       if (sel.selectedIds.size === 0) return
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault()
-        const entryKeys = [...sel.selectedIds].filter(id => !id.startsWith('edge:') && !id.startsWith('portal:'))
-        deleteEntries(entryKeys)
+        const ids = [...sel.selectedIds]
+        const entryKeys = ids.filter(id => !id.startsWith('edge:') && !id.startsWith('portal:'))
+        const linkIds = ids.filter(id => id.startsWith('edge:')).map(id => Number(id.slice(5)))
+        if (entryKeys.length) deleteEntries(entryKeys)
+        for (const lid of linkIds) deleteLink(lid)
         clearSelection()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [undo, redo, frameAll, deleteEntries, clearSelection])
+  }, [undo, redo, frameAll, deleteEntries, deleteLink, clearSelection])
 
   // pointer handlers
   const onWorldPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {

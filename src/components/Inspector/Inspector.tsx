@@ -4,6 +4,7 @@ import { useProjectStore, snapshotProject, assetDisplayName } from '@/store/proj
 import { ENTRY_ROLES, ROLE_META, key, parseKey } from '@/types/model'
 import type { Key, Role, EntryRec, AssetRec, LinkRec } from '@/types/model'
 import type { AssetTypeDef, AssetFieldDef, BdfCheck, BdfField } from '@/types/bdf'
+import { Tooltip } from '@/components/Tooltip/Tooltip'
 import styles from './Inspector.module.css'
 
 /*
@@ -107,16 +108,25 @@ function Buffered({ value, onCommit, snapshotOnFocus, multiline, placeholder, mo
   )
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className={styles.row}>
-      <span className={styles.rowLabel}>{label}</span>
+      {hint
+        ? <Tooltip text={hint} placement="left"><span className={`${styles.rowLabel} ${styles.hasHint}`}>{label}</span></Tooltip>
+        : <span className={styles.rowLabel}>{label}</span>}
       {children}
     </label>
   )
 }
 
-function SectionHead({ children }: { children: React.ReactNode }) {
+function SectionHead({ children, hint }: { children: React.ReactNode; hint?: string }) {
+  if (hint) {
+    return (
+      <Tooltip text={hint} placement="left">
+        <div className={`${styles.sectionHead} ${styles.hasHint}`}>{children}</div>
+      </Tooltip>
+    )
+  }
   return <div className={styles.sectionHead}>{children}</div>
 }
 
@@ -150,14 +160,14 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
         <span className={styles.headModule}>{entry.module}</span>
       </header>
 
-      <SectionHead>Role &amp; flow</SectionHead>
-      <Row label="Role">
+      <SectionHead hint="How this node is identified, routed, and gated.">Role &amp; flow</SectionHead>
+      <Row label="Role" hint="What kind of node this is — determines its ports and runtime behavior.">
         <select className={styles.input} value={role}
           onChange={e => updateEntryMeta(entryKey, { role: e.target.value as Role })}>
           {ENTRY_ROLES.map(r => <option key={r} value={r}>{ROLE_META[r].label}</option>)}
         </select>
       </Row>
-      <Row label="Visibility">
+      <Row label="Visibility" hint="How this entry appears when its condition fails: show, hide, or locked (shown but unselectable).">
         <select className={styles.input} value={entry.visibility}
           onChange={e => updateEntryMeta(entryKey, { visibility: e.target.value as EntryRec['visibility'] })}>
           <option value="show">show</option>
@@ -165,14 +175,14 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
           <option value="locked">locked</option>
         </select>
       </Row>
-      <Row label="Link policy">
+      <Row label="Link policy" hint="How outgoing links are chosen: collect_valid offers every valid link; first_true takes the first whose condition passes.">
         <select className={styles.input} value={entry.link_policy}
           onChange={e => updateEntryMeta(entryKey, { link_policy: e.target.value as EntryRec['link_policy'] })}>
           <option value="collect_valid">collect_valid</option>
           <option value="first_true">first_true</option>
         </select>
       </Row>
-      <Row label="On false condition">
+      <Row label="On false condition" hint="What happens when this node\u2019s condition is false: Passthrough (continue past it) or Block (stop here).">
         <select className={styles.input} value={entry.false_condition_action}
           onChange={e => updateEntryMeta(entryKey, { false_condition_action: e.target.value as EntryRec['false_condition_action'] })}>
           <option value="Passthrough">Passthrough</option>
@@ -185,19 +195,23 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
           <input type="checkbox" checked={entry.is_root}
             disabled={entry.is_root}
             onChange={() => { if (!entry.is_root) setRootEntry(entryKey) }} />
-          <span>Conversation root</span>
+          <Tooltip text="Marks this entry as the conversation\u2019s entry point — where playback begins." placement="left">
+            <span className={styles.hasHint}>Conversation root</span>
+          </Tooltip>
         </label>
         <label className={styles.toggle}>
           <input type="checkbox" checked={entry.is_group}
             onChange={e => updateEntryMeta(entryKey, { is_group: e.target.checked })} />
-          <span>Group container</span>
+          <Tooltip text="Treats this node as an organizational container that folds child entries under it." placement="left">
+            <span className={styles.hasHint}>Group container</span>
+          </Tooltip>
         </label>
       </div>
 
       {meta.renders && (
         <>
-          <SectionHead>Speaker</SectionHead>
-          <Row label="Asset">
+          <SectionHead hint="The library asset (usually a character) credited as speaking this entry.">Speaker</SectionHead>
+          <Row label="Asset" hint="Pick the speaking asset from the Library. Sets the entry\u2019s speaker reference.">
             <select className={styles.input} value={speakerKey}
               onChange={e => {
                 if (!e.target.value) { updateEntryMeta(entryKey, { speaker_module: undefined, speaker_ref: undefined }); return }
@@ -214,10 +228,10 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
         </>
       )}
 
-      <SectionHead>Content fields</SectionHead>
+      <SectionHead hint="The authored text and data this entry carries (e.g. DialogueText, MenuText).">Content fields</SectionHead>
       {entry.fields.length === 0 && <div className={styles.muted}>No fields</div>}
       {entry.fields.map(f => (
-        <Row key={f.title} label={f.title}>
+        <Row key={f.title} label={f.title} hint={fieldHint(f.title)}>
           <Buffered
             value={f.value}
             snapshotOnFocus
@@ -227,17 +241,17 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
         </Row>
       ))}
 
-      <SectionHead>Logic</SectionHead>
-      <Row label="Condition">
+      <SectionHead hint="Conditional gating and side effects evaluated when this entry runs.">Logic</SectionHead>
+      <Row label="Condition" hint="Expression that must be true for this entry to run. e.g. quest_started == true">
         <Buffered value={entry.condition ?? ''} mono placeholder="e.g. quest_started == true"
           onCommit={v => updateEntryMeta(entryKey, { condition: v.trim() ? v : null })} />
       </Row>
-      <Row label="Effect">
+      <Row label="Effect" hint="Expression run when this entry executes. e.g. set gold = gold + 10">
         <Buffered value={entry.effect ?? ''} mono multiline placeholder="e.g. set gold = gold + 10"
           onCommit={v => updateEntryMeta(entryKey, { effect: v.trim() ? v : null })} />
       </Row>
 
-      <SectionHead>Check</SectionHead>
+      <SectionHead hint="An optional skill/dice check. When present, this node routes to its success or failure ports.">Check</SectionHead>
       {entry.check
         ? <CheckEditor entryKey={entryKey} check={entry.check} resolutionNames={resolutionNames}
             onClear={() => updateCheck(entryKey, null)} onPatch={p => updateCheck(entryKey, { ...entry.check!, ...p })} />
@@ -257,19 +271,19 @@ function CheckEditor({ check, resolutionNames, onPatch, onClear }: {
 }) {
   return (
     <div className={styles.checkBox}>
-      <Row label="Input">
+      <Row label="Input" hint="The value or expression the check tests (the actor\u2019s relevant stat or skill).">
         <Buffered value={check.input} mono onCommit={v => onPatch({ input: v })} />
       </Row>
-      <Row label="Resolution">
+      <Row label="Resolution" hint="Which resolution model (e.g. a dice system) evaluates this check. Defined in the template.">
         <select className={styles.input} value={check.resolution} onChange={e => onPatch({ resolution: e.target.value })}>
           {!resolutionNames.includes(check.resolution) && check.resolution && <option value={check.resolution}>{check.resolution}</option>}
           {resolutionNames.map(r => <option key={r} value={r}>{r}</option>)}
         </select>
       </Row>
-      <Row label="Difficulty">
+      <Row label="Difficulty" hint="The target to beat, interpreted by the resolution model (e.g. a DC like \u201c12+\u201d).">
         <Buffered value={String(check.difficulty)} mono onCommit={v => onPatch({ difficulty: v })} />
       </Row>
-      <Row label="Persistence">
+      <Row label="Persistence" hint="retryable: the player can attempt again. one_shot: it resolves once and sticks.">
         <select className={styles.input} value={check.persistence}
           onChange={e => onPatch({ persistence: e.target.value as BdfCheck['persistence'] })}>
           <option value="retryable">retryable</option>
@@ -313,21 +327,21 @@ function AssetInspector({ assetKey, asset }: { assetKey: Key; asset: AssetRec })
         <span className={styles.headModule}>{asset.module}</span>
       </header>
 
-      <SectionHead>Identity</SectionHead>
-      <Row label="External ID">
+      <SectionHead hint="How the engine identifies this asset and what type it is.">Identity</SectionHead>
+      <Row label="External ID" hint="Stable id the engine uses to reference this asset, e.g. has_item('guild_seal').">
         <Buffered value={asset.external_id ?? ''} mono snapshotOnFocus
           onCommit={v => setAssetExternalId(assetKey, v)} />
       </Row>
-      <Row label="Type">
+      <Row label="Type" hint="The asset\u2019s type, which determines which fields it has. Types are declared in the template.">
         <select className={styles.input} value={asset.type} onChange={e => setAssetType(assetKey, e.target.value)}>
           {!assetTypes[asset.type] && <option value={asset.type}>{asset.type}</option>}
           {Object.entries(assetTypes).map(([t, d]) => <option key={t} value={t}>{d.label ?? t}</option>)}
         </select>
       </Row>
 
-      <SectionHead>Fields</SectionHead>
+      <SectionHead hint="Fields declared for this asset type in the template.">Fields</SectionHead>
       {declared.map(fd => (
-        <Row key={fd.title} label={fd.label ?? fd.title}>
+        <Row key={fd.title} label={fd.label ?? fd.title} hint={fd.hint ?? `Value for ${fd.label ?? fd.title}.`}>
           <AssetFieldWidget def={fd} value={valueOf(fd.title)}
             onCommit={v => updateAssetField(assetKey, fd.title, v)} />
         </Row>
@@ -415,8 +429,8 @@ function LinkInspector({ link }: { link: LinkRec }) {
         </div>
       </div>
 
-      <SectionHead>Routing</SectionHead>
-      <Row label="Priority">
+      <SectionHead hint="How this link is weighted and gated when the engine chooses an outgoing path.">Routing</SectionHead>
+      <Row label="Priority" hint="Ordering weight when several links compete: High, Normal, or Low. Drives choice/hub order.">
         <select className={styles.input} value={link.priority}
           onChange={e => updateLink(link.id, { priority: e.target.value as LinkRec['priority'] })}>
           <option value="High">High</option>
@@ -424,7 +438,7 @@ function LinkInspector({ link }: { link: LinkRec }) {
           <option value="Low">Low</option>
         </select>
       </Row>
-      <Row label="Condition">
+      <Row label="Condition" hint="Optional guard expression; the link is only taken when it evaluates true.">
         <Buffered value={link.condition ?? ''} mono placeholder="optional guard expression"
           onCommit={v => updateLink(link.id, { condition: v.trim() ? v : null })} />
       </Row>
@@ -449,6 +463,14 @@ function entrySummary(e: EntryRec): string {
 
 function isLongField(f: BdfField): boolean {
   return f.title === 'DialogueText' || f.value.length > 48
+}
+
+function fieldHint(title: string): string {
+  switch (title) {
+    case 'DialogueText': return 'The spoken text shown to the player for this entry.'
+    case 'MenuText': return 'The option label shown in the choice menu.'
+    default: return `Value for the \u201c${title}\u201d field.`
+  }
 }
 
 function truncate(s: string, n: number): string {

@@ -41,6 +41,8 @@ export function PortalNodeComponent({ portal }: Props) {
   return (
     <div
       className={styles.portal}
+      data-node-id={portal.id}
+      data-node-root=""
       style={{ transform: `translate(${pos.x}px, ${pos.y}px)`, width: PORTAL_W }}
       onClick={(e) => {
         e.stopPropagation()

@@ -25,6 +25,11 @@
   flex: 1;
   min-height: 0;
   position: relative;
+  /* .canvasShell sizes itself with flex:1, so the wrapper must be a flex
+     container — otherwise the shell collapses to 0 height (its only child,
+     .world, is absolutely positioned and out of flow) and the canvas shows
+     nothing: no grid, no pan, just the app background. */
+  display: flex;
 }
 
 .booting {

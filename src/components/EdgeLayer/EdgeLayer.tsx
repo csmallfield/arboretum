@@ -78,6 +78,7 @@ export function EdgeLayer() {
       </defs>
 
       {geos.map(g => {
+        if (pending?.reconnectLinkId === g.linkId) return null   // being dragged off
         const from = positions[g.fromNodeId]
         const to = positions[g.toNodeId] ?? derivePortalPos(from, g.fromOffset.y)
         if (!from || !to) return null

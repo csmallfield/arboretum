@@ -17,6 +17,9 @@ export interface PendingConnection {
   fromPort: string
   from: Pt
   to: Pt
+  /** set when dragging an existing link off its input; on drop we delete this
+   *  link (empty space = disconnect) or delete-then-recreate (new input = move) */
+  reconnectLinkId?: number
 }
 
 interface ConnectStore {

@@ -5,6 +5,7 @@ import { useHistoryStore } from '@/store/historyStore'
 import { useThemeStore } from '@/store/themeStore'
 import { useGraphStore } from '@/store/graphStore'
 import { useValidationStore } from '@/store/validationStore'
+import { useTooltipStore } from '@/store/tooltipStore'
 import { ContextMenu } from '@/components/ContextMenu/ContextMenu'
 import type { ContextMenuItem } from '@/components/ContextMenu/ContextMenu'
 import styles from './Toolbar.module.css'
@@ -48,6 +49,9 @@ export function Toolbar({ onImport, onSave, onExport }: ToolbarProps) {
   const errorCount = useValidationStore(s => s.problems.filter(p => p.severity === 'error').length)
   const warnCount = useValidationStore(s => s.problems.filter(p => p.severity === 'warning').length)
 
+  const tooltipsOn = useTooltipStore(s => s.enabled)
+  const toggleTooltips = useTooltipStore(s => s.toggle)
+
   const fileBtnRef = useRef<HTMLButtonElement>(null)
   const [fileMenu, setFileMenu] = useState<{ x: number; y: number } | null>(null)
 
@@ -61,6 +65,7 @@ export function Toolbar({ onImport, onSave, onExport }: ToolbarProps) {
     { label: 'Import project…', onClick: onImport },
     { label: 'Save bundle', divider: true, onClick: onSave },
     { label: 'Export for engine', onClick: onExport },
+    { label: tooltipsOn ? 'Tooltips: On' : 'Tooltips: Off', divider: true, onClick: toggleTooltips },
   ]
 
   return (

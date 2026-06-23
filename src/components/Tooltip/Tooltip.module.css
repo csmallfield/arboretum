@@ -1,0 +1,26 @@
+.trigger {
+  display: inline-flex;
+  align-items: center;
+}
+
+.bubble {
+  position: fixed;
+  z-index: var(--z-tooltip, 9999);
+  max-width: 260px;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-overlay, #1c1c20);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  line-height: var(--leading-normal);
+  pointer-events: none;
+  animation: tip-fade var(--duration-fast, 120ms) var(--easing-out, ease-out);
+}
+
+@keyframes tip-fade {
+  from { opacity: 0; transform: translateY(2px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
