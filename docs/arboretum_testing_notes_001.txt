@@ -3,5 +3,39 @@ Arboretum Notes:
 Visual:
 1) When zooming in on the graph, the resolution doesn't increase so text looks a bit blurry, until one selects the node and then it updates and looks sharp and crisp.
 
+Formatting :
+
+How to handle empty lines and returns?
+
 Usage:
 ToolTips would be immensely helpful. Eventually we could have a "settings" menu where one could turn them off if they found them distracting but let's make them and have them on by default. In the library I would have them on the section headers explaining what each is for. On the atomic menu I would add them per item. On the attribute window (left side panel), having a tooltip for each item explaining the expected use. 
+
+Fields that might potentially have a lot of text such as "DialogueText" are far too small and locked. Maybe we need a pop-out window with much more room (potentially with formatting options, like bold and italics) to allow for more text. What about authored pauses and other aspects? Might need to be added to the format as well.
+
+Select a node, copy paste (with attributes) would be super helpful.
+
+
+Library:
+
+Conditions : It may make sense for the editor and potentially the format to allow users to define conditions on a global basis like "has_met" and to define the allowed data types on the library element and then autocomplete it in the editor so people aren't accidentally using "met" "has_met" "is_meet" or whatever.
+
+Effects : Same thing as conditions, a library of allowed (and tracked) entities that make it simpler when bringing it to en engine to know what needs to be wired up and connected to game logic. 
+
+Character : It should be possible to make a default "Player Character" entry, or as a flag is_pc or something because this is most often the correct assignee (and should be default) for "Choice" nodes, only in a multicharacter conversation would you have other characters the player may make a choice for. 
+
+Nodes:
+
+Choice: 
+
+MenuText - this is clear that this is what the player would see as a choice and generally thier character would say. But we should allow for the paraphrase option where the player choice is a simplified shorter option and what the player "says" is a longer text box. True in Line, Choice and Hub nodes.
+
+Speaker Asset : The drop down menu let's you select any item, not just characters, which is kind of the right choice since there is no real functional difference between a character, item and location in the format, that it's open, but maybe this could be handled differently, I would imagine people would mostly want to have characters talk. Maybe we somehow allow a filter on the items in the drop down, like an initial drop down when once can select the library category (character, item or location in my case) and then the actual asset in the next drop down. Later this could be tuned in the project setting / projec template.
+
+Event:
+
+Should Event allow for multiple inputs? Let's say there are multiple paths in the dialogue that could lead toward triggereing this event like "open gate", currently it only accpets one.
+
+What is the functional difference between "set" and "event"?
+
+Should either set or event have an option for ending conversation? We have a root defined by not the conversation ending options.
+
