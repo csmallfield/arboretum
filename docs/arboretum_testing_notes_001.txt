@@ -1,0 +1,7 @@
+Arboretum Notes:
+
+Visual:
+1) When zooming in on the graph, the resolution doesn't increase so text looks a bit blurry, until one selects the node and then it updates and looks sharp and crisp.
+
+Usage:
+ToolTips would be immensely helpful. Eventually we could have a "settings" menu where one could turn them off if they found them distracting but let's make them and have them on by default. In the library I would have them on the section headers explaining what each is for. On the atomic menu I would add them per item. On the attribute window (left side panel), having a tooltip for each item explaining the expected use. 
