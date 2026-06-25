@@ -39,6 +39,13 @@ function download(name: string, text: string) {
   URL.revokeObjectURL(url)
 }
 
+/** A saved bundle is a ProjectFiles object (no top-level `kind`). */
+function isBundle(doc: unknown): doc is ProjectFiles {
+  return !!doc && typeof doc === 'object'
+    && 'manifest' in doc && 'template' in doc && 'contents' in doc
+    && !('kind' in doc)
+}
+
 /** Assemble a ProjectFiles from a set of loose parsed BDF docs (by `kind`). */
 function assembleProject(docs: { name: string; doc: unknown }[]): ProjectFiles | string {
   let manifest: ManifestFile | null = null
@@ -97,6 +104,13 @@ export function useProjectFiles() {
           name: f.name,
           doc: JSON.parse(await f.text()) as unknown,
         })))
+        // A single saved bundle file loads directly (Save bundle ↔ Import).
+        if (docs.length === 1 && isBundle(docs[0].doc)) {
+          const bundle = docs[0].doc
+          loadProject(bundle)
+          toast.success(`Loaded "${bundle.manifest.project ?? 'project'}"`)
+          return
+        }
         const project = assembleProject(docs)
         if (typeof project === 'string') { toast.error(project); return }
         loadProject(project)
