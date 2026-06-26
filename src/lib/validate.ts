@@ -29,7 +29,7 @@ export interface Problem {
 const DOTTED = /\b([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+)\b/g
 const HASITEM = /has_item\(\s*['"]([^'"]+)['"]\s*\)/g
 const ORDERED_CMP = /([A-Za-z_][A-Za-z0-9_.]*)\s*(>=|<=|>|<)\s*'([^']+)'/g
-const BUILTINS = new Set(['has_item', 'item_count', 'visit_count', 'visited', 'random', 'faction_rank'])
+export const BUILTINS = new Set(['has_item', 'item_count', 'visit_count', 'visited', 'random', 'faction_rank'])
 
 function nameRefs(expr: string | null): string[] {
   if (!expr) return []

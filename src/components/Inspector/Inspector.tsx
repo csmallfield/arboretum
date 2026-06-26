@@ -5,6 +5,8 @@ import { ENTRY_ROLES, ROLE_META, key, parseKey } from '@/types/model'
 import type { Key, Role, EntryRec, AssetRec, LinkRec } from '@/types/model'
 import type { AssetTypeDef, AssetFieldDef, BdfCheck, BdfField } from '@/types/bdf'
 import { Tooltip } from '@/components/Tooltip/Tooltip'
+import { ExpressionInput } from './ExpressionInput'
+import { BUILTINS } from '@/lib/validate'
 import styles from './Inspector.module.css'
 
 /*
@@ -158,6 +160,7 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
     : ''
 
   const resolutionNames = Object.keys(model.resolution_models)
+  const exprSuggestions = [...Object.keys(model.variables), ...Object.keys(model.computed), ...BUILTINS]
 
   return (
     <>
@@ -258,12 +261,12 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
       ))}
 
       <SectionHead hint="Conditional gating and side effects evaluated when this entry runs.">Logic</SectionHead>
-      <Row label="Condition" hint="Expression that must be true for this entry to run. e.g. quest_started == true">
-        <Buffered value={entry.condition ?? ''} mono placeholder="e.g. quest_started == true"
+      <Row label="Condition" hint="Expression that must be true for this entry to run. Type to autocomplete declared variables.">
+        <ExpressionInput value={entry.condition ?? ''} suggestions={exprSuggestions} placeholder="e.g. flag.met_greta == true"
           onCommit={v => updateEntryMeta(entryKey, { condition: v.trim() ? v : null })} />
       </Row>
-      <Row label="Effect" hint="Expression run when this entry executes. e.g. set gold = gold + 10">
-        <Buffered value={entry.effect ?? ''} mono multiline placeholder="e.g. set gold = gold + 10"
+      <Row label="Effect" hint="Expression run when this entry executes. Type to autocomplete declared variables.">
+        <ExpressionInput value={entry.effect ?? ''} suggestions={exprSuggestions} multiline placeholder="e.g. flag.met_greta = true"
           onCommit={v => updateEntryMeta(entryKey, { effect: v.trim() ? v : null })} />
       </Row>
 
@@ -613,7 +616,9 @@ function LinkInspector({ link }: { link: LinkRec }) {
         </select>
       </Row>
       <Row label="Condition" hint="Optional guard expression; the link is only taken when it evaluates true.">
-        <Buffered value={link.condition ?? ''} mono placeholder="optional guard expression"
+        <ExpressionInput value={link.condition ?? ''}
+          suggestions={[...Object.keys(model.variables), ...Object.keys(model.computed), ...BUILTINS]}
+          placeholder="optional guard expression"
           onCommit={v => updateLink(link.id, { condition: v.trim() ? v : null })} />
       </Row>
 

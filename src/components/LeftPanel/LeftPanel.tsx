@@ -23,6 +23,8 @@ export function LeftPanel() {
   const createModule = useProjectStore(s => s.createModule)
   const renameModule = useProjectStore(s => s.renameModule)
   const setConversationTitle = useProjectStore(s => s.setConversationTitle)
+  const createVariable = useProjectStore(s => s.createVariable)
+  const deleteVariable = useProjectStore(s => s.deleteVariable)
   const leftPanelWidth = useGraphStore(s => s.leftPanelWidth)
   const activeConversation = useGraphStore(s => s.activeConversation)
   const setActiveConversation = useGraphStore(s => s.setActiveConversation)
@@ -37,6 +39,9 @@ export function LeftPanel() {
   const [renameValue, setRenameValue] = useState('')
   const [renamingConv, setRenamingConv] = useState<Key | null>(null)
   const [convRenameValue, setConvRenameValue] = useState('')
+  const [addingVar, setAddingVar] = useState(false)
+  const [newVarName, setNewVarName] = useState('')
+  const [newVarType, setNewVarType] = useState('')
 
   if (!model) return <aside className={styles.panel}><div className={styles.empty}>No project loaded</div></aside>
 
@@ -60,10 +65,8 @@ export function LeftPanel() {
           <Tooltip text="Conversations grouped by content module. Each graph is one conversation; cross-conversation links appear as portals." placement="bottom">
             <span className={styles.sectionTitle}>Graphs</span>
           </Tooltip>
-          <Tooltip text="New module" placement="bottom">
-            <button className={styles.addBtn} title="New module"
-              onClick={() => { setAddingModule(v => !v); setNewModuleId('') }}>+</button>
-          </Tooltip>
+          <button className={styles.addBtn} title="New module"
+            onClick={() => { setAddingModule(v => !v); setNewModuleId('') }}>+</button>
         </header>
 
         {addingModule && (
@@ -203,6 +206,46 @@ export function LeftPanel() {
           )
         })}
         {knownTypes.size === 0 && <div className={styles.muted}>No asset types declared</div>}
+      </section>
+
+      <section className={styles.section}>
+        <header className={styles.sectionHead}>
+          <Tooltip text="Variables your conditions and effects can reference. Declaring them here enables autocomplete and lets the validator catch typos." placement="bottom">
+            <span className={styles.sectionTitle}>Variables</span>
+          </Tooltip>
+          <button className={styles.addBtn} title="New variable"
+            onClick={() => {
+              const types = Object.keys(model.template.variable_types ?? {})
+              setNewVarType(types.includes('Flag') ? 'Flag' : (types[0] ?? 'Flag'))
+              setAddingVar(v => !v); setNewVarName('')
+            }}>+</button>
+        </header>
+        {addingVar && (
+          <div className={styles.newRow}>
+            <input className={styles.newInput} placeholder="name e.g. flag.met_greta" value={newVarName} autoFocus
+              onChange={e => setNewVarName(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter') { if (createVariable(newVarName, newVarType)) { setNewVarName(''); setAddingVar(false) } }
+                else if (e.key === 'Escape') { setAddingVar(false); setNewVarName('') }
+              }} />
+            <select className={styles.newInput} value={newVarType} onChange={e => setNewVarType(e.target.value)}>
+              {Object.keys(model.template.variable_types ?? {}).map(t => <option key={t} value={t}>{t}</option>)}
+              {Object.keys(model.template.variable_types ?? {}).length === 0 && <option value="Flag">Flag</option>}
+            </select>
+          </div>
+        )}
+        <ul className={styles.list}>
+          {Object.values(model.variables).sort((a, b) => a.name.localeCompare(b.name)).map(v => (
+            <li key={v.name} className={styles.item}>
+              <span className={styles.itemGlyph}>ƒ</span>
+              <span className={styles.itemLabel}>{v.name}</span>
+              <span className={styles.itemMeta}>{v.of_type}</span>
+              <button className={styles.addBtnSm} title="Delete variable"
+                onClick={() => { if (confirm(`Delete variable "${v.name}"? References to it will be flagged as unknown.`)) deleteVariable(v.name) }}>×</button>
+            </li>
+          ))}
+          {Object.keys(model.variables).length === 0 && <li className={styles.muted}>No variables declared</li>}
+        </ul>
       </section>
     </aside>
   )

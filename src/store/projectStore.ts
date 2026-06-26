@@ -163,6 +163,11 @@ interface ProjectState {
   renameModule: (oldId: string, newId: string) => boolean
   deleteModule: (moduleId: string) => boolean
 
+  // variables (expression vocabulary)
+  createVariable: (name: string, of_type: string, scope?: 'global' | 'conversation' | 'temp') => boolean
+  updateVariable: (name: string, patch: Partial<{ of_type: string; scope: 'global' | 'conversation' | 'temp'; default: unknown }>) => void
+  deleteVariable: (name: string) => void
+
   // backdrops (editor-only, design §5a)
   createBackdrop: (convKey: Key, pos: { x: number; y: number }, size: { width: number; height: number }) => void
   updateBackdrop: (convKey: Key, id: string, patch: Partial<BackdropData>) => void
@@ -681,6 +686,36 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       afterMutate()
       toast.success(`Deleted module "${moduleId}"`)
       return true
+    },
+
+    createVariable: (rawName, of_type, scope = 'global') => {
+      const s = get(); if (!s.model) return false
+      const name = rawName.trim()
+      if (!/^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$/i.test(name)) { toast.error('Invalid name. Use letters, digits, underscores, dots (e.g. flag.met_greta)'); return false }
+      if (s.model.variables[name]) { toast.error(`Variable "${name}" already exists`); return false }
+      const mod = s.model.libraryOrder[0]
+      if (!mod) { toast.error('No library module to hold variables'); return false }
+      snapshot()
+      withModel(m => {
+        m.variables[name] = { name, of_type, default: of_type === 'Flag' ? false : null, scope, module: mod }
+        return m
+      })
+      afterMutate()
+      toast.success(`Added variable "${name}"`)
+      return true
+    },
+
+    updateVariable: (name, patch) => {
+      snapshot()
+      withModel(m => { const v = m.variables[name]; if (v) Object.assign(v, patch); return m })
+      afterMutate()
+    },
+
+    deleteVariable: (name) => {
+      // references in conditions/effects become unknown → validator flags them.
+      snapshot()
+      withModel(m => { delete m.variables[name]; return m })
+      afterMutate()
     },
 
     // ---------------- backdrops ----------------
