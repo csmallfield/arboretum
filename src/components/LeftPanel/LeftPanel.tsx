@@ -25,6 +25,9 @@ export function LeftPanel() {
   const setConversationTitle = useProjectStore(s => s.setConversationTitle)
   const createVariable = useProjectStore(s => s.createVariable)
   const deleteVariable = useProjectStore(s => s.deleteVariable)
+  const renameVariable = useProjectStore(s => s.renameVariable)
+  const createResolutionModel = useProjectStore(s => s.createResolutionModel)
+  const deleteResolutionModel = useProjectStore(s => s.deleteResolutionModel)
   const leftPanelWidth = useGraphStore(s => s.leftPanelWidth)
   const activeConversation = useGraphStore(s => s.activeConversation)
   const setActiveConversation = useGraphStore(s => s.setActiveConversation)
@@ -42,6 +45,11 @@ export function LeftPanel() {
   const [addingVar, setAddingVar] = useState(false)
   const [newVarName, setNewVarName] = useState('')
   const [newVarType, setNewVarType] = useState('')
+  const [renamingVar, setRenamingVar] = useState<string | null>(null)
+  const [varRenameValue, setVarRenameValue] = useState('')
+  const [addingRes, setAddingRes] = useState(false)
+  const [newResName, setNewResName] = useState('')
+  const [newResRoll, setNewResRoll] = useState('')
 
   if (!model) return <aside className={styles.panel}><div className={styles.empty}>No project loaded</div></aside>
 
@@ -236,15 +244,66 @@ export function LeftPanel() {
         )}
         <ul className={styles.list}>
           {Object.values(model.variables).sort((a, b) => a.name.localeCompare(b.name)).map(v => (
-            <li key={v.name} className={styles.item}>
+            <li key={v.name} className={styles.item}
+              onDoubleClick={() => { setRenamingVar(v.name); setVarRenameValue(v.name) }}>
               <span className={styles.itemGlyph}>ƒ</span>
-              <span className={styles.itemLabel}>{v.name}</span>
+              {renamingVar === v.name ? (
+                <input className={styles.newInput} value={varRenameValue} autoFocus
+                  onChange={e => setVarRenameValue(e.target.value)}
+                  onBlur={() => setRenamingVar(null)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') { renameVariable(v.name, varRenameValue); setRenamingVar(null) }
+                    else if (e.key === 'Escape') setRenamingVar(null)
+                  }} />
+              ) : (
+                <Tooltip text={`${v.of_type} · ${v.scope} · double-click to rename (updates all references)`} placement="right">
+                  <span className={styles.itemLabel}>{v.name}</span>
+                </Tooltip>
+              )}
               <span className={styles.itemMeta}>{v.of_type}</span>
               <button className={styles.addBtnSm} title="Delete variable"
                 onClick={() => { if (confirm(`Delete variable "${v.name}"? References to it will be flagged as unknown.`)) deleteVariable(v.name) }}>×</button>
             </li>
           ))}
           {Object.keys(model.variables).length === 0 && <li className={styles.muted}>No variables declared</li>}
+        </ul>
+      </section>
+
+      <section className={styles.section}>
+        <header className={styles.sectionHead}>
+          <Tooltip text="Resolution models are the check systems (e.g. a dice roll) that Check nodes use. Declared here, they appear in a Check node's Resolution dropdown." placement="bottom">
+            <span className={styles.sectionTitle}>Resolutions</span>
+          </Tooltip>
+          <button className={styles.addBtn} title="New resolution model"
+            onClick={() => { setAddingRes(v => !v); setNewResName(''); setNewResRoll('') }}>+</button>
+        </header>
+        {addingRes && (
+          <div className={styles.newRow}>
+            <input className={styles.newInput} placeholder="name e.g. d20" value={newResName} autoFocus
+              onChange={e => setNewResName(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter') { if (createResolutionModel(newResName, newResRoll)) { setNewResName(''); setNewResRoll(''); setAddingRes(false) } }
+                else if (e.key === 'Escape') { setAddingRes(false); setNewResName(''); setNewResRoll('') }
+              }} />
+            <input className={styles.newInput} placeholder="roll fn e.g. 1d20 (optional)" value={newResRoll}
+              onChange={e => setNewResRoll(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter') { if (createResolutionModel(newResName, newResRoll)) { setNewResName(''); setNewResRoll(''); setAddingRes(false) } }
+                else if (e.key === 'Escape') { setAddingRes(false); setNewResName(''); setNewResRoll('') }
+              }} />
+          </div>
+        )}
+        <ul className={styles.list}>
+          {Object.values(model.resolution_models).sort((a, b) => a.name.localeCompare(b.name)).map(r => (
+            <li key={r.name} className={styles.item}>
+              <span className={styles.itemGlyph}>⚄</span>
+              <span className={styles.itemLabel}>{r.name}</span>
+              {r.roll_fn && <span className={styles.itemMeta}>{r.roll_fn}</span>}
+              <button className={styles.addBtnSm} title="Delete resolution model"
+                onClick={() => { if (confirm(`Delete resolution model "${r.name}"?`)) deleteResolutionModel(r.name) }}>×</button>
+            </li>
+          ))}
+          {Object.keys(model.resolution_models).length === 0 && <li className={styles.muted}>No resolution models</li>}
         </ul>
       </section>
     </aside>

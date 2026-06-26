@@ -167,6 +167,11 @@ interface ProjectState {
   createVariable: (name: string, of_type: string, scope?: 'global' | 'conversation' | 'temp') => boolean
   updateVariable: (name: string, patch: Partial<{ of_type: string; scope: 'global' | 'conversation' | 'temp'; default: unknown }>) => void
   deleteVariable: (name: string) => void
+  renameVariable: (oldName: string, newName: string) => boolean
+
+  // resolution models (check systems)
+  createResolutionModel: (name: string, roll_fn?: string, label?: string) => boolean
+  deleteResolutionModel: (name: string) => void
 
   // backdrops (editor-only, design §5a)
   createBackdrop: (convKey: Key, pos: { x: number; y: number }, size: { width: number; height: number }) => void
@@ -715,6 +720,55 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       // references in conditions/effects become unknown → validator flags them.
       snapshot()
       withModel(m => { delete m.variables[name]; return m })
+      afterMutate()
+    },
+
+    renameVariable: (oldName, rawNew) => {
+      const s = get(); if (!s.model) return false
+      const newName = rawNew.trim()
+      if (newName === oldName) return false
+      if (!/^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$/i.test(newName)) { toast.error('Invalid variable name'); return false }
+      if (!s.model.variables[oldName]) return false
+      if (s.model.variables[newName]) { toast.error(`Variable "${newName}" already exists`); return false }
+      snapshot()
+      // whole-token replace: not preceded/followed by a name char or dot, so
+      // renaming flag.met won't touch flag.met_greta.
+      const esc = oldName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const re = new RegExp(`(?<![\\w.])${esc}(?![\\w.])`, 'g')
+      const sub = (x: string | null) => x == null ? x : x.replace(re, newName)
+      withModel(m => {
+        const v = m.variables[oldName]
+        if (v) { delete m.variables[oldName]; m.variables[newName] = { ...v, name: newName } }
+        for (const e of Object.values(m.entries)) { e.condition = sub(e.condition); e.effect = sub(e.effect) }
+        for (const l of m.links) l.condition = sub(l.condition)
+        for (const c of Object.values(m.computed)) c.expression = sub(c.expression) ?? c.expression
+        return m
+      })
+      afterMutate()
+      toast.success(`Renamed "${oldName}" → "${newName}"`)
+      return true
+    },
+
+    createResolutionModel: (rawName, roll_fn, label) => {
+      const s = get(); if (!s.model) return false
+      const name = rawName.trim()
+      if (!/^[a-z][a-z0-9_]*$/i.test(name)) { toast.error('Invalid resolution name (letters, digits, underscores)'); return false }
+      if (s.model.resolution_models[name]) { toast.error(`Resolution "${name}" already exists`); return false }
+      const mod = s.model.libraryOrder[0]
+      if (!mod) { toast.error('No library module to hold resolution models'); return false }
+      snapshot()
+      withModel(m => {
+        m.resolution_models[name] = { name, roll_fn: roll_fn?.trim() || undefined, label: label?.trim() || undefined, module: mod }
+        return m
+      })
+      afterMutate()
+      toast.success(`Added resolution "${name}"`)
+      return true
+    },
+
+    deleteResolutionModel: (name) => {
+      snapshot()
+      withModel(m => { delete m.resolution_models[name]; return m })
       afterMutate()
     },
 
