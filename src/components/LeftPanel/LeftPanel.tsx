@@ -20,13 +20,20 @@ export function LeftPanel() {
   const model = useProjectStore(s => s.model)
   const createConversation = useProjectStore(s => s.createConversation)
   const createAsset = useProjectStore(s => s.createAsset)
+  const createModule = useProjectStore(s => s.createModule)
+  const renameModule = useProjectStore(s => s.renameModule)
+  const deleteModule = useProjectStore(s => s.deleteModule)
   const activeConversation = useGraphStore(s => s.activeConversation)
   const setActiveConversation = useGraphStore(s => s.setActiveConversation)
   const setInspectorTarget = useGraphStore(s => s.setInspectorTarget)
   const inspectorTarget = useGraphStore(s => s.inspectorTarget)
 
-  const [newConvOpen, setNewConvOpen] = useState(false)
+  const [newConvModule, setNewConvModule] = useState<string | null>(null)
   const [newConvTitle, setNewConvTitle] = useState('')
+  const [addingModule, setAddingModule] = useState(false)
+  const [newModuleId, setNewModuleId] = useState('')
+  const [renamingModule, setRenamingModule] = useState<string | null>(null)
+  const [renameValue, setRenameValue] = useState('')
 
   if (!model) return <aside className={styles.panel}><div className={styles.empty}>No project loaded</div></aside>
 
@@ -39,7 +46,6 @@ export function LeftPanel() {
   }
   const knownTypes = new Set([...Object.keys(assetTypes), ...assetsByType.keys()])
 
-  const firstContentModule = model.contentOrder[0]
   const firstLibraryModule = model.libraryOrder[0]
 
   const assetName = (a: typeof model.assets[Key]) => assetDisplayName(a)
@@ -48,42 +54,84 @@ export function LeftPanel() {
     <aside className={styles.panel}>
       <section className={styles.section}>
         <header className={styles.sectionHead}>
-          <Tooltip text="Conversations in this project. Each graph is exactly one conversation; cross-conversation links appear as portals." placement="bottom">
+          <Tooltip text="Conversations grouped by content module. Each graph is one conversation; cross-conversation links appear as portals." placement="bottom">
             <span className={styles.sectionTitle}>Graphs</span>
           </Tooltip>
-          <button className={styles.addBtn} title="New conversation"
-            disabled={!firstContentModule}
-            onClick={() => setNewConvOpen(v => !v)}>+</button>
+          <button className={styles.addBtn} title="New module"
+            onClick={() => { setAddingModule(v => !v); setNewModuleId('') }}>+ mod</button>
         </header>
-        {newConvOpen && (
+
+        {addingModule && (
           <div className={styles.newRow}>
-            <input className={styles.newInput} placeholder="Conversation title" value={newConvTitle}
+            <input className={styles.newInput} placeholder="module id (e.g. region_east)" value={newModuleId}
               autoFocus
-              onChange={e => setNewConvTitle(e.target.value)}
+              onChange={e => setNewModuleId(e.target.value)}
               onKeyDown={e => {
-                if (e.key === 'Enter' && firstContentModule) {
-                  const ck = createConversation(firstContentModule, newConvTitle || 'Untitled')
-                  setNewConvTitle(''); setNewConvOpen(false)
-                  if (ck) setActiveConversation(ck)
-                } else if (e.key === 'Escape') { setNewConvOpen(false); setNewConvTitle('') }
+                if (e.key === 'Enter') { if (createModule(newModuleId)) { setNewModuleId(''); setAddingModule(false) } }
+                else if (e.key === 'Escape') { setAddingModule(false); setNewModuleId('') }
               }} />
           </div>
         )}
-        <ul className={styles.list}>
-          {conversations.map(c => {
-            const ck = key(c.module, c.id)
-            return (
-              <li key={ck}
-                className={`${styles.item} ${activeConversation === ck ? styles.itemActive : ''}`}
-                onClick={() => setActiveConversation(ck)}>
-                <span className={styles.itemGlyph}>◇</span>
-                <span className={styles.itemLabel}>{c.title ?? `Conversation ${c.id}`}</span>
-                <span className={styles.itemMeta}>{c.module}</span>
-              </li>
-            )
-          })}
-          {conversations.length === 0 && <li className={styles.muted}>No conversations</li>}
-        </ul>
+
+        {model.contentOrder.map(mod => {
+          const convs = conversations.filter(c => c.module === mod)
+          return (
+            <div key={mod} className={styles.group}>
+              <div className={styles.groupHead}>
+                {renamingModule === mod ? (
+                  <input className={styles.newInput} value={renameValue} autoFocus
+                    onChange={e => setRenameValue(e.target.value)}
+                    onBlur={() => setRenamingModule(null)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') { renameModule(mod, renameValue); setRenamingModule(null) }
+                      else if (e.key === 'Escape') setRenamingModule(null)
+                    }} />
+                ) : (
+                  <Tooltip text="Content module. Double-click to rename. Conversations created here are written to this module's file." placement="right">
+                    <span className={styles.groupTitle}
+                      onDoubleClick={() => { setRenamingModule(mod); setRenameValue(mod) }}>{mod}</span>
+                  </Tooltip>
+                )}
+                <span className={styles.groupActions}>
+                  <button className={styles.addBtnSm} title={`New conversation in ${mod}`}
+                    onClick={() => { setNewConvModule(newConvModule === mod ? null : mod); setNewConvTitle('') }}>+</button>
+                  <button className={styles.addBtnSm} title={convs.length ? 'Move/delete its conversations first' : `Delete module ${mod}`}
+                    disabled={convs.length > 0}
+                    onClick={() => { if (confirm(`Delete empty module "${mod}"?`)) deleteModule(mod) }}>×</button>
+                </span>
+              </div>
+
+              {newConvModule === mod && (
+                <div className={styles.newRow}>
+                  <input className={styles.newInput} placeholder="Conversation title" value={newConvTitle} autoFocus
+                    onChange={e => setNewConvTitle(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') {
+                        const ck = createConversation(mod, newConvTitle || 'Untitled')
+                        setNewConvTitle(''); setNewConvModule(null)
+                        if (ck) setActiveConversation(ck)
+                      } else if (e.key === 'Escape') { setNewConvModule(null); setNewConvTitle('') }
+                    }} />
+                </div>
+              )}
+
+              <ul className={styles.list}>
+                {convs.map(c => {
+                  const ck = key(c.module, c.id)
+                  return (
+                    <li key={ck}
+                      className={`${styles.item} ${activeConversation === ck ? styles.itemActive : ''}`}
+                      onClick={() => setActiveConversation(ck)}>
+                      <span className={styles.itemGlyph}>◇</span>
+                      <span className={styles.itemLabel}>{c.title ?? `Conversation ${c.id}`}</span>
+                    </li>
+                  )
+                })}
+                {convs.length === 0 && <li className={styles.muted}>—</li>}
+              </ul>
+            </div>
+          )
+        })}
       </section>
 
       <section className={styles.section}>

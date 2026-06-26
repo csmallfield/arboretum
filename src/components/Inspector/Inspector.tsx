@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useGraphStore } from '@/store/graphStore'
-import { useProjectStore, snapshotProject, assetDisplayName, acceptsMultiInput } from '@/store/projectStore'
+import { useProjectStore, snapshotProject, assetDisplayName, acceptsMultiInput, currentRootIfDifferent } from '@/store/projectStore'
 import { ENTRY_ROLES, ROLE_META, key, parseKey } from '@/types/model'
 import type { Key, Role, EntryRec, AssetRec, LinkRec } from '@/types/model'
 import type { AssetTypeDef, AssetFieldDef, BdfCheck, BdfField } from '@/types/bdf'
@@ -197,7 +197,12 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
         <label className={styles.toggle}>
           <input type="checkbox" checked={entry.is_root}
             disabled={entry.is_root}
-            onChange={() => { if (!entry.is_root) setRootEntry(entryKey) }} />
+            onChange={() => {
+              if (entry.is_root) return
+              const cur = currentRootIfDifferent(entryKey)
+              if (cur && !confirm(`"${ROLE_META[cur.role as Role]?.label ?? cur.role} #${cur.id}" is currently the conversation root. Switch the root to this node?`)) return
+              setRootEntry(entryKey)
+            }} />
           <Tooltip text="Marks this entry as the conversation\u2019s entry point — where playback begins." placement="left">
             <span className={styles.hasHint}>Conversation root</span>
           </Tooltip>

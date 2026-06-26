@@ -1,0 +1,1 @@
+- "+ mod" button on the graphs section is pretty ugly, let's just remove the mod text and keep the tool tip. Later when we are adding right-click menu support for the left panel we can allow the user to create a module also from that menu. As well as move to a different module.

@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react'
-import { useProjectStore, NODE_W, assetDisplayName } from '@/store/projectStore'
+import { useProjectStore, NODE_W, assetDisplayName, currentRootIfDifferent } from '@/store/projectStore'
 import { useSelectionStore } from '@/store/selectionStore'
 import { useGraphStore } from '@/store/graphStore'
 import { useValidationStore } from '@/store/validationStore'
@@ -9,7 +9,7 @@ import { portLayout, portsHeight } from '@/lib/ports'
 import { problemsForEntry } from '@/lib/validate'
 import { screenToWorld } from '@/lib/viewportMath'
 import { ROLE_META } from '@/types/model'
-import type { Key } from '@/types/model'
+import type { Key, Role } from '@/types/model'
 import { key } from '@/types/model'
 import { ContextMenu } from '@/components/ContextMenu/ContextMenu'
 import type { ContextMenuItem } from '@/components/ContextMenu/ContextMenu'
@@ -252,7 +252,11 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
           { label: many ? `Copy ${sel.length} nodes` : 'Copy', shortcut: '⌘C', onClick: () => copyEntries(sel) },
         ]
         if (!many) {
-          items.push({ label: 'Set as root', divider: true, disabled: entry.is_root, onClick: () => setRootEntry(entryKey) })
+          items.push({ label: 'Set as root', divider: true, disabled: entry.is_root, onClick: () => {
+            const cur = currentRootIfDifferent(entryKey)
+            if (cur && !confirm(`"${ROLE_META[cur.role as Role]?.label ?? cur.role} #${cur.id}" is currently the conversation root. Switch the root to this node?`)) return
+            setRootEntry(entryKey)
+          } })
         }
         items.push({
           label: many

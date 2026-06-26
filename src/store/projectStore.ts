@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type {
   ProjectFiles, BackdropData, BdfField, BdfCheck, AssetTypeDef, AssetFieldDef,
 } from '@/types/bdf'
-import type { ComposedModel, Key, Role, EntryRec, LinkRec } from '@/types/model'
+import type { ComposedModel, Key, Role, EntryRec, LinkRec, ConversationRec } from '@/types/model'
 import { key, parseKey, ROLE_META } from '@/types/model'
 import type { ProjectSnapshot } from '@/store/snapshot'
 import { compose } from '@/lib/compose'
@@ -12,6 +12,7 @@ import { WORLD_CENTER } from '@/lib/world'
 import { useHistoryStore } from '@/store/historyStore'
 import { useValidationStore } from '@/store/validationStore'
 import { useSelectionStore } from '@/store/selectionStore'
+import { useGraphStore } from '@/store/graphStore'
 import { toast } from '@/store/toastStore'
 
 /*
@@ -155,6 +156,11 @@ interface ProjectState {
 
   // conversations
   createConversation: (module: string, title: string) => Key | null
+
+  // modules (content)
+  createModule: (moduleId: string) => string | null
+  renameModule: (oldId: string, newId: string) => boolean
+  deleteModule: (moduleId: string) => boolean
 
   // backdrops (editor-only, design §5a)
   createBackdrop: (convKey: Key, pos: { x: number; y: number }, size: { width: number; height: number }) => void
@@ -578,6 +584,98 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       return ck
     },
 
+    createModule: (rawId) => {
+      const s = get(); if (!s.model) return null
+      const id = rawId.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/^_+|_+$/g, '')
+      if (!id) { toast.error('Module id cannot be empty'); return null }
+      if (s.model.modules[id]) { toast.error(`Module "${id}" already exists`); return null }
+      snapshot()
+      const path = `content/${id}.bdf.json`
+      withModel(m => {
+        m.modules[id] = 'content'
+        m.modulePaths[id] = path
+        m.contentOrder.push(id)
+        m.manifest.content.push({ module_id: id, path, load_mode: 'eager' })
+        return m
+      })
+      set(st => ({ idCounters: { ...st.idCounters, [id]: 0 } }))
+      afterMutate()
+      toast.success(`Created module "${id}"`)
+      return id
+    },
+
+    renameModule: (oldId, rawNew) => {
+      const s = get(); if (!s.model) return false
+      const newId = rawNew.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/^_+|_+$/g, '')
+      if (!newId || newId === oldId) return false
+      if (s.model.modules[oldId] !== 'content') { toast.error('Only content modules can be renamed'); return false }
+      if (s.model.modules[newId]) { toast.error(`Module "${newId}" already exists`); return false }
+      snapshot()
+      const model = structuredClone(s.model)
+      const newPath = `content/${newId}.bdf.json`
+      // module registry / provenance
+      delete model.modules[oldId]; model.modules[newId] = 'content'
+      delete model.modulePaths[oldId]; model.modulePaths[newId] = newPath
+      model.contentOrder = model.contentOrder.map(m => m === oldId ? newId : m)
+      model.manifest.content = model.manifest.content.map(c =>
+        c.module_id === oldId ? { ...c, module_id: newId, path: newPath } : c)
+      // conversations + entries: module string is part of the identity key, so
+      // both the record's .module and its map key must move.
+      const newConvs: Record<Key, ConversationRec> = {}
+      for (const [k, c] of Object.entries(model.conversations))
+        newConvs[c.module === oldId ? key(newId, c.id) : k] = c.module === oldId ? { ...c, module: newId } : c
+      model.conversations = newConvs
+      const newEntries: Record<Key, EntryRec> = {}
+      for (const [k, e] of Object.entries(model.entries))
+        newEntries[e.module === oldId ? key(newId, e.id) : k] = e.module === oldId ? { ...e, module: newId } : e
+      model.entries = newEntries
+      for (const l of model.links) {
+        if (l.origin_module === oldId) l.origin_module = newId
+        if (l.destination_module === oldId) l.destination_module = newId
+      }
+      // overlay slices keyed by entry/conv key
+      const remap = (k: Key) => { const { module, id } = parseKey(k); return module === oldId ? key(newId, id) : k }
+      const positions: Record<Key, { x: number; y: number }> = {}
+      for (const [k, p] of Object.entries(s.positions)) positions[remap(k)] = p
+      const entryMeta: Record<Key, { multiInput?: boolean }> = {}
+      for (const [k, v] of Object.entries(s.entryMeta)) entryMeta[remap(k)] = v
+      const backdrops: Record<Key, BackdropData[]> = {}
+      for (const [k, v] of Object.entries(s.backdrops)) backdrops[remap(k)] = v
+      const idCounters = { ...s.idCounters }
+      if (idCounters[oldId] !== undefined) { idCounters[newId] = idCounters[oldId]; delete idCounters[oldId] }
+      set({ model, positions, entryMeta, backdrops, idCounters })
+      // follow the active conversation if it lived in the renamed module
+      const g = useGraphStore.getState()
+      if (g.activeConversation) {
+        const { module, id } = parseKey(g.activeConversation)
+        if (module === oldId) g.setActiveConversation(key(newId, id))
+      }
+      afterMutate()
+      toast.success(`Renamed module to "${newId}"`)
+      return true
+    },
+
+    deleteModule: (moduleId) => {
+      const s = get(); if (!s.model) return false
+      if (s.model.modules[moduleId] !== 'content') return false
+      if (Object.values(s.model.conversations).some(c => c.module === moduleId)) {
+        toast.error('Move or delete this module\u2019s conversations first'); return false
+      }
+      if (s.model.contentOrder.length <= 1) { toast.error('A project needs at least one content module'); return false }
+      snapshot()
+      withModel(m => {
+        delete m.modules[moduleId]
+        delete m.modulePaths[moduleId]
+        m.contentOrder = m.contentOrder.filter(x => x !== moduleId)
+        m.manifest.content = m.manifest.content.filter(c => c.module_id !== moduleId)
+        return m
+      })
+      set(st => { const idCounters = { ...st.idCounters }; delete idCounters[moduleId]; return { idCounters } })
+      afterMutate()
+      toast.success(`Deleted module "${moduleId}"`)
+      return true
+    },
+
     // ---------------- backdrops ----------------
     createBackdrop: (convKey, pos, size) => {
       snapshot()
@@ -639,6 +737,19 @@ export function roleSwatch(role: Role): string { return ROLE_META[role].swatch }
  */
 export function acceptsMultiInput(e: { role: string }, meta?: { multiInput?: boolean }): boolean {
   return meta?.multiInput ?? (e.role === 'hub')
+}
+
+/** The conversation's current root entry, IF assigning `entryKey` as root would
+ *  replace a different existing root (else null). Used to confirm reassignment. */
+export function currentRootIfDifferent(entryKey: Key): EntryRec | null {
+  const m = useProjectStore.getState().model
+  if (!m) return null
+  const e = m.entries[entryKey]; if (!e) return null
+  const conv = m.conversations[key(e.module, e.conversation_id)]
+  if (!conv) return null
+  const curKey = key(conv.module, conv.root_entry_id)
+  if (curKey === entryKey) return null
+  return m.entries[curKey] ?? null
 }
 
 /*

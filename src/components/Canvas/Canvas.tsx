@@ -386,16 +386,15 @@ export function Canvas() {
   }, [clearSelection])
 
   const canvasMenuItems: ContextMenuItem[] = canvasMenu ? [
+    ...(hasClipboard() ? [{
+      label: 'Paste here',
+      onClick: () => { if (convKey) pasteEntries(convKey, { x: canvasMenu.wx, y: canvasMenu.wy }) },
+    }] : []),
     ...ENTRY_ROLES.map((role, i) => ({
       label: `New ${ROLE_META[role].label}`,
       divider: i === 0,
       onClick: () => newEntry(role, canvasMenu.wx, canvasMenu.wy),
     })),
-    ...(hasClipboard() ? [{
-      label: 'Paste here',
-      divider: true,
-      onClick: () => { if (convKey) pasteEntries(convKey, { x: canvasMenu.wx, y: canvasMenu.wy }) },
-    }] : []),
     { label: 'Draw group backdrop', divider: true, onClick: () => convKey && createBackdrop(convKey, { x: canvasMenu.wx - 150, y: canvasMenu.wy - 100 }, { width: 300, height: 200 }) },
   ] : []
 
