@@ -161,6 +161,9 @@ export interface BdfLink {
   destination_entry_id: number
   priority?: 'High' | 'Normal' | 'Low'
   condition?: ExprString
+  /** for links leaving a condition node: which branch this link represents.
+   *  Engine-meaningful — the runtime routes true/false accordingly. */
+  branch?: 'true' | 'false'
 }
 
 export type EntryRole =

@@ -74,6 +74,7 @@ export function decompose(model: ComposedModel, overlay: DecomposeOverlay): Proj
       destination_entry_id: l.destination_entry_id,
       priority: l.priority,
       ...(l.condition ? { condition: l.condition } : {}),
+      ...(l.branch ? { branch: l.branch } : {}),
     })
   }
 

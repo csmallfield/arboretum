@@ -151,6 +151,7 @@ export function compose(files: ProjectFiles): ComposeResult {
             destination_entry_id: ln.destination_entry_id,
             priority: ln.priority ?? 'Normal',
             condition: exprStr(ln.condition),
+            ...(ln.branch ? { branch: ln.branch } : {}),
           })
         }
       }

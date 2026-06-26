@@ -117,6 +117,7 @@ export function LeftPanel() {
                       onClick={() => { useSelectionStore.getState().select(ak); setInspectorTarget({ kind: 'asset', key: ak }) }}>
                       <span className={styles.itemGlyph}>•</span>
                       <span className={styles.itemLabel}>{assetName(a)}</span>
+                      {a.external_id && <span className={styles.itemMeta}>{a.external_id}</span>}
                     </li>
                   )
                 })}

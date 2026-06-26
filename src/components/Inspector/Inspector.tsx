@@ -225,6 +225,8 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
         </label>
       </div>
 
+      {role === 'jump' && <JumpTargetPicker entryKey={entryKey} entry={entry} />}
+
       {meta.renders && (
         <>
           <SectionHead hint="The library asset (usually a character) credited as speaking this entry.">Speaker</SectionHead>
@@ -302,6 +304,61 @@ function CheckEditor({ check, resolutionNames, onPatch, onClear }: {
   )
 }
 
+/* ───────────────────────────── jump target ─────────────────────────────── */
+
+function JumpTargetPicker({ entryKey, entry }: { entryKey: Key; entry: EntryRec }) {
+  const model = useProjectStore(s => s.model)!
+  const createLink = useProjectStore(s => s.createLink)
+  const deleteLink = useProjectStore(s => s.deleteLink)
+
+  // a jump has a single target = its one outgoing link
+  const current = model.links.find(l => l.origin_module === entry.module && l.origin_entry_id === entry.id)
+  const currentConvKey = current ? key(current.destination_module, current.destination_conversation_id) : ''
+  const currentEntryKey = current ? key(current.destination_module, current.destination_entry_id) : ''
+
+  const conversations = Object.values(model.conversations)
+  const [convKey, setConvKey] = useState<string>(
+    currentConvKey || (conversations[0] ? key(conversations[0].module, conversations[0].id) : ''))
+
+  useEffect(() => { if (currentConvKey && currentConvKey !== convKey) setConvKey(currentConvKey) }, [currentConvKey])
+
+  const selectedConv = convKey ? model.conversations[convKey] : undefined
+  const targetEntries = selectedConv
+    ? Object.values(model.entries).filter(e => e.module === selectedConv.module && e.conversation_id === selectedConv.id)
+    : []
+
+  const setTarget = (destKey: string) => {
+    if (current) deleteLink(current.id)          // jump has one target — replace
+    if (destKey) createLink(entryKey, destKey, 'out')
+  }
+
+  return (
+    <>
+      <SectionHead hint="Where this jump sends the conversation. A target in another conversation appears as a portal on the canvas.">Jump target</SectionHead>
+      <Row label="Conversation" hint="The destination conversation — this graph or any other.">
+        <select className={styles.input} value={convKey} onChange={e => setConvKey(e.target.value)}>
+          {conversations.length === 0 && <option value="">(no conversations)</option>}
+          {conversations.map(c => {
+            const ck = key(c.module, c.id)
+            return <option key={ck} value={ck}>{c.title ?? `${c.module}:${c.id}`}</option>
+          })}
+        </select>
+      </Row>
+      <Row label="Entry" hint="The destination entry within that conversation.">
+        <select className={styles.input} value={currentConvKey === convKey ? currentEntryKey : ''}
+          onChange={e => setTarget(e.target.value)}>
+          <option value="">— none —</option>
+          {targetEntries.map(e => {
+            const ek = key(e.module, e.id)
+            return <option key={ek} value={ek}>{entrySummary(e)}{ek === entryKey ? ' (self)' : ''}</option>
+          })}
+        </select>
+      </Row>
+      {current && <button className={styles.dangerBtn} onClick={() => deleteLink(current.id)}>Clear target</button>}
+    </>
+  )
+}
+
 /* ───────────────────────────── speaker picker ──────────────────────────── */
 
 function SpeakerPicker({ entryKey, assets, speakerKey }: { entryKey: Key; assets: AssetRec[]; speakerKey: string }) {
@@ -352,6 +409,8 @@ function AssetInspector({ assetKey, asset }: { assetKey: Key; asset: AssetRec })
   const addAssetField = useProjectStore(s => s.addAssetField)
   const removeAssetField = useProjectStore(s => s.removeAssetField)
   const setAssetIsPc = useProjectStore(s => s.setAssetIsPc)
+  const deleteAsset = useProjectStore(s => s.deleteAsset)
+  const otherPc = Object.values(model.assets).find(a => a.is_pc && key(a.module, a.id) !== assetKey)
 
   const assetTypes = (model.template.asset_types ?? {}) as Record<string, AssetTypeDef>
   const def = assetTypes[asset.type]
@@ -386,7 +445,12 @@ function AssetInspector({ assetKey, asset }: { assetKey: Key; asset: AssetRec })
       <div className={styles.toggleRow}>
         <label className={styles.toggle}>
           <input type="checkbox" checked={asset.is_pc}
-            onChange={e => setAssetIsPc(assetKey, e.target.checked)} />
+            onChange={e => {
+              if (e.target.checked && otherPc) {
+                if (!confirm(`"${assetDisplayName(otherPc)}" is currently the player character. Switch it to this asset?`)) return
+              }
+              setAssetIsPc(assetKey, e.target.checked)
+            }} />
           <Tooltip text="Marks this asset as the player character. New Choice/Hub nodes default their speaker to it. Only one asset can be the PC." placement="left">
             <span className={styles.hasHint}>Player character</span>
           </Tooltip>
@@ -426,6 +490,11 @@ function AssetInspector({ assetKey, asset }: { assetKey: Key; asset: AssetRec })
         <button className={styles.addBtn} disabled={!newFieldName.trim()}
           onClick={() => { addAssetField(assetKey, { title: newFieldName.trim(), value: '', type: 'Text' } as BdfField); setNewFieldName('') }}>Add</button>
       </div>
+
+      <button className={styles.dangerBtn}
+        onClick={() => { if (confirm(`Delete "${assetDisplayName(asset)}"? Entries that use it as a speaker will show an unresolved-speaker warning.`)) deleteAsset(assetKey) }}>
+        Delete asset
+      </button>
     </>
   )
 }
@@ -484,6 +553,15 @@ function LinkInspector({ link }: { link: LinkRec }) {
       </div>
 
       <SectionHead hint="How this link is weighted and gated when the engine chooses an outgoing path.">Routing</SectionHead>
+      {origin?.role === 'condition' && (
+        <Row label="Branch" hint="Which side of the condition this link leaves on — true or false.">
+          <select className={styles.input} value={link.branch ?? 'true'}
+            onChange={e => updateLink(link.id, { branch: e.target.value as 'true' | 'false' })}>
+            <option value="true">true</option>
+            <option value="false">false</option>
+          </select>
+        </Row>
+      )}
       <Row label="Priority" hint="Ordering weight when several links compete: High, Normal, or Low. Drives choice/hub order.">
         <select className={styles.input} value={link.priority}
           onChange={e => updateLink(link.id, { priority: e.target.value as LinkRec['priority'] })}>

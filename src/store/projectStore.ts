@@ -45,6 +45,7 @@ interface ProjectState {
   addAssetField: (assetKey: Key, field: BdfField) => void
   removeAssetField: (assetKey: Key, title: string) => void
   setAssetIsPc: (assetKey: Key, value: boolean) => void
+  deleteAsset: (assetKey: Key) => void
 
   // entries
   createEntry: (convKey: Key, role: Role, pos: { x: number; y: number }) => Key | null
@@ -68,7 +69,7 @@ interface ProjectState {
   // links
   createLink: (originKey: Key, destKey: Key, fromPort: string) => number | null
   deleteLink: (id: number) => void
-  updateLink: (id: number, patch: Partial<{ priority: 'High' | 'Normal' | 'Low'; condition: string | null }>) => void
+  updateLink: (id: number, patch: Partial<{ priority: 'High' | 'Normal' | 'Low'; condition: string | null; branch: 'true' | 'false' }>) => void
 
   // conversations
   createConversation: (module: string, title: string) => Key | null
@@ -204,6 +205,15 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         const a = m.assets[assetKey]; if (a) a.is_pc = value
         return m
       })
+      afterMutate()
+    },
+
+    deleteAsset: (assetKey) => {
+      snapshot()
+      // leave any speaker references dangling on purpose — the validator then
+      // flags entries whose speaker no longer resolves, rather than silently
+      // mutating those entries.
+      withModel(m => { delete m.assets[assetKey]; return m })
       afterMutate()
     },
 
@@ -376,6 +386,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           destination_entry_id: dest.id,
           priority: 'Normal',
           condition: null,
+          ...(fromPort === 'true' || fromPort === 'false' ? { branch: fromPort } : {}),
         })
         // wire check ports
         const e = m.entries[originKey]

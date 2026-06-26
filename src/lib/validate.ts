@@ -118,6 +118,22 @@ export function validate(model: ComposedModel): Problem[] {
     if (e.role) { /* entries have role fields, not asset schemas — skip */ }
   }
 
+  // external_id uniqueness — duplicates break has_item()/engine references
+  const extIdOwners = new Map<string, Key[]>()
+  for (const a of Object.values(model.assets)) {
+    if (!a.external_id) continue
+    const arr = extIdOwners.get(a.external_id) ?? []
+    arr.push(key(a.module, a.id))
+    extIdOwners.set(a.external_id, arr)
+  }
+  for (const [extId, owners] of extIdOwners) {
+    if (owners.length > 1) {
+      for (const k of owners) {
+        problems.push({ severity: 'error', message: `external_id '${extId}' is used by ${owners.length} assets — external IDs must be unique`, target: { kind: 'asset', key: k } })
+      }
+    }
+  }
+
   // §10a asset field lint
   for (const a of Object.values(model.assets)) {
     const def = assetTypes[a.type]

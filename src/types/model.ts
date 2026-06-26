@@ -98,6 +98,7 @@ export interface LinkRec {
   destination_entry_id: number
   priority: 'High' | 'Normal' | 'Low'
   condition: string | null
+  branch?: 'true' | 'false'
 }
 
 export interface ComposedModel {

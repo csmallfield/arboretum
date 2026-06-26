@@ -82,12 +82,9 @@ export function portLayout(entry: EntryRec, links: LinkRec[]): PortLayout {
   if (entry.role === 'condition') {
     pushOut({ id: 'true', side: 'out', label: 'true', kind: 'true' })
     pushOut({ id: 'false', side: 'out', label: 'false', kind: 'false' })
-    // routing of which link is true/false is governed by link_policy /
-    // false_condition_action, not an explicit per-link flag in BDF 0.2/0.3 —
-    // so links render from 'true' by default (inferred; design §8 flags this
-    // as most-likely-to-change). New links drawn from 'false' still store as
-    // normal links; the false-routing semantics live in the inspector.
-    for (const l of mine) linkPort[l.id] = 'true'
+    // each link records which branch it leaves on (BdfLink.branch); links with
+    // no branch flag default to the true side. Both ports fan out freely.
+    for (const l of mine) linkPort[l.id] = l.branch === 'false' ? 'false' : 'true'
     return { ports, offsets, linkPort }
   }
 
