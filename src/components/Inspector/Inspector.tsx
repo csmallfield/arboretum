@@ -44,6 +44,11 @@ export function Inspector() {
     if (!asset) return <aside className={styles.panel}><div className={styles.empty}>Asset not found</div></aside>
     return <aside className={styles.panel}><AssetInspector assetKey={target.key} asset={asset} /></aside>
   }
+  if (target.kind === 'conversation') {
+    const conv = model.conversations[target.key]
+    if (!conv) return <aside className={styles.panel}><div className={styles.empty}>Conversation not found</div></aside>
+    return <aside className={styles.panel}><ConversationInspector convKey={target.key} /></aside>
+  }
   // link
   const link = model.links.find(l => l.id === target.id)
   if (!link) return <aside className={styles.panel}><div className={styles.empty}>Link not found</div></aside>
@@ -400,6 +405,38 @@ function SpeakerPicker({ entryKey, assets, speakerKey }: { entryKey: Key; assets
           })}
         </select>
       </Row>
+    </>
+  )
+}
+
+/* ───────────────────────── conversation inspector ──────────────────────── */
+
+function ConversationInspector({ convKey }: { convKey: Key }) {
+  const model = useProjectStore(s => s.model)!
+  const setConversationTitle = useProjectStore(s => s.setConversationTitle)
+  const conv = model.conversations[convKey]
+  const nodeCount = Object.values(model.entries).filter(e => e.module === conv.module && e.conversation_id === conv.id).length
+  const root = model.entries[key(conv.module, conv.root_entry_id)]
+  const xlinks = model.links.filter(l => {
+    const o = key(l.origin_module, l.origin_conversation_id)
+    const d = key(l.destination_module, l.destination_conversation_id)
+    return (o === convKey) !== (d === convKey)
+  }).length
+  return (
+    <>
+      <header className={styles.head}>
+        <span className={styles.headDot} data-swatch="teal" />
+        <span className={styles.headTitle}>Conversation</span>
+        <span className={styles.headId}>#{conv.id}</span>
+        <span className={styles.headModule}>{conv.module}</span>
+      </header>
+      <SectionHead hint="The conversation\u2019s display name. You can also double-click it in the Graphs list to rename.">Title</SectionHead>
+      <Row label="Name" hint="What this conversation is called in the Graphs list.">
+        <Buffered value={conv.title ?? ''} onCommit={v => setConversationTitle(convKey, v)} />
+      </Row>
+      <Row label="Nodes" hint="How many entries this conversation contains."><span className={styles.metaValue}>{nodeCount}</span></Row>
+      <Row label="Root" hint="The entry where playback begins."><span className={styles.metaValue}>{root ? `${ROLE_META[root.role as Role]?.label ?? root.role} #${root.id}` : '—'}</span></Row>
+      <Row label="Cross-links" hint="Links into or out of other conversations (shown as portals)."><span className={styles.metaValue}>{xlinks}</span></Row>
     </>
   )
 }

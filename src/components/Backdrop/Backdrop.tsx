@@ -185,7 +185,7 @@ export function BackdropComponent({ convKey, backdrop, getViewerZoom, worldRef }
 
   const ctxItems: ContextMenuItem[] = [
     { label: 'Edit group', onClick: () => setIsEditing(v => !v) },
-    { label: 'Delete group', danger: true, divider: true, onClick: () => deleteBackdrop(convKey, live.id) },
+    { label: 'Delete backdrop', danger: true, divider: true, onClick: () => deleteBackdrop(convKey, live.id) },
   ]
 
   const panelLeft = live.position.x + live.size.width + 8

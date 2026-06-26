@@ -11,6 +11,8 @@ interface GraphStore {
 
   leftPanelOpen: boolean
   toggleLeftPanel: () => void
+  leftPanelWidth: number
+  setLeftPanelWidth: (w: number) => void
 
   problemsOpen: boolean
   toggleProblems: () => void
@@ -20,8 +22,15 @@ interface GraphStore {
     | { kind: 'entry'; key: Key }
     | { kind: 'asset'; key: Key }
     | { kind: 'link'; id: number }
+    | { kind: 'conversation'; key: Key }
     | null
   setInspectorTarget: (t: GraphStore['inspectorTarget']) => void
+}
+
+const LS_WIDTH = 'arboretum_left_width'
+function readWidth(): number {
+  try { const v = Number(localStorage.getItem(LS_WIDTH)); if (v >= 180 && v <= 480) return v } catch { /* */ }
+  return 248
 }
 
 export const useGraphStore = create<GraphStore>((set) => ({
@@ -30,6 +39,12 @@ export const useGraphStore = create<GraphStore>((set) => ({
 
   leftPanelOpen: true,
   toggleLeftPanel: () => set(s => ({ leftPanelOpen: !s.leftPanelOpen })),
+  leftPanelWidth: readWidth(),
+  setLeftPanelWidth: (w) => {
+    const c = Math.max(180, Math.min(480, Math.round(w)))
+    try { localStorage.setItem(LS_WIDTH, String(c)) } catch { /* */ }
+    set({ leftPanelWidth: c })
+  },
 
   problemsOpen: false,
   toggleProblems: () => set(s => ({ problemsOpen: !s.problemsOpen })),

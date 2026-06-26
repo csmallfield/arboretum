@@ -21,3 +21,5 @@
 - Graph - when a wire/edge is covering a port, it is not selectable to drag a new wire from. It would be helpful if the port was the prio because a wire can be selected elsewhere and the port can't when blocked even slightly.
 
 - Ctrl S would be good for doing a bundle export, currently it tries to save the html website. 
+
+- check resolution has a drop down with no options and no ability to add them to the template yet.

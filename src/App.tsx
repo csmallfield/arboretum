@@ -45,17 +45,18 @@ export function App() {
   // Global undo / redo.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey
+      if (mod && e.key === 's') { e.preventDefault(); saveBundle(); return }   // bundle, not the web page
       const target = e.target as HTMLElement
       const typing = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable
       if (typing) return
-      const mod = e.metaKey || e.ctrlKey
       if (!mod) return
       if (e.key === 'z' && !e.shiftKey) { e.preventDefault(); undo() }
       else if ((e.key === 'z' && e.shiftKey) || e.key === 'y') { e.preventDefault(); redo() }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [undo, redo])
+  }, [undo, redo, saveBundle])
 
   return (
     <div className={styles.app}>
@@ -68,6 +69,19 @@ export function App() {
       />
       <div className={styles.body}>
         {leftPanelOpen && <LeftPanel />}
+        {leftPanelOpen && (
+          <div className={styles.leftResize} title="Drag to resize"
+            onPointerDown={e => {
+              e.preventDefault()
+              const startX = e.clientX
+              const startW = useGraphStore.getState().leftPanelWidth
+              const setW = useGraphStore.getState().setLeftPanelWidth
+              const onMove = (ev: PointerEvent) => setW(startW + (ev.clientX - startX))
+              const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp) }
+              window.addEventListener('pointermove', onMove)
+              window.addEventListener('pointerup', onUp)
+            }} />
+        )}
         <div className={styles.center}>
           <div className={styles.canvasWrap}>
             {loaded ? <Canvas /> : <div className={styles.booting}>Loading project…</div>}

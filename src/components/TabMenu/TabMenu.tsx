@@ -25,6 +25,8 @@ function MenuPositioned({ screenX, screenY, children }: { screenX: number; scree
   return <div style={{ position: 'absolute', left, top, width: MENU_W }} role="dialog" aria-label="Create entry">{children}</div>
 }
 
+type TabItem = Role | 'backdrop'
+
 interface TabMenuProps {
   worldX: number
   worldY: number
@@ -32,26 +34,35 @@ interface TabMenuProps {
   screenY: number
   onClose: () => void
   onPick: (role: Role, wx: number, wy: number) => void
+  onPickBackdrop: (wx: number, wy: number) => void
 }
 
-export function TabMenu({ worldX, worldY, screenX, screenY, onClose, onPick }: TabMenuProps) {
+export function TabMenu({ worldX, worldY, screenX, screenY, onClose, onPick, onPickBackdrop }: TabMenuProps) {
   const [query, setQuery] = useState('')
   const [activeIdx, setActiveIdx] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
 
-  const filtered = useMemo(() => {
+  const labelOf = (it: TabItem) => it === 'backdrop' ? 'Backdrop' : ROLE_META[it].label
+  const hintOf = (it: TabItem) => it === 'backdrop' ? 'A labelled box to group nodes' : ROLE_META[it].hint
+  const groupOf = (it: TabItem) => it === 'backdrop' ? 'box' : ROLE_META[it].group
+
+  const filtered = useMemo<TabItem[]>(() => {
     const q = query.trim().toLowerCase()
-    const all = [...ENTRY_ROLES]
+    const all: TabItem[] = [...ENTRY_ROLES, 'backdrop']
     if (!q) return all
-    return all.filter(r => ROLE_META[r].label.toLowerCase().startsWith(q) || ROLE_META[r].hint.toLowerCase().includes(q))
+    return all.filter(r => labelOf(r).toLowerCase().startsWith(q) || hintOf(r).toLowerCase().includes(q))
   }, [query])
 
   useEffect(() => setActiveIdx(0), [filtered])
   useEffect(() => { requestAnimationFrame(() => inputRef.current?.focus()) }, [])
   useEffect(() => { (listRef.current?.children[activeIdx] as HTMLElement | undefined)?.scrollIntoView({ block: 'nearest' }) }, [activeIdx])
 
-  const commit = useCallback((role: Role) => { onPick(role, worldX, worldY); onClose() }, [onPick, worldX, worldY, onClose])
+  const commit = useCallback((it: TabItem) => {
+    if (it === 'backdrop') onPickBackdrop(worldX, worldY)
+    else onPick(it, worldX, worldY)
+    onClose()
+  }, [onPick, onPickBackdrop, worldX, worldY, onClose])
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
     switch (e.key) {
@@ -82,9 +93,9 @@ export function TabMenu({ worldX, worldY, screenX, screenY, onClose, onPick }: T
                   role="option" aria-selected={idx === activeIdx}
                   onPointerDown={e => { e.preventDefault(); commit(role) }}
                   onPointerEnter={() => setActiveIdx(idx)}>
-                  <span className={`${styles.badge} ${styles.badge_card}`}>{ROLE_META[role].group}</span>
-                  <span className={styles.label}>{ROLE_META[role].label}</span>
-                  <span className={styles.roleHint}>{ROLE_META[role].hint}</span>
+                  <span className={`${styles.badge} ${styles.badge_card}`}>{groupOf(role)}</span>
+                  <span className={styles.label}>{labelOf(role)}</span>
+                  <span className={styles.roleHint}>{hintOf(role)}</span>
                   {idx === activeIdx && <span className={styles.enterHint}>↵</span>}
                 </li>
               ))}

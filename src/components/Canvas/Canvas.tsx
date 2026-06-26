@@ -457,7 +457,7 @@ export function Canvas() {
       {convKey && vg && vg.nodes.length === 0 && <div className={styles.emptyState}><p className={styles.emptyPrimary}>Empty conversation</p><p className={styles.emptySecondary}>Double-click or press Tab to add an entry</p></div>}
 
       {canvasMenu && <ContextMenu x={canvasMenu.x} y={canvasMenu.y} items={canvasMenuItems} onClose={() => setCanvasMenu(null)} />}
-      {tabMenu && <TabMenu worldX={tabMenu.worldX} worldY={tabMenu.worldY} screenX={tabMenu.screenX} screenY={tabMenu.screenY} onClose={() => setTabMenu(null)} onPick={newEntry} />}
+      {tabMenu && <TabMenu worldX={tabMenu.worldX} worldY={tabMenu.worldY} screenX={tabMenu.screenX} screenY={tabMenu.screenY} onClose={() => setTabMenu(null)} onPick={newEntry} onPickBackdrop={(wx, wy) => convKey && createBackdrop(convKey, { x: wx - 150, y: wy - 100 }, { width: 300, height: 200 })} />}
     </div>
   )
 }

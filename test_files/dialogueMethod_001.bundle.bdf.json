@@ -13,6 +13,11 @@
         "module_id": "main",
         "path": "content/main.bdf.json",
         "load_mode": "eager"
+      },
+      {
+        "module_id": "region_east",
+        "path": "content/region_east.bdf.json",
+        "load_mode": "eager"
       }
     ],
     "collision_policy": "error",
@@ -103,8 +108,9 @@
         ]
       },
       "idCounters": {
+        "assets": 5,
         "main": 1117,
-        "assets": 5
+        "region_east": 29
       },
       "entryMeta": {
         "main:1015": {
@@ -234,7 +240,7 @@
         "conversations": [
           {
             "id": 100,
-            "title": "New Conversation",
+            "title": "renamed",
             "root_entry_id": 1000,
             "entries": [
               {
@@ -1461,6 +1467,394 @@
                 "canvas": {
                   "x": 10525,
                   "y": 9803
+                },
+                "outgoing_links": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "module_id": "region_east",
+      "path": "content/region_east.bdf.json",
+      "doc": {
+        "kind": "content",
+        "format": "bdf",
+        "version": "0.3",
+        "module": "region_east",
+        "conversations": [
+          {
+            "id": 1,
+            "title": "testytest",
+            "root_entry_id": 2,
+            "entries": [
+              {
+                "id": 2,
+                "conversation_id": 1,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "",
+                    "type": "Text"
+                  }
+                ],
+                "is_root": true,
+                "canvas": {
+                  "x": 9534,
+                  "y": 9681
+                },
+                "outgoing_links": [
+                  {
+                    "id": 4,
+                    "origin_conversation_id": 1,
+                    "origin_entry_id": 2,
+                    "destination_conversation_id": 1,
+                    "destination_entry_id": 3,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 3,
+                "conversation_id": 1,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 9828,
+                  "y": 9740
+                },
+                "outgoing_links": [
+                  {
+                    "id": 8,
+                    "origin_conversation_id": 1,
+                    "origin_entry_id": 3,
+                    "destination_conversation_id": 1,
+                    "destination_entry_id": 5,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 9,
+                    "origin_conversation_id": 1,
+                    "origin_entry_id": 3,
+                    "destination_conversation_id": 1,
+                    "destination_entry_id": 6,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 10,
+                    "origin_conversation_id": 1,
+                    "origin_entry_id": 3,
+                    "destination_conversation_id": 1,
+                    "destination_entry_id": 7,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 5,
+                "conversation_id": 1,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 10169,
+                  "y": 9591
+                },
+                "outgoing_links": [
+                  {
+                    "id": 12,
+                    "origin_conversation_id": 1,
+                    "origin_entry_id": 5,
+                    "destination_conversation_id": 1,
+                    "destination_entry_id": 11,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 6,
+                "conversation_id": 1,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "",
+                    "type": "Text"
+                  }
+                ],
+                "ends_conversation": true,
+                "canvas": {
+                  "x": 10190,
+                  "y": 9732
+                },
+                "outgoing_links": []
+              },
+              {
+                "id": 7,
+                "conversation_id": 1,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "",
+                    "type": "Text"
+                  }
+                ],
+                "ends_conversation": true,
+                "canvas": {
+                  "x": 10223,
+                  "y": 9897
+                },
+                "outgoing_links": []
+              },
+              {
+                "id": 11,
+                "conversation_id": 1,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "hub",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 10944,
+                  "y": 9322
+                },
+                "outgoing_links": [
+                  {
+                    "id": 16,
+                    "origin_conversation_id": 1,
+                    "origin_entry_id": 11,
+                    "destination_conversation_id": 1,
+                    "destination_entry_id": 13,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 17,
+                    "origin_conversation_id": 1,
+                    "origin_entry_id": 11,
+                    "destination_conversation_id": 1,
+                    "destination_entry_id": 14,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 18,
+                    "origin_conversation_id": 1,
+                    "origin_entry_id": 11,
+                    "destination_conversation_id": 1,
+                    "destination_entry_id": 15,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 29,
+                    "origin_conversation_id": 1,
+                    "origin_entry_id": 11,
+                    "destination_conversation_id": 1,
+                    "destination_entry_id": 28,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 13,
+                "conversation_id": 1,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 10940,
+                  "y": 9647
+                },
+                "outgoing_links": [
+                  {
+                    "id": 22,
+                    "origin_conversation_id": 1,
+                    "origin_entry_id": 13,
+                    "destination_conversation_id": 1,
+                    "destination_entry_id": 19,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 14,
+                "conversation_id": 1,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 10942,
+                  "y": 9791
+                },
+                "outgoing_links": [
+                  {
+                    "id": 23,
+                    "origin_conversation_id": 1,
+                    "origin_entry_id": 14,
+                    "destination_conversation_id": 1,
+                    "destination_entry_id": 20,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 15,
+                "conversation_id": 1,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 10950,
+                  "y": 9968
+                },
+                "outgoing_links": [
+                  {
+                    "id": 24,
+                    "origin_conversation_id": 1,
+                    "origin_entry_id": 15,
+                    "destination_conversation_id": 1,
+                    "destination_entry_id": 21,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 19,
+                "conversation_id": 1,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 11337,
+                  "y": 9652
+                },
+                "outgoing_links": [
+                  {
+                    "id": 25,
+                    "origin_conversation_id": 1,
+                    "origin_entry_id": 19,
+                    "destination_conversation_id": 1,
+                    "destination_entry_id": 11,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 20,
+                "conversation_id": 1,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 11346,
+                  "y": 9766
+                },
+                "outgoing_links": [
+                  {
+                    "id": 26,
+                    "origin_conversation_id": 1,
+                    "origin_entry_id": 20,
+                    "destination_conversation_id": 1,
+                    "destination_entry_id": 11,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 21,
+                "conversation_id": 1,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 11346,
+                  "y": 9915
+                },
+                "outgoing_links": [
+                  {
+                    "id": 27,
+                    "origin_conversation_id": 1,
+                    "origin_entry_id": 21,
+                    "destination_conversation_id": 1,
+                    "destination_entry_id": 11,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 28,
+                "conversation_id": 1,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "",
+                    "type": "Text"
+                  }
+                ],
+                "ends_conversation": true,
+                "canvas": {
+                  "x": 11596,
+                  "y": 9399
                 },
                 "outgoing_links": []
               }

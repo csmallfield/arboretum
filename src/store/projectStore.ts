@@ -156,6 +156,7 @@ interface ProjectState {
 
   // conversations
   createConversation: (module: string, title: string) => Key | null
+  setConversationTitle: (convKey: Key, title: string) => void
 
   // modules (content)
   createModule: (moduleId: string) => string | null
@@ -582,6 +583,12 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       set(st => ({ idCounters: counters, positions: { ...st.positions, [rk]: { x: WORLD_CENTER - NODE_W / 2, y: WORLD_CENTER - NODE_H / 2 } } }))
       afterMutate()
       return ck
+    },
+
+    setConversationTitle: (convKey, title) => {
+      snapshot()
+      withModel(m => { const c = m.conversations[convKey]; if (c) c.title = title; return m })
+      afterMutate()
     },
 
     createModule: (rawId) => {

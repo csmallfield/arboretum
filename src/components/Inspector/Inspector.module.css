@@ -238,3 +238,5 @@
   color: var(--color-text-primary);
 }
 .linkArrow { color: var(--color-text-muted); text-align: center; font-size: 0.9rem; }
+
+.metaValue { font-family: var(--font-mono); font-size: 0.72rem; color: var(--color-text-secondary); }

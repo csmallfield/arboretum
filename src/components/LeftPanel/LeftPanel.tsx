@@ -22,7 +22,8 @@ export function LeftPanel() {
   const createAsset = useProjectStore(s => s.createAsset)
   const createModule = useProjectStore(s => s.createModule)
   const renameModule = useProjectStore(s => s.renameModule)
-  const deleteModule = useProjectStore(s => s.deleteModule)
+  const setConversationTitle = useProjectStore(s => s.setConversationTitle)
+  const leftPanelWidth = useGraphStore(s => s.leftPanelWidth)
   const activeConversation = useGraphStore(s => s.activeConversation)
   const setActiveConversation = useGraphStore(s => s.setActiveConversation)
   const setInspectorTarget = useGraphStore(s => s.setInspectorTarget)
@@ -34,6 +35,8 @@ export function LeftPanel() {
   const [newModuleId, setNewModuleId] = useState('')
   const [renamingModule, setRenamingModule] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
+  const [renamingConv, setRenamingConv] = useState<Key | null>(null)
+  const [convRenameValue, setConvRenameValue] = useState('')
 
   if (!model) return <aside className={styles.panel}><div className={styles.empty}>No project loaded</div></aside>
 
@@ -51,14 +54,16 @@ export function LeftPanel() {
   const assetName = (a: typeof model.assets[Key]) => assetDisplayName(a)
 
   return (
-    <aside className={styles.panel}>
+    <aside className={styles.panel} style={{ width: leftPanelWidth }}>
       <section className={styles.section}>
         <header className={styles.sectionHead}>
           <Tooltip text="Conversations grouped by content module. Each graph is one conversation; cross-conversation links appear as portals." placement="bottom">
             <span className={styles.sectionTitle}>Graphs</span>
           </Tooltip>
-          <button className={styles.addBtn} title="New module"
-            onClick={() => { setAddingModule(v => !v); setNewModuleId('') }}>+ mod</button>
+          <Tooltip text="New module" placement="bottom">
+            <button className={styles.addBtn} title="New module"
+              onClick={() => { setAddingModule(v => !v); setNewModuleId('') }}>+</button>
+          </Tooltip>
         </header>
 
         {addingModule && (
@@ -95,9 +100,6 @@ export function LeftPanel() {
                 <span className={styles.groupActions}>
                   <button className={styles.addBtnSm} title={`New conversation in ${mod}`}
                     onClick={() => { setNewConvModule(newConvModule === mod ? null : mod); setNewConvTitle('') }}>+</button>
-                  <button className={styles.addBtnSm} title={convs.length ? 'Move/delete its conversations first' : `Delete module ${mod}`}
-                    disabled={convs.length > 0}
-                    onClick={() => { if (confirm(`Delete empty module "${mod}"?`)) deleteModule(mod) }}>×</button>
                 </span>
               </div>
 
@@ -118,12 +120,38 @@ export function LeftPanel() {
               <ul className={styles.list}>
                 {convs.map(c => {
                   const ck = key(c.module, c.id)
+                  const convEntries = Object.values(model.entries).filter(e => e.module === c.module && e.conversation_id === c.id)
+                  const speakers = [...new Set(convEntries
+                    .filter(e => e.speaker_ref != null)
+                    .map(e => key(e.speaker_module ?? e.module, e.speaker_ref!)))]
+                    .map(sk => model.assets[sk]).filter(Boolean).map(a => assetDisplayName(a))
+                  const linkedTitles = [...new Set(model.links
+                    .filter(l => key(l.origin_module, l.origin_conversation_id) === ck && key(l.destination_module, l.destination_conversation_id) !== ck)
+                    .map(l => model.conversations[key(l.destination_module, l.destination_conversation_id)]?.title))]
+                    .filter(Boolean)
+                  const tip = `${c.title ?? 'Untitled'} · ${convEntries.length} node${convEntries.length !== 1 ? 's' : ''}`
+                    + (speakers.length ? ` · speakers: ${speakers.join(', ')}` : '')
+                    + (linkedTitles.length ? ` · → ${linkedTitles.join(', ')}` : '')
                   return (
                     <li key={ck}
                       className={`${styles.item} ${activeConversation === ck ? styles.itemActive : ''}`}
-                      onClick={() => setActiveConversation(ck)}>
+                      onClick={() => { setActiveConversation(ck); setInspectorTarget({ kind: 'conversation', key: ck }) }}
+                      onDoubleClick={() => { setRenamingConv(ck); setConvRenameValue(c.title ?? '') }}>
                       <span className={styles.itemGlyph}>◇</span>
-                      <span className={styles.itemLabel}>{c.title ?? `Conversation ${c.id}`}</span>
+                      {renamingConv === ck ? (
+                        <input className={styles.newInput} value={convRenameValue} autoFocus
+                          onClick={e => e.stopPropagation()}
+                          onChange={e => setConvRenameValue(e.target.value)}
+                          onBlur={() => setRenamingConv(null)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') { setConversationTitle(ck, convRenameValue || 'Untitled'); setRenamingConv(null) }
+                            else if (e.key === 'Escape') setRenamingConv(null)
+                          }} />
+                      ) : (
+                        <Tooltip text={tip} placement="right">
+                          <span className={styles.itemLabel}>{c.title ?? `Conversation ${c.id}`}</span>
+                        </Tooltip>
+                      )}
                     </li>
                   )
                 })}
@@ -163,8 +191,8 @@ export function LeftPanel() {
                   return (
                     <li key={ak} className={`${styles.item} ${active ? styles.itemActive : ''}`}
                       onClick={() => { useSelectionStore.getState().select(ak); setInspectorTarget({ kind: 'asset', key: ak }) }}>
-                      <span className={styles.itemGlyph}>•</span>
-                      <span className={styles.itemLabel}>{assetName(a)}</span>
+                      <span className={styles.itemGlyph}>{a.is_pc ? '★' : '•'}</span>
+                      <span className={styles.itemLabel}>{assetName(a)}{a.is_pc ? ' (PC)' : ''}</span>
                       {a.external_id && <span className={styles.itemMeta}>{a.external_id}</span>}
                     </li>
                   )

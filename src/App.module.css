@@ -41,3 +41,11 @@
   font-family: var(--font-ui);
   font-size: 0.9rem;
 }
+
+.leftResize {
+  flex: 0 0 5px;
+  cursor: ew-resize;
+  background: transparent;
+  align-self: stretch;
+}
+.leftResize:hover { background: var(--color-accent); }
