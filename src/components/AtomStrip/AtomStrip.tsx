@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useProjectStore, NODE_W, NODE_H } from '@/store/projectStore'
 import { useGraphStore } from '@/store/graphStore'
 import { useSelectionStore } from '@/store/selectionStore'
@@ -37,12 +38,18 @@ export function AtomStrip() {
   const updateEntryMeta = useProjectStore(s => s.updateEntryMeta)
   const activeConversation = useGraphStore(s => s.activeConversation)
   const setInspectorTarget = useGraphStore(s => s.setInspectorTarget)
+  const cascade = useRef<{ t: number; n: number }>({ t: 0, n: 0 })
 
   if (!model || !activeConversation) return null
 
   const spawn = (role: Role, asGroup: boolean) => {
+    // rapid repeated spawns step diagonally so they don't stack exactly
+    const now = Date.now()
+    const within = now - cascade.current.t < 1200
+    cascade.current = { t: now, n: within ? cascade.current.n + 1 : 0 }
+    const step = cascade.current.n * 28
     const c = viewportCenterWorld()
-    const k = createEntry(activeConversation, role, { x: c.x - NODE_W / 2, y: c.y - NODE_H / 2 })
+    const k = createEntry(activeConversation, role, { x: c.x - NODE_W / 2 + step, y: c.y - NODE_H / 2 + step })
     if (!k) return
     if (asGroup) updateEntryMeta(k, { is_group: true })
     useSelectionStore.getState().select(k)

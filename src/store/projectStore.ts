@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type {
   ProjectFiles, BackdropData, BdfField, BdfCheck, AssetTypeDef, AssetFieldDef,
 } from '@/types/bdf'
-import type { ComposedModel, Key, Role } from '@/types/model'
+import type { ComposedModel, Key, Role, EntryRec, LinkRec } from '@/types/model'
 import { key, parseKey, ROLE_META } from '@/types/model'
 import type { ProjectSnapshot } from '@/store/snapshot'
 import { compose } from '@/lib/compose'
@@ -11,6 +11,8 @@ import { autoLayoutConversation } from '@/lib/layout'
 import { WORLD_CENTER } from '@/lib/world'
 import { useHistoryStore } from '@/store/historyStore'
 import { useValidationStore } from '@/store/validationStore'
+import { useSelectionStore } from '@/store/selectionStore'
+import { toast } from '@/store/toastStore'
 
 /*
  * projectStore — the editor spine. Its state IS the composed model (design §2)
@@ -26,6 +28,83 @@ export const NODE_W = 240
 export const NODE_H = 130
 export const BACKDROP_MIN_W = 200
 export const BACKDROP_MIN_H = 120
+
+/* ─── copy / paste / duplicate engine ─────────────────────────────────────
+ * Clipboard holds deep-cloned source entries + the links internal to that set
+ * (links to outside nodes are intentionally dropped — they'd dangle). Both
+ * duplicate and paste run the same clone, remapping ids into the target
+ * conversation and offsetting positions. */
+type CloneSource = {
+  entries: EntryRec[]
+  links: LinkRec[]
+  positions: Record<Key, { x: number; y: number }>
+  entryMeta: Record<Key, { multiInput?: boolean }>
+}
+let clipboard: CloneSource | null = null
+export function hasClipboard() { return clipboard !== null }
+
+function gatherSource(
+  s: { model: ComposedModel; positions: Record<Key, { x: number; y: number }>; entryMeta: Record<Key, { multiInput?: boolean }> },
+  keys: Key[],
+): CloneSource {
+  const entries = keys.map(k => s.model.entries[k]).filter(Boolean) as EntryRec[]
+  const srcSet = new Set(entries.map(e => key(e.module, e.id)))
+  const links = s.model.links.filter(l =>
+    srcSet.has(key(l.origin_module, l.origin_entry_id)) && srcSet.has(key(l.destination_module, l.destination_entry_id)))
+  const positions: Record<Key, { x: number; y: number }> = {}
+  const entryMeta: Record<Key, { multiInput?: boolean }> = {}
+  for (const e of entries) {
+    const k = key(e.module, e.id)
+    positions[k] = s.positions[k] ?? e.canvas ?? { x: 0, y: 0 }
+    if (s.entryMeta[k]) entryMeta[k] = { ...s.entryMeta[k] }
+  }
+  return { entries: structuredClone(entries), links: structuredClone(links), positions, entryMeta }
+}
+
+function clonePartial(
+  base: { model: ComposedModel; idCounters: Record<string, number>; positions: Record<Key, { x: number; y: number }>; entryMeta: Record<Key, { multiInput?: boolean }> },
+  src: CloneSource,
+  target: { module: string; convId: number },
+  offset: { x: number; y: number },
+) {
+  if (!src.entries.length) return null
+  const model = structuredClone(base.model)
+  const counters = { ...base.idCounters }
+  const positions = { ...base.positions }
+  const entryMeta = { ...base.entryMeta }
+  const idMap = new Map<Key, Key>()
+  for (const e of src.entries) {
+    const nid = nextId(counters, target.module)
+    idMap.set(key(e.module, e.id), key(target.module, nid))
+  }
+  const newKeys: Key[] = []
+  for (const e of src.entries) {
+    const ok = key(e.module, e.id)
+    const nk = idMap.get(ok)!
+    const { module, id } = parseKey(nk)
+    const clone = structuredClone(e)
+    clone.id = id; clone.module = module; clone.conversation_id = target.convId; clone.is_root = false
+    model.entries[nk] = clone
+    newKeys.push(nk)
+    const sp = src.positions[ok] ?? { x: 0, y: 0 }
+    positions[nk] = { x: sp.x + offset.x, y: sp.y + offset.y }
+    if (src.entryMeta[ok]) entryMeta[nk] = { ...src.entryMeta[ok] }
+  }
+  const srcSet = new Set(src.entries.map(e => key(e.module, e.id)))
+  for (const l of src.links) {
+    const ok = key(l.origin_module, l.origin_entry_id)
+    const dk = key(l.destination_module, l.destination_entry_id)
+    if (!srcSet.has(ok) || !srcSet.has(dk)) continue
+    const no = parseKey(idMap.get(ok)!)
+    const nd = parseKey(idMap.get(dk)!)
+    const lc = structuredClone(l)
+    lc.id = nextId(counters, no.module)
+    lc.origin_module = no.module; lc.origin_entry_id = no.id; lc.origin_conversation_id = target.convId
+    lc.destination_module = nd.module; lc.destination_entry_id = nd.id; lc.destination_conversation_id = target.convId
+    model.links.push(lc)
+  }
+  return { model, idCounters: counters, positions, entryMeta, newKeys }
+}
 
 interface ProjectState {
   model: ComposedModel | null
@@ -65,6 +144,9 @@ interface ProjectState {
   setRootEntry: (entryKey: Key) => void
   deleteEntries: (entryKeys: Key[]) => void
   moveEntries: (updates: { key: Key; pos: { x: number; y: number } }[]) => void
+  copyEntries: (keys: Key[]) => number
+  pasteEntries: (targetConvKey: Key, anchor?: { x: number; y: number }) => Key[]
+  duplicateEntries: (keys: Key[]) => Key[]
 
   // links
   createLink: (originKey: Key, destKey: Key, fromPort: string) => number | null
@@ -215,6 +297,53 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       // mutating those entries.
       withModel(m => { delete m.assets[assetKey]; return m })
       afterMutate()
+    },
+
+    copyEntries: (keys) => {
+      const s = get(); if (!s.model) return 0
+      const src = gatherSource({ model: s.model, positions: s.positions, entryMeta: s.entryMeta }, keys)
+      if (!src.entries.length) return 0
+      clipboard = src
+      toast.success(`Copied ${src.entries.length} node${src.entries.length > 1 ? 's' : ''}`)
+      return src.entries.length
+    },
+
+    duplicateEntries: (keys) => {
+      const s = get(); if (!s.model) return []
+      const src = gatherSource({ model: s.model, positions: s.positions, entryMeta: s.entryMeta }, keys)
+      if (!src.entries.length) return []
+      const conv = s.model.conversations[key(src.entries[0].module, src.entries[0].conversation_id)]
+      if (!conv) return []
+      snapshot()
+      const part = clonePartial(
+        { model: s.model, idCounters: s.idCounters, positions: s.positions, entryMeta: s.entryMeta },
+        src, { module: conv.module, convId: conv.id }, { x: 40, y: 40 })
+      if (!part) return []
+      set({ model: part.model, idCounters: part.idCounters, positions: part.positions, entryMeta: part.entryMeta })
+      afterMutate()
+      useSelectionStore.getState().selectMany(part.newKeys)
+      return part.newKeys
+    },
+
+    pasteEntries: (targetConvKey, anchor) => {
+      const s = get(); if (!s.model || !clipboard) return []
+      const tc = s.model.conversations[targetConvKey]; if (!tc) return []
+      // anchor mode places the group's top-left at the cursor; otherwise nudge.
+      let offset = { x: 24, y: 24 }
+      if (anchor) {
+        const xs = Object.values(clipboard.positions).map(p => p.x)
+        const ys = Object.values(clipboard.positions).map(p => p.y)
+        offset = { x: anchor.x - Math.min(...xs), y: anchor.y - Math.min(...ys) }
+      }
+      snapshot()
+      const part = clonePartial(
+        { model: s.model, idCounters: s.idCounters, positions: s.positions, entryMeta: s.entryMeta },
+        clipboard, { module: tc.module, convId: tc.id }, offset)
+      if (!part) return []
+      set({ model: part.model, idCounters: part.idCounters, positions: part.positions, entryMeta: part.entryMeta })
+      afterMutate()
+      useSelectionStore.getState().selectMany(part.newKeys)
+      return part.newKeys
     },
 
     createEntry: (convKey, role, pos) => {

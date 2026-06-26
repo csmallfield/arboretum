@@ -64,6 +64,8 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
       className={styles.menu}
       style={{ left: x, top: y }}
       onContextMenu={e => e.preventDefault()}
+      onPointerDown={e => e.stopPropagation()}
+      onClick={e => e.stopPropagation()}
     >
       {items.map((item, i) => (
         <React.Fragment key={i}>

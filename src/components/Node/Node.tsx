@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react'
+import React, { useCallback, useState } from 'react'
 import { useProjectStore, NODE_W, assetDisplayName } from '@/store/projectStore'
 import { useSelectionStore } from '@/store/selectionStore'
 import { useGraphStore } from '@/store/graphStore'
@@ -11,6 +11,8 @@ import { screenToWorld } from '@/lib/viewportMath'
 import { ROLE_META } from '@/types/model'
 import type { Key } from '@/types/model'
 import { key } from '@/types/model'
+import { ContextMenu } from '@/components/ContextMenu/ContextMenu'
+import type { ContextMenuItem } from '@/components/ContextMenu/ContextMenu'
 import styles from './Node.module.css'
 
 /*
@@ -36,6 +38,26 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
   const isSelected = useSelectionStore(s => s.selectedIds.has(entryKey))
   const setInspectorTarget = useGraphStore(s => s.setInspectorTarget)
   const problems = useValidationStore(s => s.problems)
+
+  const duplicateEntries = useProjectStore(s => s.duplicateEntries)
+  const copyEntries = useProjectStore(s => s.copyEntries)
+  const deleteEntries = useProjectStore(s => s.deleteEntries)
+  const setRootEntry = useProjectStore(s => s.setRootEntry)
+  const updateEntryMeta = useProjectStore(s => s.updateEntryMeta)
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+
+  // right-click: ensure this node is in the selection, then open the menu.
+  // actions operate on the whole entry selection so multi-select works.
+  const onContextMenu = useCallback((e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const sel = useSelectionStore.getState()
+    if (!sel.selectedIds.has(entryKey)) sel.select(entryKey)
+    setMenu({ x: e.clientX, y: e.clientY })
+  }, [entryKey])
+
+  const selectedEntryKeys = () =>
+    [...useSelectionStore.getState().selectedIds].filter(id => !id.startsWith('edge:') && !id.startsWith('portal:'))
 
   const onDragDown = useNodeDrag(entryKey, getViewerZoom, false)
 
@@ -157,6 +179,7 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
       style={{ transform: `translate(${pos.x}px, ${pos.y}px)`, width: NODE_W, minHeight: minH }}
       onPointerDown={onDragDown}
       onClick={onSelect}
+      onContextMenu={onContextMenu}
     >
       {/* input port — press+drag to detach/reconnect the incoming wire */}
       <div
@@ -219,6 +242,28 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
           </div>
         )
       })}
+
+      {menu && (() => {
+        const sel = selectedEntryKeys()
+        const many = sel.length > 1
+        const endVal = !entry.ends_conversation
+        const items: ContextMenuItem[] = [
+          { label: many ? `Duplicate ${sel.length} nodes` : 'Duplicate', shortcut: '⌘D', onClick: () => duplicateEntries(sel) },
+          { label: many ? `Copy ${sel.length} nodes` : 'Copy', shortcut: '⌘C', onClick: () => copyEntries(sel) },
+        ]
+        if (!many) {
+          items.push({ label: 'Set as root', divider: true, disabled: entry.is_root, onClick: () => setRootEntry(entryKey) })
+        }
+        items.push({
+          label: many
+            ? `${endVal ? 'Mark' : 'Unmark'} ${sel.length} nodes as conversation end`
+            : (entry.ends_conversation ? 'Unmark conversation end' : 'Mark as conversation end'),
+          divider: many,
+          onClick: () => { for (const k of sel) updateEntryMeta(k, { ends_conversation: endVal }) },
+        })
+        items.push({ label: many ? `Delete ${sel.length} nodes` : 'Delete', divider: true, danger: true, onClick: () => { deleteEntries(sel); useSelectionStore.getState().clearSelection() } })
+        return <ContextMenu x={menu.x} y={menu.y} items={items} onClose={() => setMenu(null)} />
+      })()}
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react'
 import Selecto from 'react-selecto'
-import { useProjectStore, NODE_W, NODE_H } from '@/store/projectStore'
+import { useProjectStore, NODE_W, NODE_H, hasClipboard } from '@/store/projectStore'
 import { useGraphStore } from '@/store/graphStore'
 import { useSelectionStore } from '@/store/selectionStore'
 import { useViewerStore } from '@/store/viewerStore'
@@ -67,6 +67,9 @@ export function Canvas() {
   const createEntry = useProjectStore(s => s.createEntry)
   const createBackdrop = useProjectStore(s => s.createBackdrop)
   const deleteEntries = useProjectStore(s => s.deleteEntries)
+  const copyEntries = useProjectStore(s => s.copyEntries)
+  const pasteEntries = useProjectStore(s => s.pasteEntries)
+  const duplicateEntries = useProjectStore(s => s.duplicateEntries)
   const deleteLink = useProjectStore(s => s.deleteLink)
   const undo = useProjectStore(s => s.undo)
   const redo = useProjectStore(s => s.redo)
@@ -255,14 +258,18 @@ export function Canvas() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       const sel = useSelectionStore.getState()
-      if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undo(); return }
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.shiftKey && e.key === 'z'))) { e.preventDefault(); redo(); return }
+      const mod = e.ctrlKey || e.metaKey
+      if (mod && e.key === 'z') { e.preventDefault(); undo(); return }
+      if (mod && (e.key === 'y' || (e.shiftKey && e.key === 'z'))) { e.preventDefault(); redo(); return }
+      if (mod && e.key === 'v') { e.preventDefault(); if (convKey) pasteEntries(convKey); return }  // paste needs no selection
       if (e.key === 'f' || e.key === 'F') { e.preventDefault(); frameAll(); return }
       if (sel.selectedIds.size === 0) return
+      const ids = [...sel.selectedIds]
+      const entryKeys = ids.filter(id => !id.startsWith('edge:') && !id.startsWith('portal:'))
+      if (mod && e.key === 'c') { e.preventDefault(); if (entryKeys.length) copyEntries(entryKeys); return }
+      if (mod && e.key === 'd') { e.preventDefault(); if (entryKeys.length) duplicateEntries(entryKeys); return }
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault()
-        const ids = [...sel.selectedIds]
-        const entryKeys = ids.filter(id => !id.startsWith('edge:') && !id.startsWith('portal:'))
         const linkIds = ids.filter(id => id.startsWith('edge:')).map(id => Number(id.slice(5)))
         if (entryKeys.length) deleteEntries(entryKeys)
         for (const lid of linkIds) deleteLink(lid)
@@ -271,7 +278,7 @@ export function Canvas() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [undo, redo, frameAll, deleteEntries, deleteLink, clearSelection])
+  }, [undo, redo, frameAll, deleteEntries, deleteLink, clearSelection, copyEntries, pasteEntries, duplicateEntries, convKey])
 
   // pointer handlers
   const onWorldPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
@@ -384,6 +391,11 @@ export function Canvas() {
       divider: i === 0,
       onClick: () => newEntry(role, canvasMenu.wx, canvasMenu.wy),
     })),
+    ...(hasClipboard() ? [{
+      label: 'Paste here',
+      divider: true,
+      onClick: () => { if (convKey) pasteEntries(convKey, { x: canvasMenu.wx, y: canvasMenu.wy }) },
+    }] : []),
     { label: 'Draw group backdrop', divider: true, onClick: () => convKey && createBackdrop(convKey, { x: canvasMenu.wx - 150, y: canvasMenu.wy - 100 }, { width: 300, height: 200 }) },
   ] : []
 
