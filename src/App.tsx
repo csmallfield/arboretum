@@ -21,7 +21,7 @@ import styles from './App.module.css'
  */
 
 export function App() {
-  const { importProject, saveBundle, exportForEngine } = useProjectFiles()
+  const { importProject, saveBundle, exportForEngine, newProject, resetToExample } = useProjectFiles()
 
   const model = useProjectStore(s => s.model)
   const loaded = useProjectStore(s => s.loaded)
@@ -59,7 +59,13 @@ export function App() {
 
   return (
     <div className={styles.app}>
-      <Toolbar onImport={importProject} onSave={saveBundle} onExport={exportForEngine} />
+      <Toolbar
+        onImport={importProject}
+        onSave={saveBundle}
+        onExport={exportForEngine}
+        onNewProject={() => { if (confirm('Start a blank project? Your current project will be replaced (it autosaves, but save a bundle first if unsure).')) newProject() }}
+        onResetExample={() => { if (confirm('Load the example project? This replaces your current project.')) resetToExample() }}
+      />
       <div className={styles.body}>
         {leftPanelOpen && <LeftPanel />}
         <div className={styles.center}>

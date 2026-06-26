@@ -32,6 +32,7 @@ interface ProjectState {
   positions: Record<Key, { x: number; y: number }>
   backdrops: Record<Key, BackdropData[]>     // keyed by conversation key
   idCounters: Record<string, number>
+  entryMeta: Record<Key, { multiInput?: boolean }>   // editor-only per-entry flags
   loaded: boolean
 
   loadProject: (files: ProjectFiles) => void
@@ -43,6 +44,7 @@ interface ProjectState {
   setAssetType: (assetKey: Key, type: string) => void
   addAssetField: (assetKey: Key, field: BdfField) => void
   removeAssetField: (assetKey: Key, title: string) => void
+  setAssetIsPc: (assetKey: Key, value: boolean) => void
 
   // entries
   createEntry: (convKey: Key, role: Role, pos: { x: number; y: number }) => Key | null
@@ -55,7 +57,9 @@ interface ProjectState {
     link_policy: 'first_true' | 'collect_valid';
     false_condition_action: 'Block' | 'Passthrough';
     is_group: boolean;
+    ends_conversation: boolean;
   }>) => void
+  setEntryMultiInput: (entryKey: Key, value: boolean) => void
   updateCheck: (entryKey: Key, check: BdfCheck | null) => void
   setRootEntry: (entryKey: Key) => void
   deleteEntries: (entryKeys: Key[]) => void
@@ -81,6 +85,7 @@ interface ProjectState {
 function snapshotOf(s: ProjectState): ProjectSnapshot {
   return structuredClone({
     model: s.model!, positions: s.positions, backdrops: s.backdrops, idCounters: s.idCounters,
+    entryMeta: s.entryMeta,
   })
 }
 
@@ -115,6 +120,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     positions: {},
     backdrops: {},
     idCounters: {},
+    entryMeta: {},
     loaded: false,
 
     loadProject: (files) => {
@@ -133,8 +139,9 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         }
       }
       const backdrops = structuredClone(model.manifest['x-editor']?.backdrops ?? {})
+      const entryMeta = structuredClone(model.manifest['x-editor']?.entryMeta ?? {})
       useHistoryStore.getState().reset()
-      set({ model, positions, backdrops, idCounters: counters, loaded: true })
+      set({ model, positions, backdrops, idCounters: counters, entryMeta, loaded: true })
       afterMutate()
     },
 
@@ -147,7 +154,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const def = (s.model.template.asset_types as Record<string, AssetTypeDef>)?.[type]
       const k = key(module, id)
       withModel(m => {
-        m.assets[k] = { module, id, type, external_id: `${type.toLowerCase()}_${id}`, fields: defaultFieldsForAssetType(def) }
+        m.assets[k] = { module, id, type, external_id: `${type.toLowerCase()}_${id}`, is_pc: false, fields: defaultFieldsForAssetType(def) }
         return m
       })
       set({ idCounters: counters })
@@ -190,6 +197,16 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     },
 
     // ---------------- entries ----------------
+    setAssetIsPc: (assetKey, value) => {
+      snapshot()
+      withModel(m => {
+        if (value) for (const a of Object.values(m.assets)) a.is_pc = false  // exclusive
+        const a = m.assets[assetKey]; if (a) a.is_pc = value
+        return m
+      })
+      afterMutate()
+    },
+
     createEntry: (convKey, role, pos) => {
       const s = get(); if (!s.model) return null
       const conv = s.model.conversations[convKey]; if (!conv) return null
@@ -197,13 +214,19 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const counters = { ...s.idCounters }
       const id = nextId(counters, conv.module)
       const k = key(conv.module, id)
+      // Player-spoken nodes (choice/hub) default their speaker to the PC asset
+      // if one is marked is_pc — the common case in single-protagonist dialogue.
+      const pc = (role === 'choice' || role === 'hub')
+        ? Object.values(s.model.assets).find(a => a.is_pc)
+        : undefined
       withModel(m => {
         m.entries[k] = {
           module: conv.module, id, conversation_id: conv.id,
+          ...(pc ? { speaker_module: pc.module, speaker_ref: pc.id } : {}),
           role, visibility: 'show',
           condition: null, effect: null,
           link_policy: 'collect_valid', false_condition_action: 'Passthrough',
-          is_root: false, is_group: false,
+          is_root: false, is_group: false, ends_conversation: false,
           fields: defaultFieldsForRole(role), check: null,
           canvas: { x: Math.round(pos.x), y: Math.round(pos.y) },
         }
@@ -234,6 +257,12 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     updateEntryMeta: (entryKey, patch) => {
       snapshot()
       withModel(m => { const e = m.entries[entryKey]; if (e) Object.assign(e, patch); return m })
+      afterMutate()
+    },
+
+    setEntryMultiInput: (entryKey, value) => {
+      snapshot()
+      set(st => ({ entryMeta: { ...st.entryMeta, [entryKey]: { ...st.entryMeta[entryKey], multiInput: value } } }))
       afterMutate()
     },
 
@@ -318,7 +347,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const replaceIds: number[] = []
       if (fromPort === 'success' && origin.check?.on_success != null) replaceIds.push(origin.check.on_success)
       if (fromPort === 'failure' && origin.check?.on_failure != null) replaceIds.push(origin.check.on_failure)
-      if (dest.role !== 'hub') {
+      if (!acceptsMultiInput(dest, s.entryMeta[destKey])) {
         for (const l of s.model.links) {
           if (l.destination_module === dest.module && l.destination_entry_id === dest.id) replaceIds.push(l.id)
         }
@@ -398,7 +427,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           module, id: rootId, conversation_id: convId,
           role: 'line', visibility: 'show', condition: null, effect: null,
           link_policy: 'collect_valid', false_condition_action: 'Passthrough',
-          is_root: true, is_group: false,
+          is_root: true, is_group: false, ends_conversation: false,
           fields: [{ title: 'DialogueText', value: '', type: 'Text' }], check: null,
           canvas: { x: WORLD_CENTER - NODE_W / 2, y: WORLD_CENTER - NODE_H / 2 },
         }
@@ -441,12 +470,12 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     undo: () => {
       const s = get(); if (!s.model) return
       const prev = useHistoryStore.getState().undo(snapshotOf(s))
-      if (prev) { set({ model: prev.model, positions: prev.positions, backdrops: prev.backdrops, idCounters: prev.idCounters }); afterMutate() }
+      if (prev) { set({ model: prev.model, positions: prev.positions, backdrops: prev.backdrops, idCounters: prev.idCounters, entryMeta: prev.entryMeta }); afterMutate() }
     },
     redo: () => {
       const s = get(); if (!s.model) return
       const next = useHistoryStore.getState().redo(snapshotOf(s))
-      if (next) { set({ model: next.model, positions: next.positions, backdrops: next.backdrops, idCounters: next.idCounters }); afterMutate() }
+      if (next) { set({ model: next.model, positions: next.positions, backdrops: next.backdrops, idCounters: next.idCounters, entryMeta: next.entryMeta }); afterMutate() }
     },
   }
 })
@@ -456,11 +485,21 @@ export function snapshotProject() {
   const s = useProjectStore.getState()
   if (s.model) useHistoryStore.getState().push(structuredClone({
     model: s.model, positions: s.positions, backdrops: s.backdrops, idCounters: s.idCounters,
+    entryMeta: s.entryMeta,
   }))
 }
 
 /* Convenience selectors (non-hook) */
 export function roleSwatch(role: Role): string { return ROLE_META[role].swatch }
+
+/**
+ * Whether an entry accepts more than one incoming link. Editor-only authoring
+ * constraint: defaults true for hub (the convergence role), false otherwise,
+ * unless overridden by the per-entry editor flag.
+ */
+export function acceptsMultiInput(e: { role: string }, meta?: { multiInput?: boolean }): boolean {
+  return meta?.multiInput ?? (e.role === 'hub')
+}
 
 /*
  * assetDisplayName — the human label for an asset. Prefers an explicit

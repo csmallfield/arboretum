@@ -425,6 +425,7 @@ const regionNorth: ContentFile = {
           "speaker_module": "core_lib",
           "speaker_ref": 90,
           "role": "line",
+          "ends_conversation": true,
           "fields": [
             {
               "title": "DialogueText",
@@ -458,6 +459,7 @@ const regionSouth: ContentFile = {
           "speaker_ref": 91,
           "role": "line",
           "is_root": true,
+          "ends_conversation": true,
           "fields": [
             {
               "title": "DialogueText",

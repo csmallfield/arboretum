@@ -22,6 +22,7 @@ export interface DecomposeOverlay {
   positions: Record<string, { x: number; y: number }>   // entryKey -> pos
   backdrops: Record<string, BackdropData[]>              // convKey -> backdrops
   idCounters: Record<string, number>
+  entryMeta?: Record<string, { multiInput?: boolean }>  // editor-only per-entry flags
 }
 
 export function decompose(model: ComposedModel, overlay: DecomposeOverlay): ProjectFiles {
@@ -43,6 +44,7 @@ export function decompose(model: ComposedModel, overlay: DecomposeOverlay): Proj
         .map<AssetEntry>(a => ({
           id: a.id, type: a.type,
           ...(a.external_id !== undefined ? { external_id: a.external_id } : {}),
+          ...(a.is_pc ? { is_pc: true } : {}),
           fields: a.fields,
         })),
       variables: Object.values(model.variables)
@@ -101,6 +103,7 @@ export function decompose(model: ComposedModel, overlay: DecomposeOverlay): Proj
               ...(e.false_condition_action !== 'Passthrough' ? { false_condition_action: e.false_condition_action } : {}),
               ...(e.is_root ? { is_root: true } : {}),
               ...(e.is_group ? { is_group: true } : {}),
+              ...(e.ends_conversation ? { ends_conversation: true } : {}),
               ...(pos ? { canvas: { x: Math.round(pos.x), y: Math.round(pos.y) } } : {}),
               outgoing_links: out,
             }
@@ -125,6 +128,7 @@ export function decompose(model: ComposedModel, overlay: DecomposeOverlay): Proj
     v: 1,
     backdrops: overlay.backdrops,
     idCounters: overlay.idCounters,
+    ...(overlay.entryMeta && Object.keys(overlay.entryMeta).length ? { entryMeta: overlay.entryMeta } : {}),
   }
   const manifest: ManifestFile = {
     ...model.manifest,

@@ -57,6 +57,7 @@ export interface AssetRec {
   id: number
   type: string
   external_id?: string
+  is_pc: boolean
   fields: BdfField[]
 }
 
@@ -81,6 +82,7 @@ export interface EntryRec {
   false_condition_action: 'Block' | 'Passthrough'
   is_root: boolean
   is_group: boolean
+  ends_conversation: boolean
   fields: BdfField[]
   check: BdfCheck | null
   canvas?: { x: number; y: number }

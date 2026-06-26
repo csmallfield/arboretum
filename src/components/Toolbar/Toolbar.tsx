@@ -26,9 +26,11 @@ interface ToolbarProps {
   onImport: () => void
   onSave: () => void
   onExport: () => void
+  onNewProject: () => void
+  onResetExample: () => void
 }
 
-export function Toolbar({ onImport, onSave, onExport }: ToolbarProps) {
+export function Toolbar({ onImport, onSave, onExport, onNewProject, onResetExample }: ToolbarProps) {
   const projectName = useProjectStore(s => s.model?.manifest.project ?? 'Untitled project')
   const undo = useProjectStore(s => s.undo)
   const redo = useProjectStore(s => s.redo)
@@ -62,9 +64,11 @@ export function Toolbar({ onImport, onSave, onExport }: ToolbarProps) {
     setFileMenu(r ? { x: r.left, y: r.bottom + 4 } : { x: 0, y: 48 })
   }
   const fileItems: ContextMenuItem[] = [
-    { label: 'Import project…', onClick: onImport },
-    { label: 'Save bundle', divider: true, onClick: onSave },
+    { label: 'New project', onClick: onNewProject },
+    { label: 'Import project…', divider: true, onClick: onImport },
+    { label: 'Save bundle', onClick: onSave },
     { label: 'Export for engine', onClick: onExport },
+    { label: 'Load example project', divider: true, onClick: onResetExample },
     { label: tooltipsOn ? 'Tooltips: On' : 'Tooltips: Off', divider: true, onClick: toggleTooltips },
   ]
 

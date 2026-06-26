@@ -105,6 +105,8 @@ export interface AssetEntry {
   id: number
   type: string
   external_id?: string
+  /** marks the player-character asset — the default speaker for player choices */
+  is_pc?: boolean
   fields?: BdfField[]
 }
 
@@ -179,6 +181,9 @@ export interface DialogueEntry {
   false_condition_action?: 'Block' | 'Passthrough'
   is_root?: boolean
   is_group?: boolean
+  /** explicit conversation terminal — engine-meaningful, lets the runtime
+   *  cleanly close dialogue and lets the editor flag undecided endings */
+  ends_conversation?: boolean
   canvas?: { x: number; y: number }
   outgoing_links?: BdfLink[]
 }
@@ -225,6 +230,10 @@ export interface XEditor {
   backdrops?: Record<string, BackdropData[]>
   /* per-module monotonic id counters (entries/assets/links share a space here) */
   idCounters?: Record<string, number>
+  /* editor-only per-entry metadata, keyed "module:id". Engine-irrelevant
+     (the runtime just sees whatever links exist), so it lives here, not on the
+     entry. Currently: multiInput — whether this node accepts >1 incoming link. */
+  entryMeta?: Record<string, { multiInput?: boolean }>
   /* reserved: reconciled org tree blob (Phase 6) */
   org?: unknown
 }

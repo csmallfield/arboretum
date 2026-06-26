@@ -29,6 +29,69 @@ import type {
 
 const isLoadedRef = { current: false }
 
+const AUTOSAVE_KEY = 'arboretum_autosave_v1'
+let autosaveWarned = false
+
+function readAutosave(): ProjectFiles | null {
+  try {
+    const t = localStorage.getItem(AUTOSAVE_KEY)
+    if (!t) return null
+    const d = JSON.parse(t) as unknown
+    return isBundle(d) ? d : null
+  } catch { return null }
+}
+
+function writeAutosave(files: ProjectFiles) {
+  try {
+    localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(files))
+  } catch {
+    // quota exceeded or storage disabled — warn once, don't spam
+    if (!autosaveWarned) {
+      autosaveWarned = true
+      toast.error('Autosave failed — project too large for browser storage. Save a bundle manually.')
+    }
+  }
+}
+
+/** A minimal, valid empty project: one module, one conversation, one root line. */
+function blankProject(): ProjectFiles {
+  return {
+    manifest: {
+      kind: 'manifest', format: 'bdf', version: '0.3',
+      project: 'Untitled Project',
+      template: 'template/types.bdf.json',
+      libraries: ['library/assets.bdf.json'],
+      content: [{ module_id: 'main', path: 'content/main.bdf.json', load_mode: 'eager' }],
+      collision_policy: 'error', locales: ['en'],
+    } as ManifestFile,
+    template: {
+      path: 'template/types.bdf.json',
+      doc: {
+        kind: 'template', format: 'bdf', version: '0.3', module: 'core_template',
+        asset_types: ['Character'], variable_types: { Flag: { base: 'boolean' } },
+      } as unknown as TemplateFile,
+    },
+    libraries: [{
+      path: 'library/assets.bdf.json',
+      doc: { kind: 'library', format: 'bdf', version: '0.3', module: 'assets', assets: [] } as LibraryFile,
+    }],
+    contents: [{
+      module_id: 'main',
+      path: 'content/main.bdf.json',
+      doc: {
+        kind: 'content', format: 'bdf', version: '0.3', module: 'main', base_id: 1,
+        conversations: [{
+          id: 100, title: 'New Conversation', root_entry_id: 1000,
+          entries: [{
+            id: 1000, conversation_id: 100, role: 'line', is_root: true,
+            fields: [{ title: 'DialogueText', value: '', type: 'Text' }],
+          }],
+        }],
+      } as ContentFile,
+    }],
+  }
+}
+
 function download(name: string, text: string) {
   const blob = new Blob([text], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
@@ -86,9 +149,39 @@ export function useProjectFiles() {
     if (mounted.current) return
     mounted.current = true
     if (!isLoadedRef.current) {
-      loadProject(EXAMPLE_PROJECT)
+      const restored = readAutosave()
+      loadProject(restored ?? EXAMPLE_PROJECT)
+      if (restored) toast.success('Restored your last session')
       isLoadedRef.current = true
     }
+  }, [loadProject])
+
+  // Autosave: debounce-persist the decomposed project to localStorage on any
+  // model/overlay change. This is what makes a stray browser refresh safe.
+  useEffect(() => {
+    let timer: number | undefined
+    const unsub = useProjectStore.subscribe((s, prev) => {
+      if (!s.loaded || !s.model) return
+      if (s.model === prev.model && s.positions === prev.positions
+        && s.backdrops === prev.backdrops && s.idCounters === prev.idCounters) return
+      if (timer) window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        const st = useProjectStore.getState()
+        if (!st.model) return
+        writeAutosave(decompose(st.model, { positions: st.positions, backdrops: st.backdrops, idCounters: st.idCounters, entryMeta: st.entryMeta }))
+      }, 700)
+    })
+    return () => { if (timer) window.clearTimeout(timer); unsub() }
+  }, [])
+
+  const newProject = useCallback(() => {
+    loadProject(blankProject())
+    toast.success('Started a blank project')
+  }, [loadProject])
+
+  const resetToExample = useCallback(() => {
+    loadProject(EXAMPLE_PROJECT)
+    toast.success('Loaded the example project')
   }, [loadProject])
 
   const importProject = useCallback(() => {
@@ -125,7 +218,7 @@ export function useProjectFiles() {
   const currentFiles = useCallback((): ProjectFiles | null => {
     const s = useProjectStore.getState()
     if (!s.model) return null
-    return decompose(s.model, { positions: s.positions, backdrops: s.backdrops, idCounters: s.idCounters })
+    return decompose(s.model, { positions: s.positions, backdrops: s.backdrops, idCounters: s.idCounters, entryMeta: s.entryMeta })
   }, [])
 
   /** Save the full project as a single bundle JSON (keeps x-editor for round-trip). */
@@ -147,5 +240,5 @@ export function useProjectFiles() {
     toast.success('Exported engine bundle (x-editor stripped)')
   }, [currentFiles])
 
-  return { importProject, saveBundle, exportForEngine }
+  return { importProject, saveBundle, exportForEngine, newProject, resetToExample }
 }

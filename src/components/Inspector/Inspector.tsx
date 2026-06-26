@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useGraphStore } from '@/store/graphStore'
-import { useProjectStore, snapshotProject, assetDisplayName } from '@/store/projectStore'
+import { useProjectStore, snapshotProject, assetDisplayName, acceptsMultiInput } from '@/store/projectStore'
 import { ENTRY_ROLES, ROLE_META, key, parseKey } from '@/types/model'
 import type { Key, Role, EntryRec, AssetRec, LinkRec } from '@/types/model'
 import type { AssetTypeDef, AssetFieldDef, BdfCheck, BdfField } from '@/types/bdf'
@@ -138,6 +138,9 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
   const updateEntryMeta = useProjectStore(s => s.updateEntryMeta)
   const updateCheck = useProjectStore(s => s.updateCheck)
   const setRootEntry = useProjectStore(s => s.setRootEntry)
+  const setEntryMultiInput = useProjectStore(s => s.setEntryMultiInput)
+  const entryMeta = useProjectStore(s => s.entryMeta[entryKey])
+  const multiInput = acceptsMultiInput(entry, entryMeta)
 
   // entry.role is the on-disk EntryRole which includes 'group'; the editor's
   // 7-role palette folds 'group' onto its container flag, so present 'line'.
@@ -206,25 +209,26 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
             <span className={styles.hasHint}>Group container</span>
           </Tooltip>
         </label>
+        <label className={styles.toggle}>
+          <input type="checkbox" checked={entry.ends_conversation}
+            onChange={e => updateEntryMeta(entryKey, { ends_conversation: e.target.checked })} />
+          <Tooltip text="Marks this node as a place the conversation ends. The validator flags any dead-end that isn\u2019t connected or marked this way." placement="left">
+            <span className={styles.hasHint}>Ends conversation</span>
+          </Tooltip>
+        </label>
+        <label className={styles.toggle}>
+          <input type="checkbox" checked={multiInput}
+            onChange={e => setEntryMultiInput(entryKey, e.target.checked)} />
+          <Tooltip text="Editor-only. Lets this node accept more than one incoming wire (default on for hubs). When off, a new incoming wire replaces the old one." placement="left">
+            <span className={styles.hasHint}>Accept multiple inputs</span>
+          </Tooltip>
+        </label>
       </div>
 
       {meta.renders && (
         <>
           <SectionHead hint="The library asset (usually a character) credited as speaking this entry.">Speaker</SectionHead>
-          <Row label="Asset" hint="Pick the speaking asset from the Library. Sets the entry\u2019s speaker reference.">
-            <select className={styles.input} value={speakerKey}
-              onChange={e => {
-                if (!e.target.value) { updateEntryMeta(entryKey, { speaker_module: undefined, speaker_ref: undefined }); return }
-                const { module, id } = parseKey(e.target.value)
-                updateEntryMeta(entryKey, { speaker_module: module, speaker_ref: id })
-              }}>
-              <option value="">— none —</option>
-              {assets.map(a => {
-                const ak = key(a.module, a.id)
-                return <option key={ak} value={ak}>{assetLabel(a)}</option>
-              })}
-            </select>
-          </Row>
+          <SpeakerPicker entryKey={entryKey} assets={assets} speakerKey={speakerKey} />
         </>
       )}
 
@@ -298,6 +302,46 @@ function CheckEditor({ check, resolutionNames, onPatch, onClear }: {
   )
 }
 
+/* ───────────────────────────── speaker picker ──────────────────────────── */
+
+function SpeakerPicker({ entryKey, assets, speakerKey }: { entryKey: Key; assets: AssetRec[]; speakerKey: string }) {
+  const updateEntryMeta = useProjectStore(s => s.updateEntryMeta)
+  const categories = [...new Set(assets.map(a => a.type))]
+  const currentType = speakerKey ? assets.find(a => key(a.module, a.id) === speakerKey)?.type : undefined
+  const [category, setCategory] = useState<string>(
+    currentType ?? (categories.includes('Character') ? 'Character' : categories[0] ?? ''))
+
+  // follow the speaker's type if it changes underneath us (e.g. PC default)
+  useEffect(() => { if (currentType && currentType !== category) setCategory(currentType) }, [currentType])
+
+  const filtered = assets.filter(a => a.type === category)
+
+  return (
+    <>
+      <Row label="Category" hint="Filter the speaker list by asset type. Most lines are spoken by Characters.">
+        <select className={styles.input} value={category} onChange={e => setCategory(e.target.value)}>
+          {categories.length === 0 && <option value="">(no assets)</option>}
+          {categories.map(c => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </Row>
+      <Row label="Asset" hint="Pick the speaking asset. Sets the entry\u2019s speaker reference.">
+        <select className={styles.input} value={speakerKey}
+          onChange={e => {
+            if (!e.target.value) { updateEntryMeta(entryKey, { speaker_module: undefined, speaker_ref: undefined }); return }
+            const { module, id } = parseKey(e.target.value)
+            updateEntryMeta(entryKey, { speaker_module: module, speaker_ref: id })
+          }}>
+          <option value="">— none —</option>
+          {filtered.map(a => {
+            const ak = key(a.module, a.id)
+            return <option key={ak} value={ak}>{assetLabel(a)}{a.is_pc ? ' (PC)' : ''}</option>
+          })}
+        </select>
+      </Row>
+    </>
+  )
+}
+
 /* ───────────────────────────── asset inspector ─────────────────────────── */
 
 function AssetInspector({ assetKey, asset }: { assetKey: Key; asset: AssetRec }) {
@@ -307,6 +351,7 @@ function AssetInspector({ assetKey, asset }: { assetKey: Key; asset: AssetRec })
   const setAssetType = useProjectStore(s => s.setAssetType)
   const addAssetField = useProjectStore(s => s.addAssetField)
   const removeAssetField = useProjectStore(s => s.removeAssetField)
+  const setAssetIsPc = useProjectStore(s => s.setAssetIsPc)
 
   const assetTypes = (model.template.asset_types ?? {}) as Record<string, AssetTypeDef>
   const def = assetTypes[asset.type]
@@ -338,6 +383,15 @@ function AssetInspector({ assetKey, asset }: { assetKey: Key; asset: AssetRec })
           {Object.entries(assetTypes).map(([t, d]) => <option key={t} value={t}>{d.label ?? t}</option>)}
         </select>
       </Row>
+      <div className={styles.toggleRow}>
+        <label className={styles.toggle}>
+          <input type="checkbox" checked={asset.is_pc}
+            onChange={e => setAssetIsPc(assetKey, e.target.checked)} />
+          <Tooltip text="Marks this asset as the player character. New Choice/Hub nodes default their speaker to it. Only one asset can be the PC." placement="left">
+            <span className={styles.hasHint}>Player character</span>
+          </Tooltip>
+        </label>
+      </div>
 
       <SectionHead hint="Fields declared for this asset type in the template.">Fields</SectionHead>
       {declared.map(fd => (

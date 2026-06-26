@@ -84,7 +84,7 @@ export function compose(files: ProjectFiles): ComposeResult {
       if (model.assets[k]) errors.push(`duplicate asset id ${k} (partition policy)`)
       model.assets[k] = {
         module: mod, id: a.id, type: a.type,
-        external_id: a.external_id, fields: a.fields ?? [],
+        external_id: a.external_id, is_pc: Boolean(a.is_pc), fields: a.fields ?? [],
       }
     }
     for (const v of d.variables ?? []) {
@@ -135,6 +135,7 @@ export function compose(files: ProjectFiles): ComposeResult {
           false_condition_action: e.false_condition_action ?? 'Passthrough',
           is_root: Boolean(e.is_root),
           is_group: Boolean(e.is_group),
+          ends_conversation: Boolean(e.ends_conversation),
           fields: e.fields ?? [],
           check: e.check ?? null,
           canvas: e.canvas,

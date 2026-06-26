@@ -188,6 +188,7 @@
                 "speaker_module": "cast",
                 "speaker_ref": 1,
                 "role": "line",
+                "ends_conversation": true,
                 "fields": [
                   { "title": "DialogueText", "value": "Safe travels, friend. The road's dark this time of year.", "type": "Text" }
                 ],

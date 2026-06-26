@@ -174,6 +174,7 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
         <span className={styles.roleLabel}>{meta.label}</span>
         {entry.is_root && <span className={styles.rootBadge} title="Root entry">root</span>}
         {entry.is_group && <span className={styles.flag}>group</span>}
+        {entry.ends_conversation && <span className={styles.endBadge} title="Ends the conversation">END</span>}
         <span className={styles.id}>#{entry.id}</span>
       </div>
 

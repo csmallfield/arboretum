@@ -134,6 +134,27 @@ export function validate(model: ComposedModel): Problem[] {
     }
   }
 
+  // end-of-conversation discipline: every non-group entry must either continue
+  // somewhere or be explicitly marked as ending the conversation. Catches
+  // accidental orphans and forces an intentional decision about where a
+  // conversation stops.
+  const outCount = new Map<Key, number>()
+  for (const l of model.links) {
+    const ok = key(l.origin_module, l.origin_entry_id)
+    outCount.set(ok, (outCount.get(ok) ?? 0) + 1)
+  }
+  for (const e of Object.values(model.entries)) {
+    if (e.is_group) continue
+    const ek = key(e.module, e.id)
+    const outs = outCount.get(ek) ?? 0
+    if (outs === 0 && !e.ends_conversation) {
+      problems.push({ severity: 'warning', message: `entry ${ek} is a dead end — connect it, or mark it "Ends conversation"`, target: { kind: 'entry', key: ek } })
+    }
+    if (e.ends_conversation && outs > 0) {
+      problems.push({ severity: 'warning', message: `entry ${ek} is marked "Ends conversation" but still has outgoing links`, target: { kind: 'entry', key: ek } })
+    }
+  }
+
   // link destinations resolve (cross-module aware)
   for (const l of model.links) {
     const dk = key(l.destination_module, l.destination_entry_id)
