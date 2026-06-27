@@ -13,3 +13,10 @@
  - skill check could instead be named "check" as one might be checking something other than a skill.
 
  -skill check should perhaps have a dropdown that makes it have pass/ fail output ports or true false or conditional ones.
+
+ -maybe "ask" should be renamed to "respond" as sometimes you aren't askina question but answering one. 
+
+ - I have no idea the use of the group node, neither in the editor nor in concept.
+
+- nodes should show full dialogue text even if it's long and makes the node quite tall.
+
