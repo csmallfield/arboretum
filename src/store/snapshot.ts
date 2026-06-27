@@ -18,5 +18,5 @@ export interface ProjectSnapshot {
   positions: Record<string, { x: number; y: number }>
   backdrops: Record<string, BackdropData[]>
   idCounters: Record<string, number>
-  entryMeta: Record<string, { multiInput?: boolean }>
+  entryMeta: Record<string, { multiInput?: boolean; kind?: string }>
 }

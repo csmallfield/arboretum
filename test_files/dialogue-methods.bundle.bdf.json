@@ -1,0 +1,2362 @@
+{
+  "manifest": {
+    "kind": "manifest",
+    "format": "bdf",
+    "version": "0.3",
+    "project": "Branching Dialogue Methods",
+    "template": "template/types.bdf.json",
+    "libraries": [
+      "library/cast.bdf.json"
+    ],
+    "content": [
+      {
+        "module_id": "foundations",
+        "path": "content/foundations.bdf.json",
+        "load_mode": "eager"
+      },
+      {
+        "module_id": "state",
+        "path": "content/state.bdf.json",
+        "load_mode": "eager"
+      },
+      {
+        "module_id": "reactivity",
+        "path": "content/reactivity.bdf.json",
+        "load_mode": "eager"
+      }
+    ],
+    "collision_policy": "error",
+    "locales": [
+      "en"
+    ],
+    "export": {
+      "mode": "monolithic",
+      "out": "export/game.bdfdb",
+      "strip_template": true
+    }
+  },
+  "template": {
+    "path": "template/types.bdf.json",
+    "doc": {
+      "kind": "template",
+      "format": "bdf",
+      "version": "0.3",
+      "module": "methods_template",
+      "variable_types": {
+        "Flag": {
+          "base": "bool"
+        },
+        "Number": {
+          "base": "number"
+        },
+        "Skill": {
+          "base": "number",
+          "min": 0,
+          "max": 20
+        },
+        "Faction": {
+          "base": "enum",
+          "members": [
+            "Hostile",
+            "Neutral",
+            "Order",
+            "Accepted"
+          ]
+        },
+        "Race": {
+          "base": "enum",
+          "members": [
+            "Human",
+            "Elf",
+            "Dwarf",
+            "Tiefling"
+          ]
+        },
+        "Class": {
+          "base": "enum",
+          "members": [
+            "Fighter",
+            "Cleric",
+            "Mage",
+            "Rogue"
+          ]
+        },
+        "Deity": {
+          "base": "enum",
+          "members": [
+            "None",
+            "Selune",
+            "Shar"
+          ]
+        },
+        "TimeOfDay": {
+          "base": "enum",
+          "members": [
+            "dawn",
+            "day",
+            "dusk",
+            "night"
+          ]
+        },
+        "Ally": {
+          "base": "enum",
+          "members": [
+            "None",
+            "Coach",
+            "Nick",
+            "Rochelle"
+          ]
+        },
+        "Text": {
+          "base": "string"
+        }
+      },
+      "check_presets": {
+        "white": {
+          "resolution": "2d6",
+          "persistence": "retryable"
+        },
+        "red": {
+          "resolution": "2d6",
+          "persistence": "one_shot"
+        },
+        "passive": {
+          "resolution": "passive",
+          "persistence": "retryable"
+        }
+      },
+      "asset_types": [
+        "Character"
+      ]
+    }
+  },
+  "libraries": [
+    {
+      "path": "library/cast.bdf.json",
+      "doc": {
+        "kind": "library",
+        "format": "bdf",
+        "version": "0.3",
+        "module": "cast",
+        "assets": [
+          {
+            "id": 1,
+            "type": "Character",
+            "external_id": "pc",
+            "is_pc": true,
+            "fields": [
+              {
+                "title": "FirstName",
+                "value": "Vera",
+                "type": "Text"
+              }
+            ]
+          },
+          {
+            "id": 10,
+            "type": "Character",
+            "fields": [
+              {
+                "title": "FirstName",
+                "value": "Gate Guard",
+                "type": "Text"
+              }
+            ]
+          },
+          {
+            "id": 11,
+            "type": "Character",
+            "fields": [
+              {
+                "title": "FirstName",
+                "value": "Innkeeper",
+                "type": "Text"
+              }
+            ]
+          },
+          {
+            "id": 12,
+            "type": "Character",
+            "fields": [
+              {
+                "title": "FirstName",
+                "value": "Detective",
+                "type": "Text"
+              }
+            ]
+          },
+          {
+            "id": 13,
+            "type": "Character",
+            "fields": [
+              {
+                "title": "FirstName",
+                "value": "Fixer",
+                "type": "Text"
+              }
+            ]
+          },
+          {
+            "id": 14,
+            "type": "Character",
+            "fields": [
+              {
+                "title": "FirstName",
+                "value": "Checkpoint Guard",
+                "type": "Text"
+              }
+            ]
+          },
+          {
+            "id": 15,
+            "type": "Character",
+            "fields": [
+              {
+                "title": "FirstName",
+                "value": "Scene",
+                "type": "Text"
+              }
+            ]
+          },
+          {
+            "id": 16,
+            "type": "Character",
+            "fields": [
+              {
+                "title": "FirstName",
+                "value": "Tavern Keeper",
+                "type": "Text"
+              }
+            ]
+          },
+          {
+            "id": 17,
+            "type": "Character",
+            "fields": [
+              {
+                "title": "FirstName",
+                "value": "Companion",
+                "type": "Text"
+              }
+            ]
+          },
+          {
+            "id": 18,
+            "type": "Character",
+            "fields": [
+              {
+                "title": "FirstName",
+                "value": "Nick",
+                "type": "Text"
+              }
+            ]
+          }
+        ],
+        "variables": [
+          {
+            "name": "pc.name",
+            "of_type": "Text",
+            "default": "Vera",
+            "scope": "global"
+          },
+          {
+            "name": "pc.race",
+            "of_type": "Race",
+            "default": "Human",
+            "scope": "global"
+          },
+          {
+            "name": "pc.class",
+            "of_type": "Class",
+            "default": "Fighter",
+            "scope": "global"
+          },
+          {
+            "name": "pc.deity",
+            "of_type": "Deity",
+            "default": "None",
+            "scope": "global"
+          },
+          {
+            "name": "faction",
+            "of_type": "Faction",
+            "default": "Neutral",
+            "scope": "global"
+          },
+          {
+            "name": "time_of_day",
+            "of_type": "TimeOfDay",
+            "default": "day",
+            "scope": "global"
+          },
+          {
+            "name": "nearby_ally",
+            "of_type": "Ally",
+            "default": "None",
+            "scope": "global"
+          },
+          {
+            "name": "gold",
+            "of_type": "Number",
+            "default": 0,
+            "scope": "global"
+          },
+          {
+            "name": "health_frac",
+            "of_type": "Number",
+            "default": 1,
+            "scope": "global"
+          },
+          {
+            "name": "flag.companion_approval",
+            "of_type": "Number",
+            "default": 0,
+            "scope": "global"
+          },
+          {
+            "name": "speech",
+            "of_type": "Skill",
+            "default": 0,
+            "scope": "global"
+          },
+          {
+            "name": "physical_instrument",
+            "of_type": "Skill",
+            "default": 8,
+            "scope": "global"
+          },
+          {
+            "name": "authority",
+            "of_type": "Skill",
+            "default": 6,
+            "scope": "global"
+          },
+          {
+            "name": "encyclopedia",
+            "of_type": "Skill",
+            "default": 10,
+            "scope": "global"
+          },
+          {
+            "name": "knows_warehouse",
+            "of_type": "Flag",
+            "default": false,
+            "scope": "global"
+          },
+          {
+            "name": "flag.greeted",
+            "of_type": "Flag",
+            "default": false,
+            "scope": "global"
+          },
+          {
+            "name": "flag.hostile",
+            "of_type": "Flag",
+            "default": false,
+            "scope": "global"
+          },
+          {
+            "name": "flag.cooperative",
+            "of_type": "Flag",
+            "default": false,
+            "scope": "global"
+          },
+          {
+            "name": "flag.evasive",
+            "of_type": "Flag",
+            "default": false,
+            "scope": "global"
+          },
+          {
+            "name": "flag.spared_goblins",
+            "of_type": "Flag",
+            "default": false,
+            "scope": "global"
+          },
+          {
+            "name": "flag.lied_in_act1",
+            "of_type": "Flag",
+            "default": false,
+            "scope": "global"
+          },
+          {
+            "name": "flag.cut_down_corpse",
+            "of_type": "Flag",
+            "default": false,
+            "scope": "global"
+          },
+          {
+            "name": "flag.asked_inn",
+            "of_type": "Flag",
+            "default": false,
+            "scope": "global"
+          },
+          {
+            "name": "flag.asked_work",
+            "of_type": "Flag",
+            "default": false,
+            "scope": "global"
+          },
+          {
+            "name": "flag.asked_mayor",
+            "of_type": "Flag",
+            "default": false,
+            "scope": "global"
+          }
+        ],
+        "computed_variables": [
+          {
+            "name": "gold_rich",
+            "type": "bool",
+            "expression": "gold >= 50"
+          }
+        ],
+        "resolution_models": [
+          {
+            "name": "2d6",
+            "roll_fn": "2d6",
+            "auto_success": "double-6",
+            "auto_fail": "double-1",
+            "label": "Active (2d6)"
+          },
+          {
+            "name": "passive",
+            "roll_fn": "none",
+            "auto_success": "",
+            "auto_fail": "",
+            "label": "Passive (+6)"
+          }
+        ]
+      }
+    }
+  ],
+  "contents": [
+    {
+      "module_id": "foundations",
+      "path": "content/foundations.bdf.json",
+      "doc": {
+        "kind": "content",
+        "format": "bdf",
+        "version": "0.3",
+        "module": "foundations",
+        "base_id": 1,
+        "conversations": [
+          {
+            "id": 100,
+            "title": "1 · Atom — gate guard",
+            "root_entry_id": 100,
+            "entries": [
+              {
+                "id": 100,
+                "conversation_id": 100,
+                "speaker_module": "cast",
+                "speaker_ref": 10,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Halt. Gate's closed after dark.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9001,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 100,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 101,
+                    "priority": "High"
+                  },
+                  {
+                    "id": 9002,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 100,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 102,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 9003,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 100,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 103,
+                    "priority": "Low"
+                  }
+                ],
+                "is_root": true
+              },
+              {
+                "id": 101,
+                "conversation_id": 100,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "I've a pass.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9004,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 101,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 110,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 102,
+                "conversation_id": 100,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "Maybe this gold changes your mind?",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9005,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 102,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 111,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 103,
+                "conversation_id": 100,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "Forget it.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9006,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 103,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 112,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 110,
+                "conversation_id": 100,
+                "speaker_module": "cast",
+                "speaker_ref": 10,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Let me see it. Fine, go.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9007,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 110,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 120,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 111,
+                "conversation_id": 100,
+                "speaker_module": "cast",
+                "speaker_ref": 10,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "...I saw nothing. Move along.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9008,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 111,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 120,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 112,
+                "conversation_id": 100,
+                "speaker_module": "cast",
+                "speaker_ref": 10,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Smart. Come back at dawn.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              },
+              {
+                "id": 120,
+                "conversation_id": 100,
+                "speaker_module": "cast",
+                "speaker_ref": 15,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "(THE GATE OPENS)",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              }
+            ]
+          },
+          {
+            "id": 110,
+            "title": "2 · Hub & spoke — innkeeper",
+            "root_entry_id": 200,
+            "entries": [
+              {
+                "id": 200,
+                "conversation_id": 110,
+                "speaker_module": "cast",
+                "speaker_ref": 11,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Evening, traveler. What'll it be?",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9009,
+                    "origin_conversation_id": 110,
+                    "origin_entry_id": 200,
+                    "destination_conversation_id": 110,
+                    "destination_entry_id": 201,
+                    "priority": "Normal"
+                  }
+                ],
+                "is_root": true
+              },
+              {
+                "id": 201,
+                "conversation_id": 110,
+                "speaker_module": "cast",
+                "speaker_ref": 11,
+                "role": "hub",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Anything else?",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9010,
+                    "origin_conversation_id": 110,
+                    "origin_entry_id": 201,
+                    "destination_conversation_id": 110,
+                    "destination_entry_id": 210,
+                    "priority": "High"
+                  },
+                  {
+                    "id": 9011,
+                    "origin_conversation_id": 110,
+                    "origin_entry_id": 201,
+                    "destination_conversation_id": 110,
+                    "destination_entry_id": 220,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 9012,
+                    "origin_conversation_id": 110,
+                    "origin_entry_id": 201,
+                    "destination_conversation_id": 110,
+                    "destination_entry_id": 230,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 9013,
+                    "origin_conversation_id": 110,
+                    "origin_entry_id": 201,
+                    "destination_conversation_id": 110,
+                    "destination_entry_id": 240,
+                    "priority": "Low"
+                  }
+                ]
+              },
+              {
+                "id": 210,
+                "conversation_id": 110,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "About the inn?",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9014,
+                    "origin_conversation_id": 110,
+                    "origin_entry_id": 210,
+                    "destination_conversation_id": 110,
+                    "destination_entry_id": 211,
+                    "priority": "Normal"
+                  }
+                ],
+                "condition": "flag.asked_inn == false",
+                "effect": "flag.asked_inn = true"
+              },
+              {
+                "id": 211,
+                "conversation_id": 110,
+                "speaker_module": "cast",
+                "speaker_ref": 11,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Cleanest beds in the valley. Mind the third stair.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9015,
+                    "origin_conversation_id": 110,
+                    "origin_entry_id": 211,
+                    "destination_conversation_id": 110,
+                    "destination_entry_id": 201,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 220,
+                "conversation_id": 110,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "Any work around?",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9016,
+                    "origin_conversation_id": 110,
+                    "origin_entry_id": 220,
+                    "destination_conversation_id": 110,
+                    "destination_entry_id": 221,
+                    "priority": "Normal"
+                  }
+                ],
+                "condition": "flag.asked_work == false",
+                "effect": "flag.asked_work = true"
+              },
+              {
+                "id": 221,
+                "conversation_id": 110,
+                "speaker_module": "cast",
+                "speaker_ref": 11,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Cellar's full of rats, if you've the stomach.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9017,
+                    "origin_conversation_id": 110,
+                    "origin_entry_id": 221,
+                    "destination_conversation_id": 110,
+                    "destination_entry_id": 201,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 230,
+                "conversation_id": 110,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "Who runs this town?",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9018,
+                    "origin_conversation_id": 110,
+                    "origin_entry_id": 230,
+                    "destination_conversation_id": 110,
+                    "destination_entry_id": 231,
+                    "priority": "Normal"
+                  }
+                ],
+                "condition": "flag.asked_mayor == false",
+                "effect": "flag.asked_mayor = true"
+              },
+              {
+                "id": 231,
+                "conversation_id": 110,
+                "speaker_module": "cast",
+                "speaker_ref": 11,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Mayor Critch, for his many sins.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9019,
+                    "origin_conversation_id": 110,
+                    "origin_entry_id": 231,
+                    "destination_conversation_id": 110,
+                    "destination_entry_id": 201,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 240,
+                "conversation_id": 110,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "I'll be going.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9020,
+                    "origin_conversation_id": 110,
+                    "origin_entry_id": 240,
+                    "destination_conversation_id": 110,
+                    "destination_entry_id": 241,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 241,
+                "conversation_id": 110,
+                "speaker_module": "cast",
+                "speaker_ref": 11,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Rest well.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              }
+            ]
+          },
+          {
+            "id": 120,
+            "title": "3 · Branch & bottleneck — detective",
+            "root_entry_id": 300,
+            "entries": [
+              {
+                "id": 300,
+                "conversation_id": 120,
+                "speaker_module": "cast",
+                "speaker_ref": 12,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Where were you Thursday night?",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9021,
+                    "origin_conversation_id": 120,
+                    "origin_entry_id": 300,
+                    "destination_conversation_id": 120,
+                    "destination_entry_id": 301,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 9022,
+                    "origin_conversation_id": 120,
+                    "origin_entry_id": 300,
+                    "destination_conversation_id": 120,
+                    "destination_entry_id": 302,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 9023,
+                    "origin_conversation_id": 120,
+                    "origin_entry_id": 300,
+                    "destination_conversation_id": 120,
+                    "destination_entry_id": 303,
+                    "priority": "Normal"
+                  }
+                ],
+                "is_root": true
+              },
+              {
+                "id": 301,
+                "conversation_id": 120,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "At home, alone.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9024,
+                    "origin_conversation_id": 120,
+                    "origin_entry_id": 301,
+                    "destination_conversation_id": 120,
+                    "destination_entry_id": 311,
+                    "priority": "Normal"
+                  }
+                ],
+                "effect": "flag.cooperative = true"
+              },
+              {
+                "id": 302,
+                "conversation_id": 120,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "None of your business.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9025,
+                    "origin_conversation_id": 120,
+                    "origin_entry_id": 302,
+                    "destination_conversation_id": 120,
+                    "destination_entry_id": 312,
+                    "priority": "Normal"
+                  }
+                ],
+                "effect": "flag.hostile = true"
+              },
+              {
+                "id": 303,
+                "conversation_id": 120,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "I was with someone.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9026,
+                    "origin_conversation_id": 120,
+                    "origin_entry_id": 303,
+                    "destination_conversation_id": 120,
+                    "destination_entry_id": 313,
+                    "priority": "Normal"
+                  }
+                ],
+                "effect": "flag.evasive = true"
+              },
+              {
+                "id": 311,
+                "conversation_id": 120,
+                "speaker_module": "cast",
+                "speaker_ref": 12,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "No one to vouch for you.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9027,
+                    "origin_conversation_id": 120,
+                    "origin_entry_id": 311,
+                    "destination_conversation_id": 120,
+                    "destination_entry_id": 320,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 312,
+                "conversation_id": 120,
+                "speaker_module": "cast",
+                "speaker_ref": 12,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "That'll look bad in the report.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9028,
+                    "origin_conversation_id": 120,
+                    "origin_entry_id": 312,
+                    "destination_conversation_id": 120,
+                    "destination_entry_id": 320,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 313,
+                "conversation_id": 120,
+                "speaker_module": "cast",
+                "speaker_ref": 12,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "A name would help you right now.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9029,
+                    "origin_conversation_id": 120,
+                    "origin_entry_id": 313,
+                    "destination_conversation_id": 120,
+                    "destination_entry_id": 320,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 320,
+                "conversation_id": 120,
+                "speaker_module": "cast",
+                "speaker_ref": 12,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "{flag.hostile: Since you're being difficult — let's talk about the knife. | Now. Let's talk about the knife.}",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "module_id": "state",
+      "path": "content/state.bdf.json",
+      "doc": {
+        "kind": "content",
+        "format": "bdf",
+        "version": "0.3",
+        "module": "state",
+        "base_id": 1,
+        "conversations": [
+          {
+            "id": 200,
+            "title": "4 · Conditions & effects — fixer",
+            "root_entry_id": 400,
+            "entries": [
+              {
+                "id": 400,
+                "conversation_id": 200,
+                "speaker_module": "cast",
+                "speaker_ref": 13,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "You're asking about the warehouse. That knowledge isn't free — fifty coin.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9034,
+                    "origin_conversation_id": 200,
+                    "origin_entry_id": 400,
+                    "destination_conversation_id": 200,
+                    "destination_entry_id": 401,
+                    "priority": "High"
+                  },
+                  {
+                    "id": 9035,
+                    "origin_conversation_id": 200,
+                    "origin_entry_id": 400,
+                    "destination_conversation_id": 200,
+                    "destination_entry_id": 402,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 9036,
+                    "origin_conversation_id": 200,
+                    "origin_entry_id": 400,
+                    "destination_conversation_id": 200,
+                    "destination_entry_id": 403,
+                    "priority": "Low"
+                  }
+                ],
+                "is_root": true
+              },
+              {
+                "id": 401,
+                "conversation_id": 200,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "Here's fifty.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9037,
+                    "origin_conversation_id": 200,
+                    "origin_entry_id": 401,
+                    "destination_conversation_id": 200,
+                    "destination_entry_id": 411,
+                    "priority": "Normal"
+                  }
+                ],
+                "condition": "gold >= 50",
+                "effect": "gold = gold - 50; knows_warehouse = true"
+              },
+              {
+                "id": 402,
+                "conversation_id": 200,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "Tell me anyway.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9038,
+                    "origin_conversation_id": 200,
+                    "origin_entry_id": 402,
+                    "destination_conversation_id": 200,
+                    "destination_entry_id": 412,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 403,
+                "conversation_id": 200,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "Forget it.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9039,
+                    "origin_conversation_id": 200,
+                    "origin_entry_id": 403,
+                    "destination_conversation_id": 200,
+                    "destination_entry_id": 413,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 411,
+                "conversation_id": 200,
+                "speaker_module": "cast",
+                "speaker_ref": 13,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Night shift leaves at two. Don't say where you heard it.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              },
+              {
+                "id": 412,
+                "conversation_id": 200,
+                "speaker_module": "cast",
+                "speaker_ref": 13,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Ha. Come back with coin.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9040,
+                    "origin_conversation_id": 200,
+                    "origin_entry_id": 412,
+                    "destination_conversation_id": 200,
+                    "destination_entry_id": 400,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 413,
+                "conversation_id": 200,
+                "speaker_module": "cast",
+                "speaker_ref": 13,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Suit yourself.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              }
+            ]
+          },
+          {
+            "id": 210,
+            "title": "4b · Cross-talk — warehouse gate",
+            "root_entry_id": 420,
+            "entries": [
+              {
+                "id": 420,
+                "conversation_id": 210,
+                "speaker_module": "cast",
+                "speaker_ref": 10,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "This area's restricted. Move along.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9041,
+                    "origin_conversation_id": 210,
+                    "origin_entry_id": 420,
+                    "destination_conversation_id": 210,
+                    "destination_entry_id": 421,
+                    "priority": "High"
+                  },
+                  {
+                    "id": 9042,
+                    "origin_conversation_id": 210,
+                    "origin_entry_id": 420,
+                    "destination_conversation_id": 210,
+                    "destination_entry_id": 422,
+                    "priority": "Normal"
+                  }
+                ],
+                "is_root": true
+              },
+              {
+                "id": 421,
+                "conversation_id": 210,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "I know the shift changes at two.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9043,
+                    "origin_conversation_id": 210,
+                    "origin_entry_id": 421,
+                    "destination_conversation_id": 210,
+                    "destination_entry_id": 423,
+                    "priority": "Normal"
+                  }
+                ],
+                "condition": "knows_warehouse",
+                "visibility": "hide"
+              },
+              {
+                "id": 422,
+                "conversation_id": 210,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "I'll leave.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9044,
+                    "origin_conversation_id": 210,
+                    "origin_entry_id": 422,
+                    "destination_conversation_id": 210,
+                    "destination_entry_id": 424,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 423,
+                "conversation_id": 210,
+                "speaker_module": "cast",
+                "speaker_ref": 10,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "...You're well-informed. Go on, then.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              },
+              {
+                "id": 424,
+                "conversation_id": 210,
+                "speaker_module": "cast",
+                "speaker_ref": 10,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "See that you do.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              }
+            ]
+          },
+          {
+            "id": 220,
+            "title": "5 · Visibility — checkpoint",
+            "root_entry_id": 500,
+            "entries": [
+              {
+                "id": 500,
+                "conversation_id": 220,
+                "speaker_module": "cast",
+                "speaker_ref": 14,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Road's closed. Official business only.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9045,
+                    "origin_conversation_id": 220,
+                    "origin_entry_id": 500,
+                    "destination_conversation_id": 220,
+                    "destination_entry_id": 501,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 9046,
+                    "origin_conversation_id": 220,
+                    "origin_entry_id": 500,
+                    "destination_conversation_id": 220,
+                    "destination_entry_id": 502,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 9047,
+                    "origin_conversation_id": 220,
+                    "origin_entry_id": 500,
+                    "destination_conversation_id": 220,
+                    "destination_entry_id": 503,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 9048,
+                    "origin_conversation_id": 220,
+                    "origin_entry_id": 500,
+                    "destination_conversation_id": 220,
+                    "destination_entry_id": 504,
+                    "priority": "Low"
+                  }
+                ],
+                "is_root": true
+              },
+              {
+                "id": 501,
+                "conversation_id": 220,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "What's going on up there?",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9049,
+                    "origin_conversation_id": 220,
+                    "origin_entry_id": 501,
+                    "destination_conversation_id": 220,
+                    "destination_entry_id": 510,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 502,
+                "conversation_id": 220,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "[Speech 50] I'm expected. Check your list again.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9050,
+                    "origin_conversation_id": 220,
+                    "origin_entry_id": 502,
+                    "destination_conversation_id": 220,
+                    "destination_entry_id": 511,
+                    "priority": "Normal"
+                  }
+                ],
+                "condition": "speech >= 50",
+                "visibility": "locked"
+              },
+              {
+                "id": 503,
+                "conversation_id": 220,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "[Order] Stand aside, by the Order's authority.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9051,
+                    "origin_conversation_id": 220,
+                    "origin_entry_id": 503,
+                    "destination_conversation_id": 220,
+                    "destination_entry_id": 512,
+                    "priority": "Normal"
+                  }
+                ],
+                "condition": "faction == 'Order'",
+                "visibility": "hide"
+              },
+              {
+                "id": 504,
+                "conversation_id": 220,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "I'll turn back.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9052,
+                    "origin_conversation_id": 220,
+                    "origin_entry_id": 504,
+                    "destination_conversation_id": 220,
+                    "destination_entry_id": 513,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 510,
+                "conversation_id": 220,
+                "speaker_module": "cast",
+                "speaker_ref": 14,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Bandits on the pass. Not your concern.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9053,
+                    "origin_conversation_id": 220,
+                    "origin_entry_id": 510,
+                    "destination_conversation_id": 220,
+                    "destination_entry_id": 500,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 511,
+                "conversation_id": 220,
+                "speaker_module": "cast",
+                "speaker_ref": 14,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "...My apologies. Go ahead.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              },
+              {
+                "id": 512,
+                "conversation_id": 220,
+                "speaker_module": "cast",
+                "speaker_ref": 14,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Order business. Of course. Pass.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              },
+              {
+                "id": 513,
+                "conversation_id": 220,
+                "speaker_module": "cast",
+                "speaker_ref": 14,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Wise.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              }
+            ]
+          },
+          {
+            "id": 230,
+            "title": "6 · Checks — the corpse",
+            "root_entry_id": 600,
+            "entries": [
+              {
+                "id": 600,
+                "conversation_id": 230,
+                "speaker_module": "cast",
+                "speaker_ref": 15,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "It's been here days. Someone strung it up high.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9054,
+                    "origin_conversation_id": 230,
+                    "origin_entry_id": 600,
+                    "destination_conversation_id": 230,
+                    "destination_entry_id": 601,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 9055,
+                    "origin_conversation_id": 230,
+                    "origin_entry_id": 600,
+                    "destination_conversation_id": 230,
+                    "destination_entry_id": 602,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 9056,
+                    "origin_conversation_id": 230,
+                    "origin_entry_id": 600,
+                    "destination_conversation_id": 230,
+                    "destination_entry_id": 603,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 9057,
+                    "origin_conversation_id": 230,
+                    "origin_entry_id": 600,
+                    "destination_conversation_id": 230,
+                    "destination_entry_id": 604,
+                    "priority": "Low"
+                  }
+                ],
+                "is_root": true
+              },
+              {
+                "id": 601,
+                "conversation_id": 230,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "[Physical Instrument — Medium] Cut it down myself.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9030,
+                    "origin_conversation_id": 230,
+                    "origin_entry_id": 601,
+                    "destination_conversation_id": 230,
+                    "destination_entry_id": 611,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 9031,
+                    "origin_conversation_id": 230,
+                    "origin_entry_id": 601,
+                    "destination_conversation_id": 230,
+                    "destination_entry_id": 612,
+                    "priority": "Normal"
+                  }
+                ],
+                "check": {
+                  "input": "physical_instrument",
+                  "resolution": "2d6",
+                  "difficulty": 14,
+                  "persistence": "retryable",
+                  "on_success": 9030,
+                  "on_failure": 9031
+                }
+              },
+              {
+                "id": 602,
+                "conversation_id": 230,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "[Authority — Challenging] Order the gawkers to help.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9032,
+                    "origin_conversation_id": 230,
+                    "origin_entry_id": 602,
+                    "destination_conversation_id": 230,
+                    "destination_entry_id": 621,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 9033,
+                    "origin_conversation_id": 230,
+                    "origin_entry_id": 602,
+                    "destination_conversation_id": 230,
+                    "destination_entry_id": 622,
+                    "priority": "Normal"
+                  }
+                ],
+                "check": {
+                  "input": "authority",
+                  "resolution": "2d6",
+                  "difficulty": 16,
+                  "persistence": "one_shot",
+                  "on_success": 9032,
+                  "on_failure": 9033
+                }
+              },
+              {
+                "id": 603,
+                "conversation_id": 230,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "[Encyclopedia] That knot — sailor's work.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9058,
+                    "origin_conversation_id": 230,
+                    "origin_entry_id": 603,
+                    "destination_conversation_id": 230,
+                    "destination_entry_id": 631,
+                    "priority": "Normal"
+                  }
+                ],
+                "condition": "encyclopedia >= 10",
+                "visibility": "hide"
+              },
+              {
+                "id": 604,
+                "conversation_id": 230,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "Leave it for now.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9059,
+                    "origin_conversation_id": 230,
+                    "origin_entry_id": 604,
+                    "destination_conversation_id": 230,
+                    "destination_entry_id": 640,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 611,
+                "conversation_id": 230,
+                "speaker_module": "cast",
+                "speaker_ref": 15,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "It thuds to the ground. A clue glints in the mud. (+clue)",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "effect": "flag.cut_down_corpse = true",
+                "ends_conversation": true
+              },
+              {
+                "id": 612,
+                "conversation_id": 230,
+                "speaker_module": "cast",
+                "speaker_ref": 15,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "You can't reach. Not yet — find a box, or come back stronger.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              },
+              {
+                "id": 621,
+                "conversation_id": 230,
+                "speaker_module": "cast",
+                "speaker_ref": 15,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "They grumble, but they obey. (+respect)",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              },
+              {
+                "id": 622,
+                "conversation_id": 230,
+                "speaker_module": "cast",
+                "speaker_ref": 15,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "They laugh in your face. That door is closed for good.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              },
+              {
+                "id": 631,
+                "conversation_id": 230,
+                "speaker_module": "cast",
+                "speaker_ref": 15,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "This was tied by someone who's worked rigging. A sailor.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              },
+              {
+                "id": 640,
+                "conversation_id": 230,
+                "speaker_module": "cast",
+                "speaker_ref": 15,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "You leave it hanging. For now.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "module_id": "reactivity",
+      "path": "content/reactivity.bdf.json",
+      "doc": {
+        "kind": "content",
+        "format": "bdf",
+        "version": "0.3",
+        "module": "reactivity",
+        "base_id": 1,
+        "conversations": [
+          {
+            "id": 300,
+            "title": "7 · Dynamic text — tavern keeper",
+            "root_entry_id": 700,
+            "entries": [
+              {
+                "id": 700,
+                "conversation_id": 300,
+                "speaker_module": "cast",
+                "speaker_ref": 16,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "{flag.greeted: Back so soon? | Welcome, stranger.} {time_of_day == 'night': The fire's dying, but I'll pour you one.} What'll it be, {pc.name}?",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9060,
+                    "origin_conversation_id": 300,
+                    "origin_entry_id": 700,
+                    "destination_conversation_id": 300,
+                    "destination_entry_id": 701,
+                    "priority": "Normal"
+                  }
+                ],
+                "is_root": true,
+                "effect": "flag.greeted = true"
+              },
+              {
+                "id": 701,
+                "conversation_id": 300,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "Just passing through.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9061,
+                    "origin_conversation_id": 300,
+                    "origin_entry_id": 701,
+                    "destination_conversation_id": 300,
+                    "destination_entry_id": 702,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 702,
+                "conversation_id": 300,
+                "speaker_module": "cast",
+                "speaker_ref": 16,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Aye. Aren't we all.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              }
+            ]
+          },
+          {
+            "id": 310,
+            "title": "8 · Tags & flags — campfire",
+            "root_entry_id": 800,
+            "entries": [
+              {
+                "id": 800,
+                "conversation_id": 310,
+                "speaker_module": "cast",
+                "speaker_ref": 17,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "We need to talk about what you did at the grove.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9062,
+                    "origin_conversation_id": 310,
+                    "origin_entry_id": 800,
+                    "destination_conversation_id": 310,
+                    "destination_entry_id": 801,
+                    "priority": "High"
+                  },
+                  {
+                    "id": 9063,
+                    "origin_conversation_id": 310,
+                    "origin_entry_id": 800,
+                    "destination_conversation_id": 310,
+                    "destination_entry_id": 802,
+                    "priority": "High"
+                  },
+                  {
+                    "id": 9064,
+                    "origin_conversation_id": 310,
+                    "origin_entry_id": 800,
+                    "destination_conversation_id": 310,
+                    "destination_entry_id": 803,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 9065,
+                    "origin_conversation_id": 310,
+                    "origin_entry_id": 800,
+                    "destination_conversation_id": 310,
+                    "destination_entry_id": 804,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 9066,
+                    "origin_conversation_id": 310,
+                    "origin_entry_id": 800,
+                    "destination_conversation_id": 310,
+                    "destination_entry_id": 805,
+                    "priority": "Low"
+                  }
+                ],
+                "is_root": true
+              },
+              {
+                "id": 801,
+                "conversation_id": 310,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "As a fellow elf, you of all people should understand.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9067,
+                    "origin_conversation_id": 310,
+                    "origin_entry_id": 801,
+                    "destination_conversation_id": 310,
+                    "destination_entry_id": 810,
+                    "priority": "Normal"
+                  }
+                ],
+                "condition": "pc.race == 'Elf'",
+                "visibility": "hide"
+              },
+              {
+                "id": 802,
+                "conversation_id": 310,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "Selûne guided my hand. Would you question her?",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9068,
+                    "origin_conversation_id": 310,
+                    "origin_entry_id": 802,
+                    "destination_conversation_id": 310,
+                    "destination_entry_id": 810,
+                    "priority": "Normal"
+                  }
+                ],
+                "condition": "pc.class == 'Cleric' and pc.deity == 'Selune'",
+                "visibility": "hide"
+              },
+              {
+                "id": 803,
+                "conversation_id": 310,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "I let them live, didn't I? That should count for something.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9069,
+                    "origin_conversation_id": 310,
+                    "origin_entry_id": 803,
+                    "destination_conversation_id": 310,
+                    "destination_entry_id": 810,
+                    "priority": "Normal"
+                  }
+                ],
+                "condition": "flag.spared_goblins",
+                "visibility": "hide"
+              },
+              {
+                "id": 804,
+                "conversation_id": 310,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "...you still don't trust me. After everything.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9070,
+                    "origin_conversation_id": 310,
+                    "origin_entry_id": 804,
+                    "destination_conversation_id": 310,
+                    "destination_entry_id": 810,
+                    "priority": "Normal"
+                  }
+                ],
+                "condition": "flag.companion_approval < 0 and flag.lied_in_act1",
+                "visibility": "hide"
+              },
+              {
+                "id": 805,
+                "conversation_id": 310,
+                "speaker_module": "cast",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "I don't owe you an explanation.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9071,
+                    "origin_conversation_id": 310,
+                    "origin_entry_id": 805,
+                    "destination_conversation_id": 310,
+                    "destination_entry_id": 811,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 810,
+                "conversation_id": 310,
+                "speaker_module": "cast",
+                "speaker_ref": 17,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "...I see. We'll speak no more of it tonight.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              },
+              {
+                "id": 811,
+                "conversation_id": 310,
+                "speaker_module": "cast",
+                "speaker_ref": 17,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Then we're done here.",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              }
+            ]
+          },
+          {
+            "id": 320,
+            "title": "10 · Salience (approx) — wounded squad",
+            "root_entry_id": 900,
+            "entries": [
+              {
+                "id": 900,
+                "conversation_id": 320,
+                "speaker_module": "cast",
+                "speaker_ref": 15,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "(CONCEPT FIRED: TLK_WOUNDED — engine picks the most specific applicable line)",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [
+                  {
+                    "id": 9072,
+                    "origin_conversation_id": 320,
+                    "origin_entry_id": 900,
+                    "destination_conversation_id": 320,
+                    "destination_entry_id": 901,
+                    "priority": "High",
+                    "condition": "health_frac < 0.25 and nearby_ally == 'Coach'"
+                  },
+                  {
+                    "id": 9073,
+                    "origin_conversation_id": 320,
+                    "origin_entry_id": 900,
+                    "destination_conversation_id": 320,
+                    "destination_entry_id": 902,
+                    "priority": "Normal",
+                    "condition": "health_frac < 0.25"
+                  },
+                  {
+                    "id": 9074,
+                    "origin_conversation_id": 320,
+                    "origin_entry_id": 900,
+                    "destination_conversation_id": 320,
+                    "destination_entry_id": 903,
+                    "priority": "Low"
+                  }
+                ],
+                "is_root": true,
+                "link_policy": "first_true"
+              },
+              {
+                "id": 901,
+                "conversation_id": 320,
+                "speaker_module": "cast",
+                "speaker_ref": 18,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Coach! I need help over here!",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              },
+              {
+                "id": 902,
+                "conversation_id": 320,
+                "speaker_module": "cast",
+                "speaker_ref": 18,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "I'm hurt bad!",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              },
+              {
+                "id": 903,
+                "conversation_id": 320,
+                "speaker_module": "cast",
+                "speaker_ref": 18,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Argh!",
+                    "type": "Text"
+                  }
+                ],
+                "outgoing_links": [],
+                "ends_conversation": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

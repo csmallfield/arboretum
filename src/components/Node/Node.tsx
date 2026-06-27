@@ -9,6 +9,7 @@ import { portLayout, portsHeight } from '@/lib/ports'
 import { problemsForEntry } from '@/lib/validate'
 import { screenToWorld } from '@/lib/viewportMath'
 import { ROLE_META } from '@/types/model'
+import { resolveNodeKinds, archetypeOf } from '@/lib/nodeKinds'
 import type { Key, Role } from '@/types/model'
 import { key } from '@/types/model'
 import { ContextMenu } from '@/components/ContextMenu/ContextMenu'
@@ -30,6 +31,8 @@ interface NodeProps {
 
 export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
   const entry = useProjectStore(s => s.model?.entries[entryKey])
+  const template = useProjectStore(s => s.model?.template)
+  const entryMetaForNode = useProjectStore(s => s.entryMeta[entryKey])
   const links = useProjectStore(s => s.model?.links ?? [])
   const pos = useProjectStore(s => s.positions[entryKey])
   const assets = useProjectStore(s => s.model?.assets)
@@ -141,7 +144,8 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
 
   if (!entry || !pos) return null
 
-  const meta = ROLE_META[entry.role === 'group' ? 'line' : entry.role]
+  const archetype = template ? archetypeOf(entry, entryMetaForNode, resolveNodeKinds({ template })) : undefined
+  const meta = archetype ?? ROLE_META[entry.role === 'group' ? 'line' : entry.role]
   const layout = portLayout(entry, links)
   const minH = Math.max(96, portsHeight(layout) + 12)
 

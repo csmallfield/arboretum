@@ -1,0 +1,15 @@
+- If a node is selected, new nodes automatically have the output connected to the new nodes input. 
+
+-make an auto-layout button on the top bar next to "frame all" to automatically sort the node positions.
+
+- improve edge connections, I think the targets could be bigger still. Especially on inputs as it's usually one port.
+
+ - go to, this is a good node but the way teh wire works is messy and makes a jumble. Additionally, hub nodes also look messy with the crisscrossing wires. I don't have a solution, but perhaps something like those nodes go around the node network rather than through it. 
+
+ -are variable types defined in the template?
+
+ -clicking on a resolution should show up in the inspector. Would be good to have a field where people can describe what it is ( or what it is intended to be when it's wired up in the game engine) so the author can have a good idea of how it will work in a conversation.
+
+ - skill check could instead be named "check" as one might be checking something other than a skill.
+
+ -skill check should perhaps have a dropdown that makes it have pass/ fail output ports or true false or conditional ones.

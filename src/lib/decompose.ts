@@ -22,7 +22,7 @@ export interface DecomposeOverlay {
   positions: Record<string, { x: number; y: number }>   // entryKey -> pos
   backdrops: Record<string, BackdropData[]>              // convKey -> backdrops
   idCounters: Record<string, number>
-  entryMeta?: Record<string, { multiInput?: boolean }>  // editor-only per-entry flags
+  entryMeta?: Record<string, { multiInput?: boolean; kind?: string }>  // editor-only per-entry flags
 }
 
 export function decompose(model: ComposedModel, overlay: DecomposeOverlay): ProjectFiles {

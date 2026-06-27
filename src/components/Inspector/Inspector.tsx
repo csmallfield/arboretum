@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useGraphStore } from '@/store/graphStore'
 import { useProjectStore, snapshotProject, assetDisplayName, acceptsMultiInput, currentRootIfDifferent } from '@/store/projectStore'
-import { ENTRY_ROLES, ROLE_META, key, parseKey } from '@/types/model'
+import { ROLE_META, key, parseKey } from '@/types/model'
 import type { Key, Role, EntryRec, AssetRec, LinkRec } from '@/types/model'
 import type { AssetTypeDef, AssetFieldDef, BdfCheck, BdfField } from '@/types/bdf'
 import { Tooltip } from '@/components/Tooltip/Tooltip'
 import { ExpressionInput } from './ExpressionInput'
-import { BUILTINS } from '@/lib/validate'
+import { BUILTINS, analyzeVariableUsage } from '@/lib/validate'
+import { resolveNodeKinds, archetypeOf } from '@/lib/nodeKinds'
+import type { FieldId } from '@/lib/nodeKinds'
 import styles from './Inspector.module.css'
 
 /*
@@ -50,6 +52,11 @@ export function Inspector() {
     const conv = model.conversations[target.key]
     if (!conv) return <aside className={styles.panel}><div className={styles.empty}>Conversation not found</div></aside>
     return <aside className={styles.panel}><ConversationInspector convKey={target.key} /></aside>
+  }
+  if (target.kind === 'variable') {
+    const v = model.variables[target.name]
+    if (!v) return <aside className={styles.panel}><div className={styles.empty}>Variable not found</div></aside>
+    return <aside className={styles.panel}><VariableInspector name={target.name} /></aside>
   }
   // link
   const link = model.links.find(l => l.id === target.id)
@@ -146,13 +153,19 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
   const updateCheck = useProjectStore(s => s.updateCheck)
   const setRootEntry = useProjectStore(s => s.setRootEntry)
   const setEntryMultiInput = useProjectStore(s => s.setEntryMultiInput)
+  const setEntryKind = useProjectStore(s => s.setEntryKind)
   const entryMeta = useProjectStore(s => s.entryMeta[entryKey])
   const multiInput = acceptsMultiInput(entry, entryMeta)
+
+  // archetype = the editor's workflow opinion for this node (template 1 by
+  // default). It decides which fields below are surfaced.
+  const kinds = resolveNodeKinds(model)
+  const kind = archetypeOf(entry, entryMeta, kinds)
+  const has = (f: FieldId) => kind.fields.includes(f)
 
   // entry.role is the on-disk EntryRole which includes 'group'; the editor's
   // 7-role palette folds 'group' onto its container flag, so present 'line'.
   const role: Role = (entry.role === 'group' ? 'line' : entry.role) as Role
-  const meta = ROLE_META[role]
 
   const assets = Object.values(model.assets)
   const speakerKey = entry.speaker_ref != null
@@ -165,122 +178,162 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
   return (
     <>
       <header className={styles.head}>
-        <span className={styles.headDot} data-swatch={meta.swatch} />
-        <span className={styles.headTitle}>{meta.label}</span>
+        <span className={styles.headDot} data-swatch={kind.swatch} />
+        <span className={styles.headTitle}>{kind.label}</span>
         <span className={styles.headId}>#{entry.id}</span>
         <span className={styles.headModule}>{entry.module}</span>
       </header>
 
-      <SectionHead hint="How this node is identified, routed, and gated.">Role &amp; flow</SectionHead>
-      <Row label="Role" hint="What kind of node this is — determines its ports and runtime behavior.">
-        <select className={styles.input} value={role}
-          onChange={e => updateEntryMeta(entryKey, { role: e.target.value as Role })}>
-          {ENTRY_ROLES.map(r => <option key={r} value={r}>{ROLE_META[r].label}</option>)}
-        </select>
-      </Row>
-      <Row label="Visibility" hint="How this entry appears when its condition fails: show, hide, or locked (shown but unselectable).">
-        <select className={styles.input} value={entry.visibility}
-          onChange={e => updateEntryMeta(entryKey, { visibility: e.target.value as EntryRec['visibility'] })}>
-          <option value="show">show</option>
-          <option value="hide">hide</option>
-          <option value="locked">locked</option>
-        </select>
-      </Row>
-      <Row label="Link policy" hint="How outgoing links are chosen: collect_valid offers every valid link; first_true takes the first whose condition passes.">
-        <select className={styles.input} value={entry.link_policy}
-          onChange={e => updateEntryMeta(entryKey, { link_policy: e.target.value as EntryRec['link_policy'] })}>
-          <option value="collect_valid">collect_valid</option>
-          <option value="first_true">first_true</option>
-        </select>
-      </Row>
-      <Row label="On false condition" hint="What happens when this node\u2019s condition is false: Passthrough (continue past it) or Block (stop here).">
-        <select className={styles.input} value={entry.false_condition_action}
-          onChange={e => updateEntryMeta(entryKey, { false_condition_action: e.target.value as EntryRec['false_condition_action'] })}>
-          <option value="Passthrough">Passthrough</option>
-          <option value="Block">Block</option>
+      <SectionHead hint="The authoring intent for this node. It decides which fields appear below.">Type</SectionHead>
+      <Row label="Type" hint={kind.hint}>
+        <select className={styles.input} value={kind.id}
+          onChange={e => setEntryKind(entryKey, e.target.value)}>
+          <optgroup label="Nodes">
+            {kinds.filter(k => !k.advanced).map(k => <option key={k.id} value={k.id}>{k.label}</option>)}
+          </optgroup>
+          {kinds.some(k => k.advanced) && (
+            <optgroup label="Advanced">
+              {kinds.filter(k => k.advanced).map(k => <option key={k.id} value={k.id}>{k.label}</option>)}
+            </optgroup>
+          )}
         </select>
       </Row>
 
-      <div className={styles.toggleRow}>
-        <label className={styles.toggle}>
-          <input type="checkbox" checked={entry.is_root}
-            disabled={entry.is_root}
-            onChange={() => {
-              if (entry.is_root) return
-              const cur = currentRootIfDifferent(entryKey)
-              if (cur && !confirm(`"${ROLE_META[cur.role as Role]?.label ?? cur.role} #${cur.id}" is currently the conversation root. Switch the root to this node?`)) return
-              setRootEntry(entryKey)
-            }} />
-          <Tooltip text="Marks this entry as the conversation\u2019s entry point — where playback begins." placement="left">
-            <span className={styles.hasHint}>Conversation root</span>
-          </Tooltip>
-        </label>
-        <label className={styles.toggle}>
-          <input type="checkbox" checked={entry.is_group}
-            onChange={e => updateEntryMeta(entryKey, { is_group: e.target.checked })} />
-          <Tooltip text="Treats this node as an organizational container that folds child entries under it." placement="left">
-            <span className={styles.hasHint}>Group container</span>
-          </Tooltip>
-        </label>
-        <label className={styles.toggle}>
-          <input type="checkbox" checked={entry.ends_conversation}
-            onChange={e => updateEntryMeta(entryKey, { ends_conversation: e.target.checked })} />
-          <Tooltip text="Marks this node as a place the conversation ends. The validator flags any dead-end that isn\u2019t connected or marked this way." placement="left">
-            <span className={styles.hasHint}>Ends conversation</span>
-          </Tooltip>
-        </label>
-        <label className={styles.toggle}>
-          <input type="checkbox" checked={multiInput}
-            onChange={e => setEntryMultiInput(entryKey, e.target.checked)} />
-          <Tooltip text="Editor-only. Lets this node accept more than one incoming wire (default on for hubs). When off, a new incoming wire replaces the old one." placement="left">
-            <span className={styles.hasHint}>Accept multiple inputs</span>
-          </Tooltip>
-        </label>
-      </div>
+      {has('jumpTarget') && <JumpTargetPicker entryKey={entryKey} entry={entry} />}
 
-      {role === 'jump' && <JumpTargetPicker entryKey={entryKey} entry={entry} />}
-
-      {meta.renders && (
+      {has('speaker') && (
         <>
           <SectionHead hint="The library asset (usually a character) credited as speaking this entry.">Speaker</SectionHead>
           <SpeakerPicker entryKey={entryKey} assets={assets} speakerKey={speakerKey} />
         </>
       )}
 
-      <SectionHead hint="The authored text and data this entry carries (e.g. DialogueText, MenuText).">Content fields</SectionHead>
-      {entry.fields.length === 0 && <div className={styles.muted}>No fields</div>}
-      {entry.fields.map(f => (
-        <Row key={f.title} label={f.title} hint={fieldHint(f.title)}>
-          <Buffered
-            value={f.value}
-            snapshotOnFocus
-            multiline={isLongField(f)}
-            onCommit={v => updateEntryField(entryKey, f.title, v)}
-          />
+      {has('text') && (
+        <>
+          <SectionHead hint="The authored text this node carries.">Content fields</SectionHead>
+          {entry.fields.length === 0 && <div className={styles.muted}>No fields</div>}
+          {entry.fields.map(f => (
+            <Row key={f.title} label={f.title} hint={fieldHint(f.title)}>
+              <Buffered value={f.value} snapshotOnFocus multiline={isLongField(f)}
+                onCommit={v => updateEntryField(entryKey, f.title, v)} />
+            </Row>
+          ))}
+        </>
+      )}
+
+      {(has('condition') || has('effect')) && (
+        <>
+          <SectionHead hint="Inline gating and side effects evaluated when this node runs.">Logic</SectionHead>
+          {has('condition') && (
+            <Row label="Condition" hint="Gate: this node is only available when the expression is true. Reads state; must be side-effect free. Autocompletes declared variables.">
+              <ExpressionInput value={entry.condition ?? ''} suggestions={exprSuggestions} placeholder="e.g. flag.met_greta == true"
+                onCommit={v => updateEntryMeta(entryKey, { condition: v.trim() ? v : null })} />
+            </Row>
+          )}
+          {has('effect') && (
+            <Row label="Effect" hint="Side effect: runs once when this node executes. Writes state, e.g. set a flag or adjust a number. Autocompletes declared variables.">
+              <ExpressionInput value={entry.effect ?? ''} suggestions={exprSuggestions} multiline placeholder="e.g. flag.met_greta = true"
+                onCommit={v => updateEntryMeta(entryKey, { effect: v.trim() ? v : null })} />
+            </Row>
+          )}
+        </>
+      )}
+
+      {has('whenBlocked') && (
+        <WhenBlocked entry={entry} role={role}
+          onVisibility={v => updateEntryMeta(entryKey, { visibility: v })}
+          onFalseAction={v => updateEntryMeta(entryKey, { false_condition_action: v })} />
+      )}
+
+      {has('linkPolicy') && (
+        <Row label="Link policy" hint="How this node picks among its outgoing links: collect offers every valid link (a menu); first-true takes the first whose guard passes (a cascade).">
+          <select className={styles.input} value={entry.link_policy}
+            onChange={e => updateEntryMeta(entryKey, { link_policy: e.target.value as EntryRec['link_policy'] })}>
+            <option value="collect_valid">collect — offer all valid</option>
+            <option value="first_true">first-true — first that passes</option>
+          </select>
         </Row>
-      ))}
+      )}
 
-      <SectionHead hint="Conditional gating and side effects evaluated when this entry runs.">Logic</SectionHead>
-      <Row label="Condition" hint="Expression that must be true for this entry to run. Type to autocomplete declared variables.">
-        <ExpressionInput value={entry.condition ?? ''} suggestions={exprSuggestions} placeholder="e.g. flag.met_greta == true"
-          onCommit={v => updateEntryMeta(entryKey, { condition: v.trim() ? v : null })} />
-      </Row>
-      <Row label="Effect" hint="Expression run when this entry executes. Type to autocomplete declared variables.">
-        <ExpressionInput value={entry.effect ?? ''} suggestions={exprSuggestions} multiline placeholder="e.g. flag.met_greta = true"
-          onCommit={v => updateEntryMeta(entryKey, { effect: v.trim() ? v : null })} />
-      </Row>
+      {has('check') && (
+        <>
+          <SectionHead hint="A skill/dice check. The node routes to its success or failure ports based on the roll.">Check</SectionHead>
+          {entry.check
+            ? <CheckEditor entryKey={entryKey} check={entry.check} resolutionNames={resolutionNames}
+                onClear={() => updateCheck(entryKey, null)} onPatch={p => updateCheck(entryKey, { ...entry.check!, ...p })} />
+            : (
+              <button className={styles.addBtn}
+                onClick={() => updateCheck(entryKey, { input: '', resolution: resolutionNames[0] ?? '', difficulty: '', persistence: 'retryable' })}>
+                + Add check
+              </button>
+            )}
+        </>
+      )}
 
-      <SectionHead hint="An optional skill/dice check. When present, this node routes to its success or failure ports.">Check</SectionHead>
-      {entry.check
-        ? <CheckEditor entryKey={entryKey} check={entry.check} resolutionNames={resolutionNames}
-            onClear={() => updateCheck(entryKey, null)} onPatch={p => updateCheck(entryKey, { ...entry.check!, ...p })} />
-        : (
-          <button className={styles.addBtn}
-            onClick={() => updateCheck(entryKey, {
-              input: '', resolution: resolutionNames[0] ?? '', difficulty: '', persistence: 'retryable',
-            })}>+ Add check</button>
+      <div className={styles.toggleRow}>
+        {has('root') && (
+          <label className={styles.toggle}>
+            <input type="checkbox" checked={entry.is_root} disabled={entry.is_root}
+              onChange={() => {
+                if (entry.is_root) return
+                const cur = currentRootIfDifferent(entryKey)
+                if (cur && !confirm(`"${kind.label} #${cur.id}" is currently the conversation root. Switch the root to this node?`)) return
+                setRootEntry(entryKey)
+              }} />
+            <Tooltip text="Marks this entry as the conversation\u2019s entry point — where playback begins." placement="left">
+              <span className={styles.hasHint}>Conversation root</span>
+            </Tooltip>
+          </label>
         )}
+        {has('ends') && (
+          <label className={styles.toggle}>
+            <input type="checkbox" checked={entry.ends_conversation}
+              onChange={e => updateEntryMeta(entryKey, { ends_conversation: e.target.checked })} />
+            <Tooltip text="Marks this node as a place the conversation ends. The validator flags any dead-end that isn\u2019t connected or marked this way." placement="left">
+              <span className={styles.hasHint}>Ends conversation</span>
+            </Tooltip>
+          </label>
+        )}
+        {has('multiInput') && (
+          <label className={styles.toggle}>
+            <input type="checkbox" checked={multiInput}
+              onChange={e => setEntryMultiInput(entryKey, e.target.checked)} />
+            <Tooltip text="Editor-only. Lets this node accept more than one incoming wire (default on for hubs). When off, a new incoming wire replaces the old one." placement="left">
+              <span className={styles.hasHint}>Accept multiple inputs</span>
+            </Tooltip>
+          </label>
+        )}
+      </div>
     </>
+  )
+}
+
+/* unified "when the condition fails" — role-aware: menu options choose how they
+   render (visibility), flow nodes choose what happens to flow (false action). */
+function WhenBlocked({ entry, role, onVisibility, onFalseAction }: {
+  entry: EntryRec; role: Role
+  onVisibility: (v: EntryRec['visibility']) => void
+  onFalseAction: (v: EntryRec['false_condition_action']) => void
+}) {
+  const isMenu = role === 'choice' || role === 'hub'
+  return (
+    <Row label="When condition fails"
+      hint={isMenu
+        ? "How this option appears when its condition is false: shown, greyed out (visible but unpickable), or hidden entirely."
+        : "What happens to flow when this node\u2019s condition is false: pass through to the next node, or block here."}>
+      {isMenu ? (
+        <select className={styles.input} value={entry.visibility} onChange={e => onVisibility(e.target.value as EntryRec['visibility'])}>
+          <option value="show">show — always visible</option>
+          <option value="locked">grey out — visible, unpickable</option>
+          <option value="hide">hide — not rendered</option>
+        </select>
+      ) : (
+        <select className={styles.input} value={entry.false_condition_action} onChange={e => onFalseAction(e.target.value as EntryRec['false_condition_action'])}>
+          <option value="Passthrough">pass through</option>
+          <option value="Block">block</option>
+        </select>
+      )}
+    </Row>
   )
 }
 
@@ -440,6 +493,58 @@ function ConversationInspector({ convKey }: { convKey: Key }) {
       <Row label="Nodes" hint="How many entries this conversation contains."><span className={styles.metaValue}>{nodeCount}</span></Row>
       <Row label="Root" hint="The entry where playback begins."><span className={styles.metaValue}>{root ? `${ROLE_META[root.role as Role]?.label ?? root.role} #${root.id}` : '—'}</span></Row>
       <Row label="Cross-links" hint="Links into or out of other conversations (shown as portals)."><span className={styles.metaValue}>{xlinks}</span></Row>
+    </>
+  )
+}
+
+/* ───────────────────────────── variable inspector ──────────────────────── */
+
+function VariableInspector({ name }: { name: string }) {
+  const model = useProjectStore(s => s.model)!
+  const updateVariable = useProjectStore(s => s.updateVariable)
+  const renameVariable = useProjectStore(s => s.renameVariable)
+  const deleteVariable = useProjectStore(s => s.deleteVariable)
+  const v = model.variables[name]
+  const types = Object.keys(model.template.variable_types ?? {})
+  const usage = analyzeVariableUsage(model).get(name) ?? { reads: 0, writes: 0 }
+
+  return (
+    <>
+      <header className={styles.head}>
+        <span className={styles.headDot} data-swatch="amber" />
+        <span className={styles.headTitle}>Variable</span>
+        <span className={styles.headModule}>{v.module}</span>
+      </header>
+      <SectionHead hint="The variable\u2019s name. Renaming updates every reference in conditions, effects, and link guards.">Name</SectionHead>
+      <Row label="Name" hint="Rename safely — all references follow.">
+        <Buffered value={name} onCommit={nv => { if (nv.trim() && nv.trim() !== name) renameVariable(name, nv.trim()) }} />
+      </Row>
+      <Row label="Type" hint="Which declared variable type this is.">
+        <select className={styles.input} value={v.of_type} onChange={e => updateVariable(name, { of_type: e.target.value })}>
+          {!types.includes(v.of_type) && <option value={v.of_type}>{v.of_type}</option>}
+          {types.map(t => <option key={t} value={t}>{t}</option>)}
+        </select>
+      </Row>
+      <Row label="Scope" hint="global persists across the game; conversation resets per conversation; temp is transient.">
+        <select className={styles.input} value={v.scope} onChange={e => updateVariable(name, { scope: e.target.value as 'global' | 'conversation' | 'temp' })}>
+          <option value="global">global</option>
+          <option value="conversation">conversation</option>
+          <option value="temp">temp</option>
+        </select>
+      </Row>
+      <SectionHead hint="Where this variable is used across the project — your manifest of what the engine must read and write.">Usage</SectionHead>
+      <Row label="Read by" hint="Conditions, link guards, and inline text that reference this variable."><span className={styles.metaValue}>{usage.reads}</span></Row>
+      <Row label="Written by" hint="Effects that assign to this variable."><span className={styles.metaValue}>{usage.writes}</span></Row>
+      {usage.writes === 0 && usage.reads > 0 && (
+        <div className={styles.emptyHint}>Never set by an effect — the engine is expected to supply this value.</div>
+      )}
+      {usage.reads === 0 && usage.writes === 0 && (
+        <div className={styles.emptyHint}>Not referenced anywhere yet.</div>
+      )}
+      <button className={styles.dangerBtn}
+        onClick={() => { if (confirm(`Delete variable "${name}"? References to it will be flagged as unknown.`)) deleteVariable(name) }}>
+        Delete variable
+      </button>
     </>
   )
 }

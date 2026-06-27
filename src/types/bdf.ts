@@ -98,6 +98,9 @@ export interface TemplateFile {
   check_presets?: Record<string, CheckPreset>
   /* 0.3 object-map form. compose() migrates the 0.2 string[] form. */
   asset_types?: Record<string, AssetTypeDef>
+  /* editor workflow opinion: node archetypes the palette/inspector render from.
+     Absent → the editor's built-in "template 1" default set (see lib/nodeKinds). */
+  node_kinds?: unknown[]
 }
 
 /* ---- library ---- */
@@ -236,7 +239,7 @@ export interface XEditor {
   /* editor-only per-entry metadata, keyed "module:id". Engine-irrelevant
      (the runtime just sees whatever links exist), so it lives here, not on the
      entry. Currently: multiInput — whether this node accepts >1 incoming link. */
-  entryMeta?: Record<string, { multiInput?: boolean }>
+  entryMeta?: Record<string, { multiInput?: boolean; kind?: string }>
   /* reserved: reconciled org tree blob (Phase 6) */
   org?: unknown
 }

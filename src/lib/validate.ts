@@ -43,6 +43,44 @@ function nameRefs(expr: string | null): string[] {
   return [...out]
 }
 
+export interface VarUsage { reads: number; writes: number }
+
+const ASSIGN = /^(?:set\s+)?([A-Za-z_][\w.]*)\s*(=|\+=|-=|\*=|\/=)\s*(.*)$/
+
+/**
+ * Per-variable read/write tally. Effects are assignment statements: the
+ * left-hand side is a WRITE (and also a read for compound ops like +=), the
+ * right-hand side and all conditions are READS. This is what powers the
+ * "what must the engine wire up" manifest and the unused/never-set hints.
+ */
+export function analyzeVariableUsage(model: ComposedModel): Map<string, VarUsage> {
+  const usage = new Map<string, VarUsage>()
+  for (const name of Object.keys(model.variables)) usage.set(name, { reads: 0, writes: 0 })
+  const ensure = (n: string) => { let u = usage.get(n); if (!u) { u = { reads: 0, writes: 0 }; usage.set(n, u) } return u }
+  const addReads = (expr: string | null) => { for (const id of nameRefs(expr)) ensure(id).reads++ }
+  const addEffect = (expr: string | null) => {
+    if (!expr) return
+    for (const stmt of expr.split(/[;\n]+/)) {
+      const s = stmt.trim(); if (!s) continue
+      const m = s.match(ASSIGN)
+      if (m && !BUILTINS.has(m[1].split('.')[0])) {
+        ensure(m[1]).writes++
+        if (m[2] !== '=') ensure(m[1]).reads++   // compound assignment reads too
+        addReads(m[3])
+      } else {
+        addReads(s)
+      }
+    }
+  }
+  for (const e of Object.values(model.entries)) {
+    addReads(e.condition); addEffect(e.effect)
+    for (const f of e.fields) addReads(f.value)   // inline {flag.x: ...} / {pc.Title} refs
+  }
+  for (const l of model.links) addReads(l.condition)
+  for (const c of Object.values(model.computed)) addReads(c.expression)
+  return usage
+}
+
 export function validate(model: ComposedModel): Problem[] {
   const problems: Problem[] = []
   const tplTypes = model.template.variable_types ?? {}

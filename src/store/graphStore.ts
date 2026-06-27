@@ -23,6 +23,7 @@ interface GraphStore {
     | { kind: 'asset'; key: Key }
     | { kind: 'link'; id: number }
     | { kind: 'conversation'; key: Key }
+    | { kind: 'variable'; name: string }
     | null
   setInspectorTarget: (t: GraphStore['inspectorTarget']) => void
 }

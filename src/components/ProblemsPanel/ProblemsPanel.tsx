@@ -91,6 +91,7 @@ function navigateTo(p: Problem) {
       break
     }
     case 'variable':
+      graph.setInspectorTarget({ kind: 'variable', name: p.target.name })
       break
   }
 }

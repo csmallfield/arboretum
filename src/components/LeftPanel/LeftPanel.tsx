@@ -245,6 +245,7 @@ export function LeftPanel() {
         <ul className={styles.list}>
           {Object.values(model.variables).sort((a, b) => a.name.localeCompare(b.name)).map(v => (
             <li key={v.name} className={styles.item}
+              onClick={() => setInspectorTarget({ kind: 'variable', name: v.name })}
               onDoubleClick={() => { setRenamingVar(v.name); setVarRenameValue(v.name) }}>
               <span className={styles.itemGlyph}>ƒ</span>
               {renamingVar === v.name ? (
@@ -262,7 +263,7 @@ export function LeftPanel() {
               )}
               <span className={styles.itemMeta}>{v.of_type}</span>
               <button className={styles.addBtnSm} title="Delete variable"
-                onClick={() => { if (confirm(`Delete variable "${v.name}"? References to it will be flagged as unknown.`)) deleteVariable(v.name) }}>×</button>
+                onClick={e => { e.stopPropagation(); if (confirm(`Delete variable "${v.name}"? References to it will be flagged as unknown.`)) deleteVariable(v.name) }}>×</button>
             </li>
           ))}
           {Object.keys(model.variables).length === 0 && <li className={styles.muted}>No variables declared</li>}

@@ -8,6 +8,7 @@ import type { ProjectSnapshot } from '@/store/snapshot'
 import { compose } from '@/lib/compose'
 import { seedCounters, nextId } from '@/lib/idAllocator'
 import { autoLayoutConversation } from '@/lib/layout'
+import { resolveNodeKinds, kindById } from '@/lib/nodeKinds'
 import { WORLD_CENTER } from '@/lib/world'
 import { useHistoryStore } from '@/store/historyStore'
 import { useValidationStore } from '@/store/validationStore'
@@ -39,13 +40,13 @@ type CloneSource = {
   entries: EntryRec[]
   links: LinkRec[]
   positions: Record<Key, { x: number; y: number }>
-  entryMeta: Record<Key, { multiInput?: boolean }>
+  entryMeta: Record<Key, { multiInput?: boolean; kind?: string }>
 }
 let clipboard: CloneSource | null = null
 export function hasClipboard() { return clipboard !== null }
 
 function gatherSource(
-  s: { model: ComposedModel; positions: Record<Key, { x: number; y: number }>; entryMeta: Record<Key, { multiInput?: boolean }> },
+  s: { model: ComposedModel; positions: Record<Key, { x: number; y: number }>; entryMeta: Record<Key, { multiInput?: boolean; kind?: string }> },
   keys: Key[],
 ): CloneSource {
   const entries = keys.map(k => s.model.entries[k]).filter(Boolean) as EntryRec[]
@@ -53,7 +54,7 @@ function gatherSource(
   const links = s.model.links.filter(l =>
     srcSet.has(key(l.origin_module, l.origin_entry_id)) && srcSet.has(key(l.destination_module, l.destination_entry_id)))
   const positions: Record<Key, { x: number; y: number }> = {}
-  const entryMeta: Record<Key, { multiInput?: boolean }> = {}
+  const entryMeta: Record<Key, { multiInput?: boolean; kind?: string }> = {}
   for (const e of entries) {
     const k = key(e.module, e.id)
     positions[k] = s.positions[k] ?? e.canvas ?? { x: 0, y: 0 }
@@ -63,7 +64,7 @@ function gatherSource(
 }
 
 function clonePartial(
-  base: { model: ComposedModel; idCounters: Record<string, number>; positions: Record<Key, { x: number; y: number }>; entryMeta: Record<Key, { multiInput?: boolean }> },
+  base: { model: ComposedModel; idCounters: Record<string, number>; positions: Record<Key, { x: number; y: number }>; entryMeta: Record<Key, { multiInput?: boolean; kind?: string }> },
   src: CloneSource,
   target: { module: string; convId: number },
   offset: { x: number; y: number },
@@ -112,7 +113,7 @@ interface ProjectState {
   positions: Record<Key, { x: number; y: number }>
   backdrops: Record<Key, BackdropData[]>     // keyed by conversation key
   idCounters: Record<string, number>
-  entryMeta: Record<Key, { multiInput?: boolean }>   // editor-only per-entry flags
+  entryMeta: Record<Key, { multiInput?: boolean; kind?: string }>   // editor-only per-entry flags
   loaded: boolean
 
   loadProject: (files: ProjectFiles) => void
@@ -128,7 +129,8 @@ interface ProjectState {
   deleteAsset: (assetKey: Key) => void
 
   // entries
-  createEntry: (convKey: Key, role: Role, pos: { x: number; y: number }) => Key | null
+  createEntry: (convKey: Key, role: Role, pos: { x: number; y: number }, kindId?: string) => Key | null
+  setEntryKind: (entryKey: Key, kindId: string) => void
   updateEntryField: (entryKey: Key, title: string, value: string) => void
   setEntryFields: (entryKey: Key, fields: BdfField[]) => void
   updateEntryMeta: (entryKey: Key, patch: Partial<{
@@ -363,18 +365,20 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       return part.newKeys
     },
 
-    createEntry: (convKey, role, pos) => {
+    createEntry: (convKey, role, pos, kindId) => {
       const s = get(); if (!s.model) return null
       const conv = s.model.conversations[convKey]; if (!conv) return null
       snapshot()
       const counters = { ...s.idCounters }
       const id = nextId(counters, conv.module)
       const k = key(conv.module, id)
+      const kind = kindId ? kindById(resolveNodeKinds(s.model), kindId) : undefined
       // Player-spoken nodes (choice/hub) default their speaker to the PC asset
       // if one is marked is_pc — the common case in single-protagonist dialogue.
       const pc = (role === 'choice' || role === 'hub')
         ? Object.values(s.model.assets).find(a => a.is_pc)
         : undefined
+      const needsCheck = !!kind?.fields.includes('check')
       withModel(m => {
         m.entries[k] = {
           module: conv.module, id, conversation_id: conv.id,
@@ -382,15 +386,41 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           role, visibility: 'show',
           condition: null, effect: null,
           link_policy: 'collect_valid', false_condition_action: 'Passthrough',
-          is_root: false, is_group: false, ends_conversation: false,
-          fields: defaultFieldsForRole(role), check: null,
+          is_root: false, is_group: !!kind?.isGroup, ends_conversation: false,
+          fields: defaultFieldsForRole(role),
+          check: needsCheck
+            ? { input: '', resolution: Object.keys(m.resolution_models)[0] ?? '', difficulty: '', persistence: 'retryable' }
+            : null,
           canvas: { x: Math.round(pos.x), y: Math.round(pos.y) },
         }
         return m
       })
-      set(st => ({ idCounters: counters, positions: { ...st.positions, [k]: pos } }))
+      set(st => ({
+        idCounters: counters,
+        positions: { ...st.positions, [k]: pos },
+        ...(kindId ? { entryMeta: { ...st.entryMeta, [k]: { ...st.entryMeta[k], kind: kindId } } } : {}),
+      }))
       afterMutate()
       return k
+    },
+
+    setEntryKind: (entryKey, kindId) => {
+      const s = get(); if (!s.model) return
+      const kind = kindById(resolveNodeKinds(s.model), kindId); if (!kind) return
+      snapshot()
+      withModel(m => {
+        const e = m.entries[entryKey]; if (!e) return m
+        e.role = kind.role
+        e.is_group = !!kind.isGroup
+        // give check-bearing archetypes a check to fill in; never destroy data
+        // when switching away (the field just stops being surfaced).
+        if (kind.fields.includes('check') && !e.check) {
+          e.check = { input: '', resolution: Object.keys(m.resolution_models)[0] ?? '', difficulty: '', persistence: 'retryable' }
+        }
+        return m
+      })
+      set(st => ({ entryMeta: { ...st.entryMeta, [entryKey]: { ...st.entryMeta[entryKey], kind: kindId } } }))
+      afterMutate()
     },
 
     updateEntryField: (entryKey, title, value) => {
@@ -654,7 +684,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const remap = (k: Key) => { const { module, id } = parseKey(k); return module === oldId ? key(newId, id) : k }
       const positions: Record<Key, { x: number; y: number }> = {}
       for (const [k, p] of Object.entries(s.positions)) positions[remap(k)] = p
-      const entryMeta: Record<Key, { multiInput?: boolean }> = {}
+      const entryMeta: Record<Key, { multiInput?: boolean; kind?: string }> = {}
       for (const [k, v] of Object.entries(s.entryMeta)) entryMeta[remap(k)] = v
       const backdrops: Record<Key, BackdropData[]> = {}
       for (const [k, v] of Object.entries(s.backdrops)) backdrops[remap(k)] = v
@@ -831,7 +861,7 @@ export function roleSwatch(role: Role): string { return ROLE_META[role].swatch }
  * constraint: defaults true for hub (the convergence role), false otherwise,
  * unless overridden by the per-entry editor flag.
  */
-export function acceptsMultiInput(e: { role: string }, meta?: { multiInput?: boolean }): boolean {
+export function acceptsMultiInput(e: { role: string }, meta?: { multiInput?: boolean; kind?: string }): boolean {
   return meta?.multiInput ?? (e.role === 'hub')
 }
 

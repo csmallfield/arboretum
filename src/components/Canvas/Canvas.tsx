@@ -16,7 +16,7 @@ import { useLongPress } from '@/hooks/useLongPress'
 import { buildViewGraph } from '@/lib/viewGraph'
 import { registerShell } from '@/lib/viewportMath'
 import { WORLD_SIZE, WORLD_CENTER } from '@/lib/world'
-import { ENTRY_ROLES, ROLE_META } from '@/types/model'
+import { resolveNodeKinds } from '@/lib/nodeKinds'
 import type { Role } from '@/types/model'
 import styles from './Canvas.module.css'
 
@@ -60,6 +60,7 @@ export function Canvas() {
   const viewport = useViewerStore(s => s.viewport)
   const convKey = useGraphStore(s => s.activeConversation)
   const model = useProjectStore(s => s.model)
+  const nodeKinds = model ? resolveNodeKinds(model) : []
   const positions = useProjectStore(s => s.positions)
   const backdrops = useProjectStore(s => s.backdrops)
   const links = useProjectStore(s => s.model?.links ?? [])
@@ -98,9 +99,9 @@ export function Canvas() {
     return { x: (p1.x + p2.x) / 2 - rect.left, y: (p1.y + p2.y) / 2 - rect.top }
   }, [])
 
-  const newEntry = useCallback((role: Role, wx: number, wy: number) => {
+  const newEntry = useCallback((role: Role, wx: number, wy: number, kindId?: string) => {
     if (!convKey) return
-    createEntry(convKey, role, { x: wx - NODE_W / 2, y: wy - NODE_H / 2 })
+    createEntry(convKey, role, { x: wx - NODE_W / 2, y: wy - NODE_H / 2 }, kindId)
   }, [convKey, createEntry])
 
   const startPan = useCallback((pointerId: number, screenX: number, screenY: number, worldEl: HTMLElement) => {
@@ -390,10 +391,10 @@ export function Canvas() {
       label: 'Paste here',
       onClick: () => { if (convKey) pasteEntries(convKey, { x: canvasMenu.wx, y: canvasMenu.wy }) },
     }] : []),
-    ...ENTRY_ROLES.map((role, i) => ({
-      label: `New ${ROLE_META[role].label}`,
+    ...nodeKinds.filter(k => !k.advanced).map((k, i) => ({
+      label: `New ${k.label}`,
       divider: i === 0,
-      onClick: () => newEntry(role, canvasMenu.wx, canvasMenu.wy),
+      onClick: () => newEntry(k.role, canvasMenu.wx, canvasMenu.wy, k.id),
     })),
     { label: 'Draw group backdrop', divider: true, onClick: () => convKey && createBackdrop(convKey, { x: canvasMenu.wx - 150, y: canvasMenu.wy - 100 }, { width: 300, height: 200 }) },
   ] : []
