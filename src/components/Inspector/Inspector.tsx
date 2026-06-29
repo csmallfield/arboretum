@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useGraphStore } from '@/store/graphStore'
 import { useProjectStore, snapshotProject, assetDisplayName, acceptsMultiInput, currentRootIfDifferent } from '@/store/projectStore'
 import { ENTRY_ROLES, ROLE_META, key, parseKey } from '@/types/model'
-import type { Key, Role, EntryRec, AssetRec, LinkRec } from '@/types/model'
+import type { Key, Role, EntryRec, AssetRec, LinkRec, ComposedModel } from '@/types/model'
 import type { AssetTypeDef, AssetFieldDef, BdfCheck, BdfField } from '@/types/bdf'
 import { Tooltip } from '@/components/Tooltip/Tooltip'
 import { ExpressionInput } from './ExpressionInput'
@@ -157,6 +157,9 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
   const setRootEntry = useProjectStore(s => s.setRootEntry)
   const setEntryMultiInput = useProjectStore(s => s.setEntryMultiInput)
   const setEntryKind = useProjectStore(s => s.setEntryKind)
+  const updateLink = useProjectStore(s => s.updateLink)
+  const deleteLink = useProjectStore(s => s.deleteLink)
+  const moveSwitchCase = useProjectStore(s => s.moveSwitchCase)
   const entryMeta = useProjectStore(s => s.entryMeta[entryKey])
   const multiInput = acceptsMultiInput(entry, entryMeta)
 
@@ -207,6 +210,11 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
           )}
         </select>
       </Row>
+
+      {kind.role === 'switch' && (
+        <SwitchCasesEditor entryKey={entryKey} entry={entry} model={model} suggestions={exprSuggestions}
+          updateLink={updateLink} deleteLink={deleteLink} moveCase={moveSwitchCase} />
+      )}
 
       {has('jumpTarget') && <JumpTargetPicker entryKey={entryKey} entry={entry} />}
 
@@ -313,6 +321,46 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
           </label>
         )}
       </div>
+    </>
+  )
+}
+
+/* switch cases — an ordered list of condition→target cases (first match wins)
+   plus the always-present default. Order here IS evaluation precedence. */
+function SwitchCasesEditor({ entryKey, entry, model, suggestions, updateLink, deleteLink, moveCase }: {
+  entryKey: Key; entry: EntryRec; model: ComposedModel; suggestions: string[]
+  updateLink: (id: number, patch: { condition?: string | null }) => void
+  deleteLink: (id: number) => void
+  moveCase: (entryKey: Key, linkId: number, dir: -1 | 1) => void
+}) {
+  const mine = model.links.filter(l => l.origin_module === entry.module && l.origin_entry_id === entry.id)
+  const cases = mine.filter(l => l.branch !== 'default')
+  const def = mine.find(l => l.branch === 'default')
+  const targetLabel = (l: { destination_module: string; destination_entry_id: number }) => {
+    const t = model.entries[key(l.destination_module, l.destination_entry_id)]
+    const txt = t?.fields?.[0]?.value?.trim()
+    return `→ #${l.destination_entry_id}${txt ? ` ${txt.slice(0, 18)}` : ''}`
+  }
+  return (
+    <>
+      <SectionHead hint="Cases are tried top to bottom; the first whose condition holds wins. If none match, the default is taken. Wire each case and the default from the node's ports, then set conditions here.">Cases (first match wins)</SectionHead>
+      {cases.length === 0 && <div className={styles.muted}>No cases yet — drag from a case port on the node to a target.</div>}
+      {cases.map((l, i) => (
+        <div key={l.id} className={styles.switchCase}>
+          <div className={styles.switchCaseHead}>
+            <span className={styles.switchCaseNo}>{i + 1}</span>
+            <span className={styles.switchCaseTarget}>{targetLabel(l)}</span>
+            <button className={styles.addBtnSm} title="Move up" disabled={i === 0} onClick={() => moveCase(entryKey, l.id, -1)}>↑</button>
+            <button className={styles.addBtnSm} title="Move down" disabled={i === cases.length - 1} onClick={() => moveCase(entryKey, l.id, 1)}>↓</button>
+            <button className={styles.addBtnSm} title="Delete case" onClick={() => deleteLink(l.id)}>×</button>
+          </div>
+          <ExpressionInput value={l.condition ?? ''} suggestions={suggestions} placeholder="case condition, e.g. faction == 'Order'"
+            onCommit={v => updateLink(l.id, { condition: v.trim() ? v : null })} />
+        </div>
+      ))}
+      <Row label="Default" hint="Taken when no case matches. Wire it from the node's default port.">
+        <span className={styles.metaValue}>{def ? targetLabel(def) : 'not wired'}</span>
+      </Row>
     </>
   )
 }

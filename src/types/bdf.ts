@@ -164,13 +164,14 @@ export interface BdfLink {
   destination_entry_id: number
   priority?: 'High' | 'Normal' | 'Low'
   condition?: ExprString
-  /** for links leaving a condition node: which branch this link represents.
-   *  Engine-meaningful — the runtime routes true/false accordingly. */
-  branch?: 'true' | 'false'
+  /** for links leaving a condition (true/false) or switch ('default') node.
+   *  Engine-meaningful — the runtime routes accordingly. On a switch, the
+   *  'default' link is the catch-all taken when no case condition matched. */
+  branch?: 'true' | 'false' | 'default'
 }
 
 export type EntryRole =
-  | 'line' | 'choice' | 'hub' | 'jump' | 'group' | 'set' | 'condition' | 'event'
+  | 'line' | 'choice' | 'hub' | 'jump' | 'group' | 'set' | 'condition' | 'event' | 'switch'
 
 export interface DialogueEntry {
   id: number

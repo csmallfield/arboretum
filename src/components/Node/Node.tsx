@@ -219,9 +219,16 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
 
       <div className={styles.body}>
         {speakerName && <span className={styles.speaker}>{speakerName}</span>}
-        {bodyText
-          ? <span className={styles.text}>{bodyText}</span>
-          : <span className={styles.placeholder}>{meta.hint}</span>}
+        {entry.role === 'switch'
+          ? (() => {
+              const outs = links.filter(l => l.origin_module === entry.module && l.origin_entry_id === entry.id)
+              const cases = outs.filter(l => l.branch !== 'default').length
+              const hasDefault = outs.some(l => l.branch === 'default')
+              return <span className={styles.placeholder}>{cases} case{cases === 1 ? '' : 's'} · {hasDefault ? 'default set' : 'no default'}</span>
+            })()
+          : bodyText
+            ? <span className={styles.text}>{bodyText}</span>
+            : <span className={styles.placeholder}>{meta.hint}</span>}
         {entry.check && (
           <span className={styles.check}>
             check · {entry.check.resolution} · {String(entry.check.difficulty)}

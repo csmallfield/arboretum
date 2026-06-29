@@ -98,7 +98,7 @@ export interface LinkRec {
   destination_entry_id: number
   priority: 'High' | 'Normal' | 'Low'
   condition: string | null
-  branch?: 'true' | 'false'
+  branch?: 'true' | 'false' | 'default'
 }
 
 export interface ComposedModel {
@@ -122,7 +122,7 @@ export interface ComposedModel {
 
 /* ---- the eight roles (design §8); `group` is folded into is_group ---- */
 export const ENTRY_ROLES = [
-  'line', 'choice', 'hub', 'jump', 'condition', 'set', 'event',
+  'line', 'choice', 'hub', 'jump', 'condition', 'switch', 'set', 'event',
 ] as const
 export type Role = (typeof ENTRY_ROLES)[number]
 
@@ -143,6 +143,7 @@ export const ROLE_META: Record<Role, RoleMeta> = {
   hub:       { role: 'hub',       label: 'Hub',       group: 'Content', renders: true,  swatch: 'violet',  hint: 'Re-entry / menu point' },
   jump:      { role: 'jump',      label: 'Jump',      group: 'Flow',    renders: false, swatch: 'teal',    hint: 'Unconditional goto / portal' },
   condition: { role: 'condition', label: 'Condition', group: 'Flow',    renders: false, swatch: 'rose',    hint: 'Pure branch' },
+  switch:    { role: 'switch',    label: 'Switch',    group: 'Flow',    renders: false, swatch: 'gold',    hint: 'Silent N-way router: first matching case wins, with a default' },
   set:       { role: 'set',       label: 'Set',       group: 'Flow',    renders: false, swatch: 'sage',    hint: 'Variable assignment' },
   event:     { role: 'event',     label: 'Event',     group: 'Flow',    renders: false, swatch: 'gold',    hint: 'Emit engine signal' },
 }
@@ -156,7 +157,7 @@ export interface PortSpec {
   label?: string
   /** for ordered outputs (choice/hub), the link id this port emits */
   linkId?: number
-  kind?: 'plain' | 'success' | 'failure' | 'true' | 'false' | 'ordered'
+  kind?: 'plain' | 'success' | 'failure' | 'true' | 'false' | 'ordered' | 'case' | 'default'
 }
 
 /* re-exports used widely so callers import from one place */

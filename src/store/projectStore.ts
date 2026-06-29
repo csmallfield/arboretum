@@ -156,6 +156,7 @@ interface ProjectState {
   createLink: (originKey: Key, destKey: Key, fromPort: string) => number | null
   deleteLink: (id: number) => void
   updateLink: (id: number, patch: Partial<{ priority: 'High' | 'Normal' | 'Low'; condition: string | null; branch: 'true' | 'false' }>) => void
+  moveSwitchCase: (entryKey: Key, linkId: number, dir: -1 | 1) => void
 
   // conversations
   createConversation: (module: string, title: string) => Key | null
@@ -414,7 +415,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           ...(pc ? { speaker_module: pc.module, speaker_ref: pc.id } : {}),
           role, visibility: 'show',
           condition: null, effect: null,
-          link_policy: 'collect_valid', false_condition_action: 'Passthrough',
+          link_policy: role === 'switch' ? 'first_true' : 'collect_valid', false_condition_action: 'Passthrough',
           is_root: false, is_group: !!kind?.isGroup, ends_conversation: false,
           fields: defaultFieldsForRole(role),
           check: needsCheck
@@ -443,6 +444,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         const has = (f: string) => kind.fields.includes(f as never)
         e.role = kind.role
         e.is_group = !!kind.isGroup
+        if (kind.role === 'switch') e.link_policy = 'first_true'
         // clear payload the new archetype won't surface — no hidden data lurking
         if (!has('condition')) e.condition = null
         if (!has('effect')) e.effect = null
@@ -580,6 +582,12 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const replaceIds: number[] = []
       if (fromPort === 'success' && origin.check?.on_success != null) replaceIds.push(origin.check.on_success)
       if (fromPort === 'failure' && origin.check?.on_failure != null) replaceIds.push(origin.check.on_failure)
+      // a switch has exactly one default exit — a new default wire replaces it
+      if (fromPort === 'default') {
+        for (const l of s.model.links) {
+          if (l.origin_module === origin.module && l.origin_entry_id === origin.id && l.branch === 'default') replaceIds.push(l.id)
+        }
+      }
       if (!acceptsMultiInput(dest, s.entryMeta[destKey])) {
         for (const l of s.model.links) {
           if (l.destination_module === dest.module && l.destination_entry_id === dest.id) replaceIds.push(l.id)
@@ -613,6 +621,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           priority: 'Normal',
           condition: null,
           ...(fromPort === 'true' || fromPort === 'false' ? { branch: fromPort } : {}),
+          ...(fromPort === 'default' ? { branch: 'default' as const } : {}),
         })
         // wire check ports
         const e = m.entries[originKey]
@@ -644,6 +653,24 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     updateLink: (id, patch) => {
       snapshot()
       withModel(m => { const l = m.links.find(l => l.id === id); if (l) Object.assign(l, patch); return m })
+      afterMutate()
+    },
+
+    // reorder a switch's case (its precedence = array order among case links)
+    moveSwitchCase: (entryKey, linkId, dir) => {
+      const s = get(); if (!s.model) return
+      const e = s.model.entries[entryKey]; if (!e) return
+      snapshot()
+      withModel(m => {
+        const cases = m.links.filter(l => l.origin_module === e.module && l.origin_entry_id === e.id && l.branch !== 'default')
+        const at = cases.findIndex(l => l.id === linkId)
+        const to = at + dir
+        if (at < 0 || to < 0 || to >= cases.length) return m
+        const ai = m.links.findIndex(l => l.id === cases[at].id)
+        const bi = m.links.findIndex(l => l.id === cases[to].id)
+        ;[m.links[ai], m.links[bi]] = [m.links[bi], m.links[ai]]
+        return m
+      })
       afterMutate()
     },
 

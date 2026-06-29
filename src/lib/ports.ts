@@ -32,6 +32,8 @@ export function orderedOutgoing(entry: EntryRec, links: LinkRec[]): LinkRec[] {
     return [...mine].sort((a, b) =>
       (PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]) || (a.id - b.id))
   }
+  // switch: preserve array order — it IS the case precedence (first match wins).
+  if (entry.role === 'switch') return mine
   return [...mine].sort((a, b) => a.id - b.id)
 }
 
@@ -84,6 +86,22 @@ export function portLayout(entry: EntryRec, links: LinkRec[]): PortLayout {
       linkPort[l.id] = pid
     }
     pushOut({ id: 'out', side: 'out', kind: 'ordered' }) // spare, to start new spokes
+    return { ports, offsets, linkPort }
+  }
+
+  // 3b) SWITCH — silent N-way router: an ordered list of case ports (each a
+  // condition, first match wins) plus a single always-present default exit.
+  if (entry.role === 'switch') {
+    const def = mine.find(l => l.branch === 'default')
+    for (const l of mine) {
+      if (l.branch === 'default') continue
+      const pid = `L${l.id}`
+      pushOut({ id: pid, side: 'out', kind: 'case', linkId: l.id, label: l.condition ?? 'case' })
+      linkPort[l.id] = pid
+    }
+    pushOut({ id: 'out', side: 'out', kind: 'case' })                 // spare — start a new case
+    pushOut({ id: 'default', side: 'out', kind: 'default', label: 'default', linkId: def?.id })
+    if (def) linkPort[def.id] = 'default'
     return { ports, offsets, linkPort }
   }
 
