@@ -8,6 +8,7 @@ import { useValidationStore } from '@/store/validationStore'
 import { useTooltipStore } from '@/store/tooltipStore'
 import { ContextMenu } from '@/components/ContextMenu/ContextMenu'
 import type { ContextMenuItem } from '@/components/ContextMenu/ContextMenu'
+import { TemplatePicker } from '@/components/TemplatePicker/TemplatePicker'
 import styles from './Toolbar.module.css'
 
 /*
@@ -56,6 +57,7 @@ export function Toolbar({ onImport, onSave, onExport, onNewProject, onResetExamp
 
   const fileBtnRef = useRef<HTMLButtonElement>(null)
   const [fileMenu, setFileMenu] = useState<{ x: number; y: number } | null>(null)
+  const [templatesOpen, setTemplatesOpen] = useState(false)
 
   const zoomPct = Math.round(zoom * 100)
 
@@ -68,6 +70,7 @@ export function Toolbar({ onImport, onSave, onExport, onNewProject, onResetExamp
     { label: 'Import project…', divider: true, onClick: onImport },
     { label: 'Save bundle', onClick: onSave },
     { label: 'Export for engine', onClick: onExport },
+    { label: 'Templates…', divider: true, onClick: () => setTemplatesOpen(true) },
     { label: 'Load example project', divider: true, onClick: onResetExample },
     { label: tooltipsOn ? 'Tooltips: On' : 'Tooltips: Off', divider: true, onClick: toggleTooltips },
   ]
@@ -116,6 +119,7 @@ export function Toolbar({ onImport, onSave, onExport, onNewProject, onResetExamp
       {fileMenu && (
         <ContextMenu x={fileMenu.x} y={fileMenu.y} items={fileItems} onClose={() => setFileMenu(null)} />
       )}
+      {templatesOpen && <TemplatePicker onClose={() => setTemplatesOpen(false)} />}
     </header>
   )
 }

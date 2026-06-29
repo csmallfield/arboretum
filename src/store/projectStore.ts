@@ -16,6 +16,7 @@ import { useValidationStore } from '@/store/validationStore'
 import { useSelectionStore } from '@/store/selectionStore'
 import { useGraphStore } from '@/store/graphStore'
 import { toast } from '@/store/toastStore'
+import type { TemplatePreset } from '@/lib/templatePresets'
 
 /*
  * projectStore — the editor spine. Its state IS the composed model (design §2)
@@ -173,6 +174,7 @@ interface ProjectState {
   updateVariable: (name: string, patch: Partial<{ of_type: string; scope: 'global' | 'conversation' | 'temp'; default: unknown }>) => void
   deleteVariable: (name: string) => void
   renameVariable: (oldName: string, newName: string) => boolean
+  applyTemplatePreset: (preset: TemplatePreset) => void
 
   // resolution models (check systems)
   createResolutionModel: (name: string, roll_fn?: string, label?: string) => boolean
@@ -725,7 +727,29 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       afterMutate()
     },
 
-    // ---------------- conversations ----------------
+    // Apply a named template preset. Archetypes (the workflow opinion) are
+    // REPLACED outright; the vocabulary (variable / check / asset types) is only
+    // ADDED to — preset definitions win on a name clash, existing extras are
+    // kept, nothing is removed. So switching templates can't orphan a variable
+    // or asset that referenced a type the new preset doesn't define.
+    applyTemplatePreset: (preset) => {
+      const s = get(); if (!s.model) return
+      snapshot()
+      withModel(m => {
+        const t = m.template
+        t.node_kinds = structuredClone(preset.node_kinds)
+        t.variable_types = { ...t.variable_types, ...preset.variable_types }
+        if (preset.check_presets) t.check_presets = { ...(t.check_presets ?? {}), ...preset.check_presets }
+        if (preset.asset_types) {
+          const merged = { ...(t.asset_types ?? {}) }
+          for (const name of preset.asset_types) merged[name] = t.asset_types?.[name] ?? {}
+          t.asset_types = merged
+        }
+        return m
+      })
+      afterMutate()
+      toast.success(`Applied template: ${preset.name}`)
+    },
     createConversation: (module, title) => {
       const s = get(); if (!s.model) return null
       if (s.model.modules[module] !== 'content') return null

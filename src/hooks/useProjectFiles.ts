@@ -68,7 +68,7 @@ function blankProject(): ProjectFiles {
       path: 'template/types.bdf.json',
       doc: {
         kind: 'template', format: 'bdf', version: '0.3', module: 'core_template',
-        asset_types: ['Character'], variable_types: { Flag: { base: 'boolean' } },
+        asset_types: ['Character'], variable_types: { Flag: { base: 'bool' } },
       } as unknown as TemplateFile,
     },
     libraries: [{

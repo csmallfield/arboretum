@@ -52,8 +52,8 @@ export const TEMPLATE_1_KINDS: NodeKind[] = [
     hint: 'Silently route the path to one of N targets by state — first matching case wins, with a default.',
     fields: [] },
   { id: 'group', label: 'Group', role: 'line', group: 'Organize', swatch: 'sky',
-    hint: 'An organizational container that folds child nodes under it.',
-    fields: ['text'], isGroup: true },
+    hint: 'A label/marker node (containment not yet implemented — use a backdrop to group visually).',
+    fields: ['text'], isGroup: true, advanced: true },
   // ── advanced: explicit flow nodes (off the palette in template 1) ──
   { id: 'branch', label: 'Branch', role: 'condition', group: 'Flow', swatch: 'rose',
     hint: 'A pure true/false fork, visible as graph topology.',
@@ -115,5 +115,6 @@ export function archetypeOf(
 ): NodeKind {
   return kindById(kinds, meta?.kind)
     ?? kindById(kinds, inferKindId(entry))
+    ?? kinds.find(k => k.role === entry.role)   // template lacks the exact archetype — keep the role
     ?? kinds[0]
 }

@@ -4,7 +4,7 @@
 
 - improve edge connections, I think the targets could be bigger still. Especially on inputs as it's usually one port.
 
- - go to, this is a good node but the way teh wire works is messy and makes a jumble. Additionally, hub nodes also look messy with the crisscrossing wires. I don't have a solution, but perhaps something like those nodes go around the node network rather than through it. 
+ - go to, this is a good node but the way the wire works visuallyis messy and makes a jumble. Additionally, hub nodes also look messy with the crisscrossing wires. I don't have a solution, but perhaps something like those nodes go around the node network rather than through it. 
 
  -are variable types defined in the template?
 
@@ -14,9 +14,43 @@
 
  -skill check should perhaps have a dropdown that makes it have pass/ fail output ports or true false or conditional ones.
 
- -maybe "ask" should be renamed to "respond" as sometimes you aren't askina question but answering one. 
-
- - I have no idea the use of the group node, neither in the editor nor in concept.
+ -maybe "ask" should be renamed to "respond" as sometimes you aren't asking question but answering one. 
 
 - nodes should show full dialogue text even if it's long and makes the node quite tall.
+
+
+Left Panel:
+Graphs, Modules, Library, Categories, Variables, Resolutions and Node Types should all be collapsable. At the top should be a button for collapse all or expand all. Also having options at the top to sort the entities by name A-Z (or Z-A when it's pressed to reverse it.) by Type or by ID number or external ID would be great when a project might end up with hundreds of entries across multiple areas.
+
+
+
+
+Library :
+
+Just like one can create modules in graphs, one should be able to create library categories, "Characters" should remain the default, but people should be able to make custom ones.
+
+Do categories have values that could be shown when selected in the inspector even if they shouldn't be editable? Same for modules?
+
+Entities in the library could also have status tooltips like graphs do.
+
+Variables :
+
+-currently only "flag" is a predefined type, we should add the others that we've been using such as tag. and attr. etc in the standard template.
+
+Resolutions :
+
+
+Future Template Thoughts :
+
+A template should be more than just the node types. The following is what I would want in a template file...
+
+Graphs - one could optionally seed the modules that the template should contain. If sonmeone was working with multiple authors on a game, they could predefine the modules so all people are using the same ones (later on a merge tool could consolidate files cleanly from different sources).
+
+Library - one could also optionally seed category types for the same reasons as modules. So a project would have default categories already defined for that specific game. Libraries could get a clean merge later this way.
+
+Variables - currently there is a dropdown when creating a variable to define the type (flag is the only option at the moment). This would be nice to be able to define in a template so people would already know the pattern and prefix types to use when creating new variables.
+
+Resolutions - these should be optionally added as a game will likely have a limited set of built resolvers to call from and people should only use the defined ones.
+
+
 
