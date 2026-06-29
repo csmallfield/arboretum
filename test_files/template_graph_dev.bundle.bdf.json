@@ -1,0 +1,1471 @@
+{
+  "manifest": {
+    "kind": "manifest",
+    "format": "bdf",
+    "version": "0.3",
+    "project": "Untitled Project",
+    "template": "template/types.bdf.json",
+    "libraries": [
+      "library/assets.bdf.json"
+    ],
+    "content": [
+      {
+        "module_id": "main",
+        "path": "content/main.bdf.json",
+        "load_mode": "eager"
+      }
+    ],
+    "collision_policy": "error",
+    "locales": [
+      "en"
+    ],
+    "x-editor": {
+      "v": 1,
+      "backdrops": {
+        "main:1026": [
+          {
+            "id": "bd_txpl9cx",
+            "title": "Need visit/iteration counter workflow",
+            "note": "",
+            "color": "crimson",
+            "position": {
+              "x": 10681.947260779887,
+              "y": 9256.367843488644
+            },
+            "size": {
+              "width": 411.55468584728465,
+              "height": 246.41326753583235
+            }
+          }
+        ]
+      },
+      "idCounters": {
+        "assets": 4,
+        "main": 1042
+      },
+      "entryMeta": {
+        "main:1001": {
+          "kind": "skill_check",
+          "multiInput": true
+        },
+        "main:1003": {
+          "kind": "switch"
+        },
+        "main:1006": {
+          "kind": "branch"
+        },
+        "main:1008": {
+          "kind": "switch"
+        },
+        "main:1013": {
+          "kind": "ask",
+          "multiInput": true
+        },
+        "main:1014": {
+          "kind": "ask"
+        },
+        "main:1017": {
+          "kind": "ask"
+        },
+        "main:1018": {
+          "kind": "ask"
+        },
+        "main:1019": {
+          "kind": "ask"
+        },
+        "main:1020": {
+          "kind": "branch"
+        },
+        "main:1023": {
+          "kind": "event",
+          "multiInput": true
+        },
+        "main:1028": {
+          "kind": "branch"
+        },
+        "main:1029": {
+          "kind": "switch"
+        },
+        "main:1031": {
+          "kind": "branch"
+        },
+        "main:1032": {
+          "kind": "hub"
+        },
+        "main:1033": {
+          "kind": "ask"
+        },
+        "main:1034": {
+          "kind": "ask"
+        },
+        "main:1035": {
+          "kind": "ask"
+        },
+        "main:1036": {
+          "kind": "ask"
+        },
+        "main:1037": {
+          "kind": "say"
+        },
+        "main:1038": {
+          "kind": "say"
+        },
+        "main:1039": {
+          "kind": "say"
+        },
+        "main:1040": {
+          "kind": "say"
+        },
+        "main:1042": {
+          "kind": "event"
+        }
+      }
+    }
+  },
+  "template": {
+    "path": "template/types.bdf.json",
+    "doc": {
+      "kind": "template",
+      "format": "bdf",
+      "version": "0.3",
+      "module": "core_template",
+      "asset_types": {
+        "Character": {},
+        "Location": {}
+      },
+      "variable_types": {
+        "Flag": {
+          "base": "bool"
+        },
+        "Tag": {
+          "base": "string"
+        },
+        "Counter": {
+          "base": "number"
+        },
+        "Text": {
+          "base": "string"
+        }
+      },
+      "node_kinds": [
+        {
+          "id": "say",
+          "label": "Say",
+          "role": "line",
+          "group": "Content",
+          "swatch": "sky",
+          "hint": "An NPC or narration line.",
+          "fields": [
+            "speaker",
+            "text",
+            "condition",
+            "effect",
+            "whenBlocked",
+            "ends",
+            "root",
+            "multiInput"
+          ]
+        },
+        {
+          "id": "ask",
+          "label": "Ask",
+          "role": "choice",
+          "group": "Content",
+          "swatch": "amber",
+          "hint": "A player option.",
+          "fields": [
+            "speaker",
+            "text",
+            "condition",
+            "effect",
+            "whenBlocked",
+            "ends",
+            "root",
+            "multiInput"
+          ]
+        },
+        {
+          "id": "hub",
+          "label": "Hub",
+          "role": "hub",
+          "group": "Organize",
+          "swatch": "violet",
+          "hint": "A re-entry / menu point that spokes loop back to.",
+          "fields": [
+            "speaker",
+            "text",
+            "linkPolicy",
+            "multiInput",
+            "root"
+          ]
+        },
+        {
+          "id": "goto",
+          "label": "Goto",
+          "role": "jump",
+          "group": "Flow",
+          "swatch": "teal",
+          "hint": "Jump to another node or conversation.",
+          "fields": [
+            "jumpTarget"
+          ]
+        },
+        {
+          "id": "switch",
+          "label": "Switch",
+          "role": "switch",
+          "group": "Organize",
+          "swatch": "gold",
+          "hint": "Silently route the path to one of N targets by state — first matching case wins, with a default.",
+          "fields": []
+        },
+        {
+          "id": "branch",
+          "label": "Branch",
+          "role": "condition",
+          "group": "Organize",
+          "swatch": "rose",
+          "hint": "A pure true/false fork, visible as graph topology.",
+          "fields": [
+            "condition",
+            "root"
+          ],
+          "advanced": false
+        },
+        {
+          "id": "set",
+          "label": "Set",
+          "role": "set",
+          "group": "Flow",
+          "swatch": "sage",
+          "hint": "A standalone variable assignment shown as its own step.",
+          "fields": [
+            "effect"
+          ],
+          "advanced": false
+        },
+        {
+          "id": "event",
+          "label": "Event",
+          "role": "event",
+          "group": "Flow",
+          "swatch": "gold",
+          "hint": "Emit an engine signal.",
+          "fields": [
+            "text",
+            "condition",
+            "multiInput",
+            "effect"
+          ],
+          "advanced": false
+        }
+      ]
+    }
+  },
+  "libraries": [
+    {
+      "path": "library/assets.bdf.json",
+      "doc": {
+        "kind": "library",
+        "format": "bdf",
+        "version": "0.3",
+        "module": "assets",
+        "assets": [
+          {
+            "id": 1,
+            "type": "Character",
+            "external_id": "pc_01",
+            "fields": [
+              {
+                "title": "DisplayName",
+                "value": "Player",
+                "type": "Text"
+              },
+              {
+                "title": "NickName",
+                "value": "Spud",
+                "type": "Text"
+              }
+            ]
+          },
+          {
+            "id": 2,
+            "type": "Character",
+            "external_id": "npc_01",
+            "fields": [
+              {
+                "title": "DisplayName",
+                "value": "Doug",
+                "type": "Text"
+              },
+              {
+                "title": "Relationship",
+                "value": "Best Friend",
+                "type": "Text"
+              }
+            ]
+          },
+          {
+            "id": 3,
+            "type": "Location",
+            "external_id": "gate_01",
+            "fields": [
+              {
+                "title": "DisplayName",
+                "value": "Large Gate",
+                "type": "Text"
+              }
+            ]
+          }
+        ],
+        "variables": [
+          {
+            "name": "flag.has_met",
+            "of_type": "Flag",
+            "default": false,
+            "scope": "global"
+          },
+          {
+            "name": "faction",
+            "of_type": "Flag",
+            "default": false,
+            "scope": "global"
+          },
+          {
+            "name": "flag.has_pass",
+            "of_type": "Flag",
+            "default": false,
+            "scope": "global"
+          },
+          {
+            "name": "action.open_gate",
+            "of_type": "Flag",
+            "default": false,
+            "scope": "global"
+          },
+          {
+            "name": "inventory.gold",
+            "of_type": "Flag",
+            "default": false,
+            "scope": "global"
+          },
+          {
+            "name": "npc.player_nickname",
+            "of_type": "Flag",
+            "default": false,
+            "scope": "global"
+          },
+          {
+            "name": "inventory.add_to",
+            "of_type": "Flag",
+            "default": false,
+            "scope": "global"
+          }
+        ],
+        "computed_variables": [],
+        "resolution_models": [
+          {
+            "name": "d20"
+          }
+        ]
+      }
+    }
+  ],
+  "contents": [
+    {
+      "module_id": "main",
+      "path": "content/main.bdf.json",
+      "doc": {
+        "kind": "content",
+        "format": "bdf",
+        "version": "0.3",
+        "module": "main",
+        "conversations": [
+          {
+            "id": 100,
+            "title": "Factions - Switch Node Test",
+            "root_entry_id": 1003,
+            "entries": [
+              {
+                "id": 1000,
+                "conversation_id": 100,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "You look like a Hexarchy member",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 9279,
+                  "y": 8710
+                },
+                "outgoing_links": [
+                  {
+                    "id": 9,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 1000,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 1001,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1001,
+                "conversation_id": 100,
+                "speaker_module": "assets",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "Yeah and?",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 9631,
+                  "y": 8898
+                },
+                "outgoing_links": [
+                  {
+                    "id": 12,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 1001,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 1008,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1003,
+                "conversation_id": 100,
+                "role": "switch",
+                "fields": [],
+                "link_policy": "first_true",
+                "is_root": true,
+                "canvas": {
+                  "x": 8850,
+                  "y": 8817
+                },
+                "outgoing_links": [
+                  {
+                    "id": 1,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 1003,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 1000,
+                    "priority": "Normal",
+                    "condition": "faction == hex"
+                  },
+                  {
+                    "id": 2,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 1003,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 1004,
+                    "priority": "Normal",
+                    "condition": "faction == fpu"
+                  },
+                  {
+                    "id": 3,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 1003,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 1005,
+                    "priority": "Normal",
+                    "condition": "faction == cos"
+                  },
+                  {
+                    "id": 22,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 1003,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 1007,
+                    "priority": "Normal",
+                    "branch": "default"
+                  }
+                ]
+              },
+              {
+                "id": 1004,
+                "conversation_id": 100,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "You look like an FPU trucker",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 9285,
+                  "y": 8826
+                },
+                "outgoing_links": [
+                  {
+                    "id": 8,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 1004,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 1001,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1005,
+                "conversation_id": 100,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "You look like a COS drone",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 9277,
+                  "y": 8956
+                },
+                "outgoing_links": [
+                  {
+                    "id": 10,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 1005,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 1001,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1007,
+                "conversation_id": 100,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "You look like the independent type.",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 9279,
+                  "y": 9073
+                },
+                "outgoing_links": [
+                  {
+                    "id": 11,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 1007,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 1001,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1008,
+                "conversation_id": 100,
+                "role": "switch",
+                "fields": [],
+                "link_policy": "first_true",
+                "canvas": {
+                  "x": 9928,
+                  "y": 8893
+                },
+                "outgoing_links": [
+                  {
+                    "id": 13,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 1008,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 1009,
+                    "priority": "Normal",
+                    "condition": "faction == hex"
+                  },
+                  {
+                    "id": 14,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 1008,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 1010,
+                    "priority": "Normal",
+                    "condition": "faction == fpu"
+                  },
+                  {
+                    "id": 15,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 1008,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 1011,
+                    "priority": "Normal",
+                    "condition": "faction == cos"
+                  },
+                  {
+                    "id": 17,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 1008,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 1012,
+                    "priority": "Normal",
+                    "branch": "default"
+                  }
+                ]
+              },
+              {
+                "id": 1009,
+                "conversation_id": 100,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "I believe in the light as well.",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 10232,
+                  "y": 8713
+                },
+                "outgoing_links": [
+                  {
+                    "id": 18,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 1009,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 1013,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1010,
+                "conversation_id": 100,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "I don't have much to trade with you but I'm happy to share.",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 10224,
+                  "y": 8856
+                },
+                "outgoing_links": [
+                  {
+                    "id": 19,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 1010,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 1013,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1011,
+                "conversation_id": 100,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "We don't care much for your type in these parts.",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 10225,
+                  "y": 8983
+                },
+                "outgoing_links": [
+                  {
+                    "id": 21,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 1011,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 1014,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1012,
+                "conversation_id": 100,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Happy to have another open mind among us.",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 10229,
+                  "y": 9117
+                },
+                "outgoing_links": [
+                  {
+                    "id": 20,
+                    "origin_conversation_id": 100,
+                    "origin_entry_id": 1012,
+                    "destination_conversation_id": 100,
+                    "destination_entry_id": 1013,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1013,
+                "conversation_id": 100,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "Fair enough.",
+                    "type": "Text"
+                  }
+                ],
+                "ends_conversation": true,
+                "canvas": {
+                  "x": 10593,
+                  "y": 8796
+                },
+                "outgoing_links": []
+              },
+              {
+                "id": 1014,
+                "conversation_id": 100,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "Then I'll be on my way then.",
+                    "type": "Text"
+                  }
+                ],
+                "ends_conversation": true,
+                "canvas": {
+                  "x": 10593,
+                  "y": 8970
+                },
+                "outgoing_links": []
+              }
+            ]
+          },
+          {
+            "id": 1015,
+            "title": "The Gate - Branch Test",
+            "root_entry_id": 1016,
+            "entries": [
+              {
+                "id": 1016,
+                "conversation_id": 1015,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Halt. Gate's closed after dark.\n",
+                    "type": "Text"
+                  }
+                ],
+                "is_root": true,
+                "canvas": {
+                  "x": 8965,
+                  "y": 9874
+                },
+                "outgoing_links": [
+                  {
+                    "id": 23,
+                    "origin_conversation_id": 1015,
+                    "origin_entry_id": 1016,
+                    "destination_conversation_id": 1015,
+                    "destination_entry_id": 1017,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 24,
+                    "origin_conversation_id": 1015,
+                    "origin_entry_id": 1016,
+                    "destination_conversation_id": 1015,
+                    "destination_entry_id": 1018,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 30,
+                    "origin_conversation_id": 1015,
+                    "origin_entry_id": 1016,
+                    "destination_conversation_id": 1015,
+                    "destination_entry_id": 1019,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1017,
+                "conversation_id": 1015,
+                "speaker_module": "assets",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "I've a pass.",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 9257,
+                  "y": 9731
+                },
+                "outgoing_links": [
+                  {
+                    "id": 25,
+                    "origin_conversation_id": 1015,
+                    "origin_entry_id": 1017,
+                    "destination_conversation_id": 1015,
+                    "destination_entry_id": 1020,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1018,
+                "conversation_id": 1015,
+                "speaker_module": "assets",
+                "speaker_ref": 1,
+                "role": "choice",
+                "visibility": "locked",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "Maybe this gold changes your mind?",
+                    "type": "Text"
+                  }
+                ],
+                "condition": "inventory.gold >= 30",
+                "canvas": {
+                  "x": 9261,
+                  "y": 9875
+                },
+                "outgoing_links": [
+                  {
+                    "id": 29,
+                    "origin_conversation_id": 1015,
+                    "origin_entry_id": 1018,
+                    "destination_conversation_id": 1015,
+                    "destination_entry_id": 1024,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1019,
+                "conversation_id": 1015,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "Forget it.",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 9253,
+                  "y": 10026
+                },
+                "outgoing_links": [
+                  {
+                    "id": 33,
+                    "origin_conversation_id": 1015,
+                    "origin_entry_id": 1019,
+                    "destination_conversation_id": 1015,
+                    "destination_entry_id": 1025,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1020,
+                "conversation_id": 1015,
+                "role": "condition",
+                "fields": [],
+                "condition": "flag.has_pass == true",
+                "canvas": {
+                  "x": 9586,
+                  "y": 9741
+                },
+                "outgoing_links": [
+                  {
+                    "id": 26,
+                    "origin_conversation_id": 1015,
+                    "origin_entry_id": 1020,
+                    "destination_conversation_id": 1015,
+                    "destination_entry_id": 1021,
+                    "priority": "Normal",
+                    "branch": "true"
+                  },
+                  {
+                    "id": 27,
+                    "origin_conversation_id": 1015,
+                    "origin_entry_id": 1020,
+                    "destination_conversation_id": 1015,
+                    "destination_entry_id": 1022,
+                    "priority": "Normal",
+                    "branch": "false"
+                  }
+                ]
+              },
+              {
+                "id": 1021,
+                "conversation_id": 1015,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Let's see it. Fine, go.\n",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 9880,
+                  "y": 9630
+                },
+                "outgoing_links": [
+                  {
+                    "id": 32,
+                    "origin_conversation_id": 1015,
+                    "origin_entry_id": 1021,
+                    "destination_conversation_id": 1015,
+                    "destination_entry_id": 1023,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1022,
+                "conversation_id": 1015,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "This is just a blank piece of paper, get out of here.",
+                    "type": "Text"
+                  }
+                ],
+                "ends_conversation": true,
+                "canvas": {
+                  "x": 9879,
+                  "y": 9755
+                },
+                "outgoing_links": []
+              },
+              {
+                "id": 1023,
+                "conversation_id": 1015,
+                "role": "event",
+                "fields": [],
+                "effect": "action.open_gate = true\n",
+                "ends_conversation": true,
+                "canvas": {
+                  "x": 10243,
+                  "y": 9876
+                },
+                "outgoing_links": []
+              },
+              {
+                "id": 1024,
+                "conversation_id": 1015,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "...I saw nothing. Move along.",
+                    "type": "Text"
+                  }
+                ],
+                "effect": "inventory.gold -30",
+                "canvas": {
+                  "x": 9582,
+                  "y": 9872
+                },
+                "outgoing_links": [
+                  {
+                    "id": 31,
+                    "origin_conversation_id": 1015,
+                    "origin_entry_id": 1024,
+                    "destination_conversation_id": 1015,
+                    "destination_entry_id": 1023,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1025,
+                "conversation_id": 1015,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Smart, come back at dawn.",
+                    "type": "Text"
+                  }
+                ],
+                "ends_conversation": true,
+                "canvas": {
+                  "x": 9568,
+                  "y": 10034
+                },
+                "outgoing_links": []
+              }
+            ]
+          },
+          {
+            "id": 1026,
+            "title": "The Innkeeper - Hub and Spoke Test",
+            "root_entry_id": 1031,
+            "entries": [
+              {
+                "id": 1027,
+                "conversation_id": 1026,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Evening, traveler. What'll it be?",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 10191,
+                  "y": 9413
+                },
+                "outgoing_links": [
+                  {
+                    "id": 39,
+                    "origin_conversation_id": 1026,
+                    "origin_entry_id": 1027,
+                    "destination_conversation_id": 1026,
+                    "destination_entry_id": 1032,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1030,
+                "conversation_id": 1026,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Good to see you again [[npc.player_nickname]]! What can I do for you?",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 10190,
+                  "y": 9290
+                },
+                "outgoing_links": [
+                  {
+                    "id": 38,
+                    "origin_conversation_id": 1026,
+                    "origin_entry_id": 1030,
+                    "destination_conversation_id": 1026,
+                    "destination_entry_id": 1032,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1031,
+                "conversation_id": 1026,
+                "role": "condition",
+                "fields": [],
+                "condition": "flag.has_met == true",
+                "is_root": true,
+                "canvas": {
+                  "x": 9867,
+                  "y": 9343
+                },
+                "outgoing_links": [
+                  {
+                    "id": 36,
+                    "origin_conversation_id": 1026,
+                    "origin_entry_id": 1031,
+                    "destination_conversation_id": 1026,
+                    "destination_entry_id": 1030,
+                    "priority": "Normal",
+                    "branch": "true"
+                  },
+                  {
+                    "id": 37,
+                    "origin_conversation_id": 1026,
+                    "origin_entry_id": 1031,
+                    "destination_conversation_id": 1026,
+                    "destination_entry_id": 1027,
+                    "priority": "Normal",
+                    "branch": "false"
+                  }
+                ]
+              },
+              {
+                "id": 1032,
+                "conversation_id": 1026,
+                "role": "hub",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "Anything else?",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 10765,
+                  "y": 9304
+                },
+                "outgoing_links": [
+                  {
+                    "id": 40,
+                    "origin_conversation_id": 1026,
+                    "origin_entry_id": 1032,
+                    "destination_conversation_id": 1026,
+                    "destination_entry_id": 1036,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 41,
+                    "origin_conversation_id": 1026,
+                    "origin_entry_id": 1032,
+                    "destination_conversation_id": 1026,
+                    "destination_entry_id": 1033,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 42,
+                    "origin_conversation_id": 1026,
+                    "origin_entry_id": 1032,
+                    "destination_conversation_id": 1026,
+                    "destination_entry_id": 1034,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 43,
+                    "origin_conversation_id": 1026,
+                    "origin_entry_id": 1032,
+                    "destination_conversation_id": 1026,
+                    "destination_entry_id": 1035,
+                    "priority": "Normal"
+                  },
+                  {
+                    "id": 52,
+                    "origin_conversation_id": 1026,
+                    "origin_entry_id": 1032,
+                    "destination_conversation_id": 1026,
+                    "destination_entry_id": 1041,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1033,
+                "conversation_id": 1026,
+                "speaker_module": "assets",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "Tell me about the Inn",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 10456,
+                  "y": 9782
+                },
+                "outgoing_links": [
+                  {
+                    "id": 47,
+                    "origin_conversation_id": 1026,
+                    "origin_entry_id": 1033,
+                    "destination_conversation_id": 1026,
+                    "destination_entry_id": 1038,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1034,
+                "conversation_id": 1026,
+                "speaker_module": "assets",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "Any work around?",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 10456,
+                  "y": 9912
+                },
+                "outgoing_links": [
+                  {
+                    "id": 45,
+                    "origin_conversation_id": 1026,
+                    "origin_entry_id": 1034,
+                    "destination_conversation_id": 1026,
+                    "destination_entry_id": 1039,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1035,
+                "conversation_id": 1026,
+                "speaker_module": "assets",
+                "speaker_ref": 1,
+                "role": "choice",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "Who runs this town?",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 10451,
+                  "y": 10052
+                },
+                "outgoing_links": [
+                  {
+                    "id": 44,
+                    "origin_conversation_id": 1026,
+                    "origin_entry_id": 1035,
+                    "destination_conversation_id": 1026,
+                    "destination_entry_id": 1040,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1036,
+                "conversation_id": 1026,
+                "speaker_module": "assets",
+                "speaker_ref": 1,
+                "role": "choice",
+                "visibility": "hide",
+                "fields": [
+                  {
+                    "title": "MenuText",
+                    "value": "Let me look at your secret menu please.",
+                    "type": "Text"
+                  }
+                ],
+                "condition": "flag.has_met",
+                "canvas": {
+                  "x": 10456,
+                  "y": 9646
+                },
+                "outgoing_links": [
+                  {
+                    "id": 46,
+                    "origin_conversation_id": 1026,
+                    "origin_entry_id": 1036,
+                    "destination_conversation_id": 1026,
+                    "destination_entry_id": 1037,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1037,
+                "conversation_id": 1026,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Ah you mean the \"long pig\" menu? Of course.",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 10781,
+                  "y": 9638
+                },
+                "outgoing_links": [
+                  {
+                    "id": 53,
+                    "origin_conversation_id": 1026,
+                    "origin_entry_id": 1037,
+                    "destination_conversation_id": 1026,
+                    "destination_entry_id": 1042,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1038,
+                "conversation_id": 1026,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "It's old and smelly, but it's cozy still.",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 10758,
+                  "y": 9793
+                },
+                "outgoing_links": [
+                  {
+                    "id": 49,
+                    "origin_conversation_id": 1026,
+                    "origin_entry_id": 1038,
+                    "destination_conversation_id": 1026,
+                    "destination_entry_id": 1032,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1039,
+                "conversation_id": 1026,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "Nah, sorry.",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 10754,
+                  "y": 9930
+                },
+                "outgoing_links": [
+                  {
+                    "id": 50,
+                    "origin_conversation_id": 1026,
+                    "origin_entry_id": 1039,
+                    "destination_conversation_id": 1026,
+                    "destination_entry_id": 1032,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1040,
+                "conversation_id": 1026,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "The mayor, she's sitting in the corner",
+                    "type": "Text"
+                  }
+                ],
+                "canvas": {
+                  "x": 10742,
+                  "y": 10054
+                },
+                "outgoing_links": [
+                  {
+                    "id": 51,
+                    "origin_conversation_id": 1026,
+                    "origin_entry_id": 1040,
+                    "destination_conversation_id": 1026,
+                    "destination_entry_id": 1032,
+                    "priority": "Normal"
+                  }
+                ]
+              },
+              {
+                "id": 1041,
+                "conversation_id": 1026,
+                "role": "line",
+                "fields": [
+                  {
+                    "title": "DialogueText",
+                    "value": "No thanks, bye!",
+                    "type": "Text"
+                  }
+                ],
+                "ends_conversation": true,
+                "canvas": {
+                  "x": 11459,
+                  "y": 9426
+                },
+                "outgoing_links": []
+              },
+              {
+                "id": 1042,
+                "conversation_id": 1026,
+                "role": "event",
+                "fields": [],
+                "effect": "inventory.add_to = 'long_pig'",
+                "canvas": {
+                  "x": 11076,
+                  "y": 9645
+                },
+                "outgoing_links": [
+                  {
+                    "id": 54,
+                    "origin_conversation_id": 1026,
+                    "origin_entry_id": 1042,
+                    "destination_conversation_id": 1026,
+                    "destination_entry_id": 1032,
+                    "priority": "Normal"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

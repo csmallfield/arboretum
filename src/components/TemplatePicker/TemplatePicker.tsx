@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useProjectStore } from '@/store/projectStore'
 import { resolveNodeKinds } from '@/lib/nodeKinds'
 import {
   BUILTIN_PRESETS, loadCustomPresets, addCustomPreset, deleteCustomPreset,
-  presetSummary, type TemplatePreset,
+  presetSummary, presetToJson, coercePreset, type TemplatePreset,
 } from '@/lib/templatePresets'
 import { toast } from '@/store/toastStore'
 import styles from './TemplatePicker.module.css'
@@ -16,6 +16,29 @@ export function TemplatePicker({ onClose }: { onClose: () => void }) {
   const model = useProjectStore(s => s.model)
   const apply = useProjectStore(s => s.applyTemplatePreset)
   const [customs, setCustoms] = useState<TemplatePreset[]>(() => loadCustomPresets())
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const exportPreset = (p: TemplatePreset) => {
+    const blob = new Blob([presetToJson(p)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${p.id}.template.bdf.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const onImportFile = async (file: File | undefined) => {
+    if (!file) return
+    try {
+      const preset = coercePreset(JSON.parse(await file.text()))
+      if (!preset) { toast.error('Not a valid template file'); return }
+      setCustoms(addCustomPreset(preset))
+      toast.success(`Imported template: ${preset.name}`)
+    } catch {
+      toast.error('Could not read that file')
+    }
+  }
 
   const saveCurrent = () => {
     if (!model) return
@@ -29,6 +52,11 @@ export function TemplatePicker({ onClose }: { onClose: () => void }) {
       variable_types: { ...model.template.variable_types },
       ...(model.template.check_presets ? { check_presets: { ...model.template.check_presets } } : {}),
       asset_types: Object.keys(model.template.asset_types ?? {}),
+      modules: [...model.contentOrder],
+      ...(Object.keys(model.resolution_models).length
+        ? { resolutions: Object.fromEntries(Object.values(model.resolution_models).map(r =>
+            [r.name, { roll_fn: r.roll_fn, label: r.label, auto_success: r.auto_success, auto_fail: r.auto_fail }])) }
+        : {}),
     }
     setCustoms(addCustomPreset(preset))
     toast.success(`Saved template: ${name}`)
@@ -44,6 +72,7 @@ export function TemplatePicker({ onClose }: { onClose: () => void }) {
       <div className={styles.summary}>{presetSummary(p)}</div>
       <div className={styles.cardActions}>
         <button className={styles.apply} onClick={() => { apply(p); onClose() }}>Apply</button>
+        <button className={styles.ghost} onClick={() => exportPreset(p)}>Export</button>
         {!p.builtin && <button className={styles.del} onClick={() => setCustoms(deleteCustomPreset(p.id))}>Delete</button>}
       </div>
     </div>
@@ -67,6 +96,9 @@ export function TemplatePicker({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <div className={styles.footer}>
+          <input ref={fileRef} type="file" accept="application/json,.json" style={{ display: 'none' }}
+            onChange={e => { onImportFile(e.target.files?.[0]); e.target.value = '' }} />
+          <button className={styles.ghost} onClick={() => fileRef.current?.click()}>Import template…</button>
           <button className={styles.saveCurrent} onClick={saveCurrent} disabled={!model}>Save current as template…</button>
         </div>
       </div>

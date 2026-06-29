@@ -125,6 +125,10 @@ interface ProjectState {
   updateAssetField: (assetKey: Key, title: string, value: string) => void
   setAssetExternalId: (assetKey: Key, value: string) => void
   setAssetType: (assetKey: Key, type: string) => void
+  createAssetType: (name: string) => boolean
+  renameAssetType: (oldName: string, newName: string) => boolean
+  deleteAssetType: (name: string) => boolean
+  updateAssetType: (name: string, patch: Partial<{ label: string; icon: string }>) => void
   addAssetField: (assetKey: Key, field: BdfField) => void
   removeAssetField: (assetKey: Key, title: string) => void
   setAssetIsPc: (assetKey: Key, value: boolean) => void
@@ -316,6 +320,63 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     setAssetType: (assetKey, type) => {
       snapshot()
       withModel(m => { const a = m.assets[assetKey]; if (a) a.type = type; return m })
+      afterMutate()
+    },
+
+    // ---------------- library categories (asset types) ----------------
+    createAssetType: (raw) => {
+      const s = get(); if (!s.model) return false
+      const name = raw.trim()
+      if (!/^[A-Za-z][A-Za-z0-9_ ]*$/.test(name)) { toast.error('Category name: start with a letter, then letters/digits/spaces'); return false }
+      const types = (s.model.template.asset_types ?? {}) as Record<string, AssetTypeDef>
+      if (Object.keys(types).some(t => t.toLowerCase() === name.toLowerCase())) { toast.error(`Category "${name}" already exists`); return false }
+      snapshot()
+      withModel(m => { (m.template.asset_types as Record<string, AssetTypeDef>)[name] = {}; return m })
+      afterMutate()
+      toast.success(`Created category "${name}"`)
+      return true
+    },
+
+    renameAssetType: (oldName, raw) => {
+      const s = get(); if (!s.model) return false
+      const name = raw.trim()
+      const types = (s.model.template.asset_types ?? {}) as Record<string, AssetTypeDef>
+      if (!types[oldName]) return false
+      if (name === oldName) return true
+      if (!/^[A-Za-z][A-Za-z0-9_ ]*$/.test(name)) { toast.error('Invalid category name'); return false }
+      if (Object.keys(types).some(t => t.toLowerCase() === name.toLowerCase())) { toast.error(`Category "${name}" already exists`); return false }
+      snapshot()
+      withModel(m => {
+        const at = m.template.asset_types as Record<string, AssetTypeDef>
+        at[name] = at[oldName]; delete at[oldName]
+        for (const a of Object.values(m.assets)) if (a.type === oldName) a.type = name   // re-point assets
+        return m
+      })
+      afterMutate()
+      toast.success(`Renamed category to "${name}"`)
+      return true
+    },
+
+    deleteAssetType: (name) => {
+      const s = get(); if (!s.model) return false
+      const inUse = Object.values(s.model.assets).filter(a => a.type === name).length
+      if (inUse) { toast.error(`Can't delete "${name}" — ${inUse} asset${inUse === 1 ? '' : 's'} still use it`); return false }
+      snapshot()
+      withModel(m => { delete (m.template.asset_types as Record<string, AssetTypeDef>)[name]; return m })
+      afterMutate()
+      toast.success(`Deleted category "${name}"`)
+      return true
+    },
+
+    updateAssetType: (name, patch) => {
+      snapshot()
+      withModel(m => {
+        const at = m.template.asset_types as Record<string, AssetTypeDef>
+        const def = at[name]; if (!def) return m
+        if (patch.label !== undefined) def.label = patch.label.trim() || undefined
+        if (patch.icon !== undefined) def.icon = patch.icon.trim() || undefined
+        return m
+      })
       afterMutate()
     },
 
@@ -745,9 +806,43 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           for (const name of preset.asset_types) merged[name] = t.asset_types?.[name] ?? {}
           t.asset_types = merged
         }
+        // #2 seed shared content modules (empty) that don't exist yet
+        if (preset.modules?.length) {
+          for (const raw of preset.modules) {
+            const id = raw.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/^_+|_+$/g, '')
+            if (!id || m.modules[id]) continue
+            const path = `content/${id}.bdf.json`
+            m.modules[id] = 'content'
+            m.modulePaths[id] = path
+            m.contentOrder.push(id)
+            m.manifest.content.push({ module_id: id, path, load_mode: 'eager' })
+          }
+        }
+        // #2 seed the resolver set checks may call (held in the first library module)
+        if (preset.resolutions) {
+          const mod = m.libraryOrder[0]
+          if (mod) {
+            for (const [name, r] of Object.entries(preset.resolutions)) {
+              if (m.resolution_models[name]) continue
+              m.resolution_models[name] = {
+                name, module: mod,
+                roll_fn: r.roll_fn || undefined, label: r.label || undefined,
+                auto_success: r.auto_success || undefined, auto_fail: r.auto_fail || undefined,
+              }
+            }
+          }
+        }
         return m
       })
       afterMutate()
+      // seeded modules need id counters
+      if (preset.modules?.length) {
+        set(st => {
+          const next = { ...st.idCounters }
+          for (const id of Object.keys(st.model?.modules ?? {})) if (next[id] === undefined) next[id] = 0
+          return { idCounters: next }
+        })
+      }
       toast.success(`Applied template: ${preset.name}`)
     },
     createConversation: (module, title) => {

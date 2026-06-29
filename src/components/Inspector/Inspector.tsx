@@ -61,6 +61,9 @@ export function Inspector() {
   if (target.kind === 'nodeKind') {
     return <aside className={styles.panel}><ArchetypeInspector id={target.id} /></aside>
   }
+  if (target.kind === 'assetType') {
+    return <aside className={styles.panel}><AssetTypeInspector name={target.name} /></aside>
+  }
   // link
   const link = model.links.find(l => l.id === target.id)
   if (!link) return <aside className={styles.panel}><div className={styles.empty}>Link not found</div></aside>
@@ -601,6 +604,51 @@ function VariableInspector({ name }: { name: string }) {
       <button className={styles.dangerBtn}
         onClick={() => { if (confirm(`Delete variable "${name}"? References to it will be flagged as unknown.`)) deleteVariable(name) }}>
         Delete variable
+      </button>
+    </>
+  )
+}
+
+/* ─────────────────────────── category inspector ────────────────────────── */
+
+function AssetTypeInspector({ name }: { name: string }) {
+  const model = useProjectStore(s => s.model)!
+  const renameAssetType = useProjectStore(s => s.renameAssetType)
+  const deleteAssetType = useProjectStore(s => s.deleteAssetType)
+  const updateAssetType = useProjectStore(s => s.updateAssetType)
+  const def = (model.template.asset_types as Record<string, { label?: string; icon?: string; fields?: { title: string; type: string }[] }>)?.[name]
+  const inUse = Object.values(model.assets).filter(a => a.type === name).length
+  const fields = def?.fields ?? []
+
+  if (!def) return <div className={styles.empty}>Category not found</div>
+  return (
+    <>
+      <header className={styles.head}>
+        <span className={styles.headDot} data-swatch="teal" />
+        <span className={styles.headTitle}>Category</span>
+      </header>
+      <SectionHead hint="The category name. Renaming re-points every asset of this type.">Name</SectionHead>
+      <Row label="Name" hint="Rename safely — assets of this category follow.">
+        <Buffered value={name} onCommit={nv => { if (nv.trim() && nv.trim() !== name) renameAssetType(name, nv.trim()) }} />
+      </Row>
+      <Row label="Label" hint="Optional display label shown in the Library instead of the raw name.">
+        <Buffered value={def.label ?? ''} placeholder={name} onCommit={v => updateAssetType(name, { label: v })} />
+      </Row>
+      <Row label="Icon" hint="Optional icon hint carried in the template (engine/editor cosmetic).">
+        <Buffered value={def.icon ?? ''} placeholder="—" onCommit={v => updateAssetType(name, { icon: v })} />
+      </Row>
+      <SectionHead hint="The field schema every asset of this category carries, as defined by the template. Authoring the schema in-app is a later step; for now this is read-only.">Fields ({fields.length})</SectionHead>
+      {fields.length === 0
+        ? <div className={styles.emptyHint}>No template fields — new assets of this category start blank.</div>
+        : fields.map(f => (
+            <Row key={f.title} label={f.title} hint="Defined by the template."><span className={styles.metaValue}>{f.type}</span></Row>
+          ))}
+      <SectionHead hint="How many library assets use this category.">Usage</SectionHead>
+      <Row label="Assets" hint="Assets currently of this category."><span className={styles.metaValue}>{inUse}</span></Row>
+      {inUse > 0 && <div className={styles.emptyHint}>Reassign or remove these assets before deleting the category.</div>}
+      <button className={styles.dangerBtn} disabled={inUse > 0}
+        onClick={() => deleteAssetType(name)}>
+        Delete category
       </button>
     </>
   )

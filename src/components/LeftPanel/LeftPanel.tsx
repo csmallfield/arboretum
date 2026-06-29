@@ -21,6 +21,9 @@ export function LeftPanel() {
   const model = useProjectStore(s => s.model)
   const createConversation = useProjectStore(s => s.createConversation)
   const createAsset = useProjectStore(s => s.createAsset)
+  const createAssetType = useProjectStore(s => s.createAssetType)
+  const renameAssetType = useProjectStore(s => s.renameAssetType)
+  const deleteAssetType = useProjectStore(s => s.deleteAssetType)
   const createModule = useProjectStore(s => s.createModule)
   const renameModule = useProjectStore(s => s.renameModule)
   const setConversationTitle = useProjectStore(s => s.setConversationTitle)
@@ -53,6 +56,10 @@ export function LeftPanel() {
   const [addingRes, setAddingRes] = useState(false)
   const [newResName, setNewResName] = useState('')
   const [newResRoll, setNewResRoll] = useState('')
+  const [addingCategory, setAddingCategory] = useState(false)
+  const [newCategoryName, setNewCategoryName] = useState('')
+  const [renamingCategory, setRenamingCategory] = useState<string | null>(null)
+  const [categoryRenameValue, setCategoryRenameValue] = useState('')
 
   if (!model) return <aside className={styles.panel}><div className={styles.empty}>No project loaded</div></aside>
 
@@ -178,25 +185,61 @@ export function LeftPanel() {
 
       <section className={styles.section}>
         <header className={styles.sectionHead}>
-          <Tooltip text="Reusable assets — characters, items, locations — referenced by nodes (e.g. a line\u2019s speaker). Assets are references, not graph nodes." placement="bottom">
+          <Tooltip text="Reusable assets — characters, items, locations — referenced by nodes (e.g. a line\u2019s speaker). Assets are references, not graph nodes. Group them into categories." placement="bottom">
             <span className={styles.sectionTitle}>Library</span>
           </Tooltip>
+          <button className={styles.addBtn} title="New category"
+            onClick={() => { setAddingCategory(v => !v); setNewCategoryName('') }}>+</button>
         </header>
+
+        {addingCategory && (
+          <div className={styles.newRow}>
+            <input className={styles.newInput} placeholder="category name (e.g. Location)" value={newCategoryName} autoFocus
+              onChange={e => setNewCategoryName(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter') { if (createAssetType(newCategoryName)) { setNewCategoryName(''); setAddingCategory(false) } }
+                else if (e.key === 'Escape') { setAddingCategory(false); setNewCategoryName('') }
+              }} />
+          </div>
+        )}
+
         {[...knownTypes].sort().map(type => {
           const items = (assetsByType.get(type) ?? []).sort((a, b) => a.id - b.id)
+          const declared = type in assetTypes
+          const catActive = inspectorTarget?.kind === 'assetType' && inspectorTarget.name === type
           return (
             <div key={type} className={styles.group}>
               <div className={styles.groupHead}>
-                <Tooltip text={`Assets of type \u201c${assetTypes[type]?.label ?? type}\u201d. Use + to add one; nodes reference these (e.g. as a speaker).`} placement="right">
-                  <span className={styles.groupTitle}>{assetTypes[type]?.label ?? type}</span>
-                </Tooltip>
-                <button className={styles.addBtnSm} title={`New ${type}`}
-                  disabled={!firstLibraryModule}
-                  onClick={() => {
-                    if (!firstLibraryModule) return
-                    const ak = createAsset(firstLibraryModule, type)
-                    if (ak) { useSelectionStore.getState().select(ak); setInspectorTarget({ kind: 'asset', key: ak }) }
-                  }}>+</button>
+                {renamingCategory === type ? (
+                  <input className={styles.newInput} value={categoryRenameValue} autoFocus
+                    onChange={e => setCategoryRenameValue(e.target.value)}
+                    onBlur={() => setRenamingCategory(null)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') { renameAssetType(type, categoryRenameValue); setRenamingCategory(null) }
+                      else if (e.key === 'Escape') setRenamingCategory(null)
+                    }} />
+                ) : (
+                  <Tooltip text={`Category \u201c${assetTypes[type]?.label ?? type}\u201d. Click to inspect, double-click to rename. + adds an asset; nodes reference these (e.g. as a speaker).`} placement="right">
+                    <span className={`${styles.groupTitle} ${catActive ? styles.itemActive : ''}`}
+                      onClick={() => setInspectorTarget({ kind: 'assetType', name: type })}
+                      onDoubleClick={() => { if (declared) { setRenamingCategory(type); setCategoryRenameValue(type) } }}>
+                      {assetTypes[type]?.label ?? type}
+                    </span>
+                  </Tooltip>
+                )}
+                <span className={styles.groupActions}>
+                  <button className={styles.addBtnSm} title={`New ${type}`}
+                    disabled={!firstLibraryModule}
+                    onClick={() => {
+                      if (!firstLibraryModule) return
+                      const ak = createAsset(firstLibraryModule, type)
+                      if (ak) { useSelectionStore.getState().select(ak); setInspectorTarget({ kind: 'asset', key: ak }) }
+                    }}>+</button>
+                  {declared && items.length === 0 && (
+                    <button className={styles.addBtnSm} title={`Delete category "${type}"`}
+                      onClick={() => deleteAssetType(type)}>×</button>
+                  )}
+                </span>
               </div>
               <ul className={styles.list}>
                 {items.map(a => {
@@ -216,7 +259,7 @@ export function LeftPanel() {
             </div>
           )
         })}
-        {knownTypes.size === 0 && <div className={styles.muted}>No asset types declared</div>}
+        {knownTypes.size === 0 && <div className={styles.muted}>No categories yet — + to add one</div>}
       </section>
 
       <section className={styles.section}>

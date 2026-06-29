@@ -19,6 +19,13 @@ import type { NodeKind } from '@/lib/nodeKinds'
 import { TEMPLATE_1_KINDS } from '@/lib/nodeKinds'
 import type { VariableType, CheckPreset } from '@/types/bdf'
 
+export interface ResolutionSeed {
+  roll_fn?: string
+  label?: string
+  auto_success?: string
+  auto_fail?: string
+}
+
 export interface TemplatePreset {
   id: string
   name: string
@@ -27,6 +34,10 @@ export interface TemplatePreset {
   variable_types: Record<string, VariableType>
   check_presets?: Record<string, CheckPreset>
   asset_types?: string[]
+  /** #2 environment seeding (all optional, all additive on apply): content
+   *  modules everyone should share, and the resolver set checks may call. */
+  modules?: string[]
+  resolutions?: Record<string, ResolutionSeed>
   builtin?: boolean
 }
 
@@ -107,7 +118,39 @@ export function presetSummary(p: TemplatePreset): string {
   const kinds = p.node_kinds.filter(k => !k.advanced).length
   const types = Object.keys(p.variable_types).length
   const checks = p.check_presets ? Object.keys(p.check_presets).length : 0
+  const mods = p.modules?.length ?? 0
+  const res = p.resolutions ? Object.keys(p.resolutions).length : 0
   const bits = [`${kinds} node type${kinds === 1 ? '' : 's'}`, `${types} var type${types === 1 ? '' : 's'}`]
   if (checks) bits.push(`${checks} check preset${checks === 1 ? '' : 's'}`)
+  if (mods) bits.push(`${mods} module${mods === 1 ? '' : 's'}`)
+  if (res) bits.push(`${res} resolution${res === 1 ? '' : 's'}`)
   return bits.join(' · ')
+}
+
+/** Serialize a preset for export (drops the runtime `builtin` flag). */
+export function presetToJson(p: TemplatePreset): string {
+  const { builtin: _builtin, ...rest } = p
+  return JSON.stringify(rest, null, 2)
+}
+
+/** Parse/validate an imported preset. Returns null if the shape is wrong.
+ *  Always lands as a fresh custom (new id, builtin cleared) so an import can't
+ *  shadow or collide with a built-in. */
+export function coercePreset(raw: unknown): TemplatePreset | null {
+  if (!raw || typeof raw !== 'object') return null
+  const o = raw as Record<string, unknown>
+  if (typeof o.name !== 'string' || !Array.isArray(o.node_kinds)) return null
+  const obj = (v: unknown) => (v && typeof v === 'object' ? v as Record<string, never> : undefined)
+  return {
+    id: `imported_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    name: o.name,
+    description: typeof o.description === 'string' ? o.description : 'Imported template.',
+    node_kinds: o.node_kinds as NodeKind[],
+    variable_types: obj(o.variable_types) as Record<string, VariableType> ?? {},
+    check_presets: obj(o.check_presets) as Record<string, CheckPreset> | undefined,
+    asset_types: Array.isArray(o.asset_types) ? o.asset_types as string[] : undefined,
+    modules: Array.isArray(o.modules) ? o.modules as string[] : undefined,
+    resolutions: obj(o.resolutions) as Record<string, ResolutionSeed> | undefined,
+    builtin: false,
+  }
 }
