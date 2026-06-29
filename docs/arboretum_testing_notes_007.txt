@@ -6,3 +6,12 @@
 
 -auto-complete provides an option and my expectation is that that option is selected so if I hit return it will use it. This does happen when one arrows through a list. But if you only have one option return just does a return in the field and doesn't choose the option. Mouse clicking on it will perform the auto-complete though.
 
+- "Problems" should flag if a line or choice (say or ask) node doesn't have an asset assigned. That currently doesn't error and should.
+
+- What syntax for variables within a conversation use? Like [[player_name]]?
+
+-When replacing a wire, Switch node also loses it's port/condition. This should stick still, mainly manual deletion is the only way to get rid of a port on a switch node.
+
+-Need to understand active variabls within the conversation, like visit count or iterations in a hub. Perhaps defined within the hub?
+
+-Left panel is somewhat hard to read. Could we get subtle color differences the different types of things please?

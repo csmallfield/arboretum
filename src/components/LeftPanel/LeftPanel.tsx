@@ -60,6 +60,9 @@ export function LeftPanel() {
   const [newCategoryName, setNewCategoryName] = useState('')
   const [renamingCategory, setRenamingCategory] = useState<string | null>(null)
   const [categoryRenameValue, setCategoryRenameValue] = useState('')
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  const [sortKey, setSortKey] = useState<'name' | 'type' | 'id' | 'external'>('name')
+  const [sortDir, setSortDir] = useState<1 | -1>(1)
 
   if (!model) return <aside className={styles.panel}><div className={styles.empty}>No project loaded</div></aside>
 
@@ -74,19 +77,67 @@ export function LeftPanel() {
 
   const firstLibraryModule = model.libraryOrder[0]
 
+  // ── collapse + sort ergonomics ──
+  const allKeys = [
+    'sec:graphs', 'sec:library', 'sec:variables', 'sec:resolutions', 'sec:nodetypes',
+    ...model.contentOrder.map(m => `mod:${m}`), ...[...knownTypes].map(t => `cat:${t}`),
+  ]
+  const isOpen = (k: string) => !collapsed.has(k)
+  const toggle = (k: string) => setCollapsed(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
+  const allCollapsed = allKeys.every(k => collapsed.has(k))
+  const collapseAll = () => setCollapsed(new Set(allKeys))
+  const expandAll = () => setCollapsed(new Set())
+  // shared comparator driven by the sort controls; accessor maps an item to the
+  // four sortable facets, with graceful fallbacks where a facet doesn't apply.
+  const cmp = <T,>(acc: (t: T) => { name: string; type: string; id: number | string; external: string }) =>
+    (a: T, b: T) => {
+      const av = acc(a)[sortKey], bv = acc(b)[sortKey]
+      const r = (typeof av === 'number' && typeof bv === 'number')
+        ? av - bv
+        : String(av).localeCompare(String(bv), undefined, { numeric: true })
+      return r * sortDir
+    }
+
+  const chevron = (k: string) => (
+    <button className={styles.collapseBtn} onClick={() => toggle(k)} title={isOpen(k) ? 'Collapse' : 'Expand'}>
+      {isOpen(k) ? '▾' : '▸'}
+    </button>
+  )
+
   const assetName = (a: typeof model.assets[Key]) => assetDisplayName(a)
 
   return (
     <aside className={styles.panel} style={{ width: leftPanelWidth }}>
+      <div className={styles.toolbar}>
+        <button className={styles.toolBtn} onClick={allCollapsed ? expandAll : collapseAll}
+          title={allCollapsed ? 'Expand all' : 'Collapse all'}>
+          {allCollapsed ? '⊕ Expand all' : '⊖ Collapse all'}
+        </button>
+        <div className={styles.sortWrap}>
+          <select className={styles.sortSelect} value={sortKey}
+            onChange={e => setSortKey(e.target.value as typeof sortKey)} title="Sort entities by">
+            <option value="name">Name</option>
+            <option value="type">Type</option>
+            <option value="id">ID</option>
+            <option value="external">External ID</option>
+          </select>
+          <button className={styles.toolBtn} onClick={() => setSortDir(d => (d === 1 ? -1 : 1))}
+            title={sortDir === 1 ? 'Ascending (A→Z)' : 'Descending (Z→A)'}>
+            {sortDir === 1 ? '▲' : '▼'}
+          </button>
+        </div>
+      </div>
       <section className={styles.section}>
         <header className={styles.sectionHead}>
+          {chevron('sec:graphs')}
           <Tooltip text="Conversations grouped by content module. Each graph is one conversation; cross-conversation links appear as portals." placement="bottom">
-            <span className={styles.sectionTitle}>Graphs</span>
+            <span className={styles.sectionTitle} onClick={() => toggle('sec:graphs')}>Graphs</span>
           </Tooltip>
           <button className={styles.addBtn} title="New module"
             onClick={() => { setAddingModule(v => !v); setNewModuleId('') }}>+</button>
         </header>
 
+        {isOpen('sec:graphs') && (<>
         {addingModule && (
           <div className={styles.newRow}>
             <input className={styles.newInput} placeholder="module id (e.g. region_east)" value={newModuleId}
@@ -100,10 +151,11 @@ export function LeftPanel() {
         )}
 
         {model.contentOrder.map(mod => {
-          const convs = conversations.filter(c => c.module === mod)
+          const convs = conversations.filter(c => c.module === mod).slice().sort(cmp(c => ({ name: c.title ?? '', type: c.module, id: c.id, external: c.title ?? '' })))
           return (
             <div key={mod} className={styles.group}>
               <div className={styles.groupHead}>
+                {chevron(`mod:${mod}`)}
                 {renamingModule === mod ? (
                   <input className={styles.newInput} value={renameValue} autoFocus
                     onChange={e => setRenameValue(e.target.value)}
@@ -115,7 +167,7 @@ export function LeftPanel() {
                 ) : (
                   <Tooltip text="Content module. Double-click to rename. Conversations created here are written to this module's file." placement="right">
                     <span className={styles.groupTitle}
-                      onDoubleClick={() => { setRenamingModule(mod); setRenameValue(mod) }}>{mod}</span>
+                      onDoubleClick={() => { setRenamingModule(mod); setRenameValue(mod) }}>{mod} <span className={styles.count}>{convs.length}</span></span>
                   </Tooltip>
                 )}
                 <span className={styles.groupActions}>
@@ -123,7 +175,7 @@ export function LeftPanel() {
                     onClick={() => { setNewConvModule(newConvModule === mod ? null : mod); setNewConvTitle('') }}>+</button>
                 </span>
               </div>
-
+              {isOpen(`mod:${mod}`) && (<>
               {newConvModule === mod && (
                 <div className={styles.newRow}>
                   <input className={styles.newInput} placeholder="Conversation title" value={newConvTitle} autoFocus
@@ -178,20 +230,24 @@ export function LeftPanel() {
                 })}
                 {convs.length === 0 && <li className={styles.muted}>—</li>}
               </ul>
+              </>)}
             </div>
           )
         })}
+        </>)}
       </section>
 
       <section className={styles.section}>
         <header className={styles.sectionHead}>
+          {chevron('sec:library')}
           <Tooltip text="Reusable assets — characters, items, locations — referenced by nodes (e.g. a line\u2019s speaker). Assets are references, not graph nodes. Group them into categories." placement="bottom">
-            <span className={styles.sectionTitle}>Library</span>
+            <span className={styles.sectionTitle} onClick={() => toggle('sec:library')}>Library</span>
           </Tooltip>
           <button className={styles.addBtn} title="New category"
             onClick={() => { setAddingCategory(v => !v); setNewCategoryName('') }}>+</button>
         </header>
 
+        {isOpen('sec:library') && (<>
         {addingCategory && (
           <div className={styles.newRow}>
             <input className={styles.newInput} placeholder="category name (e.g. Location)" value={newCategoryName} autoFocus
@@ -204,12 +260,13 @@ export function LeftPanel() {
         )}
 
         {[...knownTypes].sort().map(type => {
-          const items = (assetsByType.get(type) ?? []).sort((a, b) => a.id - b.id)
+          const items = (assetsByType.get(type) ?? []).slice().sort(cmp(a => ({ name: assetName(a), type: a.type, id: a.id, external: a.external_id ?? '' })))
           const declared = type in assetTypes
           const catActive = inspectorTarget?.kind === 'assetType' && inspectorTarget.name === type
           return (
             <div key={type} className={styles.group}>
               <div className={styles.groupHead}>
+                {chevron(`cat:${type}`)}
                 {renamingCategory === type ? (
                   <input className={styles.newInput} value={categoryRenameValue} autoFocus
                     onChange={e => setCategoryRenameValue(e.target.value)}
@@ -223,7 +280,7 @@ export function LeftPanel() {
                     <span className={`${styles.groupTitle} ${catActive ? styles.itemActive : ''}`}
                       onClick={() => setInspectorTarget({ kind: 'assetType', name: type })}
                       onDoubleClick={() => { if (declared) { setRenamingCategory(type); setCategoryRenameValue(type) } }}>
-                      {assetTypes[type]?.label ?? type}
+                      {assetTypes[type]?.label ?? type} <span className={styles.count}>{items.length}</span>
                     </span>
                   </Tooltip>
                 )}
@@ -241,6 +298,7 @@ export function LeftPanel() {
                   )}
                 </span>
               </div>
+              {isOpen(`cat:${type}`) && (
               <ul className={styles.list}>
                 {items.map(a => {
                   const ak = key(a.module, a.id)
@@ -256,16 +314,19 @@ export function LeftPanel() {
                 })}
                 {items.length === 0 && <li className={styles.muted}>—</li>}
               </ul>
+              )}
             </div>
           )
         })}
         {knownTypes.size === 0 && <div className={styles.muted}>No categories yet — + to add one</div>}
+        </>)}
       </section>
 
       <section className={styles.section}>
         <header className={styles.sectionHead}>
+          {chevron('sec:variables')}
           <Tooltip text="Variables your conditions and effects can reference. Declaring them here enables autocomplete and lets the validator catch typos." placement="bottom">
-            <span className={styles.sectionTitle}>Variables</span>
+            <span className={styles.sectionTitle} onClick={() => toggle('sec:variables')}>Variables</span>
           </Tooltip>
           <button className={styles.addBtn} title="New variable"
             onClick={() => {
@@ -274,6 +335,7 @@ export function LeftPanel() {
               setAddingVar(v => !v); setNewVarName('')
             }}>+</button>
         </header>
+        {isOpen('sec:variables') && (<>
         {addingVar && (
           <div className={styles.newRow}>
             <input className={styles.newInput} placeholder="name e.g. flag.met_greta" value={newVarName} autoFocus
@@ -289,7 +351,7 @@ export function LeftPanel() {
           </div>
         )}
         <ul className={styles.list}>
-          {Object.values(model.variables).sort((a, b) => a.name.localeCompare(b.name)).map(v => (
+          {Object.values(model.variables).sort(cmp(v => ({ name: v.name, type: v.of_type, id: v.name, external: v.name }))).map(v => (
             <li key={v.name} className={styles.item}
               onClick={() => setInspectorTarget({ kind: 'variable', name: v.name })}
               onDoubleClick={() => { setRenamingVar(v.name); setVarRenameValue(v.name) }}>
@@ -314,16 +376,19 @@ export function LeftPanel() {
           ))}
           {Object.keys(model.variables).length === 0 && <li className={styles.muted}>No variables declared</li>}
         </ul>
+        </>)}
       </section>
 
       <section className={styles.section}>
         <header className={styles.sectionHead}>
+          {chevron('sec:resolutions')}
           <Tooltip text="Resolution models are the check systems (e.g. a dice roll) that Check nodes use. Declared here, they appear in a Check node's Resolution dropdown." placement="bottom">
-            <span className={styles.sectionTitle}>Resolutions</span>
+            <span className={styles.sectionTitle} onClick={() => toggle('sec:resolutions')}>Resolutions</span>
           </Tooltip>
           <button className={styles.addBtn} title="New resolution model"
             onClick={() => { setAddingRes(v => !v); setNewResName(''); setNewResRoll('') }}>+</button>
         </header>
+        {isOpen('sec:resolutions') && (<>
         {addingRes && (
           <div className={styles.newRow}>
             <input className={styles.newInput} placeholder="name e.g. d20" value={newResName} autoFocus
@@ -341,7 +406,7 @@ export function LeftPanel() {
           </div>
         )}
         <ul className={styles.list}>
-          {Object.values(model.resolution_models).sort((a, b) => a.name.localeCompare(b.name)).map(r => (
+          {Object.values(model.resolution_models).sort(cmp(r => ({ name: r.name, type: r.name, id: r.name, external: r.name }))).map(r => (
             <li key={r.name} className={styles.item}>
               <span className={styles.itemGlyph}>⚄</span>
               <span className={styles.itemLabel}>{r.name}</span>
@@ -352,18 +417,21 @@ export function LeftPanel() {
           ))}
           {Object.keys(model.resolution_models).length === 0 && <li className={styles.muted}>No resolution models</li>}
         </ul>
+        </>)}
       </section>
 
       <section className={styles.section}>
         <header className={styles.sectionHead}>
+          {chevron('sec:nodetypes')}
           <Tooltip text="Node archetypes — the named authoring intents in the palette and inspector (this is your editable 'template 1'). Editing forks the built-in defaults into this project's template." placement="bottom">
-            <span className={styles.sectionTitle}>Node types</span>
+            <span className={styles.sectionTitle} onClick={() => toggle('sec:nodetypes')}>Node types</span>
           </Tooltip>
           <button className={styles.addBtn} title="New node type"
             onClick={() => { const id = createNodeKind(); if (id) setInspectorTarget({ kind: 'nodeKind', id }) }}>+</button>
         </header>
+        {isOpen('sec:nodetypes') && (
         <ul className={styles.list}>
-          {resolveNodeKinds(model).map(k => (
+          {resolveNodeKinds(model).slice().sort(cmp(k => ({ name: k.label, type: k.role, id: k.id, external: k.id }))).map(k => (
             <li key={k.id} className={styles.item}
               onClick={() => setInspectorTarget({ kind: 'nodeKind', id: k.id })}>
               <span className={styles.itemGlyph} data-swatch={k.swatch}>◆</span>
@@ -374,6 +442,7 @@ export function LeftPanel() {
             </li>
           ))}
         </ul>
+        )}
       </section>
     </aside>
   )
