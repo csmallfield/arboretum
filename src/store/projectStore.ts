@@ -154,6 +154,7 @@ interface ProjectState {
 
   // links
   createLink: (originKey: Key, destKey: Key, fromPort: string) => number | null
+  reconnectLink: (linkId: number, newDestKey: Key | null) => void
   deleteLink: (id: number) => void
   updateLink: (id: number, patch: Partial<{ priority: 'High' | 'Normal' | 'Low'; condition: string | null; branch: 'true' | 'false' }>) => void
   moveSwitchCase: (entryKey: Key, linkId: number, dir: -1 | 1) => void
@@ -568,6 +569,11 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const origin = s.model.entries[originKey]
       const dest = s.model.entries[destKey]
       if (!origin || !dest) return null
+      // Dragging from an existing switch case port (L{id}) re-points that case's
+      // wire rather than spawning a second wire from one case — and preserves
+      // its condition. The spare 'out' port creates a fresh case.
+      const caseMatch = origin.role === 'switch' && /^L(\d+)$/.exec(fromPort)
+      if (caseMatch) { get().reconnectLink(Number(caseMatch[1]), destKey); return Number(caseMatch[1]) }
       // self-loop allowed (hub re-entry); duplicate exact link guarded
       snapshot()
 
@@ -653,6 +659,51 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     updateLink: (id, patch) => {
       snapshot()
       withModel(m => { const l = m.links.find(l => l.id === id); if (l) Object.assign(l, patch); return m })
+      afterMutate()
+    },
+
+    // Re-point an existing wire WITHOUT losing it (preserves id, condition,
+    // branch, priority). newDestKey = the new target; null = disconnect. A
+    // disconnected switch case is kept (detached) and flagged in Problems —
+    // rerouting must never silently destroy an authored case. Other roles
+    // delete on disconnect, as before.
+    reconnectLink: (linkId, newDestKey) => {
+      const s = get(); if (!s.model) return
+      const link = s.model.links.find(l => l.id === linkId); if (!link) return
+      const origin = s.model.entries[key(link.origin_module, link.origin_entry_id)]
+      snapshot()
+      if (newDestKey) {
+        const dest = s.model.entries[newDestKey]; if (!dest) { afterMutate(); return }
+        const multi = acceptsMultiInput(dest, s.entryMeta[newDestKey])
+        withModel(m => {
+          if (!multi) {
+            m.links = m.links.filter(l => l.id === linkId || !(l.destination_module === dest.module && l.destination_entry_id === dest.id))
+          }
+          const l = m.links.find(x => x.id === linkId); if (!l) return m
+          l.destination_module = dest.module
+          l.destination_conversation_id = dest.conversation_id
+          l.destination_entry_id = dest.id
+          delete l.detached
+          return m
+        })
+      } else {
+        const isSwitchCase = origin?.role === 'switch' && link.branch !== 'default'
+        if (isSwitchCase) {
+          withModel(m => { const l = m.links.find(x => x.id === linkId); if (l) l.detached = true; return m })
+          toast.info('Case kept without a target — rewire it or delete it in the inspector')
+        } else {
+          withModel(m => {
+            m.links = m.links.filter(l => l.id !== linkId)
+            for (const e of Object.values(m.entries)) {
+              if (e.check) {
+                if (e.check.on_success === linkId) e.check.on_success = undefined
+                if (e.check.on_failure === linkId) e.check.on_failure = undefined
+              }
+            }
+            return m
+          })
+        }
+      }
       afterMutate()
     },
 

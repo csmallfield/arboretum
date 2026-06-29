@@ -146,8 +146,7 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
       const portEl = el?.closest('[data-port][data-port-side="in"]') as HTMLElement | null
       const targetNode = portEl?.getAttribute('data-node-id')
       const s2 = useProjectStore.getState()
-      s2.deleteLink(grabbed.id)
-      if (targetNode) s2.createLink(originKey, targetNode, originPort)  // reconnect; else disconnect
+      s2.reconnectLink(grabbed.id, targetNode ? targetNode : null)
     }
     document.addEventListener('pointermove', onMove)
     document.addEventListener('pointerup', onUp)

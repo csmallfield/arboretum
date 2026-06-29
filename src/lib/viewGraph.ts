@@ -73,6 +73,7 @@ export function buildViewGraph(model: ComposedModel, convKey: Key): ViewGraph {
   const edges: ViewEdge[] = []
 
   for (const link of model.links) {
+    if (link.detached) continue            // a wireless switch case — no edge
     const fromKey = key(link.origin_module, link.origin_entry_id)
     if (!onCanvas.has(fromKey)) continue   // origin isn't on this canvas
 

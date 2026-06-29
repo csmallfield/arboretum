@@ -259,6 +259,11 @@ export function validate(model: ComposedModel): Problem[] {
     if (outs.some(l => l.branch !== 'default' && !l.condition)) {
       problems.push({ severity: 'warning', message: `switch #${e.id} has a case with no condition`, target: { kind: 'entry', key: key(e.module, e.id) } })
     }
+    for (const l of outs) {
+      if (l.detached) {
+        problems.push({ severity: 'warning', message: `switch #${e.id} case ${l.condition ? `'${l.condition}'` : ''} has no target wire — connect it or delete the case`, target: { kind: 'entry', key: key(e.module, e.id) } })
+      }
+    }
   }
 
   return problems

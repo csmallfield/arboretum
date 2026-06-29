@@ -349,7 +349,7 @@ function SwitchCasesEditor({ entryKey, entry, model, suggestions, updateLink, de
         <div key={l.id} className={styles.switchCase}>
           <div className={styles.switchCaseHead}>
             <span className={styles.switchCaseNo}>{i + 1}</span>
-            <span className={styles.switchCaseTarget}>{targetLabel(l)}</span>
+            <span className={styles.switchCaseTarget}>{l.detached ? '⊘ no target' : targetLabel(l)}</span>
             <button className={styles.addBtnSm} title="Move up" disabled={i === 0} onClick={() => moveCase(entryKey, l.id, -1)}>↑</button>
             <button className={styles.addBtnSm} title="Move down" disabled={i === cases.length - 1} onClick={() => moveCase(entryKey, l.id, 1)}>↓</button>
             <button className={styles.addBtnSm} title="Delete case" onClick={() => deleteLink(l.id)}>×</button>

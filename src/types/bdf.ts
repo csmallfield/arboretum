@@ -168,6 +168,9 @@ export interface BdfLink {
    *  Engine-meaningful — the runtime routes accordingly. On a switch, the
    *  'default' link is the catch-all taken when no case condition matched. */
   branch?: 'true' | 'false' | 'default'
+  /** a switch case whose wire was disconnected: keeps its condition but routes
+   *  nowhere. Renders no edge; flagged in Problems until rewired or deleted. */
+  detached?: boolean
 }
 
 export type EntryRole =

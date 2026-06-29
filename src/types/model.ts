@@ -99,6 +99,7 @@ export interface LinkRec {
   priority: 'High' | 'Normal' | 'Low'
   condition: string | null
   branch?: 'true' | 'false' | 'default'
+  detached?: boolean
 }
 
 export interface ComposedModel {

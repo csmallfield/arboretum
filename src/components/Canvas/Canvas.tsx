@@ -71,7 +71,7 @@ export function Canvas() {
   const copyEntries = useProjectStore(s => s.copyEntries)
   const pasteEntries = useProjectStore(s => s.pasteEntries)
   const duplicateEntries = useProjectStore(s => s.duplicateEntries)
-  const deleteLink = useProjectStore(s => s.deleteLink)
+  const reconnectLink = useProjectStore(s => s.reconnectLink)
   const undo = useProjectStore(s => s.undo)
   const redo = useProjectStore(s => s.redo)
   const { clearSelection, selectMany } = useSelectionStore()
@@ -273,13 +273,15 @@ export function Canvas() {
         e.preventDefault()
         const linkIds = ids.filter(id => id.startsWith('edge:')).map(id => Number(id.slice(5)))
         if (entryKeys.length) deleteEntries(entryKeys)
-        for (const lid of linkIds) deleteLink(lid)
+        // disconnect, not destroy: a switch case is detached (condition kept,
+        // flagged in Problems) rather than deleted; other wires are removed.
+        for (const lid of linkIds) reconnectLink(lid, null)
         clearSelection()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [undo, redo, frameAll, deleteEntries, deleteLink, clearSelection, copyEntries, pasteEntries, duplicateEntries, convKey])
+  }, [undo, redo, frameAll, deleteEntries, reconnectLink, clearSelection, copyEntries, pasteEntries, duplicateEntries, convKey])
 
   // pointer handlers
   const onWorldPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {

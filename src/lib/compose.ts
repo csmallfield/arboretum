@@ -152,6 +152,7 @@ export function compose(files: ProjectFiles): ComposeResult {
             priority: ln.priority ?? 'Normal',
             condition: exprStr(ln.condition),
             ...(ln.branch ? { branch: ln.branch } : {}),
+            ...(ln.detached ? { detached: true } : {}),
           })
         }
       }
