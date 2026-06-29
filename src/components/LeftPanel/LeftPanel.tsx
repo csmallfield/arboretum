@@ -4,6 +4,7 @@ import { Tooltip } from '@/components/Tooltip/Tooltip'
 import { useGraphStore } from '@/store/graphStore'
 import { useSelectionStore } from '@/store/selectionStore'
 import { key } from '@/types/model'
+import { resolveNodeKinds } from '@/lib/nodeKinds'
 import type { Key } from '@/types/model'
 import type { AssetTypeDef } from '@/types/bdf'
 import styles from './LeftPanel.module.css'
@@ -28,6 +29,8 @@ export function LeftPanel() {
   const renameVariable = useProjectStore(s => s.renameVariable)
   const createResolutionModel = useProjectStore(s => s.createResolutionModel)
   const deleteResolutionModel = useProjectStore(s => s.deleteResolutionModel)
+  const createNodeKind = useProjectStore(s => s.createNodeKind)
+  const deleteNodeKind = useProjectStore(s => s.deleteNodeKind)
   const leftPanelWidth = useGraphStore(s => s.leftPanelWidth)
   const activeConversation = useGraphStore(s => s.activeConversation)
   const setActiveConversation = useGraphStore(s => s.setActiveConversation)
@@ -305,6 +308,28 @@ export function LeftPanel() {
             </li>
           ))}
           {Object.keys(model.resolution_models).length === 0 && <li className={styles.muted}>No resolution models</li>}
+        </ul>
+      </section>
+
+      <section className={styles.section}>
+        <header className={styles.sectionHead}>
+          <Tooltip text="Node archetypes — the named authoring intents in the palette and inspector (this is your editable 'template 1'). Editing forks the built-in defaults into this project's template." placement="bottom">
+            <span className={styles.sectionTitle}>Node types</span>
+          </Tooltip>
+          <button className={styles.addBtn} title="New node type"
+            onClick={() => { const id = createNodeKind(); if (id) setInspectorTarget({ kind: 'nodeKind', id }) }}>+</button>
+        </header>
+        <ul className={styles.list}>
+          {resolveNodeKinds(model).map(k => (
+            <li key={k.id} className={styles.item}
+              onClick={() => setInspectorTarget({ kind: 'nodeKind', id: k.id })}>
+              <span className={styles.itemGlyph} data-swatch={k.swatch}>◆</span>
+              <span className={styles.itemLabel}>{k.label}</span>
+              <span className={styles.itemMeta}>{k.advanced ? 'adv' : k.role}</span>
+              <button className={styles.addBtnSm} title="Delete node type"
+                onClick={e => { e.stopPropagation(); if (confirm(`Delete node type "${k.label}"? Existing nodes using it fall back to a role-inferred type.`)) deleteNodeKind(k.id) }}>×</button>
+            </li>
+          ))}
         </ul>
       </section>
     </aside>

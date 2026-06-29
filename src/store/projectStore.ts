@@ -8,7 +8,8 @@ import type { ProjectSnapshot } from '@/store/snapshot'
 import { compose } from '@/lib/compose'
 import { seedCounters, nextId } from '@/lib/idAllocator'
 import { autoLayoutConversation } from '@/lib/layout'
-import { resolveNodeKinds, kindById } from '@/lib/nodeKinds'
+import { resolveNodeKinds, kindById, TEMPLATE_1_KINDS } from '@/lib/nodeKinds'
+import type { NodeKind } from '@/lib/nodeKinds'
 import { WORLD_CENTER } from '@/lib/world'
 import { useHistoryStore } from '@/store/historyStore'
 import { useValidationStore } from '@/store/validationStore'
@@ -175,6 +176,11 @@ interface ProjectState {
   createResolutionModel: (name: string, roll_fn?: string, label?: string) => boolean
   deleteResolutionModel: (name: string) => void
 
+  // node archetypes (the template's authoring opinion)
+  createNodeKind: () => string | null
+  updateNodeKind: (id: string, patch: Partial<NodeKind>) => void
+  deleteNodeKind: (id: string) => void
+
   // backdrops (editor-only, design §5a)
   createBackdrop: (convKey: Key, pos: { x: number; y: number }, size: { width: number; height: number }) => void
   updateBackdrop: (convKey: Key, id: string, patch: Partial<BackdropData>) => void
@@ -198,6 +204,29 @@ function defaultFieldsForRole(role: Role): BdfField[] {
     case 'hub': return [{ title: 'MenuText', value: '', type: 'Text' }]
     default: return []
   }
+}
+
+/** When a check is added to a node that already has an exit, bind that exit to
+ *  the success port (least-surprising default). Returns bound link id or null. */
+function autoBindCheckSuccess(m: ComposedModel, entryKey: Key): number | null {
+  const e = m.entries[entryKey]
+  if (!e?.check || e.check.on_success != null) return null
+  const out = m.links
+    .filter(l => l.origin_module === e.module && l.origin_entry_id === e.id)
+    .sort((a, b) => a.id - b.id)
+  if (!out.length) return null
+  e.check.on_success = out[0].id
+  return out[0].id
+}
+
+/** Ensure the model's template owns a concrete node_kinds set (forking the
+ *  built-in template-1 defaults on first edit), and return it for mutation. */
+function forkTemplateKinds(m: ComposedModel): NodeKind[] {
+  const t = m.template as { node_kinds?: NodeKind[] }
+  if (!Array.isArray(t.node_kinds) || t.node_kinds.length === 0) {
+    t.node_kinds = structuredClone(TEMPLATE_1_KINDS)
+  }
+  return t.node_kinds
 }
 
 function defaultFieldsForAssetType(def: AssetTypeDef | undefined): BdfField[] {
@@ -408,19 +437,29 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const s = get(); if (!s.model) return
       const kind = kindById(resolveNodeKinds(s.model), kindId); if (!kind) return
       snapshot()
+      let bound: number | null = null
       withModel(m => {
         const e = m.entries[entryKey]; if (!e) return m
+        const has = (f: string) => kind.fields.includes(f as never)
         e.role = kind.role
         e.is_group = !!kind.isGroup
-        // give check-bearing archetypes a check to fill in; never destroy data
-        // when switching away (the field just stops being surfaced).
-        if (kind.fields.includes('check') && !e.check) {
+        // clear payload the new archetype won't surface — no hidden data lurking
+        if (!has('condition')) e.condition = null
+        if (!has('effect')) e.effect = null
+        if (!has('check')) e.check = null
+        if (!has('text')) e.fields = []
+        else if (e.fields.length === 0) e.fields = defaultFieldsForRole(kind.role)
+        // give check-bearing archetypes an empty check, then bind any existing
+        // exit to its success port (least-surprising default)
+        if (has('check') && !e.check) {
           e.check = { input: '', resolution: Object.keys(m.resolution_models)[0] ?? '', difficulty: '', persistence: 'retryable' }
+          bound = autoBindCheckSuccess(m, entryKey)
         }
         return m
       })
       set(st => ({ entryMeta: { ...st.entryMeta, [entryKey]: { ...st.entryMeta[entryKey], kind: kindId } } }))
       afterMutate()
+      if (bound != null) toast.info('Existing exit assigned to the check\u2019s success port')
     },
 
     updateEntryField: (entryKey, title, value) => {
@@ -454,8 +493,16 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
     updateCheck: (entryKey, check) => {
       snapshot()
-      withModel(m => { const e = m.entries[entryKey]; if (e) e.check = check; return m })
+      let bound: number | null = null
+      withModel(m => {
+        const e = m.entries[entryKey]; if (!e) return m
+        const wasNull = !e.check
+        e.check = check
+        if (wasNull && check) bound = autoBindCheckSuccess(m, entryKey)
+        return m
+      })
       afterMutate()
+      if (bound != null) toast.info('Existing exit assigned to the check\u2019s success port')
     },
 
     setRootEntry: (entryKey) => {
@@ -539,8 +586,11 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         }
       }
 
-      const counters = { ...s.idCounters }
-      const id = nextId(counters, origin.module)
+      // Link ids are GLOBAL — unique across every module and conversation. The
+      // editor keys edges by id alone (edge:${id}, the linkPort map, deletion),
+      // so per-module ids collided across modules and made two unrelated wires
+      // share one identity. max-of-all + 1 guarantees a fresh, project-wide id.
+      const id = s.model.links.reduce((mx, l) => Math.max(mx, l.id), 0) + 1
       withModel(m => {
         if (replaceIds.length) {
           const rm = new Set(replaceIds)
@@ -572,7 +622,6 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         }
         return m
       })
-      set({ idCounters: counters })
       afterMutate()
       return id
     },
@@ -799,6 +848,47 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     deleteResolutionModel: (name) => {
       snapshot()
       withModel(m => { delete m.resolution_models[name]; return m })
+      afterMutate()
+    },
+
+    // First edit forks the built-in "template 1" defaults into the template, so
+    // the user edits a concrete, owned set (model.template.node_kinds) that
+    // round-trips on save. resolveNodeKinds then returns this set instead.
+    createNodeKind: () => {
+      const s = get(); if (!s.model) return null
+      let newId = ''
+      snapshot()
+      withModel(m => {
+        const kinds = forkTemplateKinds(m)
+        let n = kinds.length + 1
+        while (kinds.some(k => k.id === `custom_${n}`)) n++
+        newId = `custom_${n}`
+        kinds.push({ id: newId, label: 'New type', role: 'line', group: 'Content', swatch: 'sky', hint: '', fields: ['text'] })
+        return m
+      })
+      afterMutate()
+      return newId
+    },
+
+    updateNodeKind: (id, patch) => {
+      snapshot()
+      withModel(m => {
+        const kinds = forkTemplateKinds(m)
+        const k = kinds.find(x => x.id === id)
+        if (k) Object.assign(k, patch)
+        return m
+      })
+      afterMutate()
+    },
+
+    deleteNodeKind: (id) => {
+      snapshot()
+      withModel(m => {
+        const kinds = forkTemplateKinds(m)
+        const i = kinds.findIndex(x => x.id === id)
+        if (i >= 0) kinds.splice(i, 1)
+        return m
+      })
       afterMutate()
     },
 

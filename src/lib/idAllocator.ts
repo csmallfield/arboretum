@@ -20,7 +20,8 @@ export function seedCounters(model: ComposedModel): Record<string, number> {
   for (const a of Object.values(model.assets)) bump(a.module, a.id)
   for (const c of Object.values(model.conversations)) bump(c.module, c.id)
   for (const e of Object.values(model.entries)) bump(e.module, e.id)
-  for (const l of model.links) bump(l.origin_module, l.id)
+  // links are NOT seeded here — they live in a global id space (see createLink),
+  // not the per-module entry space, so they must not inflate module counters.
   // respect persisted counters if higher
   const persisted = model.manifest['x-editor']?.idCounters ?? {}
   for (const [mod, v] of Object.entries(persisted)) bump(mod, v)

@@ -146,3 +146,29 @@
   .portIn { left: -10px; }
   .portOut { right: -10px; }
 }
+
+/* availability gate badge — a node whose condition gates whether it runs */
+.gateBadge {
+  font-size: 11px;
+  line-height: 1;
+  color: var(--color-accent, #c9a227);
+  cursor: help;
+  margin-left: 2px;
+}
+
+/* end cap — terminal node, drawn where the out port would sit */
+.endCap {
+  position: absolute;
+  right: -6px;
+  transform: translateY(-50%);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted, #8a8f98);
+  background: var(--color-surface, #1c1e24);
+  border: 1px solid var(--color-border, #34384a);
+  border-radius: 3px;
+  padding: 1px 5px;
+  pointer-events: none;
+  white-space: nowrap;
+}

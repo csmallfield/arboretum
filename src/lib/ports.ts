@@ -5,11 +5,14 @@
  * renderer and the EdgeLayer path math share one source of truth, and so edge
  * geometry stays correct mid-drag (we know nodePos + delta, not a live rect).
  *
- * Layout per design §6:
- *   line / set / event / jump : 1 input,  1 plain output
- *   choice / hub              : 1 input,  ordered outputs (one per link)
- *   condition                 : 1 input,  true / false outputs
- *   entries with a `check`     : typed on_success / on_failure outputs
+ * Output ports are derived from what's ACTIVE in the node, not just its role:
+ *   has a `check`        : success / failure (the only inline fork)
+ *   condition role       : true / false (the explicit Branch)
+ *   hub                  : ordered outputs, one per spoke (sole ordered menu)
+ *   ends_conversation    : no outputs (Node draws an end cap)
+ *   otherwise            : a single continuation out, wires fan from it
+ * A node's `condition` field never adds a port — it gates availability, shown
+ * as a gate badge on the node, not as a fork.
  */
 
 import type { EntryRec, LinkRec, PortSpec } from '@/types/model'
@@ -24,8 +27,8 @@ const PRIORITY_ORDER: Record<string, number> = { High: 0, Normal: 1, Low: 2 }
 /** Output links that emit from this entry, in render order. */
 export function orderedOutgoing(entry: EntryRec, links: LinkRec[]): LinkRec[] {
   const mine = links.filter(l => l.origin_module === entry.module && l.origin_entry_id === entry.id)
-  // choice/hub: priority then id; everything else: id
-  if (entry.role === 'choice' || entry.role === 'hub') {
+  // hub is the sole ordered menu: priority then id. everything else: id.
+  if (entry.role === 'hub') {
     return [...mine].sort((a, b) =>
       (PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]) || (a.id - b.id))
   }
@@ -53,42 +56,46 @@ export function portLayout(entry: EntryRec, links: LinkRec[]): PortLayout {
     row += 1
   }
 
+  // 1) OUTCOME — a check forks into success / failure and nothing else.
   if (entry.check) {
     pushOut({ id: 'success', side: 'out', label: 'success', kind: 'success', linkId: entry.check.on_success })
     pushOut({ id: 'failure', side: 'out', label: 'failure', kind: 'failure', linkId: entry.check.on_failure })
     if (entry.check.on_success !== undefined) linkPort[entry.check.on_success] = 'success'
     if (entry.check.on_failure !== undefined) linkPort[entry.check.on_failure] = 'failure'
-    // any remaining links (not the check targets) get a plain out
-    const used = new Set([entry.check.on_success, entry.check.on_failure])
-    const rest = mine.filter(l => !used.has(l.id))
-    if (rest.length) {
-      pushOut({ id: 'out', side: 'out', kind: 'plain' })
-      for (const l of rest) linkPort[l.id] = 'out'
-    }
+    // any wire not yet bound to an outcome defaults to success (mirrors the
+    // auto-assign that happens when a check is added to a node with an exit).
+    for (const l of mine) if (linkPort[l.id] === undefined) linkPort[l.id] = 'success'
     return { ports, offsets, linkPort }
   }
 
-  if (entry.role === 'choice' || entry.role === 'hub') {
+  // 2) EXPLICIT FORK — the Branch role turns a condition into true / false.
+  if (entry.role === 'condition') {
+    pushOut({ id: 'true', side: 'out', label: 'true', kind: 'true' })
+    pushOut({ id: 'false', side: 'out', label: 'false', kind: 'false' })
+    for (const l of mine) linkPort[l.id] = l.branch === 'false' ? 'false' : 'true'
+    return { ports, offsets, linkPort }
+  }
+
+  // 3) MENU — the hub is the sole ordered multi-exit node (one port per spoke).
+  if (entry.role === 'hub') {
     for (const l of mine) {
       const pid = `L${l.id}`
       pushOut({ id: pid, side: 'out', kind: 'ordered', linkId: l.id, label: l.priority })
       linkPort[l.id] = pid
     }
-    // a spare port to start new ordered outputs from
-    pushOut({ id: 'out', side: 'out', kind: 'ordered' })
+    pushOut({ id: 'out', side: 'out', kind: 'ordered' }) // spare, to start new spokes
     return { ports, offsets, linkPort }
   }
 
-  if (entry.role === 'condition') {
-    pushOut({ id: 'true', side: 'out', label: 'true', kind: 'true' })
-    pushOut({ id: 'false', side: 'out', label: 'false', kind: 'false' })
-    // each link records which branch it leaves on (BdfLink.branch); links with
-    // no branch flag default to the true side. Both ports fan out freely.
-    for (const l of mine) linkPort[l.id] = l.branch === 'false' ? 'false' : 'true'
+  // 4) TERMINAL — a node that ends the conversation has no outputs; the Node
+  // renderer draws an end cap where the out port would be.
+  if (entry.ends_conversation) {
     return { ports, offsets, linkPort }
   }
 
-  // plain: line / set / event / jump
+  // 5) CONTINUATION — one out, wires fan from it freely (line / choice / set /
+  // event / jump). A plain Ask leads one place; ordering is a property of the
+  // options' priority, resolved at runtime, not of ports here.
   pushOut({ id: 'out', side: 'out', kind: 'plain' })
   for (const l of mine) linkPort[l.id] = 'out'
   return { ports, offsets, linkPort }

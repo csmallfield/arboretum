@@ -158,6 +158,28 @@ export function compose(files: ProjectFiles): ComposeResult {
     }
   }
 
+  // Heal duplicate link ids. Earlier builds allocated link ids per-module, so
+  // a file may contain two links sharing an id across modules/conversations —
+  // which makes the editor treat them as one wire. Reassign the collisions to
+  // fresh global ids, fixing any check that pointed at the moved link (matched
+  // by origin entry, since a check's target link always originates at it).
+  {
+    const seen = new Set<number>()
+    let maxId = model.links.reduce((mx, l) => Math.max(mx, l.id), 0)
+    for (const l of model.links) {
+      if (seen.has(l.id)) {
+        const newId = ++maxId
+        const oe = model.entries[key(l.origin_module, l.origin_entry_id)]
+        if (oe?.check) {
+          if (oe.check.on_success === l.id) oe.check.on_success = newId
+          else if (oe.check.on_failure === l.id) oe.check.on_failure = newId
+        }
+        l.id = newId
+      }
+      seen.add(l.id)
+    }
+  }
+
   return { model, errors }
 }
 

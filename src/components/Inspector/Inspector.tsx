@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useGraphStore } from '@/store/graphStore'
 import { useProjectStore, snapshotProject, assetDisplayName, acceptsMultiInput, currentRootIfDifferent } from '@/store/projectStore'
-import { ROLE_META, key, parseKey } from '@/types/model'
+import { ENTRY_ROLES, ROLE_META, key, parseKey } from '@/types/model'
 import type { Key, Role, EntryRec, AssetRec, LinkRec } from '@/types/model'
 import type { AssetTypeDef, AssetFieldDef, BdfCheck, BdfField } from '@/types/bdf'
 import { Tooltip } from '@/components/Tooltip/Tooltip'
 import { ExpressionInput } from './ExpressionInput'
 import { BUILTINS, analyzeVariableUsage } from '@/lib/validate'
-import { resolveNodeKinds, archetypeOf } from '@/lib/nodeKinds'
-import type { FieldId } from '@/lib/nodeKinds'
+import { resolveNodeKinds, archetypeOf, clearedOnSwitch } from '@/lib/nodeKinds'
+import type { FieldId, NodeKind } from '@/lib/nodeKinds'
 import styles from './Inspector.module.css'
 
 /*
@@ -57,6 +57,9 @@ export function Inspector() {
     const v = model.variables[target.name]
     if (!v) return <aside className={styles.panel}><div className={styles.empty}>Variable not found</div></aside>
     return <aside className={styles.panel}><VariableInspector name={target.name} /></aside>
+  }
+  if (target.kind === 'nodeKind') {
+    return <aside className={styles.panel}><ArchetypeInspector id={target.id} /></aside>
   }
   // link
   const link = model.links.find(l => l.id === target.id)
@@ -187,7 +190,13 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
       <SectionHead hint="The authoring intent for this node. It decides which fields appear below.">Type</SectionHead>
       <Row label="Type" hint={kind.hint}>
         <select className={styles.input} value={kind.id}
-          onChange={e => setEntryKind(entryKey, e.target.value)}>
+          onChange={e => {
+            const toKind = kinds.find(k => k.id === e.target.value)
+            if (!toKind) return
+            const cleared = clearedOnSwitch(entry, toKind)
+            if (cleared.length && !confirm(`Switching to "${toKind.label}" will clear this node's ${cleared.join(', ')}. Continue?`)) return
+            setEntryKind(entryKey, e.target.value)
+          }}>
           <optgroup label="Nodes">
             {kinds.filter(k => !k.advanced).map(k => <option key={k.id} value={k.id}>{k.label}</option>)}
           </optgroup>
@@ -544,6 +553,94 @@ function VariableInspector({ name }: { name: string }) {
       <button className={styles.dangerBtn}
         onClick={() => { if (confirm(`Delete variable "${name}"? References to it will be flagged as unknown.`)) deleteVariable(name) }}>
         Delete variable
+      </button>
+    </>
+  )
+}
+
+/* ─────────────────────────── archetype inspector ───────────────────────── */
+
+const FIELD_OPTIONS: { id: FieldId; label: string }[] = [
+  { id: 'speaker', label: 'Speaker' },
+  { id: 'text', label: 'Content text' },
+  { id: 'condition', label: 'Condition (gate)' },
+  { id: 'effect', label: 'Effect (mutation)' },
+  { id: 'check', label: 'Skill check' },
+  { id: 'whenBlocked', label: 'When condition fails' },
+  { id: 'linkPolicy', label: 'Link policy' },
+  { id: 'ends', label: 'Ends conversation' },
+  { id: 'root', label: 'Conversation root' },
+  { id: 'multiInput', label: 'Accept multiple inputs' },
+  { id: 'jumpTarget', label: 'Jump target' },
+]
+const SWATCHES = ['sky', 'amber', 'violet', 'rose', 'teal', 'sage', 'gold', 'fog']
+const KIND_GROUPS = ['Content', 'Flow', 'Organize'] as const
+
+function ArchetypeInspector({ id }: { id: string }) {
+  const model = useProjectStore(s => s.model)!
+  const updateNodeKind = useProjectStore(s => s.updateNodeKind)
+  const deleteNodeKind = useProjectStore(s => s.deleteNodeKind)
+  const kind = resolveNodeKinds(model).find(k => k.id === id)
+  if (!kind) return <div className={styles.empty}>Node type not found</div>
+
+  const toggleField = (f: FieldId) => {
+    const has = kind.fields.includes(f)
+    updateNodeKind(id, { fields: has ? kind.fields.filter(x => x !== f) : [...kind.fields, f] })
+  }
+
+  return (
+    <>
+      <header className={styles.head}>
+        <span className={styles.headDot} data-swatch={kind.swatch} />
+        <span className={styles.headTitle}>Node type</span>
+        <span className={styles.headModule}>template</span>
+      </header>
+
+      <div className={styles.emptyHint}>Edits fork the built-in defaults into this project's template, where they save and travel with the file.</div>
+
+      <SectionHead hint="How this archetype presents in the palette and inspector.">Identity</SectionHead>
+      <Row label="Label" hint="Name shown in the palette, Tab menu, and on the node.">
+        <Buffered value={kind.label} onCommit={v => v.trim() && updateNodeKind(id, { label: v.trim() })} />
+      </Row>
+      <Row label="Role" hint="The underlying BDF role — determines ports and runtime behavior.">
+        <select className={styles.input} value={kind.role} onChange={e => updateNodeKind(id, { role: e.target.value as Role })}>
+          {ENTRY_ROLES.map(r => <option key={r} value={r}>{ROLE_META[r].label}</option>)}
+        </select>
+      </Row>
+      <Row label="Palette group" hint="Which palette section this archetype sits in.">
+        <select className={styles.input} value={kind.group} onChange={e => updateNodeKind(id, { group: e.target.value as NodeKind['group'] })}>
+          {KIND_GROUPS.map(g => <option key={g} value={g}>{g}</option>)}
+        </select>
+      </Row>
+      <Row label="Colour" hint="Swatch used for the node and its palette chip.">
+        <select className={styles.input} value={kind.swatch} onChange={e => updateNodeKind(id, { swatch: e.target.value })}>
+          {SWATCHES.map(s => <option key={s} value={s}>{s}</option>)}
+        </select>
+      </Row>
+      <Row label="Hint" hint="One-line description shown as a tooltip.">
+        <Buffered value={kind.hint} onCommit={v => updateNodeKind(id, { hint: v })} />
+      </Row>
+      <div className={styles.toggleRow}>
+        <label className={styles.toggle}>
+          <input type="checkbox" checked={!!kind.advanced}
+            onChange={e => updateNodeKind(id, { advanced: e.target.checked })} />
+          <Tooltip text="Advanced archetypes are kept off the palette/Tab menu but remain selectable from a node's Type dropdown." placement="left">
+            <span className={styles.hasHint}>Advanced (off the palette)</span>
+          </Tooltip>
+        </label>
+      </div>
+
+      <SectionHead hint="Which inspector fields this archetype surfaces. This is the workflow opinion — only what's checked appears when authoring this node.">Exposed fields</SectionHead>
+      {FIELD_OPTIONS.map(f => (
+        <label key={f.id} className={styles.toggle} style={{ display: 'flex', padding: '3px 0' }}>
+          <input type="checkbox" checked={kind.fields.includes(f.id)} onChange={() => toggleField(f.id)} />
+          <span className={styles.hasHint}>{f.label}</span>
+        </label>
+      ))}
+
+      <button className={styles.dangerBtn}
+        onClick={() => { if (confirm(`Delete node type "${kind.label}"? Existing nodes using it fall back to a role-inferred type.`)) deleteNodeKind(id) }}>
+        Delete node type
       </button>
     </>
   )

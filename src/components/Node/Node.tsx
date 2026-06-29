@@ -5,12 +5,12 @@ import { useGraphStore } from '@/store/graphStore'
 import { useValidationStore } from '@/store/validationStore'
 import { useConnectStore } from '@/store/connectStore'
 import { useNodeDrag } from '@/hooks/useNodeDrag'
-import { portLayout, portsHeight } from '@/lib/ports'
+import { portLayout, portsHeight, PORT_TOP } from '@/lib/ports'
 import { problemsForEntry } from '@/lib/validate'
 import { screenToWorld } from '@/lib/viewportMath'
 import { ROLE_META } from '@/types/model'
 import { resolveNodeKinds, archetypeOf } from '@/lib/nodeKinds'
-import type { Key, Role } from '@/types/model'
+import type { Key, Role, EntryRec } from '@/types/model'
 import { key } from '@/types/model'
 import { ContextMenu } from '@/components/ContextMenu/ContextMenu'
 import type { ContextMenuItem } from '@/components/ContextMenu/ContextMenu'
@@ -27,6 +27,17 @@ import styles from './Node.module.css'
 interface NodeProps {
   entryKey: Key
   getViewerZoom: () => number
+}
+
+/** Human description of a node's availability gate, for the ⊘ badge tooltip. */
+function gateTooltip(entry: EntryRec): string {
+  const cond = entry.condition ?? ''
+  if (entry.role === 'choice' || entry.role === 'hub') {
+    const mode = entry.visibility === 'hide' ? 'hidden' : entry.visibility === 'locked' ? 'greyed out' : 'shown'
+    return `Available only if: ${cond}\n(${mode} otherwise)`
+  }
+  const mode = entry.false_condition_action === 'Block' ? 'blocks flow' : 'passes through'
+  return `Runs only if: ${cond}\n(${mode} otherwise)`
 }
 
 export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
@@ -201,6 +212,7 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
         <span className={styles.roleLabel}>{meta.label}</span>
         {entry.is_root && <span className={styles.rootBadge} title="Root entry">root</span>}
         {entry.is_group && <span className={styles.flag}>group</span>}
+        {entry.condition && <span className={styles.gateBadge} title={gateTooltip(entry)}>⊘</span>}
         {entry.ends_conversation && <span className={styles.endBadge} title="Ends the conversation">END</span>}
         <span className={styles.id}>#{entry.id}</span>
       </div>
@@ -225,6 +237,11 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
           {errCount > 0 && <span className={styles.err} title={myProblems.filter(p => p.severity === 'error').map(p => p.message).join('\n')}>{errCount}⚠</span>}
           {warnCount > 0 && <span className={styles.warn} title={myProblems.filter(p => p.severity === 'warning').map(p => p.message).join('\n')}>{warnCount}</span>}
         </div>
+      )}
+
+      {/* end cap — a terminal node draws a stub where the out port would be */}
+      {entry.ends_conversation && outPorts.length === 0 && (
+        <div className={styles.endCap} style={{ top: PORT_TOP }} title="Conversation ends here">■ end</div>
       )}
 
       {/* output ports */}

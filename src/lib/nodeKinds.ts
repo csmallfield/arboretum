@@ -73,6 +73,21 @@ export function kindById(kinds: NodeKind[], id: string | undefined): NodeKind | 
   return id ? kinds.find(k => k.id === id) : undefined
 }
 
+/** Payload a switch to `toKind` would discard: logic/text the new archetype
+ *  won't surface. Returns human labels for a pre-switch warning. */
+export function clearedOnSwitch(
+  entry: { condition?: string | null; effect?: string | null; check?: unknown; fields?: { value: string }[] },
+  toKind: NodeKind,
+): string[] {
+  const out: string[] = []
+  const has = (f: FieldId) => toKind.fields.includes(f)
+  if (entry.condition && !has('condition')) out.push('condition')
+  if (entry.effect && !has('effect')) out.push('effect')
+  if (entry.check && !has('check')) out.push('check')
+  if (!has('text') && (entry.fields ?? []).some(f => f.value?.trim())) out.push('text')
+  return out
+}
+
 /** Infer an archetype for an entry that has no stamped kind (loaded files,
  *  older projects). Keys off role + check presence + is_group. */
 export function inferKindId(entry: { role: string; check?: unknown; is_group?: boolean }): string {
