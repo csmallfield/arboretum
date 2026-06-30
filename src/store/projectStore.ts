@@ -17,6 +17,7 @@ import { useSelectionStore } from '@/store/selectionStore'
 import { useGraphStore } from '@/store/graphStore'
 import { toast } from '@/store/toastStore'
 import type { TemplatePreset } from '@/lib/templatePresets'
+import { normalizeAssetTypes } from '@/lib/templatePresets'
 
 /*
  * projectStore — the editor spine. Its state IS the composed model (design §2)
@@ -129,6 +130,7 @@ interface ProjectState {
   renameAssetType: (oldName: string, newName: string) => boolean
   deleteAssetType: (name: string) => boolean
   updateAssetType: (name: string, patch: Partial<{ label: string; icon: string }>) => void
+  setAssetTypeFields: (name: string, fields: AssetFieldDef[]) => void
   addAssetField: (assetKey: Key, field: BdfField) => void
   removeAssetField: (assetKey: Key, title: string) => void
   setAssetIsPc: (assetKey: Key, value: boolean) => void
@@ -138,6 +140,7 @@ interface ProjectState {
   createEntry: (convKey: Key, role: Role, pos: { x: number; y: number }, kindId?: string) => Key | null
   setEntryKind: (entryKey: Key, kindId: string) => void
   updateEntryField: (entryKey: Key, title: string, value: string) => void
+  setHubMenu: (entryKey: Key, patch: { variants?: string[]; mode?: 'clamp' | 'cycle' | 'random' }) => void
   setEntryFields: (entryKey: Key, fields: BdfField[]) => void
   updateEntryMeta: (entryKey: Key, patch: Partial<{
     role: Role; visibility: 'show' | 'hide' | 'locked';
@@ -380,6 +383,21 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       afterMutate()
     },
 
+    // Author a category's field schema. New assets of this category are seeded
+    // from it (defaultFieldsForAssetType), and the asset inspector renders the
+    // declared schema, so changes here surface on existing assets too — their
+    // stored values are preserved, declared-but-empty fields just show blank.
+    setAssetTypeFields: (name, fields) => {
+      snapshot()
+      withModel(m => {
+        const at = m.template.asset_types as Record<string, AssetTypeDef>
+        const def = at[name]; if (!def) return m
+        def.fields = fields.length ? fields : undefined
+        return m
+      })
+      afterMutate()
+    },
+
     addAssetField: (assetKey, field) => {
       snapshot()
       withModel(m => { const a = m.assets[assetKey]; if (a && !a.fields.some(f => f.title === field.title)) a.fields.push(field); return m })
@@ -542,6 +560,34 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     setEntryFields: (entryKey, fields) => {
       snapshot()
       withModel(m => { const e = m.entries[entryKey]; if (e) e.fields = fields; return m })
+      afterMutate()
+    },
+
+    // Hub iteration prompts. variants[0] is the first-visit line and is mirrored
+    // into the entry's MenuText/DialogueText field so everything that reads the
+    // prompt (node body, validation) stays correct. A single variant collapses
+    // back to the plain text field (menu_variants cleared) to keep data minimal.
+    setHubMenu: (entryKey, patch) => {
+      snapshot()
+      withModel(m => {
+        const e = m.entries[entryKey]; if (!e) return m
+        let variants = patch.variants ?? e.menu_variants ?? []
+        variants = variants.map(v => v ?? '')
+        if (variants.length > 1) {
+          e.menu_variants = variants
+          e.menu_mode = patch.mode ?? e.menu_mode ?? 'clamp'
+        } else {
+          delete e.menu_variants
+          delete e.menu_mode
+        }
+        if (patch.mode && e.menu_variants) e.menu_mode = patch.mode
+        // mirror the first-visit line into the prompt field
+        const first = variants[0] ?? ''
+        const tf = e.fields.find(f => f.title === 'MenuText' || f.title === 'DialogueText')
+        if (tf) tf.value = first
+        else e.fields.push({ title: 'MenuText', value: first, type: 'Text' })
+        return m
+      })
       afterMutate()
     },
 
@@ -802,8 +848,13 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         t.variable_types = { ...t.variable_types, ...preset.variable_types }
         if (preset.check_presets) t.check_presets = { ...(t.check_presets ?? {}), ...preset.check_presets }
         if (preset.asset_types) {
+          const presetCats = normalizeAssetTypes(preset.asset_types)
           const merged = { ...(t.asset_types ?? {}) }
-          for (const name of preset.asset_types) merged[name] = t.asset_types?.[name] ?? {}
+          // additive: bring categories the project lacks WITH their full schema;
+          // never clobber a category the author already defines locally.
+          for (const [nm, def] of Object.entries(presetCats)) {
+            if (!merged[nm]) merged[nm] = structuredClone(def)
+          }
           t.asset_types = merged
         }
         // #2 seed shared content modules (empty) that don't exist yet

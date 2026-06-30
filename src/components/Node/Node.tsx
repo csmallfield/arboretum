@@ -235,6 +235,9 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
         )}
         {entry.condition && <span className={styles.cond}>if {entry.condition}</span>}
         {entry.effect && <span className={styles.effect}>do {entry.effect}</span>}
+        {entry.role === 'hub' && (entry.menu_variants?.length ?? 0) > 1 && (
+          <span className={styles.check}>↻ {entry.menu_variants!.length} prompts · {entry.menu_mode ?? 'clamp'}</span>
+        )}
       </div>
 
       {(entry.visibility !== 'show' || errCount > 0 || warnCount > 0) && (

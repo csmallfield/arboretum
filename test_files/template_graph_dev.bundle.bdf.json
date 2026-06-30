@@ -1058,6 +1058,8 @@
               {
                 "id": 1027,
                 "conversation_id": 1026,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
                 "role": "line",
                 "fields": [
                   {
@@ -1084,6 +1086,8 @@
               {
                 "id": 1030,
                 "conversation_id": 1026,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
                 "role": "line",
                 "fields": [
                   {
@@ -1142,14 +1146,23 @@
               {
                 "id": 1032,
                 "conversation_id": 1026,
+                "speaker_module": "assets",
+                "speaker_ref": 2,
                 "role": "hub",
                 "fields": [
                   {
                     "title": "MenuText",
-                    "value": "Anything else?",
+                    "value": "How can I help you?",
                     "type": "Text"
                   }
                 ],
+                "menu_variants": [
+                  "How can I help you?",
+                  "Anything else?",
+                  "Anything else I can do for you?",
+                  "Let's wrap this up, last call."
+                ],
+                "menu_mode": "clamp",
                 "canvas": {
                   "x": 10765,
                   "y": 9304

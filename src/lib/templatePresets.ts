@@ -17,7 +17,7 @@
 
 import type { NodeKind } from '@/lib/nodeKinds'
 import { TEMPLATE_1_KINDS } from '@/lib/nodeKinds'
-import type { VariableType, CheckPreset } from '@/types/bdf'
+import type { VariableType, CheckPreset, AssetTypeDef } from '@/types/bdf'
 
 export interface ResolutionSeed {
   roll_fn?: string
@@ -33,7 +33,10 @@ export interface TemplatePreset {
   node_kinds: NodeKind[]
   variable_types: Record<string, VariableType>
   check_presets?: Record<string, CheckPreset>
-  asset_types?: string[]
+  /** Library categories. Either bare names (created empty) or full definitions
+   *  carrying label/icon and a field schema, so a shared template brings the
+   *  whole category — fields and all. */
+  asset_types?: string[] | Record<string, AssetTypeDef>
   /** #2 environment seeding (all optional, all additive on apply): content
    *  modules everyone should share, and the resolver set checks may call. */
   modules?: string[]
@@ -83,6 +86,13 @@ const NARRATIVE: TemplatePreset = {
 
 export const BUILTIN_PRESETS: TemplatePreset[] = [STANDARD, NARRATIVE]
 
+/** Categories may be stored as bare names or full defs; normalize to a def map. */
+export function normalizeAssetTypes(at: string[] | Record<string, AssetTypeDef> | undefined): Record<string, AssetTypeDef> {
+  if (!at) return {}
+  if (Array.isArray(at)) { const map: Record<string, AssetTypeDef> = {}; for (const n of at) map[String(n)] = {}; return map }
+  return at
+}
+
 /* ── custom presets (localStorage) ── */
 const LS_KEY = 'arboretum_templates'
 
@@ -120,7 +130,9 @@ export function presetSummary(p: TemplatePreset): string {
   const checks = p.check_presets ? Object.keys(p.check_presets).length : 0
   const mods = p.modules?.length ?? 0
   const res = p.resolutions ? Object.keys(p.resolutions).length : 0
+  const cats = Object.keys(normalizeAssetTypes(p.asset_types)).length
   const bits = [`${kinds} node type${kinds === 1 ? '' : 's'}`, `${types} var type${types === 1 ? '' : 's'}`]
+  if (cats) bits.push(`${cats} categor${cats === 1 ? 'y' : 'ies'}`)
   if (checks) bits.push(`${checks} check preset${checks === 1 ? '' : 's'}`)
   if (mods) bits.push(`${mods} module${mods === 1 ? '' : 's'}`)
   if (res) bits.push(`${res} resolution${res === 1 ? '' : 's'}`)
@@ -148,7 +160,9 @@ export function coercePreset(raw: unknown): TemplatePreset | null {
     node_kinds: o.node_kinds as NodeKind[],
     variable_types: obj(o.variable_types) as Record<string, VariableType> ?? {},
     check_presets: obj(o.check_presets) as Record<string, CheckPreset> | undefined,
-    asset_types: Array.isArray(o.asset_types) ? o.asset_types as string[] : undefined,
+    asset_types: Array.isArray(o.asset_types)
+      ? o.asset_types as string[]
+      : (o.asset_types && typeof o.asset_types === 'object') ? o.asset_types as Record<string, AssetTypeDef> : undefined,
     modules: Array.isArray(o.modules) ? o.modules as string[] : undefined,
     resolutions: obj(o.resolutions) as Record<string, ResolutionSeed> | undefined,
     builtin: false,

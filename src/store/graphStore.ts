@@ -25,6 +25,8 @@ interface GraphStore {
     | { kind: 'conversation'; key: Key }
     | { kind: 'variable'; name: string }
     | { kind: 'assetType'; name: string }
+    | { kind: 'module'; id: string }
+    | { kind: 'resolution'; name: string }
     | { kind: 'nodeKind'; id: string }
     | null
   setInspectorTarget: (t: GraphStore['inspectorTarget']) => void

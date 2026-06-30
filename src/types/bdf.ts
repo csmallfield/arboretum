@@ -194,6 +194,10 @@ export interface DialogueEntry {
   /** explicit conversation terminal — engine-meaningful, lets the runtime
    *  cleanly close dialogue and lets the editor flag undecided endings */
   ends_conversation?: boolean
+  /** Hub iteration prompts (engine contract): [0] first-visit line, excluded
+   *  from the cycle; [1..] the return pool selected per menu_mode. */
+  menu_variants?: string[]
+  menu_mode?: 'clamp' | 'cycle' | 'random'
   canvas?: { x: number; y: number }
   outgoing_links?: BdfLink[]
 }

@@ -77,6 +77,15 @@ export function LeftPanel() {
 
   const firstLibraryModule = model.libraryOrder[0]
 
+  // how many nodes reference each asset as a speaker (for library status tips)
+  const speakerCounts = new Map<string, number>()
+  for (const e of Object.values(model.entries)) {
+    if (e.speaker_ref != null) {
+      const sk = key(e.speaker_module ?? e.module, e.speaker_ref)
+      speakerCounts.set(sk, (speakerCounts.get(sk) ?? 0) + 1)
+    }
+  }
+
   // ── collapse + sort ergonomics ──
   const allKeys = [
     'sec:graphs', 'sec:library', 'sec:variables', 'sec:resolutions', 'sec:nodetypes',
@@ -165,8 +174,9 @@ export function LeftPanel() {
                       else if (e.key === 'Escape') setRenamingModule(null)
                     }} />
                 ) : (
-                  <Tooltip text="Content module. Double-click to rename. Conversations created here are written to this module's file." placement="right">
-                    <span className={styles.groupTitle}
+                  <Tooltip text="Content module. Click to inspect, double-click to rename. Conversations created here are written to this module's file." placement="right">
+                    <span className={`${styles.groupTitle} ${inspectorTarget?.kind === 'module' && inspectorTarget.id === mod ? styles.itemActive : ''}`}
+                      onClick={() => setInspectorTarget({ kind: 'module', id: mod })}
                       onDoubleClick={() => { setRenamingModule(mod); setRenameValue(mod) }}>{mod} <span className={styles.count}>{convs.length}</span></span>
                   </Tooltip>
                 )}
@@ -303,11 +313,17 @@ export function LeftPanel() {
                 {items.map(a => {
                   const ak = key(a.module, a.id)
                   const active = inspectorTarget?.kind === 'asset' && inspectorTarget.key === ak
+                  const refs = speakerCounts.get(ak) ?? 0
+                  const tip = `${assetName(a)} · ${a.type}${a.is_pc ? ' · PC' : ''}`
+                    + (a.external_id ? ` · ${a.external_id}` : '')
+                    + ` · referenced by ${refs} node${refs !== 1 ? 's' : ''}`
                   return (
                     <li key={ak} className={`${styles.item} ${active ? styles.itemActive : ''}`}
                       onClick={() => { useSelectionStore.getState().select(ak); setInspectorTarget({ kind: 'asset', key: ak }) }}>
                       <span className={styles.itemGlyph}>{a.is_pc ? '★' : '•'}</span>
-                      <span className={styles.itemLabel}>{assetName(a)}{a.is_pc ? ' (PC)' : ''}</span>
+                      <Tooltip text={tip} placement="right">
+                        <span className={styles.itemLabel}>{assetName(a)}{a.is_pc ? ' (PC)' : ''}</span>
+                      </Tooltip>
                       {a.external_id && <span className={styles.itemMeta}>{a.external_id}</span>}
                     </li>
                   )
@@ -407,12 +423,15 @@ export function LeftPanel() {
         )}
         <ul className={styles.list}>
           {Object.values(model.resolution_models).sort(cmp(r => ({ name: r.name, type: r.name, id: r.name, external: r.name }))).map(r => (
-            <li key={r.name} className={styles.item}>
+            <li key={r.name} className={`${styles.item} ${inspectorTarget?.kind === 'resolution' && inspectorTarget.name === r.name ? styles.itemActive : ''}`}
+              onClick={() => setInspectorTarget({ kind: 'resolution', name: r.name })}>
               <span className={styles.itemGlyph}>⚄</span>
-              <span className={styles.itemLabel}>{r.name}</span>
+              <Tooltip text={`${r.name}${r.roll_fn ? ' · ' + r.roll_fn : ''}${r.label ? ' · ' + r.label : ''} · click to inspect`} placement="right">
+                <span className={styles.itemLabel}>{r.name}</span>
+              </Tooltip>
               {r.roll_fn && <span className={styles.itemMeta}>{r.roll_fn}</span>}
               <button className={styles.addBtnSm} title="Delete resolution model"
-                onClick={() => { if (confirm(`Delete resolution model "${r.name}"?`)) deleteResolutionModel(r.name) }}>×</button>
+                onClick={e => { e.stopPropagation(); if (confirm(`Delete resolution model "${r.name}"?`)) deleteResolutionModel(r.name) }}>×</button>
             </li>
           ))}
           {Object.keys(model.resolution_models).length === 0 && <li className={styles.muted}>No resolution models</li>}

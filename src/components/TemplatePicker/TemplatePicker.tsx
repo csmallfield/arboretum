@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useProjectStore } from '@/store/projectStore'
 import { resolveNodeKinds } from '@/lib/nodeKinds'
+import { blankProject } from '@/hooks/useProjectFiles'
 import {
   BUILTIN_PRESETS, loadCustomPresets, addCustomPreset, deleteCustomPreset,
   presetSummary, presetToJson, coercePreset, type TemplatePreset,
@@ -15,8 +16,25 @@ import styles from './TemplatePicker.module.css'
 export function TemplatePicker({ onClose }: { onClose: () => void }) {
   const model = useProjectStore(s => s.model)
   const apply = useProjectStore(s => s.applyTemplatePreset)
+  const loadProject = useProjectStore(s => s.loadProject)
   const [customs, setCustoms] = useState<TemplatePreset[]>(() => loadCustomPresets())
+  const [mode, setMode] = useState<'apply' | 'new'>('apply')
   const fileRef = useRef<HTMLInputElement>(null)
+
+  // Apply to the current project (additive) or spin up a fresh project seeded
+  // from the template — load blank, then apply, so the new project arrives with
+  // the template's node types, categories, variable types, modules and resolvers.
+  const use = (p: TemplatePreset) => {
+    if (mode === 'new') {
+      if (!confirm(`Start a new project from "${p.name}"? Your current project will be replaced (it autosaves, but save a bundle first if unsure).`)) return
+      loadProject(blankProject())
+      apply(p)
+      toast.success(`New project from "${p.name}"`)
+    } else {
+      apply(p)
+    }
+    onClose()
+  }
 
   const exportPreset = (p: TemplatePreset) => {
     const blob = new Blob([presetToJson(p)], { type: 'application/json' })
@@ -51,7 +69,7 @@ export function TemplatePicker({ onClose }: { onClose: () => void }) {
       node_kinds: resolveNodeKinds(model),
       variable_types: { ...model.template.variable_types },
       ...(model.template.check_presets ? { check_presets: { ...model.template.check_presets } } : {}),
-      asset_types: Object.keys(model.template.asset_types ?? {}),
+      asset_types: structuredClone(model.template.asset_types ?? {}),
       modules: [...model.contentOrder],
       ...(Object.keys(model.resolution_models).length
         ? { resolutions: Object.fromEntries(Object.values(model.resolution_models).map(r =>
@@ -71,7 +89,7 @@ export function TemplatePicker({ onClose }: { onClose: () => void }) {
       <div className={styles.desc}>{p.description}</div>
       <div className={styles.summary}>{presetSummary(p)}</div>
       <div className={styles.cardActions}>
-        <button className={styles.apply} onClick={() => { apply(p); onClose() }}>Apply</button>
+        <button className={styles.apply} onClick={() => use(p)}>{mode === 'new' ? 'Create' : 'Apply'}</button>
         <button className={styles.ghost} onClick={() => exportPreset(p)}>Export</button>
         {!p.builtin && <button className={styles.del} onClick={() => setCustoms(deleteCustomPreset(p.id))}>Delete</button>}
       </div>
@@ -86,9 +104,14 @@ export function TemplatePicker({ onClose }: { onClose: () => void }) {
           <button className={styles.close} onClick={onClose} aria-label="Close">×</button>
         </div>
         <div className={styles.body}>
+          <div className={styles.modeRow}>
+            <button className={`${styles.modeBtn} ${mode === 'apply' ? styles.modeActive : ''}`} onClick={() => setMode('apply')}>Apply to current</button>
+            <button className={`${styles.modeBtn} ${mode === 'new' ? styles.modeActive : ''}`} onClick={() => setMode('new')}>Create new project</button>
+          </div>
           <p className={styles.note}>
-            Applying a template swaps the node-type palette and adds its variable, check, and asset types.
-            It never removes types, so your existing variables and assets stay intact.
+            {mode === 'new'
+              ? 'Creates a fresh project seeded from the template — its node types, categories (with field schemas), variable types, modules, and resolvers. Replaces the current project.'
+              : 'Applies to the current project: swaps the node-type palette and adds the template\u2019s variable, check, asset, module, and resolver definitions. It never removes anything, so existing work stays intact.'}
           </p>
           <div className={styles.grid}>
             {BUILTIN_PRESETS.map(card)}

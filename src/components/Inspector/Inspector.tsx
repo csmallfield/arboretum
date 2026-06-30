@@ -64,6 +64,12 @@ export function Inspector() {
   if (target.kind === 'assetType') {
     return <aside className={styles.panel}><AssetTypeInspector name={target.name} /></aside>
   }
+  if (target.kind === 'module') {
+    return <aside className={styles.panel}><ModuleInspector id={target.id} /></aside>
+  }
+  if (target.kind === 'resolution') {
+    return <aside className={styles.panel}><ResolutionInspector name={target.name} /></aside>
+  }
   // link
   const link = model.links.find(l => l.id === target.id)
   if (!link) return <aside className={styles.panel}><div className={styles.empty}>Link not found</div></aside>
@@ -229,16 +235,18 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
       )}
 
       {has('text') && (
-        <>
-          <SectionHead hint="The authored text this node carries.">Content fields</SectionHead>
-          {entry.fields.length === 0 && <div className={styles.muted}>No fields</div>}
-          {entry.fields.map(f => (
-            <Row key={f.title} label={f.title} hint={fieldHint(f.title)}>
-              <Buffered value={f.value} snapshotOnFocus multiline={isLongField(f)}
-                onCommit={v => updateEntryField(entryKey, f.title, v)} />
-            </Row>
-          ))}
-        </>
+        entry.role === 'hub'
+          ? <HubMenuEditor entryKey={entryKey} entry={entry} />
+          : <>
+              <SectionHead hint="The authored text this node carries.">Content fields</SectionHead>
+              {entry.fields.length === 0 && <div className={styles.muted}>No fields</div>}
+              {entry.fields.map(f => (
+                <Row key={f.title} label={f.title} hint={fieldHint(f.title)}>
+                  <Buffered value={f.value} snapshotOnFocus multiline={isLongField(f)}
+                    onCommit={v => updateEntryField(entryKey, f.title, v)} />
+                </Row>
+              ))}
+            </>
       )}
 
       {(has('condition') || has('effect')) && (
@@ -364,6 +372,46 @@ function SwitchCasesEditor({ entryKey, entry, model, suggestions, updateLink, de
       <Row label="Default" hint="Taken when no case matches. Wire it from the node's default port.">
         <span className={styles.metaValue}>{def ? targetLabel(def) : 'not wired'}</span>
       </Row>
+    </>
+  )
+}
+
+/* hub iteration prompts — variant 0 is the first-visit line (excluded from the
+   cycle); the rest are the return pool the engine picks from per Mode. */
+function HubMenuEditor({ entryKey, entry }: { entryKey: Key; entry: EntryRec }) {
+  const setHubMenu = useProjectStore(s => s.setHubMenu)
+  const textVal = entry.fields.find(f => f.title === 'MenuText' || f.title === 'DialogueText')?.value ?? ''
+  const variants = entry.menu_variants?.length ? entry.menu_variants : [textVal]
+  const mode = entry.menu_mode ?? 'clamp'
+  const setAt = (i: number, v: string) => { const n = variants.slice(); n[i] = v; setHubMenu(entryKey, { variants: n }) }
+  const add = () => setHubMenu(entryKey, { variants: [...variants, ''] })
+  const del = (i: number) => { const n = variants.slice(); n.splice(i, 1); setHubMenu(entryKey, { variants: n }) }
+  const move = (i: number, d: -1 | 1) => { const j = i + d; if (j < 0 || j >= variants.length) return; const n = variants.slice();[n[i], n[j]] = [n[j], n[i]]; setHubMenu(entryKey, { variants: n }) }
+  return (
+    <>
+      <SectionHead hint="The hub's prompt. The first line shows on entry and is excluded from the cycle; add return prompts shown on repeat visits, chosen per Mode. Inline {cond: a | b} still works inside any line.">Menu prompts</SectionHead>
+      {variants.map((v, i) => (
+        <div key={i} className={styles.switchCase}>
+          <div className={styles.switchCaseHead}>
+            <span className={styles.switchCaseNo}>{i === 0 ? 'first' : `\u21BB${i}`}</span>
+            <span className={styles.switchCaseTarget}>{i === 0 ? 'first visit' : 'return'}</span>
+            <button className={styles.addBtnSm} title="Move up" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
+            <button className={styles.addBtnSm} title="Move down" disabled={i === variants.length - 1} onClick={() => move(i, 1)}>↓</button>
+            {variants.length > 1 && <button className={styles.addBtnSm} title="Remove prompt" onClick={() => del(i)}>×</button>}
+          </div>
+          <Buffered value={v} multiline snapshotOnFocus placeholder={i === 0 ? 'First-visit line' : 'Return prompt'} onCommit={nv => setAt(i, nv)} />
+        </div>
+      ))}
+      <button className={styles.addRowBtn} onClick={add}>+ return prompt</button>
+      {variants.length > 1 && (
+        <Row label="Mode" hint="How return prompts (everything after the first) are picked on repeat visits. Engine-executed.">
+          <select className={styles.input} value={mode} onChange={e => setHubMenu(entryKey, { mode: e.target.value as 'clamp' | 'cycle' | 'random' })}>
+            <option value="clamp">Sequential — hold last</option>
+            <option value="cycle">Cycle — loop</option>
+            <option value="random">Random</option>
+          </select>
+        </Row>
+      )}
     </>
   )
 }
@@ -616,7 +664,7 @@ function AssetTypeInspector({ name }: { name: string }) {
   const renameAssetType = useProjectStore(s => s.renameAssetType)
   const deleteAssetType = useProjectStore(s => s.deleteAssetType)
   const updateAssetType = useProjectStore(s => s.updateAssetType)
-  const def = (model.template.asset_types as Record<string, { label?: string; icon?: string; fields?: { title: string; type: string }[] }>)?.[name]
+  const def = (model.template.asset_types as Record<string, AssetTypeDef>)?.[name]
   const inUse = Object.values(model.assets).filter(a => a.type === name).length
   const fields = def?.fields ?? []
 
@@ -637,12 +685,7 @@ function AssetTypeInspector({ name }: { name: string }) {
       <Row label="Icon" hint="Optional icon hint carried in the template (engine/editor cosmetic).">
         <Buffered value={def.icon ?? ''} placeholder="—" onCommit={v => updateAssetType(name, { icon: v })} />
       </Row>
-      <SectionHead hint="The field schema every asset of this category carries, as defined by the template. Authoring the schema in-app is a later step; for now this is read-only.">Fields ({fields.length})</SectionHead>
-      {fields.length === 0
-        ? <div className={styles.emptyHint}>No template fields — new assets of this category start blank.</div>
-        : fields.map(f => (
-            <Row key={f.title} label={f.title} hint="Defined by the template."><span className={styles.metaValue}>{f.type}</span></Row>
-          ))}
+      <FieldSchemaEditor name={name} fields={fields} categories={Object.keys(model.template.asset_types ?? {})} />
       <SectionHead hint="How many library assets use this category.">Usage</SectionHead>
       <Row label="Assets" hint="Assets currently of this category."><span className={styles.metaValue}>{inUse}</span></Row>
       {inUse > 0 && <div className={styles.emptyHint}>Reassign or remove these assets before deleting the category.</div>}
@@ -650,6 +693,144 @@ function AssetTypeInspector({ name }: { name: string }) {
         onClick={() => deleteAssetType(name)}>
         Delete category
       </button>
+    </>
+  )
+}
+
+/* ─────────────────── module / resolution read-only inspectors ───────────── */
+
+function ModuleInspector({ id }: { id: string }) {
+  const model = useProjectStore(s => s.model)!
+  const kind = model.modules[id]
+  if (!kind) return <div className={styles.empty}>Module not found</div>
+  const path = model.modulePaths[id]
+  const convs = Object.values(model.conversations).filter(c => c.module === id)
+  const entries = Object.values(model.entries).filter(e => e.module === id)
+  const assets = Object.values(model.assets).filter(a => a.module === id)
+  return (
+    <>
+      <header className={styles.head}>
+        <span className={styles.headDot} data-swatch="indigo" />
+        <span className={styles.headTitle}>Module</span>
+      </header>
+      <SectionHead hint="Module identity and file. These are structural and set when the module is created.">Module</SectionHead>
+      <Row label="ID" hint="The module identifier."><span className={styles.metaValue}>{id}</span></Row>
+      <Row label="Kind" hint="content holds conversations; library holds assets and resolutions; template holds types."><span className={styles.metaValue}>{kind}</span></Row>
+      <Row label="Path" hint="Where this module is written in the exported bundle."><span className={styles.metaValue}>{path}</span></Row>
+      <SectionHead hint="What this module currently contains.">Contents</SectionHead>
+      {kind === 'content' && <>
+        <Row label="Conversations" hint="Conversations in this module."><span className={styles.metaValue}>{convs.length}</span></Row>
+        <Row label="Nodes" hint="Total entries across this module's conversations."><span className={styles.metaValue}>{entries.length}</span></Row>
+      </>}
+      {kind === 'library' && (
+        <Row label="Assets" hint="Library assets held in this module."><span className={styles.metaValue}>{assets.length}</span></Row>
+      )}
+    </>
+  )
+}
+
+function ResolutionInspector({ name }: { name: string }) {
+  const model = useProjectStore(s => s.model)!
+  const r = model.resolution_models[name]
+  if (!r) return <div className={styles.empty}>Resolution not found</div>
+  const usedBy = Object.values(model.entries).filter(e => e.check?.resolution === name).length
+  return (
+    <>
+      <header className={styles.head}>
+        <span className={styles.headDot} data-swatch="amber" />
+        <span className={styles.headTitle}>Resolution model</span>
+      </header>
+      <SectionHead hint="The check system a Check node can call. These fields are the BDF contract the engine implements.">Resolution</SectionHead>
+      <Row label="Name" hint="Referenced by a Check node's Resolution field."><span className={styles.metaValue}>{r.name}</span></Row>
+      <Row label="Roll fn" hint="The roll expression/function the engine evaluates (e.g. 1d20)."><span className={styles.metaValue}>{r.roll_fn || '—'}</span></Row>
+      <Row label="Label" hint="Optional display label."><span className={styles.metaValue}>{r.label || '—'}</span></Row>
+      <Row label="Auto success" hint="Optional threshold/condition for an automatic success."><span className={styles.metaValue}>{r.auto_success || '—'}</span></Row>
+      <Row label="Auto fail" hint="Optional threshold/condition for an automatic failure."><span className={styles.metaValue}>{r.auto_fail || '—'}</span></Row>
+      <Row label="Module" hint="The library module that holds this resolution."><span className={styles.metaValue}>{r.module}</span></Row>
+      <SectionHead hint="How many Check nodes call this resolution.">Usage</SectionHead>
+      <Row label="Checks" hint="Check nodes referencing this resolution."><span className={styles.metaValue}>{usedBy}</span></Row>
+    </>
+  )
+}
+
+/* category field-schema authoring — defines the fields every asset of a category
+   carries. A friendly "type" maps to the storage type + editor widget the asset
+   inspector already renders (AssetFieldWidget). */
+type FieldKind = 'Short text' | 'Long text' | 'Number' | 'Toggle' | 'Select' | 'Reference'
+const FIELD_KINDS: FieldKind[] = ['Short text', 'Long text', 'Number', 'Toggle', 'Select', 'Reference']
+
+function kindOf(fd: AssetFieldDef): FieldKind {
+  if (fd.widget === 'multiline') return 'Long text'
+  if (fd.widget === 'select') return 'Select'
+  if (fd.widget === 'toggle') return 'Toggle'
+  if (fd.widget === 'reference' || fd.type === 'Reference') return 'Reference'
+  if (fd.type === 'Number') return 'Number'
+  return 'Short text'
+}
+function applyKind(fd: AssetFieldDef, kind: FieldKind): AssetFieldDef {
+  const base: AssetFieldDef = { ...fd }
+  delete base.options; delete base.ref_types; delete base.widget
+  switch (kind) {
+    case 'Long text': return { ...base, type: 'Text', widget: 'multiline' }
+    case 'Number': return { ...base, type: 'Number' }
+    case 'Toggle': return { ...base, type: 'Boolean', widget: 'toggle' }
+    case 'Select': return { ...base, type: 'Text', widget: 'select', options: fd.options ?? [] }
+    case 'Reference': return { ...base, type: 'Reference', widget: 'reference', ref_types: fd.ref_types ?? [] }
+    default: return { ...base, type: 'Text', widget: 'line' }
+  }
+}
+
+function FieldSchemaEditor({ name, fields, categories }: { name: string; fields: AssetFieldDef[]; categories: string[] }) {
+  const setAssetTypeFields = useProjectStore(s => s.setAssetTypeFields)
+  const commit = (next: AssetFieldDef[]) => setAssetTypeFields(name, next)
+  const patch = (i: number, p: Partial<AssetFieldDef>) => commit(fields.map((f, j) => (j === i ? { ...f, ...p } : f)))
+  const setKind = (i: number, k: FieldKind) => commit(fields.map((f, j) => (j === i ? applyKind(f, k) : f)))
+  const add = () => commit([...fields, { title: `field_${fields.length + 1}`, type: 'Text', widget: 'line' }])
+  const del = (i: number) => commit(fields.filter((_, j) => j !== i))
+  const move = (i: number, d: -1 | 1) => { const j = i + d; if (j < 0 || j >= fields.length) return; const n = fields.slice();[n[i], n[j]] = [n[j], n[i]]; commit(n) }
+
+  return (
+    <>
+      <SectionHead hint="The fields every asset of this category carries. New assets are seeded from this, and existing assets render these fields too (blank until filled).">Field schema ({fields.length})</SectionHead>
+      {fields.length === 0 && <div className={styles.emptyHint}>No fields yet — assets carry just a name until you add some.</div>}
+      {fields.map((fd, i) => {
+        const kind = kindOf(fd)
+        return (
+          <div key={i} className={styles.switchCase}>
+            <div className={styles.switchCaseHead}>
+              <Buffered value={fd.title} placeholder="field name" onCommit={v => patch(i, { title: v.trim() || fd.title })} />
+              <button className={styles.addBtnSm} title="Move up" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
+              <button className={styles.addBtnSm} title="Move down" disabled={i === fields.length - 1} onClick={() => move(i, 1)}>↓</button>
+              <button className={styles.addBtnSm} title="Remove field" onClick={() => del(i)}>×</button>
+            </div>
+            <Row label="Type" hint="How this field is stored and edited on each asset.">
+              <select className={styles.input} value={kind} onChange={e => setKind(i, e.target.value as FieldKind)}>
+                {FIELD_KINDS.map(k => <option key={k} value={k}>{k}</option>)}
+              </select>
+            </Row>
+            {kind === 'Select' && (
+              <Row label="Options" hint="Comma-separated choices for the dropdown.">
+                <Buffered value={(fd.options ?? []).join(', ')} onCommit={v => patch(i, { options: v.split(',').map(s => s.trim()).filter(Boolean) })} />
+              </Row>
+            )}
+            {kind === 'Reference' && (
+              <Row label="Points to" hint={`Comma-separated categories this can reference. Available: ${categories.join(', ') || '—'}`}>
+                <Buffered value={(fd.ref_types ?? []).join(', ')} onCommit={v => patch(i, { ref_types: v.split(',').map(s => s.trim()).filter(Boolean) })} />
+              </Row>
+            )}
+            {kind !== 'Toggle' && (
+              <Row label="Default" hint="Optional default value for new assets of this category.">
+                <Buffered value={fd.default ?? ''} onCommit={v => patch(i, { default: v.trim() || undefined })} />
+              </Row>
+            )}
+            <label className={styles.toggle}>
+              <input type="checkbox" checked={!!fd.required} onChange={e => patch(i, { required: e.target.checked || undefined })} />
+              <span className={styles.hasHint}>Required</span>
+            </label>
+          </div>
+        )
+      })}
+      <button className={styles.addRowBtn} onClick={add}>+ field</button>
     </>
   )
 }

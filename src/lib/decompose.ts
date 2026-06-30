@@ -106,6 +106,8 @@ export function decompose(model: ComposedModel, overlay: DecomposeOverlay): Proj
               ...(e.is_root ? { is_root: true } : {}),
               ...(e.is_group ? { is_group: true } : {}),
               ...(e.ends_conversation ? { ends_conversation: true } : {}),
+              ...(e.menu_variants && e.menu_variants.length > 1 ? { menu_variants: e.menu_variants } : {}),
+              ...(e.menu_variants && e.menu_variants.length > 1 && e.menu_mode ? { menu_mode: e.menu_mode } : {}),
               ...(pos ? { canvas: { x: Math.round(pos.x), y: Math.round(pos.y) } } : {}),
               outgoing_links: out,
             }

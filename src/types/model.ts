@@ -85,6 +85,11 @@ export interface EntryRec {
   ends_conversation: boolean
   fields: BdfField[]
   check: BdfCheck | null
+  /** Hub iteration prompts. [0] is the first-visit line (excluded from the
+   *  cycle); [1..] are the return pool the engine picks from per menu_mode.
+   *  Empty/absent → single prompt from the text field (default). */
+  menu_variants?: string[]
+  menu_mode?: 'clamp' | 'cycle' | 'random'
   canvas?: { x: number; y: number }
 }
 

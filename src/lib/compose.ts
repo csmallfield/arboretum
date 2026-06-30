@@ -138,6 +138,8 @@ export function compose(files: ProjectFiles): ComposeResult {
           ends_conversation: Boolean(e.ends_conversation),
           fields: e.fields ?? [],
           check: e.check ?? null,
+          ...(e.menu_variants ? { menu_variants: e.menu_variants } : {}),
+          ...(e.menu_mode ? { menu_mode: e.menu_mode } : {}),
           canvas: e.canvas,
         }
         for (const ln of e.outgoing_links ?? []) {

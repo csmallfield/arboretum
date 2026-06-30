@@ -54,7 +54,7 @@ function writeAutosave(files: ProjectFiles) {
 }
 
 /** A minimal, valid empty project: one module, one conversation, one root line. */
-function blankProject(): ProjectFiles {
+export function blankProject(): ProjectFiles {
   return {
     manifest: {
       kind: 'manifest', format: 'bdf', version: '0.3',
