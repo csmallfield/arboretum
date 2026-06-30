@@ -2,7 +2,7 @@
 
 -condition field has auto-complete for the term "faction_rank" even when that is not a variable that's defined. There are others, has_item, item_count, random, vist_count, visited also come up in auto-complete for some reason even though they are not present in the project.
 
--copying a swtich node and maintaining the cases (unlinked) would be really helpful. As an example I made a switch node that has different outputs depending on faction one is in and it's something that would be easy to repurpose later in the conversation for giving context appropriate text again later.
+-copying a swicth node and maintaining the cases (unlinked) would be really helpful. As an example I made a switch node that has different outputs depending on faction one is in and it's something that would be easy to repurpose later in the conversation for giving context appropriate text again later.
 
 -auto-complete provides an option and my expectation is that that option is selected so if I hit return it will use it. This does happen when one arrows through a list. But if you only have one option return just does a return in the field and doesn't choose the option. Mouse clicking on it will perform the auto-complete though.
 
@@ -12,6 +12,6 @@
 
 -When replacing a wire, Switch node also loses it's port/condition. This should stick still, mainly manual deletion is the only way to get rid of a port on a switch node.
 
--Need to understand active variabls within the conversation, like visit count or iterations in a hub. Perhaps defined within the hub?
+-Need to understand active variables within the conversation, like visit count or iterations in a hub. Perhaps defined within the hub?
 
 -Left panel is somewhat hard to read. Could we get subtle color differences the different types of things please?

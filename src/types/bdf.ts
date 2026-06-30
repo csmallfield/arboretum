@@ -174,7 +174,7 @@ export interface BdfLink {
 }
 
 export type EntryRole =
-  | 'line' | 'choice' | 'hub' | 'jump' | 'group' | 'set' | 'condition' | 'event' | 'switch'
+  | 'say' | 'choice' | 'hub' | 'branch' | 'silent'
 
 export interface DialogueEntry {
   id: number

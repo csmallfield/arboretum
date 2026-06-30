@@ -83,8 +83,8 @@ export function blankProject(): ProjectFiles {
         conversations: [{
           id: 100, title: 'New Conversation', root_entry_id: 1000,
           entries: [{
-            id: 1000, conversation_id: 100, role: 'line', is_root: true,
-            fields: [{ title: 'DialogueText', value: '', type: 'Text' }],
+            id: 1000, conversation_id: 100, role: 'say', is_root: true,
+            fields: [{ title: 'Text', value: '', type: 'Text' }],
           }],
         }],
       } as ContentFile,

@@ -20,6 +20,8 @@ import type {
   ComposedModel, Key,
 } from '@/types/model'
 import { key } from '@/types/model'
+import { normalizeRole } from '@/lib/nodeKinds'
+import type { EntryRec } from '@/types/model'
 
 export function exprStr(v: ExprString | undefined | null): string | null {
   if (v === undefined || v === null) return null
@@ -127,7 +129,7 @@ export function compose(files: ProjectFiles): ComposeResult {
           conversation_id: e.conversation_id,
           speaker_module: e.speaker_module,
           speaker_ref: e.speaker_ref,
-          role: e.role,
+          role: normalizeRole(e.role) as EntryRec['role'],
           visibility: e.visibility ?? 'show',
           condition: exprStr(e.condition),
           effect: exprStr(e.effect),

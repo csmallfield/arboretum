@@ -251,7 +251,7 @@ export function validate(model: ComposedModel): Problem[] {
   // warn when it's unwired (flow would stop if no case matched), and flag any
   // case lacking a condition (it can't be a meaningful guarded exit).
   for (const e of Object.values(model.entries)) {
-    if (e.role !== 'switch') continue
+    if (e.role !== 'branch') continue
     const outs = model.links.filter(l => l.origin_module === e.module && l.origin_entry_id === e.id)
     if (!outs.some(l => l.branch === 'default')) {
       problems.push({ severity: 'warning', message: `switch #${e.id} has no default exit — flow stops if no case matches`, target: { kind: 'entry', key: key(e.module, e.id) } })

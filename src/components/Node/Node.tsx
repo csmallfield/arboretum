@@ -8,8 +8,8 @@ import { useNodeDrag } from '@/hooks/useNodeDrag'
 import { portLayout, portsHeight, PORT_TOP } from '@/lib/ports'
 import { problemsForEntry } from '@/lib/validate'
 import { screenToWorld } from '@/lib/viewportMath'
-import { ROLE_META } from '@/types/model'
-import { resolveNodeKinds, archetypeOf } from '@/lib/nodeKinds'
+import { ROLE_META, findTextField } from '@/types/model'
+import { resolveNodeKinds, archetypeOf, normalizeRole } from '@/lib/nodeKinds'
 import type { Key, Role, EntryRec } from '@/types/model'
 import { key } from '@/types/model'
 import { ContextMenu } from '@/components/ContextMenu/ContextMenu'
@@ -155,7 +155,7 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
   if (!entry || !pos) return null
 
   const archetype = template ? archetypeOf(entry, entryMetaForNode, resolveNodeKinds({ template })) : undefined
-  const meta = archetype ?? ROLE_META[entry.role === 'group' ? 'line' : entry.role]
+  const meta = archetype ?? ROLE_META[normalizeRole(entry.role) as Role]
   const layout = portLayout(entry, links)
   const minH = Math.max(96, portsHeight(layout) + 12)
 
@@ -163,7 +163,7 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
   const errCount = myProblems.filter(p => p.severity === 'error').length
   const warnCount = myProblems.filter(p => p.severity === 'warning').length
 
-  const primaryField = entry.fields.find(f => f.title === 'DialogueText' || f.title === 'MenuText') ?? entry.fields[0]
+  const primaryField = findTextField(entry.fields) ?? entry.fields[0]
   const bodyText = primaryField?.value?.trim()
 
   const speakerName = (() => {
@@ -218,7 +218,7 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
 
       <div className={styles.body}>
         {speakerName && <span className={styles.speaker}>{speakerName}</span>}
-        {entry.role === 'switch'
+        {entry.role === 'branch'
           ? (() => {
               const outs = links.filter(l => l.origin_module === entry.module && l.origin_entry_id === entry.id)
               const cases = outs.filter(l => l.branch !== 'default').length

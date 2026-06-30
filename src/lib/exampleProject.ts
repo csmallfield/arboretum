@@ -289,11 +289,11 @@ const regionNorth: ContentFile = {
           "conversation_id": 100,
           "speaker_module": "core_lib",
           "speaker_ref": 90,
-          "role": "line",
+          "role": "say",
           "is_root": true,
           "fields": [
             {
-              "title": "DialogueText",
+              "title": "Text",
               "value": "{flag.has_met_borin: Back again, {pc.Title} {pc.LastName}. | You must be {pc.Title} {pc.LastName}.}",
               "type": "Text"
             }
@@ -328,13 +328,8 @@ const regionNorth: ContentFile = {
           "visibility": "locked",
           "fields": [
             {
-              "title": "MenuText",
+              "title": "Text",
               "value": "[Diplomatic] Surely we can reach an arrangement, Magister?",
-              "type": "Text"
-            },
-            {
-              "title": "DialogueText",
-              "value": "Surely we can reach an arrangement, Magister?",
               "type": "Text"
             }
           ],
@@ -376,7 +371,7 @@ const regionNorth: ContentFile = {
           "visibility": "hide",
           "fields": [
             {
-              "title": "MenuText",
+              "title": "Text",
               "value": "Invoke your guild privileges.",
               "type": "Text"
             }
@@ -398,10 +393,10 @@ const regionNorth: ContentFile = {
           "conversation_id": 100,
           "speaker_module": "core_lib",
           "speaker_ref": 90,
-          "role": "line",
+          "role": "say",
           "fields": [
             {
-              "title": "DialogueText",
+              "title": "Text",
               "value": "...Very well. We have terms. Take this to the docks.",
               "type": "Text"
             }
@@ -424,11 +419,11 @@ const regionNorth: ContentFile = {
           "conversation_id": 100,
           "speaker_module": "core_lib",
           "speaker_ref": 90,
-          "role": "line",
+          "role": "say",
           "ends_conversation": true,
           "fields": [
             {
-              "title": "DialogueText",
+              "title": "Text",
               "value": "Your charm is wasted here.",
               "type": "Text"
             }
@@ -457,12 +452,12 @@ const regionSouth: ContentFile = {
           "conversation_id": 200,
           "speaker_module": "core_lib",
           "speaker_ref": 91,
-          "role": "line",
+          "role": "say",
           "is_root": true,
           "ends_conversation": true,
           "fields": [
             {
-              "title": "DialogueText",
+              "title": "Text",
               "value": "{flag.attempted_diplomacy: The Magister sent word. | And who might you be?}",
               "type": "Text"
             }

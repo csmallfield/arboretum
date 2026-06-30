@@ -33,7 +33,7 @@ export function orderedOutgoing(entry: EntryRec, links: LinkRec[]): LinkRec[] {
       (PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]) || (a.id - b.id))
   }
   // switch: preserve array order — it IS the case precedence (first match wins).
-  if (entry.role === 'switch') return mine
+  if (entry.role === 'branch') return mine
   return [...mine].sort((a, b) => a.id - b.id)
 }
 
@@ -70,13 +70,8 @@ export function portLayout(entry: EntryRec, links: LinkRec[]): PortLayout {
     return { ports, offsets, linkPort }
   }
 
-  // 2) EXPLICIT FORK — the Branch role turns a condition into true / false.
-  if (entry.role === 'condition') {
-    pushOut({ id: 'true', side: 'out', label: 'true', kind: 'true' })
-    pushOut({ id: 'false', side: 'out', label: 'false', kind: 'false' })
-    for (const l of mine) linkPort[l.id] = l.branch === 'false' ? 'false' : 'true'
-    return { ports, offsets, linkPort }
-  }
+  // 2) (binary condition fork retired — the Branch role's N-way case ports below
+  //     supersede it; a two-case branch is the former true/false node.)
 
   // 3) MENU — the hub is the sole ordered multi-exit node (one port per spoke).
   if (entry.role === 'hub') {
@@ -91,7 +86,7 @@ export function portLayout(entry: EntryRec, links: LinkRec[]): PortLayout {
 
   // 3b) SWITCH — silent N-way router: an ordered list of case ports (each a
   // condition, first match wins) plus a single always-present default exit.
-  if (entry.role === 'switch') {
+  if (entry.role === 'branch') {
     const def = mine.find(l => l.branch === 'default')
     for (const l of mine) {
       if (l.branch === 'default') continue

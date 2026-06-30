@@ -128,7 +128,7 @@ export interface ComposedModel {
 
 /* ---- the eight roles (design §8); `group` is folded into is_group ---- */
 export const ENTRY_ROLES = [
-  'line', 'choice', 'hub', 'jump', 'condition', 'switch', 'set', 'event',
+  'say', 'choice', 'hub', 'branch', 'silent',
 ] as const
 export type Role = (typeof ENTRY_ROLES)[number]
 
@@ -144,14 +144,19 @@ export interface RoleMeta {
 }
 
 export const ROLE_META: Record<Role, RoleMeta> = {
-  line:      { role: 'line',      label: 'Line',      group: 'Content', renders: true,  swatch: 'sky',     hint: 'Speaker utterance' },
-  choice:    { role: 'choice',    label: 'Choice',    group: 'Content', renders: true,  swatch: 'amber',   hint: 'Player option' },
-  hub:       { role: 'hub',       label: 'Hub',       group: 'Content', renders: true,  swatch: 'violet',  hint: 'Re-entry / menu point' },
-  jump:      { role: 'jump',      label: 'Jump',      group: 'Flow',    renders: false, swatch: 'teal',    hint: 'Unconditional goto / portal' },
-  condition: { role: 'condition', label: 'Condition', group: 'Flow',    renders: false, swatch: 'rose',    hint: 'Pure branch' },
-  switch:    { role: 'switch',    label: 'Switch',    group: 'Flow',    renders: false, swatch: 'gold',    hint: 'Silent N-way router: first matching case wins, with a default' },
-  set:       { role: 'set',       label: 'Set',       group: 'Flow',    renders: false, swatch: 'sage',    hint: 'Variable assignment' },
-  event:     { role: 'event',     label: 'Event',     group: 'Flow',    renders: false, swatch: 'gold',    hint: 'Emit engine signal' },
+  say:    { role: 'say',    label: 'Say',    group: 'Content', renders: true,  swatch: 'sky',    hint: 'Speaker utterance presented to the player' },
+  choice: { role: 'choice', label: 'Choice', group: 'Content', renders: true,  swatch: 'amber',  hint: 'A selectable player option' },
+  hub:    { role: 'hub',    label: 'Hub',    group: 'Content', renders: true,  swatch: 'violet', hint: 'Re-entry / looping menu point' },
+  branch: { role: 'branch', label: 'Branch', group: 'Flow',    renders: false, swatch: 'gold',   hint: 'Silent N-way router: first matching case wins, with a default' },
+  silent: { role: 'silent', label: 'Silent', group: 'Flow',    renders: false, swatch: 'sage',   hint: 'Apply effect (if any), then follow the link' },
+}
+
+/** Canonical text-field title. The editor labels it per role (Dialogue / Option
+ *  label / Menu prompt); legacy titles are still recognized on read. */
+export const TEXT_FIELD_TITLE = 'Text'
+const TEXT_FIELD_TITLES = new Set(['Text', 'DialogueText', 'MenuText'])
+export function findTextField<T extends { title: string }>(fields: T[] | undefined): T | undefined {
+  return fields?.find(f => TEXT_FIELD_TITLES.has(f.title))
 }
 
 /* ---- ports (design §6) ---- */

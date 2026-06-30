@@ -33,7 +33,7 @@ export interface NodeKind {
 /* ── Template 1: inline-logic-first. Content nodes carry condition/effect/check
    in fields; the pure-flow roles (Branch/Set/Event) are demoted to advanced. ── */
 export const TEMPLATE_1_KINDS: NodeKind[] = [
-  { id: 'say', label: 'Say', role: 'line', group: 'Content', swatch: 'sky',
+  { id: 'say', label: 'Say', role: 'say', group: 'Content', swatch: 'sky',
     hint: 'An NPC or narration line.',
     fields: ['speaker', 'text', 'condition', 'effect', 'whenBlocked', 'ends', 'root', 'multiInput'] },
   { id: 'ask', label: 'Ask', role: 'choice', group: 'Content', swatch: 'amber',
@@ -45,25 +45,21 @@ export const TEMPLATE_1_KINDS: NodeKind[] = [
   { id: 'hub', label: 'Hub', role: 'hub', group: 'Content', swatch: 'violet',
     hint: 'A re-entry / menu point that spokes loop back to.',
     fields: ['speaker', 'text', 'linkPolicy', 'multiInput', 'root'] },
-  { id: 'goto', label: 'Goto', role: 'jump', group: 'Flow', swatch: 'teal',
-    hint: 'Jump to another node or conversation.',
-    fields: ['jumpTarget'] },
-  { id: 'switch', label: 'Switch', role: 'switch', group: 'Flow', swatch: 'gold',
+  { id: 'branch', label: 'Branch', role: 'branch', group: 'Flow', swatch: 'gold',
     hint: 'Silently route the path to one of N targets by state — first matching case wins, with a default.',
     fields: [] },
-  { id: 'group', label: 'Group', role: 'line', group: 'Organize', swatch: 'sky',
+  { id: 'goto', label: 'Jump', role: 'silent', group: 'Flow', swatch: 'teal',
+    hint: 'A silent step that jumps to another node or conversation via its link.',
+    fields: ['jumpTarget'] },
+  { id: 'set', label: 'Set', role: 'silent', group: 'Flow', swatch: 'sage',
+    hint: 'A silent step that applies a variable assignment, then continues.',
+    fields: ['effect'], advanced: true },
+  { id: 'event', label: 'Event', role: 'silent', group: 'Flow', swatch: 'gold',
+    hint: 'A silent step that emits an engine signal, then continues.',
+    fields: ['text', 'effect', 'condition'], advanced: true },
+  { id: 'group', label: 'Group', role: 'say', group: 'Organize', swatch: 'sky',
     hint: 'A label/marker node (containment not yet implemented — use a backdrop to group visually).',
     fields: ['text'], isGroup: true, advanced: true },
-  // ── advanced: explicit flow nodes (off the palette in template 1) ──
-  { id: 'branch', label: 'Branch', role: 'condition', group: 'Flow', swatch: 'rose',
-    hint: 'A pure true/false fork, visible as graph topology.',
-    fields: ['condition'], advanced: true },
-  { id: 'set', label: 'Set', role: 'set', group: 'Flow', swatch: 'sage',
-    hint: 'A standalone variable assignment shown as its own step.',
-    fields: ['effect'], advanced: true },
-  { id: 'event', label: 'Event', role: 'event', group: 'Flow', swatch: 'gold',
-    hint: 'Emit an engine signal.',
-    fields: ['text', 'condition'], advanced: true },
 ]
 
 /** The active archetype set: a template override if present, else template 1. */
@@ -91,18 +87,27 @@ export function clearedOnSwitch(
   return out
 }
 
+/** Map a legacy on-disk role to the consolidated set (defensive: lets an old
+ *  autosave or hand-authored file load without breaking). */
+export function normalizeRole(role: string): string {
+  switch (role) {
+    case 'line': return 'say'
+    case 'condition': case 'switch': return 'branch'
+    case 'set': case 'event': case 'jump': return 'silent'
+    default: return role   // say/choice/hub/branch/silent pass through
+  }
+}
+
 /** Infer an archetype for an entry that has no stamped kind (loaded files,
  *  older projects). Keys off role + check presence + is_group. */
 export function inferKindId(entry: { role: string; check?: unknown; is_group?: boolean }): string {
   if (entry.is_group) return 'group'
-  switch (entry.role) {
-    case 'line': return 'say'
+  switch (normalizeRole(entry.role)) {
+    case 'say': return 'say'
     case 'choice': return entry.check ? 'skill_check' : 'ask'
     case 'hub': return 'hub'
-    case 'jump': return 'goto'
-    case 'condition': return 'branch'
-    case 'set': return 'set'
-    case 'event': return 'event'
+    case 'branch': return 'branch'
+    case 'silent': return 'set'   // generic silent step; goto/event stamp their own kind
     default: return 'say'
   }
 }
@@ -115,6 +120,6 @@ export function archetypeOf(
 ): NodeKind {
   return kindById(kinds, meta?.kind)
     ?? kindById(kinds, inferKindId(entry))
-    ?? kinds.find(k => k.role === entry.role)   // template lacks the exact archetype — keep the role
+    ?? kinds.find(k => k.role === normalizeRole(entry.role))   // template lacks the exact archetype — keep the role
     ?? kinds[0]
 }

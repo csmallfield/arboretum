@@ -349,7 +349,7 @@ export function Canvas() {
       const now = Date.now(), last = lastTapRef.current
       if (last && now - last.time < DOUBLE_TAP_INTERVAL_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < DOUBLE_TAP_DIST_PX) {
         const { x, y } = screenToWorld(e.clientX, e.clientY)
-        newEntry('line', x, y)
+        newEntry('say', x, y)
         lastTapRef.current = null
         suppressNextClickRef.current = true
       } else lastTapRef.current = { x: e.clientX, y: e.clientY, time: now }
@@ -379,7 +379,7 @@ export function Canvas() {
   const handleWorldDoubleClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return
     const { x, y } = screenToWorld(e.clientX, e.clientY)
-    newEntry('line', x, y)
+    newEntry('say', x, y)
   }, [newEntry, screenToWorld])
 
   const handleWorldClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {

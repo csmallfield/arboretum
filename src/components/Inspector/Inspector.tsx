@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useGraphStore } from '@/store/graphStore'
 import { useProjectStore, snapshotProject, assetDisplayName, acceptsMultiInput, currentRootIfDifferent } from '@/store/projectStore'
-import { ENTRY_ROLES, ROLE_META, key, parseKey } from '@/types/model'
+import { ENTRY_ROLES, ROLE_META, key, parseKey, findTextField } from '@/types/model'
 import type { Key, Role, EntryRec, AssetRec, LinkRec, ComposedModel } from '@/types/model'
 import type { AssetTypeDef, AssetFieldDef, BdfCheck, BdfField } from '@/types/bdf'
 import { Tooltip } from '@/components/Tooltip/Tooltip'
 import { ExpressionInput } from './ExpressionInput'
 import { BUILTINS, analyzeVariableUsage } from '@/lib/validate'
-import { resolveNodeKinds, archetypeOf, clearedOnSwitch } from '@/lib/nodeKinds'
+import { resolveNodeKinds, archetypeOf, clearedOnSwitch, normalizeRole } from '@/lib/nodeKinds'
 import type { FieldId, NodeKind } from '@/lib/nodeKinds'
 import styles from './Inspector.module.css'
 
@@ -178,9 +178,9 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
   const kind = archetypeOf(entry, entryMeta, kinds)
   const has = (f: FieldId) => kind.fields.includes(f)
 
-  // entry.role is the on-disk EntryRole which includes 'group'; the editor's
-  // 7-role palette folds 'group' onto its container flag, so present 'line'.
-  const role: Role = (entry.role === 'group' ? 'line' : entry.role) as Role
+  // entry.role is the on-disk EntryRole; normalize any legacy value to the
+  // consolidated set so the inspector presents a current role.
+  const role: Role = normalizeRole(entry.role) as Role
 
   const assets = Object.values(model.assets)
   const speakerKey = entry.speaker_ref != null
@@ -220,7 +220,7 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
         </select>
       </Row>
 
-      {kind.role === 'switch' && (
+      {kind.role === 'branch' && (
         <SwitchCasesEditor entryKey={entryKey} entry={entry} model={model} suggestions={exprSuggestions}
           updateLink={updateLink} deleteLink={deleteLink} moveCase={moveSwitchCase} />
       )}
@@ -240,12 +240,15 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
           : <>
               <SectionHead hint="The authored text this node carries.">Content fields</SectionHead>
               {entry.fields.length === 0 && <div className={styles.muted}>No fields</div>}
-              {entry.fields.map(f => (
-                <Row key={f.title} label={f.title} hint={fieldHint(f.title)}>
-                  <Buffered value={f.value} snapshotOnFocus multiline={isLongField(f)}
-                    onCommit={v => updateEntryField(entryKey, f.title, v)} />
-                </Row>
-              ))}
+              {entry.fields.map(f => {
+                const txt = isTextTitle(f.title)
+                return (
+                  <Row key={f.title} label={txt ? textFieldLabel(role) : f.title} hint={txt ? textFieldHint(role) : fieldHint(f.title)}>
+                    <Buffered value={f.value} snapshotOnFocus multiline={isLongField(f)}
+                      onCommit={v => updateEntryField(entryKey, f.title, v)} />
+                  </Row>
+                )
+              })}
             </>
       )}
 
@@ -380,7 +383,7 @@ function SwitchCasesEditor({ entryKey, entry, model, suggestions, updateLink, de
    cycle); the rest are the return pool the engine picks from per Mode. */
 function HubMenuEditor({ entryKey, entry }: { entryKey: Key; entry: EntryRec }) {
   const setHubMenu = useProjectStore(s => s.setHubMenu)
-  const textVal = entry.fields.find(f => f.title === 'MenuText' || f.title === 'DialogueText')?.value ?? ''
+  const textVal = findTextField(entry.fields)?.value ?? ''
   const variants = entry.menu_variants?.length ? entry.menu_variants : [textVal]
   const mode = entry.menu_mode ?? 'clamp'
   const setAt = (i: number, v: string) => { const n = variants.slice(); n[i] = v; setHubMenu(entryKey, { variants: n }) }
@@ -1077,15 +1080,6 @@ function LinkInspector({ link }: { link: LinkRec }) {
       </div>
 
       <SectionHead hint="How this link is weighted and gated when the engine chooses an outgoing path.">Routing</SectionHead>
-      {origin?.role === 'condition' && (
-        <Row label="Branch" hint="Which side of the condition this link leaves on — true or false.">
-          <select className={styles.input} value={link.branch ?? 'true'}
-            onChange={e => updateLink(link.id, { branch: e.target.value as 'true' | 'false' })}>
-            <option value="true">true</option>
-            <option value="false">false</option>
-          </select>
-        </Row>
-      )}
       <Row label="Priority" hint="Ordering weight when several links compete: High, Normal, or Low. Drives choice/hub order.">
         <select className={styles.input} value={link.priority}
           onChange={e => updateLink(link.id, { priority: e.target.value as LinkRec['priority'] })}>
@@ -1113,22 +1107,28 @@ function assetLabel(a: AssetRec): string {
 }
 
 function entrySummary(e: EntryRec): string {
-  const primary = e.fields.find(f => f.title === 'DialogueText' || f.title === 'MenuText')?.value
-  const role = e.role === 'group' ? 'line' : e.role
-  const label = ROLE_META[role as Role]?.label ?? role
+  const primary = findTextField(e.fields)?.value
+  const label = ROLE_META[normalizeRole(e.role) as Role]?.label ?? e.role
   return primary ? `${label} · ${truncate(primary, 40)}` : `${label} #${e.id}`
 }
 
 function isLongField(f: BdfField): boolean {
-  return f.title === 'DialogueText' || f.value.length > 48
+  return isTextTitle(f.title) || f.value.length > 48
+}
+
+const TEXT_FIELD_LABELS: Record<string, string> = { say: 'Dialogue', choice: 'Option label', hub: 'Menu prompt' }
+function isTextTitle(t: string): boolean { return t === 'Text' || t === 'DialogueText' || t === 'MenuText' }
+function textFieldLabel(role: string): string { return TEXT_FIELD_LABELS[role] ?? 'Text' }
+function textFieldHint(role: string): string {
+  switch (role) {
+    case 'choice': return 'The option label shown to the player in the menu.'
+    case 'hub': return 'The menu prompt shown at this hub.'
+    default: return 'The spoken text shown to the player for this entry.'
+  }
 }
 
 function fieldHint(title: string): string {
-  switch (title) {
-    case 'DialogueText': return 'The spoken text shown to the player for this entry.'
-    case 'MenuText': return 'The option label shown in the choice menu.'
-    default: return `Value for the \u201c${title}\u201d field.`
-  }
+  return `Value for the \u201c${title}\u201d field.`
 }
 
 function truncate(s: string, n: number): string {

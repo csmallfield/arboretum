@@ -3,7 +3,7 @@ import type {
   ProjectFiles, BackdropData, BdfField, BdfCheck, AssetTypeDef, AssetFieldDef,
 } from '@/types/bdf'
 import type { ComposedModel, Key, Role, EntryRec, LinkRec, ConversationRec } from '@/types/model'
-import { key, parseKey, ROLE_META } from '@/types/model'
+import { key, parseKey, ROLE_META, TEXT_FIELD_TITLE, findTextField } from '@/types/model'
 import type { ProjectSnapshot } from '@/store/snapshot'
 import { compose } from '@/lib/compose'
 import { seedCounters, nextId } from '@/lib/idAllocator'
@@ -210,9 +210,9 @@ function snapshotOf(s: ProjectState): ProjectSnapshot {
 
 function defaultFieldsForRole(role: Role): BdfField[] {
   switch (role) {
-    case 'line': return [{ title: 'DialogueText', value: '', type: 'Text' }]
-    case 'choice': return [{ title: 'MenuText', value: '', type: 'Text' }]
-    case 'hub': return [{ title: 'MenuText', value: '', type: 'Text' }]
+    case 'say': return [{ title: TEXT_FIELD_TITLE, value: '', type: 'Text' }]
+    case 'choice': return [{ title: TEXT_FIELD_TITLE, value: '', type: 'Text' }]
+    case 'hub': return [{ title: TEXT_FIELD_TITLE, value: '', type: 'Text' }]
     default: return []
   }
 }
@@ -497,7 +497,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           ...(pc ? { speaker_module: pc.module, speaker_ref: pc.id } : {}),
           role, visibility: 'show',
           condition: null, effect: null,
-          link_policy: role === 'switch' ? 'first_true' : 'collect_valid', false_condition_action: 'Passthrough',
+          link_policy: role === 'branch' ? 'first_true' : 'collect_valid', false_condition_action: 'Passthrough',
           is_root: false, is_group: !!kind?.isGroup, ends_conversation: false,
           fields: defaultFieldsForRole(role),
           check: needsCheck
@@ -526,7 +526,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         const has = (f: string) => kind.fields.includes(f as never)
         e.role = kind.role
         e.is_group = !!kind.isGroup
-        if (kind.role === 'switch') e.link_policy = 'first_true'
+        if (kind.role === 'branch') e.link_policy = 'first_true'
         // clear payload the new archetype won't surface — no hidden data lurking
         if (!has('condition')) e.condition = null
         if (!has('effect')) e.effect = null
@@ -583,9 +583,9 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         if (patch.mode && e.menu_variants) e.menu_mode = patch.mode
         // mirror the first-visit line into the prompt field
         const first = variants[0] ?? ''
-        const tf = e.fields.find(f => f.title === 'MenuText' || f.title === 'DialogueText')
+        const tf = findTextField(e.fields)
         if (tf) tf.value = first
-        else e.fields.push({ title: 'MenuText', value: first, type: 'Text' })
+        else e.fields.push({ title: TEXT_FIELD_TITLE, value: first, type: 'Text' })
         return m
       })
       afterMutate()
@@ -681,7 +681,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       // Dragging from an existing switch case port (L{id}) re-points that case's
       // wire rather than spawning a second wire from one case — and preserves
       // its condition. The spare 'out' port creates a fresh case.
-      const caseMatch = origin.role === 'switch' && /^L(\d+)$/.exec(fromPort)
+      const caseMatch = origin.role === 'branch' && /^L(\d+)$/.exec(fromPort)
       if (caseMatch) { get().reconnectLink(Number(caseMatch[1]), destKey); return Number(caseMatch[1]) }
       // self-loop allowed (hub re-entry); duplicate exact link guarded
       snapshot()
@@ -796,7 +796,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           return m
         })
       } else {
-        const isSwitchCase = origin?.role === 'switch' && link.branch !== 'default'
+        const isSwitchCase = origin?.role === 'branch' && link.branch !== 'default'
         if (isSwitchCase) {
           withModel(m => { const l = m.links.find(x => x.id === linkId); if (l) l.detached = true; return m })
           toast.info('Case kept without a target — rewire it or delete it in the inspector')
@@ -909,10 +909,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         m.conversations[ck] = { module, id: convId, title, root_entry_id: rootId }
         m.entries[rk] = {
           module, id: rootId, conversation_id: convId,
-          role: 'line', visibility: 'show', condition: null, effect: null,
+          role: 'say', visibility: 'show', condition: null, effect: null,
           link_policy: 'collect_valid', false_condition_action: 'Passthrough',
           is_root: true, is_group: false, ends_conversation: false,
-          fields: [{ title: 'DialogueText', value: '', type: 'Text' }], check: null,
+          fields: [{ title: TEXT_FIELD_TITLE, value: '', type: 'Text' }], check: null,
           canvas: { x: WORLD_CENTER - NODE_W / 2, y: WORLD_CENTER - NODE_H / 2 },
         }
         return m
@@ -1111,7 +1111,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         let n = kinds.length + 1
         while (kinds.some(k => k.id === `custom_${n}`)) n++
         newId = `custom_${n}`
-        kinds.push({ id: newId, label: 'New type', role: 'line', group: 'Content', swatch: 'sky', hint: '', fields: ['text'] })
+        kinds.push({ id: newId, label: 'New type', role: 'say', group: 'Content', swatch: 'sky', hint: '', fields: ['text'] })
         return m
       })
       afterMutate()
