@@ -4,7 +4,7 @@
 
 -copying a swicth node and maintaining the cases (unlinked) would be really helpful. As an example I made a switch node that has different outputs depending on faction one is in and it's something that would be easy to repurpose later in the conversation for giving context appropriate text again later.
 
--auto-complete provides an option and my expectation is that that option is selected so if I hit return it will use it. This does happen when one arrows through a list. But if you only have one option return just does a return in the field and doesn't choose the option. Mouse clicking on it will perform the auto-complete though.
+-auto-complete provides an option and my expectation is that that option is selected so if I hit return it will use it. This does happen when one arrows through a list. But if you only have one option return just does a return in the field and doesn't choose the option. Mouse clicking on it will perform the auto-complete though. This actually works correct in the condition field but not in some others.
 
 - "Problems" should flag if a line or choice (say or ask) node doesn't have an asset assigned. That currently doesn't error and should.
 
@@ -15,3 +15,10 @@
 -Need to understand active variables within the conversation, like visit count or iterations in a hub. Perhaps defined within the hub?
 
 -Left panel is somewhat hard to read. Could we get subtle color differences the different types of things please?
+
+
+Node Tweaks:
+-Group should be completely deleted, it will never be useful.
+-Branch should be set to "rose" color
+-Event should have ends conversation and conversation root by default as options on the node type
+-Event should allow multiple inputs
