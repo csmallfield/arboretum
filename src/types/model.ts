@@ -28,11 +28,15 @@ export function parseKey(k: Key): { module: string; id: number } {
 
 export type ModuleKind = 'template' | 'library' | 'content'
 
+export type VarType = 'bool' | 'int' | 'float' | 'string' | 'enum'
+export const VAR_TYPES: VarType[] = ['bool', 'int', 'float', 'string', 'enum']
 export interface VariableRec {
   name: string
-  of_type: string
-  default: unknown
   scope: 'global' | 'conversation' | 'temp'
+  type: VarType
+  hint?: string
+  members?: string[]        // enum options (when type === 'enum')
+  default: unknown
   module: string
 }
 
@@ -81,7 +85,6 @@ export interface EntryRec {
   link_policy: 'first_true' | 'collect_valid'
   false_condition_action: 'Block' | 'Passthrough'
   is_root: boolean
-  is_group: boolean
   ends_conversation: boolean
   fields: BdfField[]
   check: BdfCheck | null

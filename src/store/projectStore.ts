@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type {
   ProjectFiles, BackdropData, BdfField, BdfCheck, AssetTypeDef, AssetFieldDef,
 } from '@/types/bdf'
-import type { ComposedModel, Key, Role, EntryRec, LinkRec, ConversationRec } from '@/types/model'
+import type { ComposedModel, Key, Role, VarType, EntryRec, LinkRec, ConversationRec } from '@/types/model'
 import { key, parseKey, ROLE_META, TEXT_FIELD_TITLE, findTextField } from '@/types/model'
 import type { ProjectSnapshot } from '@/store/snapshot'
 import { compose } from '@/lib/compose'
@@ -148,7 +148,6 @@ interface ProjectState {
     condition: string | null; effect: string | null;
     link_policy: 'first_true' | 'collect_valid';
     false_condition_action: 'Block' | 'Passthrough';
-    is_group: boolean;
     ends_conversation: boolean;
   }>) => void
   setEntryMultiInput: (entryKey: Key, value: boolean) => void
@@ -177,8 +176,8 @@ interface ProjectState {
   deleteModule: (moduleId: string) => boolean
 
   // variables (expression vocabulary)
-  createVariable: (name: string, of_type: string, scope?: 'global' | 'conversation' | 'temp') => boolean
-  updateVariable: (name: string, patch: Partial<{ of_type: string; scope: 'global' | 'conversation' | 'temp'; default: unknown }>) => void
+  createVariable: (name: string, type?: VarType, scope?: 'global' | 'conversation' | 'temp') => boolean
+  updateVariable: (name: string, patch: Partial<{ type: VarType; scope: 'global' | 'conversation' | 'temp'; hint: string; members: string[]; default: unknown }>) => void
   deleteVariable: (name: string) => void
   renameVariable: (oldName: string, newName: string) => boolean
   applyTemplatePreset: (preset: TemplatePreset) => void
@@ -206,6 +205,15 @@ function snapshotOf(s: ProjectState): ProjectSnapshot {
     model: s.model!, positions: s.positions, backdrops: s.backdrops, idCounters: s.idCounters,
     entryMeta: s.entryMeta,
   })
+}
+
+function defaultForType(t: VarType): unknown {
+  switch (t) {
+    case 'bool': return false
+    case 'int': case 'float': return 0
+    case 'string': return ''
+    case 'enum': return null
+  }
 }
 
 function defaultFieldsForRole(role: Role): BdfField[] {
@@ -498,7 +506,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           role, visibility: 'show',
           condition: null, effect: null,
           link_policy: role === 'branch' ? 'first_true' : 'collect_valid', false_condition_action: 'Passthrough',
-          is_root: false, is_group: !!kind?.isGroup, ends_conversation: false,
+          is_root: false, ends_conversation: false,
           fields: defaultFieldsForRole(role),
           check: needsCheck
             ? { input: '', resolution: Object.keys(m.resolution_models)[0] ?? '', difficulty: '', persistence: 'retryable' }
@@ -525,7 +533,6 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         const e = m.entries[entryKey]; if (!e) return m
         const has = (f: string) => kind.fields.includes(f as never)
         e.role = kind.role
-        e.is_group = !!kind.isGroup
         if (kind.role === 'branch') e.link_policy = 'first_true'
         // clear payload the new archetype won't surface — no hidden data lurking
         if (!has('condition')) e.condition = null
@@ -845,7 +852,6 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       withModel(m => {
         const t = m.template
         t.node_kinds = structuredClone(preset.node_kinds)
-        t.variable_types = { ...t.variable_types, ...preset.variable_types }
         if (preset.check_presets) t.check_presets = { ...(t.check_presets ?? {}), ...preset.check_presets }
         if (preset.asset_types) {
           const presetCats = normalizeAssetTypes(preset.asset_types)
@@ -911,7 +917,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           module, id: rootId, conversation_id: convId,
           role: 'say', visibility: 'show', condition: null, effect: null,
           link_policy: 'collect_valid', false_condition_action: 'Passthrough',
-          is_root: true, is_group: false, ends_conversation: false,
+          is_root: true, ends_conversation: false,
           fields: [{ title: TEXT_FIELD_TITLE, value: '', type: 'Text' }], check: null,
           canvas: { x: WORLD_CENTER - NODE_W / 2, y: WORLD_CENTER - NODE_H / 2 },
         }
@@ -1020,7 +1026,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       return true
     },
 
-    createVariable: (rawName, of_type, scope = 'global') => {
+    createVariable: (rawName, type = 'bool', scope = 'global') => {
       const s = get(); if (!s.model) return false
       const name = rawName.trim()
       if (!/^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$/i.test(name)) { toast.error('Invalid name. Use letters, digits, underscores, dots (e.g. flag.met_greta)'); return false }
@@ -1029,7 +1035,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       if (!mod) { toast.error('No library module to hold variables'); return false }
       snapshot()
       withModel(m => {
-        m.variables[name] = { name, of_type, default: of_type === 'Flag' ? false : null, scope, module: mod }
+        m.variables[name] = { name, type, scope, default: defaultForType(type), module: mod, ...(type === 'enum' ? { members: [] } : {}) }
         return m
       })
       afterMutate()
@@ -1039,7 +1045,16 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
     updateVariable: (name, patch) => {
       snapshot()
-      withModel(m => { const v = m.variables[name]; if (v) Object.assign(v, patch); return m })
+      withModel(m => {
+        const v = m.variables[name]; if (!v) return m
+        const typeChanged = patch.type && patch.type !== v.type
+        Object.assign(v, patch)
+        if (typeChanged) {
+          if (v.type === 'enum') { if (!Array.isArray(v.members)) v.members = []; v.default = v.members[0] ?? null }
+          else { delete v.members; v.default = defaultForType(v.type) }
+        }
+        return m
+      })
       afterMutate()
     },
 

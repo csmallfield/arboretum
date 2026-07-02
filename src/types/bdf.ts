@@ -94,7 +94,8 @@ export interface TemplateFile {
   format:  'bdf'
   version?: string
   module:  string
-  variable_types: Record<string, VariableType>
+  /** @deprecated named-type registry; variables now carry their own type */
+  variable_types?: Record<string, VariableType>
   check_presets?: Record<string, CheckPreset>
   /* 0.3 object-map form. compose() migrates the 0.2 string[] form. */
   asset_types?: Record<string, AssetTypeDef>
@@ -115,9 +116,13 @@ export interface AssetEntry {
 
 export interface VariableInstance {
   name: string
-  of_type: string
-  default?: unknown
+  type: 'bool' | 'int' | 'float' | 'string' | 'enum'
   scope?: 'global' | 'conversation' | 'temp'
+  hint?: string
+  members?: string[]
+  default?: unknown
+  /** @deprecated legacy named-type reference; read for migration only */
+  of_type?: string
 }
 
 export interface ComputedVariable {
@@ -190,7 +195,6 @@ export interface DialogueEntry {
   link_policy?: 'first_true' | 'collect_valid'
   false_condition_action?: 'Block' | 'Passthrough'
   is_root?: boolean
-  is_group?: boolean
   /** explicit conversation terminal — engine-meaningful, lets the runtime
    *  cleanly close dialogue and lets the editor flag undecided endings */
   ends_conversation?: boolean

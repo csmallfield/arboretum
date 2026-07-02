@@ -49,7 +49,7 @@ export function decompose(model: ComposedModel, overlay: DecomposeOverlay): Proj
         })),
       variables: Object.values(model.variables)
         .filter(v => v.module === mod)
-        .map(v => ({ name: v.name, of_type: v.of_type, default: v.default, scope: v.scope })),
+        .map(v => ({ name: v.name, type: v.type, scope: v.scope, hint: v.hint, members: v.members, default: v.default })),
       computed_variables: Object.values(model.computed)
         .filter(c => c.module === mod)
         .map(c => ({ name: c.name, type: c.type, expression: c.expression })),
@@ -104,7 +104,6 @@ export function decompose(model: ComposedModel, overlay: DecomposeOverlay): Proj
               ...(e.link_policy !== 'collect_valid' ? { link_policy: e.link_policy } : {}),
               ...(e.false_condition_action !== 'Passthrough' ? { false_condition_action: e.false_condition_action } : {}),
               ...(e.is_root ? { is_root: true } : {}),
-              ...(e.is_group ? { is_group: true } : {}),
               ...(e.ends_conversation ? { ends_conversation: true } : {}),
               ...(e.menu_variants && e.menu_variants.length > 1 ? { menu_variants: e.menu_variants } : {}),
               ...(e.menu_variants && e.menu_variants.length > 1 && e.menu_mode ? { menu_mode: e.menu_mode } : {}),

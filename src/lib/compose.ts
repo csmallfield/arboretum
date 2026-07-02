@@ -21,7 +21,7 @@ import type {
 } from '@/types/model'
 import { key } from '@/types/model'
 import { normalizeRole } from '@/lib/nodeKinds'
-import type { EntryRec } from '@/types/model'
+import type { EntryRec, VarType } from '@/types/model'
 
 export function exprStr(v: ExprString | undefined | null): string | null {
   if (v === undefined || v === null) return null
@@ -91,9 +91,14 @@ export function compose(files: ProjectFiles): ComposeResult {
     }
     for (const v of d.variables ?? []) {
       if (model.variables[v.name]) errors.push(`duplicate variable '${v.name}'`)
+      // legacy heal: an old file has no `type`; derive it from its named of_type.
+      const legacy = v.of_type ? (tpl?.variable_types?.[v.of_type]) : undefined
+      const type: VarType = v.type
+        ?? (legacy ? (legacy.base === 'number' ? 'int' : legacy.base) as VarType : 'string')
+      const members = v.members ?? (legacy?.base === 'enum' ? legacy.members : undefined)
       model.variables[v.name] = {
-        name: v.name, of_type: v.of_type, default: v.default ?? null,
-        scope: v.scope ?? 'global', module: mod,
+        name: v.name, type, scope: v.scope ?? 'global',
+        hint: v.hint, members, default: v.default ?? null, module: mod,
       }
     }
     for (const cv of d.computed_variables ?? []) {
@@ -136,7 +141,6 @@ export function compose(files: ProjectFiles): ComposeResult {
           link_policy: e.link_policy ?? 'collect_valid',
           false_condition_action: e.false_condition_action ?? 'Passthrough',
           is_root: Boolean(e.is_root),
-          is_group: Boolean(e.is_group),
           ends_conversation: Boolean(e.ends_conversation),
           fields: e.fields ?? [],
           check: e.check ?? null,

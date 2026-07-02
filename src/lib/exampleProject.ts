@@ -47,47 +47,7 @@ const template = {
   "format": "bdf",
   "version": "0.2",
   "module": "core_template",
-  "variable_types": {
-    "Attribute": {
-      "base": "number",
-      "min": 1,
-      "max": 20,
-      "label_bands": [
-        {
-          "min": 1,
-          "max": 5,
-          "label": "Feeble"
-        },
-        {
-          "min": 16,
-          "max": 20,
-          "label": "Mighty"
-        }
-      ]
-    },
-    "Competency": {
-      "base": "number",
-      "min": 0,
-      "max": 20
-    },
-    "FactionStanding": {
-      "base": "enum",
-      "ordered": true,
-      "members": [
-        "Exiled",
-        "Hostile",
-        "Neutral",
-        "Accepted",
-        "Honored"
-      ]
-    },
-    "Modifier": {
-      "base": "bool"
-    },
-    "Flag": {
-      "base": "bool"
-    }
-  },
+  "variable_types": {},
   "check_presets": {
     "white": {
       "resolution": "2d6",
@@ -189,55 +149,56 @@ const coreLib: LibraryFile = {
   "variables": [
     {
       "name": "attr.strength",
-      "of_type": "Attribute",
+      "type": "int",
       "default": 12,
       "scope": "global"
     },
     {
       "name": "attr.agility",
-      "of_type": "Attribute",
+      "type": "int",
       "default": 10,
       "scope": "global"
     },
     {
       "name": "social.diplomatic",
-      "of_type": "Competency",
+      "type": "int",
       "default": 6,
       "scope": "global"
     },
     {
       "name": "social.aggressive",
-      "of_type": "Competency",
+      "type": "int",
       "default": 3,
       "scope": "global"
     },
     {
       "name": "faction.mages_guild",
-      "of_type": "FactionStanding",
+      "type": "enum",
+      "members": ["Exiled", "Hostile", "Neutral", "Accepted", "Honored"],
       "default": "Neutral",
       "scope": "global"
     },
     {
       "name": "mod.drunk",
-      "of_type": "Modifier",
+      "type": "bool",
       "default": false,
       "scope": "global"
     },
     {
       "name": "mod.poisoned",
-      "of_type": "Modifier",
+      "type": "bool",
       "default": false,
       "scope": "global"
     },
     {
       "name": "flag.has_met_borin",
-      "of_type": "Flag",
+      "type": "bool",
       "default": false,
       "scope": "global"
     },
     {
       "name": "flag.attempted_diplomacy",
-      "of_type": "Flag",
+      "type": "bool",
       "default": false,
       "scope": "global"
     }

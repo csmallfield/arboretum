@@ -27,7 +27,6 @@ export interface NodeKind {
   hint: string
   fields: FieldId[]
   advanced?: boolean   // reachable in the inspector, but kept out of the palette
-  isGroup?: boolean    // archetype maps to a group container (is_group line)
 }
 
 /* ── Template 1: inline-logic-first. Content nodes carry condition/effect/check
@@ -57,9 +56,6 @@ export const TEMPLATE_1_KINDS: NodeKind[] = [
   { id: 'event', label: 'Event', role: 'silent', group: 'Flow', swatch: 'gold',
     hint: 'A silent step that emits an engine signal, then continues.',
     fields: ['text', 'effect', 'condition'], advanced: true },
-  { id: 'group', label: 'Group', role: 'say', group: 'Organize', swatch: 'sky',
-    hint: 'A label/marker node (containment not yet implemented — use a backdrop to group visually).',
-    fields: ['text'], isGroup: true, advanced: true },
 ]
 
 /** The active archetype set: a template override if present, else template 1. */
@@ -99,9 +95,8 @@ export function normalizeRole(role: string): string {
 }
 
 /** Infer an archetype for an entry that has no stamped kind (loaded files,
- *  older projects). Keys off role + check presence + is_group. */
-export function inferKindId(entry: { role: string; check?: unknown; is_group?: boolean }): string {
-  if (entry.is_group) return 'group'
+ *  older projects). Keys off role + check presence. */
+export function inferKindId(entry: { role: string; check?: unknown }): string {
   switch (normalizeRole(entry.role)) {
     case 'say': return 'say'
     case 'choice': return entry.check ? 'skill_check' : 'ask'
@@ -114,7 +109,7 @@ export function inferKindId(entry: { role: string; check?: unknown; is_group?: b
 
 /** Resolve the archetype for an entry: stamped kind wins, else inferred. */
 export function archetypeOf(
-  entry: { role: string; check?: unknown; is_group?: boolean },
+  entry: { role: string; check?: unknown },
   meta: { kind?: string } | undefined,
   kinds: NodeKind[],
 ): NodeKind {

@@ -3,9 +3,9 @@ import { useProjectStore, assetDisplayName } from '@/store/projectStore'
 import { Tooltip } from '@/components/Tooltip/Tooltip'
 import { useGraphStore } from '@/store/graphStore'
 import { useSelectionStore } from '@/store/selectionStore'
-import { key } from '@/types/model'
+import { key, VAR_TYPES } from '@/types/model'
 import { resolveNodeKinds } from '@/lib/nodeKinds'
-import type { Key } from '@/types/model'
+import type { Key, VarType } from '@/types/model'
 import type { AssetTypeDef } from '@/types/bdf'
 import styles from './LeftPanel.module.css'
 
@@ -345,11 +345,7 @@ export function LeftPanel() {
             <span className={styles.sectionTitle} onClick={() => toggle('sec:variables')}>Variables</span>
           </Tooltip>
           <button className={styles.addBtn} title="New variable"
-            onClick={() => {
-              const types = Object.keys(model.template.variable_types ?? {})
-              setNewVarType(types.includes('Flag') ? 'Flag' : (types[0] ?? 'Flag'))
-              setAddingVar(v => !v); setNewVarName('')
-            }}>+</button>
+            onClick={() => { setNewVarType('bool'); setAddingVar(v => !v); setNewVarName('') }}>+</button>
         </header>
         {isOpen('sec:variables') && (<>
         {addingVar && (
@@ -357,17 +353,16 @@ export function LeftPanel() {
             <input className={styles.newInput} placeholder="name e.g. flag.met_greta" value={newVarName} autoFocus
               onChange={e => setNewVarName(e.target.value)}
               onKeyDown={e => {
-                if (e.key === 'Enter') { if (createVariable(newVarName, newVarType)) { setNewVarName(''); setAddingVar(false) } }
+                if (e.key === 'Enter') { if (createVariable(newVarName, newVarType as VarType)) { setNewVarName(''); setAddingVar(false) } }
                 else if (e.key === 'Escape') { setAddingVar(false); setNewVarName('') }
               }} />
             <select className={styles.newInput} value={newVarType} onChange={e => setNewVarType(e.target.value)}>
-              {Object.keys(model.template.variable_types ?? {}).map(t => <option key={t} value={t}>{t}</option>)}
-              {Object.keys(model.template.variable_types ?? {}).length === 0 && <option value="Flag">Flag</option>}
+              {VAR_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
             </select>
           </div>
         )}
         <ul className={styles.list}>
-          {Object.values(model.variables).sort(cmp(v => ({ name: v.name, type: v.of_type, id: v.name, external: v.name }))).map(v => (
+          {Object.values(model.variables).sort(cmp(v => ({ name: v.name, type: v.type, id: v.name, external: v.name }))).map(v => (
             <li key={v.name} className={styles.item}
               onClick={() => setInspectorTarget({ kind: 'variable', name: v.name })}
               onDoubleClick={() => { setRenamingVar(v.name); setVarRenameValue(v.name) }}>
@@ -381,11 +376,11 @@ export function LeftPanel() {
                     else if (e.key === 'Escape') setRenamingVar(null)
                   }} />
               ) : (
-                <Tooltip text={`${v.of_type} · ${v.scope} · double-click to rename (updates all references)`} placement="right">
+                <Tooltip text={`${v.type}${v.type === 'enum' && v.members?.length ? ` (${v.members.length})` : ''} · ${v.scope}${v.hint ? ` · ${v.hint}` : ''} · double-click to rename (updates all references)`} placement="right">
                   <span className={styles.itemLabel}>{v.name}</span>
                 </Tooltip>
               )}
-              <span className={styles.itemMeta}>{v.of_type}</span>
+              <span className={styles.itemMeta}>{v.type}</span>
               <button className={styles.addBtnSm} title="Delete variable"
                 onClick={e => { e.stopPropagation(); if (confirm(`Delete variable "${v.name}"? References to it will be flagged as unknown.`)) deleteVariable(v.name) }}>×</button>
             </li>

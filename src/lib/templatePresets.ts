@@ -17,7 +17,7 @@
 
 import type { NodeKind } from '@/lib/nodeKinds'
 import { TEMPLATE_1_KINDS } from '@/lib/nodeKinds'
-import type { VariableType, CheckPreset, AssetTypeDef } from '@/types/bdf'
+import type { CheckPreset, AssetTypeDef } from '@/types/bdf'
 
 export interface ResolutionSeed {
   roll_fn?: string
@@ -31,7 +31,6 @@ export interface TemplatePreset {
   name: string
   description: string
   node_kinds: NodeKind[]
-  variable_types: Record<string, VariableType>
   check_presets?: Record<string, CheckPreset>
   /** Library categories. Either bare names (created empty) or full definitions
    *  carrying label/icon and a field schema, so a shared template brings the
@@ -51,14 +50,6 @@ const STANDARD: TemplatePreset = {
   description: 'The full set — Say, Ask, Skill Check, Hub, Goto, Switch — with dice checks and RPG-style variable types. A good default for most dialogue with mechanics.',
   builtin: true,
   node_kinds: TEMPLATE_1_KINDS,
-  variable_types: {
-    Flag: { base: 'bool' },                       // boolean state — flag.met_guard
-    Tag: { base: 'string' },                       // string label/marker — tag.faction
-    Attr: { base: 'number' },                      // numeric attribute — attr.strength
-    Skill: { base: 'number', min: 0, max: 20 },    // bounded skill score
-    Counter: { base: 'number' },                   // unbounded tally — counter.visits
-    Text: { base: 'string' },                      // free text
-  },
   check_presets: {
     white: { resolution: '2d6', persistence: 'retryable' },
     red: { resolution: '2d6', persistence: 'one_shot' },
@@ -75,12 +66,6 @@ const NARRATIVE: TemplatePreset = {
   description: 'Story-first branching with no dice. Say, Ask, Hub, Goto, Switch — Skill Check is removed and there are no check presets. Lean variable types for flags and state.',
   builtin: true,
   node_kinds: TEMPLATE_1_KINDS.filter(k => k.id !== 'skill_check').map(k => ({ ...k })),
-  variable_types: {
-    Flag: { base: 'bool' },
-    Tag: { base: 'string' },
-    Counter: { base: 'number' },
-    Text: { base: 'string' },
-  },
   asset_types: ['Character'],
 }
 
@@ -126,12 +111,11 @@ export function deleteCustomPreset(id: string): TemplatePreset[] {
 /** counts for the picker cards. */
 export function presetSummary(p: TemplatePreset): string {
   const kinds = p.node_kinds.filter(k => !k.advanced).length
-  const types = Object.keys(p.variable_types).length
   const checks = p.check_presets ? Object.keys(p.check_presets).length : 0
   const mods = p.modules?.length ?? 0
   const res = p.resolutions ? Object.keys(p.resolutions).length : 0
   const cats = Object.keys(normalizeAssetTypes(p.asset_types)).length
-  const bits = [`${kinds} node type${kinds === 1 ? '' : 's'}`, `${types} var type${types === 1 ? '' : 's'}`]
+  const bits = [`${kinds} node type${kinds === 1 ? '' : 's'}`]
   if (cats) bits.push(`${cats} categor${cats === 1 ? 'y' : 'ies'}`)
   if (checks) bits.push(`${checks} check preset${checks === 1 ? '' : 's'}`)
   if (mods) bits.push(`${mods} module${mods === 1 ? '' : 's'}`)
@@ -158,7 +142,6 @@ export function coercePreset(raw: unknown): TemplatePreset | null {
     name: o.name,
     description: typeof o.description === 'string' ? o.description : 'Imported template.',
     node_kinds: o.node_kinds as NodeKind[],
-    variable_types: obj(o.variable_types) as Record<string, VariableType> ?? {},
     check_presets: obj(o.check_presets) as Record<string, CheckPreset> | undefined,
     asset_types: Array.isArray(o.asset_types)
       ? o.asset_types as string[]

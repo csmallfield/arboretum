@@ -83,7 +83,6 @@ export function analyzeVariableUsage(model: ComposedModel): Map<string, VarUsage
 
 export function validate(model: ComposedModel): Problem[] {
   const problems: Problem[] = []
-  const tplTypes = model.template.variable_types ?? {}
   const assetTypes: Record<string, AssetTypeDef> = (model.template.asset_types as Record<string, AssetTypeDef>) ?? {}
   const presetRes = new Set(Object.values(model.template.check_presets ?? {}).map(p => p.resolution))
   const knownNames = new Set([...Object.keys(model.variables), ...Object.keys(model.computed)])
@@ -91,20 +90,21 @@ export function validate(model: ComposedModel): Problem[] {
     Object.values(model.assets).map(a => a.external_id).filter((x): x is string => Boolean(x)),
   )
 
-  // of_type conformance + default sanity
+  // variable default sanity (variables now carry their own type)
   for (const v of Object.values(model.variables)) {
-    const t = tplTypes[v.of_type]
-    if (!t) {
-      problems.push({ severity: 'error', message: `variable '${v.name}' has of_type '${v.of_type}' not defined in template`, target: { kind: 'variable', name: v.name } })
-      continue
-    }
     const d = v.default
-    if (t.base === 'enum' && d !== null && d !== undefined && !(t.members ?? []).includes(String(d))) {
-      problems.push({ severity: 'error', message: `variable '${v.name}' default '${String(d)}' is not a member of enum type '${v.of_type}'`, target: { kind: 'variable', name: v.name } })
+    if (v.type === 'enum') {
+      if (!v.members || v.members.length === 0) {
+        problems.push({ severity: 'warning', message: `enum variable '${v.name}' has no members defined`, target: { kind: 'variable', name: v.name } })
+      } else if (d !== null && d !== undefined && !v.members.includes(String(d))) {
+        problems.push({ severity: 'error', message: `variable '${v.name}' default '${String(d)}' is not one of its enum members`, target: { kind: 'variable', name: v.name } })
+      }
     }
-    if (t.base === 'number' && typeof d === 'number') {
-      if (t.min !== undefined && d < t.min) problems.push({ severity: 'warning', message: `variable '${v.name}' default ${d} below type min ${t.min}`, target: { kind: 'variable', name: v.name } })
-      if (t.max !== undefined && d > t.max) problems.push({ severity: 'warning', message: `variable '${v.name}' default ${d} above type max ${t.max}`, target: { kind: 'variable', name: v.name } })
+    if ((v.type === 'int' || v.type === 'float') && d !== null && d !== undefined && typeof d !== 'number') {
+      problems.push({ severity: 'warning', message: `numeric variable '${v.name}' has a non-numeric default`, target: { kind: 'variable', name: v.name } })
+    }
+    if (v.type === 'int' && typeof d === 'number' && !Number.isInteger(d)) {
+      problems.push({ severity: 'warning', message: `int variable '${v.name}' default ${d} is not a whole number`, target: { kind: 'variable', name: v.name } })
     }
   }
 
@@ -130,11 +130,8 @@ export function validate(model: ComposedModel): Problem[] {
         let m: RegExpExecArray | null
         while ((m = ORDERED_CMP.exec(expr)) !== null) {
           const vv = model.variables[m[1]]
-          if (vv) {
-            const t = tplTypes[vv.of_type]
-            if (t && t.base === 'enum' && !t.ordered) {
-              problems.push({ severity: 'error', message: `entry ${ek} uses '${m[2]}' on unordered enum '${m[1]}'`, target: { kind: 'entry', key: ek } })
-            }
+          if (vv && vv.type === 'enum') {
+            problems.push({ severity: 'warning', message: `entry ${ek} uses '${m[2]}' comparison on enum '${m[1]}' — ordering of enum members is engine-defined`, target: { kind: 'entry', key: ek } })
           }
         }
         HASITEM.lastIndex = 0
@@ -198,7 +195,6 @@ export function validate(model: ComposedModel): Problem[] {
     outCount.set(ok, (outCount.get(ok) ?? 0) + 1)
   }
   for (const e of Object.values(model.entries)) {
-    if (e.is_group) continue
     const ek = key(e.module, e.id)
     const outs = outCount.get(ek) ?? 0
     if (outs === 0 && !e.ends_conversation) {

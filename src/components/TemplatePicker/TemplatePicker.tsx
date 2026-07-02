@@ -67,7 +67,6 @@ export function TemplatePicker({ onClose }: { onClose: () => void }) {
       name,
       description: 'Saved from this project.',
       node_kinds: resolveNodeKinds(model),
-      variable_types: { ...model.template.variable_types },
       ...(model.template.check_presets ? { check_presets: { ...model.template.check_presets } } : {}),
       asset_types: structuredClone(model.template.asset_types ?? {}),
       modules: [...model.contentOrder],

@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useGraphStore } from '@/store/graphStore'
 import { useProjectStore, snapshotProject, assetDisplayName, acceptsMultiInput, currentRootIfDifferent } from '@/store/projectStore'
-import { ENTRY_ROLES, ROLE_META, key, parseKey, findTextField } from '@/types/model'
-import type { Key, Role, EntryRec, AssetRec, LinkRec, ComposedModel } from '@/types/model'
+import { ENTRY_ROLES, VAR_TYPES, ROLE_META, key, parseKey, findTextField } from '@/types/model'
+import type { Key, Role, VarType, VariableRec, EntryRec, AssetRec, LinkRec, ComposedModel } from '@/types/model'
 import type { AssetTypeDef, AssetFieldDef, BdfCheck, BdfField } from '@/types/bdf'
 import { Tooltip } from '@/components/Tooltip/Tooltip'
 import { ExpressionInput } from './ExpressionInput'
 import { BUILTINS, analyzeVariableUsage } from '@/lib/validate'
 import { resolveNodeKinds, archetypeOf, clearedOnSwitch, normalizeRole } from '@/lib/nodeKinds'
+import { parseSetEffect, serializeSetEffect, operatorsForType, operatorMeta, isVarRef, formatLiteral, displayLiteral } from '@/lib/setEffect'
+import type { SetOperator, SetOp } from '@/lib/setEffect'
 import type { FieldId, NodeKind } from '@/lib/nodeKinds'
 import styles from './Inspector.module.css'
 
@@ -262,10 +264,12 @@ function EntryInspector({ entryKey, entry }: { entryKey: Key; entry: EntryRec })
             </Row>
           )}
           {has('effect') && (
-            <Row label="Effect" hint="Side effect: runs once when this node executes. Writes state, e.g. set a flag or adjust a number. Autocompletes declared variables.">
-              <ExpressionInput value={entry.effect ?? ''} suggestions={exprSuggestions} multiline placeholder="e.g. flag.met_greta = true"
-                onCommit={v => updateEntryMeta(entryKey, { effect: v.trim() ? v : null })} />
-            </Row>
+            kind.id === 'set'
+              ? <SetOpEditor entryKey={entryKey} entry={entry} model={model} />
+              : <Row label="Effect" hint="Side effect: runs once when this node executes. Writes state, e.g. set a flag or adjust a number. Autocompletes declared variables.">
+                  <ExpressionInput value={entry.effect ?? ''} suggestions={exprSuggestions} multiline placeholder="e.g. flag.met_greta = true"
+                    onCommit={v => updateEntryMeta(entryKey, { effect: v.trim() ? v : null })} />
+                </Row>
           )}
         </>
       )}
@@ -608,6 +612,105 @@ function ConversationInspector({ convKey }: { convKey: Key }) {
   )
 }
 
+/* ─────────────────── set node: structured variable mutation ──────────────── */
+
+function OperandLiteralInput({ type, operand, members, onCommit }: {
+  type?: VarType; operand: string; members?: string[]; onCommit: (formatted: string) => void
+}) {
+  const display = displayLiteral(operand)
+  if (type === 'bool') {
+    return (
+      <select className={styles.input} value={display === 'true' ? 'true' : 'false'} onChange={e => onCommit(formatLiteral('bool', e.target.value))}>
+        <option value="false">false</option>
+        <option value="true">true</option>
+      </select>
+    )
+  }
+  if (type === 'enum') {
+    return (
+      <select className={styles.input} value={display} onChange={e => onCommit(formatLiteral('enum', e.target.value))}>
+        <option value="">(choose)</option>
+        {(members ?? []).map(m => <option key={m} value={m}>{m}</option>)}
+      </select>
+    )
+  }
+  const ph = type === 'int' ? 'whole number' : type === 'float' ? 'number' : 'text'
+  return <Buffered value={display} placeholder={ph} onCommit={raw => onCommit(formatLiteral(type, raw))} />
+}
+
+function SetOpEditor({ entryKey, entry, model }: { entryKey: Key; entry: EntryRec; model: ComposedModel }) {
+  const updateEntryMeta = useProjectStore(s => s.updateEntryMeta)
+  const raw = entry.effect ?? ''
+  const op = parseSetEffect(raw)
+  const knownNames = useMemo(() => new Set(Object.keys(model.variables)), [model.variables])
+  const varList = useMemo(() => Object.values(model.variables), [model.variables])
+
+  // an effect that isn't a simple assignment: show it raw rather than guess.
+  if (raw.trim() && !op) {
+    return (
+      <>
+        <SectionHead hint="This effect isn't a simple variable assignment, so it's shown raw. Clear it to use the builder.">Set variable</SectionHead>
+        <Row label="Effect (raw)" hint="Not a single-variable mutation — edit as text, or clear to use the builder.">
+          <Buffered value={raw} multiline onCommit={v => updateEntryMeta(entryKey, { effect: v.trim() ? v : null })} />
+        </Row>
+      </>
+    )
+  }
+
+  const variable = op?.variable ?? ''
+  const targetVar = model.variables[variable]
+  const type = targetVar?.type
+  const ops = operatorsForType(type)
+  const operator: SetOperator = op && ops.some(o => o.id === op.operator) ? op.operator : 'set'
+  const opMeta = operatorMeta(operator)
+
+  const write = (next: Partial<SetOp>) => {
+    const merged: SetOp = { variable, operator, operand: op?.operand ?? '', ...next }
+    if (!merged.variable.trim()) { updateEntryMeta(entryKey, { effect: null }); return }
+    const t = model.variables[merged.variable]?.type
+    if (!operatorsForType(t).some(o => o.id === merged.operator)) merged.operator = 'set'
+    updateEntryMeta(entryKey, { effect: serializeSetEffect(merged) })
+  }
+  const setOperand = (formatted: string) => write({ operand: formatted })
+
+  const mode: 'literal' | 'ref' = op && isVarRef(op.operand, knownNames) ? 'ref' : 'literal'
+  const sameTypeVars = varList.filter(v => v.name !== variable && (!type || v.type === type))
+
+  return (
+    <>
+      <SectionHead hint="This node applies one variable change, then continues. The operators offered match the variable's type.">Set variable</SectionHead>
+      <Row label="Name" hint="The variable to change — type it or pick a declared one; its type filters the operators.">
+        <input className={styles.input} list="setop-vars" value={variable} placeholder="e.g. gold"
+          onChange={e => write({ variable: e.target.value.trim() })} />
+        <datalist id="setop-vars">{varList.map(v => <option key={v.name} value={v.name} />)}</datalist>
+      </Row>
+      {variable && !targetVar && <div className={styles.emptyHint}>No declared variable named &ldquo;{variable}&rdquo; — operators aren&rsquo;t filtered.</div>}
+      <Row label="Operator" hint="Filtered by the variable's type.">
+        <select className={styles.input} value={operator} onChange={e => write({ operator: e.target.value as SetOperator })}>
+          {ops.map(o => <option key={o.id} value={o.id}>{o.symbol}  {o.label}</option>)}
+        </select>
+      </Row>
+      {opMeta.hasOperand && (
+        <Row label="Value" hint="A literal, or a reference to another variable of the same type (e.g. gold += reward_amount).">
+          <div className={styles.setOperand}>
+            <select className={styles.setOperandMode} value={mode}
+              onChange={e => e.target.value === 'ref' ? setOperand(sameTypeVars[0]?.name ?? '') : setOperand(formatLiteral(type, ''))}>
+              <option value="literal">literal</option>
+              <option value="ref">variable</option>
+            </select>
+            {mode === 'ref'
+              ? <select className={styles.input} value={op?.operand ?? ''} onChange={e => setOperand(e.target.value)}>
+                  {sameTypeVars.length === 0 && <option value="">(no same-type variable)</option>}
+                  {sameTypeVars.map(v => <option key={v.name} value={v.name}>{v.name}</option>)}
+                </select>
+              : <OperandLiteralInput type={type} operand={op?.operand ?? ''} members={targetVar?.members} onCommit={setOperand} />}
+          </div>
+        </Row>
+      )}
+    </>
+  )
+}
+
 /* ───────────────────────────── variable inspector ──────────────────────── */
 
 function VariableInspector({ name }: { name: string }) {
@@ -616,7 +719,6 @@ function VariableInspector({ name }: { name: string }) {
   const renameVariable = useProjectStore(s => s.renameVariable)
   const deleteVariable = useProjectStore(s => s.deleteVariable)
   const v = model.variables[name]
-  const types = Object.keys(model.template.variable_types ?? {})
   const usage = analyzeVariableUsage(model).get(name) ?? { reads: 0, writes: 0 }
 
   return (
@@ -630,10 +732,11 @@ function VariableInspector({ name }: { name: string }) {
       <Row label="Name" hint="Rename safely — all references follow.">
         <Buffered value={name} onCommit={nv => { if (nv.trim() && nv.trim() !== name) renameVariable(name, nv.trim()) }} />
       </Row>
-      <Row label="Type" hint="Which declared variable type this is.">
-        <select className={styles.input} value={v.of_type} onChange={e => updateVariable(name, { of_type: e.target.value })}>
-          {!types.includes(v.of_type) && <option value={v.of_type}>{v.of_type}</option>}
-          {types.map(t => <option key={t} value={t}>{t}</option>)}
+
+      <SectionHead hint="What kind of value this variable holds, where it lives, and what it's for.">Definition</SectionHead>
+      <Row label="Type" hint="The value type. Changing it resets the default (and clears enum members).">
+        <select className={styles.input} value={v.type} onChange={e => updateVariable(name, { type: e.target.value as VarType })}>
+          {VAR_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
         </select>
       </Row>
       <Row label="Scope" hint="global persists across the game; conversation resets per conversation; temp is transient.">
@@ -643,6 +746,16 @@ function VariableInspector({ name }: { name: string }) {
           <option value="temp">temp</option>
         </select>
       </Row>
+      <Row label="Hint" hint="An optional note describing what this variable is for — shown to you, not the engine.">
+        <Buffered value={v.hint ?? ''} multiline placeholder="optional — what is this variable for?"
+          onCommit={h => updateVariable(name, { hint: h.trim() || undefined })} />
+      </Row>
+
+      {v.type === 'enum' && <EnumMembersEditor name={name} members={v.members ?? []} />}
+
+      <SectionHead hint="The starting value, before any effect changes it.">Default</SectionHead>
+      <VarDefaultInput name={name} v={v} />
+
       <SectionHead hint="Where this variable is used across the project — your manifest of what the engine must read and write.">Usage</SectionHead>
       <Row label="Read by" hint="Conditions, link guards, and inline text that reference this variable."><span className={styles.metaValue}>{usage.reads}</span></Row>
       <Row label="Written by" hint="Effects that assign to this variable."><span className={styles.metaValue}>{usage.writes}</span></Row>
@@ -657,6 +770,77 @@ function VariableInspector({ name }: { name: string }) {
         Delete variable
       </button>
     </>
+  )
+}
+
+/* enum members — an add-as-you-go list, like the hub's return prompts */
+function EnumMembersEditor({ name, members }: { name: string; members: string[] }) {
+  const updateVariable = useProjectStore(s => s.updateVariable)
+  const write = (n: string[]) => updateVariable(name, { members: n })
+  const setAt = (i: number, val: string) => { const n = members.slice(); n[i] = val; write(n) }
+  const add = () => write([...members, ''])
+  const del = (i: number) => { const n = members.slice(); n.splice(i, 1); write(n) }
+  const move = (i: number, d: -1 | 1) => { const j = i + d; if (j < 0 || j >= members.length) return; const n = members.slice();[n[i], n[j]] = [n[j], n[i]]; write(n) }
+  return (
+    <>
+      <SectionHead hint="The allowed values for this enum. Order is meaningful — the engine may treat it as low-to-high.">Enum members</SectionHead>
+      {members.length === 0 && <div className={styles.muted}>No members yet — add the allowed values.</div>}
+      {members.map((mem, i) => (
+        <div key={i} className={styles.switchCase}>
+          <div className={styles.switchCaseHead}>
+            <span className={styles.switchCaseNo}>{i + 1}</span>
+            <button className={styles.addBtnSm} title="Move up" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
+            <button className={styles.addBtnSm} title="Move down" disabled={i === members.length - 1} onClick={() => move(i, 1)}>↓</button>
+            <button className={styles.addBtnSm} title="Remove" onClick={() => del(i)}>×</button>
+          </div>
+          <Buffered value={mem} placeholder={`member ${i + 1}`} onCommit={val => setAt(i, val)} />
+        </div>
+      ))}
+      <button className={styles.addRowBtn} onClick={add}>+ member</button>
+    </>
+  )
+}
+
+/* default value input, shaped by the variable's type */
+function VarDefaultInput({ name, v }: { name: string; v: VariableRec }) {
+  const updateVariable = useProjectStore(s => s.updateVariable)
+  const set = (d: unknown) => updateVariable(name, { default: d })
+  if (v.type === 'bool') {
+    return (
+      <Row label="Default" hint="The starting boolean value.">
+        <select className={styles.input} value={String(v.default === true)} onChange={e => set(e.target.value === 'true')}>
+          <option value="false">false</option>
+          <option value="true">true</option>
+        </select>
+      </Row>
+    )
+  }
+  if (v.type === 'enum') {
+    const members = v.members ?? []
+    return (
+      <Row label="Default" hint="The starting member. Pick from the enum's values.">
+        <select className={styles.input} value={v.default == null ? '' : String(v.default)} onChange={e => set(e.target.value || null)}>
+          <option value="">(none)</option>
+          {members.map(m => <option key={m} value={m}>{m}</option>)}
+        </select>
+      </Row>
+    )
+  }
+  if (v.type === 'int' || v.type === 'float') {
+    return (
+      <Row label="Default" hint={v.type === 'int' ? 'The starting whole-number value.' : 'The starting numeric value.'}>
+        <Buffered value={v.default == null ? '' : String(v.default)}
+          onCommit={raw => {
+            const n = v.type === 'int' ? parseInt(raw, 10) : parseFloat(raw)
+            set(Number.isFinite(n) ? n : 0)
+          }} />
+      </Row>
+    )
+  }
+  return (
+    <Row label="Default" hint="The starting string value.">
+      <Buffered value={v.default == null ? '' : String(v.default)} onCommit={raw => set(raw)} />
+    </Row>
   )
 }
 
