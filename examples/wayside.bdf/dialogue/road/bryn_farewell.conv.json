@@ -1,0 +1,73 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "uid": "c_7zat6r734n",
+  "title": "Bryn packs up",
+  "kind": "scene",
+  "entries": {
+    "start": "n_2dd2c9yw2x",
+    "friendly": "n_7npyft92g5"
+  },
+  "nodes": [
+    {
+      "uid": "n_7npyft92g5",
+      "type": "line",
+      "speaker": "bryn",
+      "pick": "sequence",
+      "variants": [
+        {
+          "uid": "l_qgndw5r6wc",
+          "text": "Mind the ford, it's higher than it looks."
+        },
+        {
+          "uid": "l_7krnqwdn4y",
+          "text": "Back again tomorrow? I'll still be here. Probably."
+        }
+      ],
+      "next": "n_27kc7kgc95"
+    },
+    {
+      "uid": "n_27kc7kgc95",
+      "type": "do",
+      "do": [
+        {
+          "cmd": "play_anim",
+          "args": {
+            "actor": "bryn",
+            "clip": "'wave'"
+          }
+        },
+        {
+          "cmd": "fade",
+          "args": {
+            "seconds": "1.5"
+          },
+          "wait": false
+        },
+        {
+          "cmd": "camera",
+          "args": {
+            "shot": "'wide_road'"
+          }
+        }
+      ],
+      "next": "n_29yezdhaj6"
+    },
+    {
+      "uid": "n_2dd2c9yw2x",
+      "type": "line",
+      "speaker": "bryn",
+      "variants": [
+        {
+          "uid": "l_n6rbfrvh3n",
+          "text": "Cart's closed."
+        }
+      ],
+      "next": "n_29yezdhaj6"
+    },
+    {
+      "uid": "n_29yezdhaj6",
+      "type": "end"
+    }
+  ]
+}

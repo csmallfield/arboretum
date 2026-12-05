@@ -1,0 +1,23 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "enums": {
+    "Stage": {
+      "members": [
+        "none",
+        "offered",
+        "active",
+        "done"
+      ],
+      "ordered": true
+    }
+  },
+  "variables": {
+    "quest.ledger": {
+      "type": "Stage",
+      "scope": "save",
+      "default": "none",
+      "doc": "Marta's lost ledger."
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "uid": "c_2p4v7tgdgq",
+  "title": "Patron mutterings",
+  "kind": "bark",
+  "dispatch": {
+    "actor": "Character",
+    "tags": [
+      "bark"
+    ],
+    "when": "distance(pc) < 8.0"
+  },
+  "entries": {
+    "start": "n_r5yc1y2he1"
+  },
+  "nodes": [
+    {
+      "uid": "n_r5yc1y2he1",
+      "type": "line",
+      "speaker": "speaker",
+      "pick": "shuffle",
+      "variants": [
+        {
+          "uid": "l_yt9sdn6365",
+          "text": "{world.weather, select, rain {Roof's leaking again.} storm {Hear that wind?} other {Quiet night.}}"
+        },
+        {
+          "uid": "l_hjt2pgepha",
+          "when": "speaker.rep <= Rep.wary",
+          "text": "Keep walking, stranger."
+        },
+        {
+          "uid": "l_va4hcj3wgy",
+          "when": "world.hour >= 23 and random() < 0.5",
+          "text": "Shouldn't you be abed?"
+        },
+        {
+          "uid": "l_dqd5jex7z8",
+          "when": "item_count(ale) > 0 or inn.rounds > 2",
+          "text": "This ale's mostly water."
+        }
+      ],
+      "next": "n_7bwmdhmyz9"
+    },
+    {
+      "uid": "n_7bwmdhmyz9",
+      "type": "end"
+    }
+  ]
+}

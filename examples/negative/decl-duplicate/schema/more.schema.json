@@ -1,0 +1,10 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "variables": {
+    "coins": {
+      "type": "int",
+      "default": 0
+    }
+  }
+}

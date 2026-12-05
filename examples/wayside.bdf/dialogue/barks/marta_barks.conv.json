@@ -1,0 +1,45 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "uid": "c_msmkfxs145",
+  "title": "Marta, busy",
+  "kind": "bark",
+  "dispatch": {
+    "actor": "marta",
+    "tags": [
+      "bark"
+    ],
+    "when": "inn.rounds > 0",
+    "priority": 5
+  },
+  "entries": {
+    "start": "n_qrky7vqe63"
+  },
+  "nodes": [
+    {
+      "uid": "n_qrky7vqe63",
+      "type": "line",
+      "speaker": "marta",
+      "pick": "cycle",
+      "variants": [
+        {
+          "uid": "l_gd8g5y16e6",
+          "text": "Coming!"
+        },
+        {
+          "uid": "l_b7215nvksb",
+          "text": "One at a time!"
+        },
+        {
+          "uid": "l_3k5sw00kv8",
+          "text": "Who spilled this?"
+        }
+      ],
+      "next": "n_zwefpqmzgc"
+    },
+    {
+      "uid": "n_zwefpqmzgc",
+      "type": "end"
+    }
+  ]
+}

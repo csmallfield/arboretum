@@ -1,0 +1,134 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "uid": "c_82bgygsfdt",
+  "title": "Renting a room",
+  "kind": "topic",
+  "params": {
+    "nights": {
+      "type": "int",
+      "default": 1,
+      "doc": "How many nights the traveller asks for."
+    }
+  },
+  "entries": {
+    "start": "n_ht8pqkq8vt"
+  },
+  "nodes": [
+    {
+      "uid": "n_ht8pqkq8vt",
+      "type": "line",
+      "speaker": "marta",
+      "variants": [
+        {
+          "uid": "l_rjvaw2cyyf",
+          "text": "{nights, plural, one {One night} other {# nights}}, six coins a night. Up front."
+        }
+      ],
+      "next": "n_r50vgx9yv0"
+    },
+    {
+      "uid": "n_r50vgx9yv0",
+      "type": "choice",
+      "options": [
+        {
+          "uid": "l_2h5wze68ws",
+          "when": "coins >= nights * 6",
+          "if_unavailable": "lock",
+          "text": "Here. Take it.",
+          "next": "n_r29wm2sew4"
+        },
+        {
+          "uid": "l_bv48xesk7j",
+          "once": true,
+          "text": "Six? For a room over a taproom?",
+          "next": "n_zx5v2ks7za",
+          "tags": [
+            "tone:dry"
+          ]
+        },
+        {
+          "uid": "l_yc87ev78qb",
+          "text": "Too rich for me.",
+          "next": "n_cyvg2by87f"
+        }
+      ]
+    },
+    {
+      "uid": "n_r29wm2sew4",
+      "type": "do",
+      "do": [
+        {
+          "set": "coins",
+          "op": "-=",
+          "to": "nights * 6"
+        },
+        {
+          "set": "inn.room_paid",
+          "to": "true"
+        },
+        {
+          "cmd": "give_item",
+          "args": {
+            "item": "room_key",
+            "count": "1"
+          }
+        }
+      ],
+      "next": "n_wsqvg8c3c2"
+    },
+    {
+      "uid": "n_zx5v2ks7za",
+      "type": "check",
+      "model": "d20",
+      "input": "stats.grit",
+      "difficulty": "15",
+      "retry": "never",
+      "outcomes": {
+        "success": "n_z7ab31hfwf",
+        "failure": "n_7255qh53kb"
+      }
+    },
+    {
+      "uid": "n_z7ab31hfwf",
+      "type": "line",
+      "speaker": "marta",
+      "variants": [
+        {
+          "uid": "l_t9hq4bv62t",
+          "text": "Fine. Five. Don't tell Dov."
+        }
+      ],
+      "do": [
+        {
+          "set": "inn.tab",
+          "op": "/=",
+          "to": "2"
+        }
+      ],
+      "next": "n_r50vgx9yv0"
+    },
+    {
+      "uid": "n_7255qh53kb",
+      "type": "line",
+      "speaker": "marta",
+      "variants": [
+        {
+          "uid": "l_75ma5tek4v",
+          "text": "Six. The price is the price."
+        }
+      ],
+      "next": "n_r50vgx9yv0"
+    },
+    {
+      "uid": "n_wsqvg8c3c2",
+      "type": "end",
+      "result": "rented"
+    },
+    {
+      "uid": "n_cyvg2by87f",
+      "type": "end",
+      "result": "refused"
+    }
+  ]
+}

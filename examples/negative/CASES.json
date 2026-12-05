@@ -1,0 +1,484 @@
+[
+  {
+    "folder": "base",
+    "codes": [],
+    "description": "The valid minimal project every other case mutates; it produces no diagnostics."
+  },
+  {
+    "folder": "json-syntax",
+    "codes": [
+      "json.syntax"
+    ],
+    "description": "The conversation file is cut off mid-object."
+  },
+  {
+    "folder": "json-duplicate-key",
+    "codes": [
+      "json.duplicate_key",
+      "format.not_canonical"
+    ],
+    "description": "The conversation names \"title\" twice (a botched merge); formatting would drop one, so it is also not canonical."
+  },
+  {
+    "folder": "file-missing-project",
+    "codes": [
+      "file.missing_project"
+    ],
+    "description": "There is no project.json."
+  },
+  {
+    "folder": "file-misplaced",
+    "codes": [
+      "file.misplaced"
+    ],
+    "description": "A cast file sits in schema/ and is not loaded."
+  },
+  {
+    "folder": "file-orphan-layout",
+    "codes": [
+      "file.orphan_layout"
+    ],
+    "description": "A layout file has no conversation beside it."
+  },
+  {
+    "folder": "format-version",
+    "codes": [
+      "format.version"
+    ],
+    "description": "The conversation declares version 0.3."
+  },
+  {
+    "folder": "format-not-canonical",
+    "codes": [
+      "format.not_canonical"
+    ],
+    "description": "The conversation is valid but written on one line."
+  },
+  {
+    "folder": "struct-missing-member",
+    "codes": [
+      "struct.missing_member"
+    ],
+    "description": "The Line has no speaker."
+  },
+  {
+    "folder": "struct-unknown-member",
+    "codes": [
+      "struct.unknown_member"
+    ],
+    "description": "The Line has a misspelt member \"nxt\"."
+  },
+  {
+    "folder": "struct-wrong-type",
+    "codes": [
+      "struct.wrong_type"
+    ],
+    "description": "The Line's pick is \"sometimes\"."
+  },
+  {
+    "folder": "struct-unknown-node-type",
+    "codes": [
+      "struct.unknown_node_type"
+    ],
+    "description": "A node has type \"say\", which is not a node type."
+  },
+  {
+    "folder": "struct-empty-collection",
+    "codes": [
+      "struct.empty_collection"
+    ],
+    "description": "The dispatch block has an empty tags list."
+  },
+  {
+    "folder": "struct-misplaced-member",
+    "codes": [
+      "struct.misplaced_member"
+    ],
+    "description": "A set action is deferred with \"at\": \"end\"; only commands can be."
+  },
+  {
+    "folder": "uid-bad-format",
+    "codes": [
+      "uid.bad_format"
+    ],
+    "description": "The Line's uid uses capitals and a letter outside the base32 alphabet."
+  },
+  {
+    "folder": "uid-duplicate",
+    "codes": [
+      "uid.duplicate"
+    ],
+    "description": "A second conversation is a copy of the first, uids and all."
+  },
+  {
+    "folder": "entry-missing-start",
+    "codes": [
+      "entry.missing_start"
+    ],
+    "description": "The only entry is named \"begin\", so there is no start."
+  },
+  {
+    "folder": "decl-duplicate",
+    "codes": [
+      "decl.duplicate"
+    ],
+    "description": "A second schema file declares \"coins\" again."
+  },
+  {
+    "folder": "decl-bad-name",
+    "codes": [
+      "decl.bad_name"
+    ],
+    "description": "A variable is named \"flag b\", with a space."
+  },
+  {
+    "folder": "name-unknown",
+    "codes": [
+      "name.unknown"
+    ],
+    "description": "A variant gates on flag.b, which is not declared."
+  },
+  {
+    "folder": "name-ambiguous",
+    "codes": [
+      "name.ambiguous"
+    ],
+    "description": "A variable is named \"ann\", the same as a cast id, so \"ann\" reads two ways."
+  },
+  {
+    "folder": "name-reserved",
+    "codes": [
+      "name.reserved"
+    ],
+    "description": "The conversation declares a role named \"speaker\"."
+  },
+  {
+    "folder": "enum-unknown-member",
+    "codes": [
+      "enum.unknown_member"
+    ],
+    "description": "A variant compares mood with Mood.happy, which is not a member."
+  },
+  {
+    "folder": "ref-unknown-type",
+    "codes": [
+      "ref.unknown_type"
+    ],
+    "description": "A variable has type \"Integer\"."
+  },
+  {
+    "folder": "ref-unknown-node",
+    "codes": [
+      "ref.unknown_node"
+    ],
+    "description": "The Line's next points at a uid that is no node (the End stays reachable through a second entry)."
+  },
+  {
+    "folder": "ref-unknown-conversation",
+    "codes": [
+      "ref.unknown_conversation"
+    ],
+    "description": "A Call targets \"nowhere\"."
+  },
+  {
+    "folder": "ref-unknown-entry",
+    "codes": [
+      "ref.unknown_entry"
+    ],
+    "description": "A Call names entry \"middle\", which its target does not have."
+  },
+  {
+    "folder": "ref-unknown-speaker",
+    "codes": [
+      "ref.unknown_speaker"
+    ],
+    "description": "The Line is spoken by \"bob\", who is not in the cast."
+  },
+  {
+    "folder": "ref-not-a-speaker",
+    "codes": [
+      "ref.not_a_speaker"
+    ],
+    "description": "The Line is spoken by \"key\", an Item, which cannot speak."
+  },
+  {
+    "folder": "ref-unknown-command",
+    "codes": [
+      "ref.unknown_command"
+    ],
+    "description": "The Line runs command \"dance\", which is not declared."
+  },
+  {
+    "folder": "ref-unknown-function",
+    "codes": [
+      "ref.unknown_function"
+    ],
+    "description": "A variant calls has_hat(), which is not declared."
+  },
+  {
+    "folder": "ref-unknown-check-model",
+    "codes": [
+      "ref.unknown_check_model"
+    ],
+    "description": "A Check uses model \"dice\", which is not declared."
+  },
+  {
+    "folder": "ref-unknown-uid",
+    "codes": [
+      "ref.unknown_uid"
+    ],
+    "description": "A variant asks seen() of a line uid that does not exist."
+  },
+  {
+    "folder": "ref-unknown-actor",
+    "codes": [
+      "ref.unknown_actor"
+    ],
+    "description": "The dispatch actor \"nobody\" is neither a cast id nor a cast type."
+  },
+  {
+    "folder": "cast-player-count",
+    "codes": [
+      "cast.player_count"
+    ],
+    "description": "No cast entry is flagged as the player."
+  },
+  {
+    "folder": "type-mismatch",
+    "codes": [
+      "type.mismatch"
+    ],
+    "description": "A variant compares the int coins with a string."
+  },
+  {
+    "folder": "type-not-bool",
+    "codes": [
+      "type.not_bool"
+    ],
+    "description": "A variant's when is an int expression."
+  },
+  {
+    "folder": "type-unordered-compare",
+    "codes": [
+      "type.unordered_compare"
+    ],
+    "description": "A variant uses < on Mood, which is not ordered."
+  },
+  {
+    "folder": "type-not-writable",
+    "codes": [
+      "type.not_writable"
+    ],
+    "description": "The Line sets stat, a game variable with read access."
+  },
+  {
+    "folder": "type-bad-operator",
+    "codes": [
+      "type.bad_operator"
+    ],
+    "description": "The Line uses += on the bool flag.a."
+  },
+  {
+    "folder": "type-arity",
+    "codes": [
+      "type.arity"
+    ],
+    "description": "A variant calls has_item() with no argument."
+  },
+  {
+    "folder": "expr-syntax",
+    "codes": [
+      "expr.syntax"
+    ],
+    "description": "A variant's when ends after \"and\"."
+  },
+  {
+    "folder": "expr-assignment",
+    "codes": [
+      "expr.assignment"
+    ],
+    "description": "A variant's when assigns with = instead of comparing."
+  },
+  {
+    "folder": "binding-missing",
+    "codes": [
+      "binding.missing"
+    ],
+    "description": "The Line runs wave without its \"who\" argument."
+  },
+  {
+    "folder": "binding-unknown",
+    "codes": [
+      "binding.unknown"
+    ],
+    "description": "The Line passes ping an argument \"loud\" it does not declare."
+  },
+  {
+    "folder": "check-outcomes-mismatch",
+    "codes": [
+      "check.outcomes_mismatch"
+    ],
+    "description": "A Check on model coin wires only \"heads\"."
+  },
+  {
+    "folder": "check-unknown-outcome",
+    "codes": [
+      "check.unknown_outcome"
+    ],
+    "description": "Model coin names \"edge\" as its pass outcome."
+  },
+  {
+    "folder": "check-bad-roll",
+    "codes": [
+      "check.bad_roll"
+    ],
+    "description": "Model coin rolls \"d20\", missing the dice count."
+  },
+  {
+    "folder": "action-kind",
+    "codes": [
+      "action.kind"
+    ],
+    "description": "One action both sets a variable and runs a command."
+  },
+  {
+    "folder": "action-wait-ignored",
+    "codes": [
+      "action.wait_ignored"
+    ],
+    "description": "wait is given on ping, which is not blocking."
+  },
+  {
+    "folder": "include-not-choice",
+    "codes": [
+      "include.not_choice"
+    ],
+    "description": "A Choice includes \"side\", whose start is an End."
+  },
+  {
+    "folder": "include-nested",
+    "codes": [
+      "include.nested"
+    ],
+    "description": "A Choice includes \"side\", whose start Choice itself includes \"side2\"."
+  },
+  {
+    "folder": "include-unbindable",
+    "codes": [
+      "include.unbindable"
+    ],
+    "description": "A Choice includes \"side\", which declares a role an include cannot bind."
+  },
+  {
+    "folder": "flow-missing-next",
+    "codes": [
+      "flow.missing_next"
+    ],
+    "description": "The Line has no next (the End stays reachable through a second entry)."
+  },
+  {
+    "folder": "flow-gate-without-default",
+    "codes": [
+      "flow.gate_without_default"
+    ],
+    "description": "The End has a when, but an End has no output to continue through when skipped."
+  },
+  {
+    "folder": "flow-soft-lock",
+    "codes": [
+      "flow.soft_lock"
+    ],
+    "description": "A Choice's only option is conditional and there is no otherwise."
+  },
+  {
+    "folder": "flow-no-default-case",
+    "codes": [
+      "flow.no_default_case"
+    ],
+    "description": "A first-pick Select has only a conditional case."
+  },
+  {
+    "folder": "flow-unreachable",
+    "codes": [
+      "flow.unreachable"
+    ],
+    "description": "A second End node is never routed to."
+  },
+  {
+    "folder": "flow-contentless-cycle",
+    "codes": [
+      "flow.contentless_cycle"
+    ],
+    "description": "A Do and a Select route to each other with no Line or Choice between."
+  },
+  {
+    "folder": "flow-weight-ignored",
+    "codes": [
+      "flow.weight_ignored"
+    ],
+    "description": "A case has a weight, but its Select picks first."
+  },
+  {
+    "folder": "flow-choice-in-bark",
+    "codes": [
+      "flow.choice_in_bark"
+    ],
+    "description": "A bark conversation contains a Choice."
+  },
+  {
+    "folder": "option-redundant-once",
+    "codes": [
+      "option.redundant_once"
+    ],
+    "description": "A once option also gates on not seen() of itself."
+  },
+  {
+    "folder": "text-unbalanced",
+    "codes": [
+      "text.unbalanced"
+    ],
+    "description": "A variant's text opens { and never closes it."
+  },
+  {
+    "folder": "text-syntax",
+    "codes": [
+      "text.syntax"
+    ],
+    "description": "A variant uses the unsupported ICU \"number\" form."
+  },
+  {
+    "folder": "text-plural-not-numeric",
+    "codes": [
+      "text.plural_not_numeric"
+    ],
+    "description": "A plural is applied to the bool flag.a."
+  },
+  {
+    "folder": "text-select-bad-type",
+    "codes": [
+      "text.select_bad_type"
+    ],
+    "description": "A select is applied to the int coins."
+  },
+  {
+    "folder": "text-missing-other",
+    "codes": [
+      "text.missing_other"
+    ],
+    "description": "A plural has no other case."
+  },
+  {
+    "folder": "text-unknown-select-key",
+    "codes": [
+      "text.unknown_select_key"
+    ],
+    "description": "A select on Mood has a key \"angry\", which is not a member."
+  },
+  {
+    "folder": "layout-unknown-uid",
+    "codes": [
+      "layout.unknown_uid"
+    ],
+    "description": "The layout file positions a node uid the conversation does not have."
+  }
+]

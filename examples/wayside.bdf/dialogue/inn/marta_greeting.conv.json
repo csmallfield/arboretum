@@ -1,0 +1,339 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "uid": "c_qbrgxhm3fq",
+  "title": "Marta at the bar",
+  "kind": "scene",
+  "dispatch": {
+    "actor": "marta",
+    "tags": [
+      "talk"
+    ],
+    "priority": 10
+  },
+  "entries": {
+    "start": "n_g096tvs85b",
+    "after_cellar": "n_qm4aps4cev"
+  },
+  "nodes": [
+    {
+      "uid": "n_g096tvs85b",
+      "type": "line",
+      "speaker": "marta",
+      "pick": "first",
+      "variants": [
+        {
+          "uid": "l_pcg5trpnv1",
+          "when": "not marta.met",
+          "text": "Rain's coming off you in sheets. Sit before you flood my floor.",
+          "direction": "brisk, not unkind"
+        },
+        {
+          "uid": "l_5dcww252jj",
+          "when": "marta.rep >= Rep.friend",
+          "text": "{pc.name}! Your stool's still warm."
+        },
+        {
+          "uid": "l_5ac6ezvwew",
+          "text": "{world.weather, select, rain {Wet out there.} storm {Shut that door, the wind's got teeth.} other {Evening.}} What'll it be?",
+          "context": "Marta behind the bar, wiping a mug."
+        }
+      ],
+      "do": [
+        {
+          "set": "marta.met",
+          "to": "true"
+        }
+      ],
+      "next": "n_j5scyvzeqb",
+      "tags": [
+        "greeting"
+      ]
+    },
+    {
+      "uid": "n_j5scyvzeqb",
+      "type": "choice",
+      "options": [
+        {
+          "uid": "l_z4cvah2c2e",
+          "when": "not inn.room_paid",
+          "if_unavailable": "hide",
+          "text": "I need a room for the night.",
+          "next": "n_x57jc0nfg1"
+        },
+        {
+          "uid": "l_mg0zkf7g2m",
+          "text": "Pour me an ale.",
+          "do": [
+            {
+              "set": "talk.asked",
+              "op": "+=",
+              "to": "1"
+            }
+          ],
+          "next": "n_ftmgxk5mny"
+        },
+        {
+          "uid": "l_5kekc5cggj",
+          "once": true,
+          "text": "Heard anything about a lost ledger?",
+          "next": "n_nqwpyhd6q2"
+        },
+        {
+          "uid": "l_v6xqsz78vm",
+          "when": "stats.wits >= 4",
+          "if_unavailable": "lock",
+          "text": "[Wits] You keep the best bottle under the counter, don't you?",
+          "next": "n_4dxwr3nb64",
+          "tags": [
+            "tone:dry"
+          ]
+        },
+        {
+          "uid": "l_v3kanz2zg7",
+          "text": "Show me what you're selling.",
+          "next": "n_243v2kxb32"
+        },
+        {
+          "include": "shared/common_topics"
+        },
+        {
+          "uid": "l_8vskpqq48q",
+          "text": "I'll be on my way.",
+          "next": "n_4mytctzv0j"
+        }
+      ],
+      "otherwise": "n_4mytctzv0j",
+      "note": "The inn's hub: every branch comes back here."
+    },
+    {
+      "uid": "n_x57jc0nfg1",
+      "type": "call",
+      "target": "inn/room_for_night",
+      "args": {
+        "nights": "world.hour >= 22 ? 1 : 2"
+      },
+      "next": "n_03tghmyfvr"
+    },
+    {
+      "uid": "n_03tghmyfvr",
+      "type": "select",
+      "pick": "first",
+      "cases": [
+        {
+          "when": "result == 'rented'",
+          "next": "n_6vgma0ywyh"
+        },
+        {
+          "next": "n_6nxd7h36nv"
+        }
+      ]
+    },
+    {
+      "uid": "n_6vgma0ywyh",
+      "type": "line",
+      "speaker": "marta",
+      "variants": [
+        {
+          "uid": "l_ywcgcf835t",
+          "text": "Top of the stairs, second door. Mind the step."
+        }
+      ],
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_6nxd7h36nv",
+      "type": "line",
+      "speaker": "marta",
+      "variants": [
+        {
+          "uid": "l_78gf8jkpyk",
+          "text": "Suit yourself. The stable's dry, mostly."
+        }
+      ],
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_ftmgxk5mny",
+      "type": "do",
+      "do": [
+        {
+          "set": "coins",
+          "op": "-=",
+          "to": "price_of(ale)"
+        },
+        {
+          "set": "inn.rounds",
+          "op": "+=",
+          "to": "1"
+        },
+        {
+          "set": "inn.tab",
+          "op": "+=",
+          "to": "0.5"
+        },
+        {
+          "cmd": "play_anim",
+          "args": {
+            "actor": "marta",
+            "clip": "'pour_ale'"
+          }
+        },
+        {
+          "cmd": "give_item",
+          "args": {
+            "item": "ale",
+            "count": "1"
+          }
+        },
+        {
+          "cmd": "play_sound",
+          "args": {
+            "cue": "'mug_slide'"
+          }
+        }
+      ],
+      "next": "n_emm36bmgk7"
+    },
+    {
+      "uid": "n_emm36bmgk7",
+      "type": "line",
+      "speaker": "marta",
+      "pick": "sequence",
+      "variants": [
+        {
+          "uid": "l_9wtermgb7e",
+          "text": "There you go."
+        },
+        {
+          "uid": "l_2k1xrxnh2a",
+          "text": "Another? You're keeping me in business."
+        },
+        {
+          "uid": "l_tzzrw47fgz",
+          "text": "That's {inn.rounds, plural, =0 {none} one {# round} other {# rounds}} tonight. I'm counting, mind."
+        }
+      ],
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_4dxwr3nb64",
+      "type": "check",
+      "model": "threshold",
+      "input": "stats.wits",
+      "difficulty": "4 + (marta.rep < Rep.neutral ? 2 : 0)",
+      "retry": "always",
+      "outcomes": {
+        "success": "n_7d3gd5tasd",
+        "failure": "n_0m9br532bh"
+      }
+    },
+    {
+      "uid": "n_7d3gd5tasd",
+      "type": "line",
+      "speaker": "marta",
+      "variants": [
+        {
+          "uid": "l_zj5a4p0bzp",
+          "text": "Hmph. Clever. One glass, and you didn't see where it came from."
+        }
+      ],
+      "do": [
+        {
+          "set": "marta.rep",
+          "to": "Rep.friend"
+        },
+        {
+          "set": "inn.tab",
+          "op": "*=",
+          "to": "0.5"
+        }
+      ],
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_0m9br532bh",
+      "type": "line",
+      "speaker": "marta",
+      "variants": [
+        {
+          "uid": "l_wjjmg2n2c5",
+          "text": "Best bottle's the one you can pay for."
+        }
+      ],
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_243v2kxb32",
+      "type": "call",
+      "target": "shared/barter",
+      "args": {
+        "merchant": "marta",
+        "discount": "marta.rep >= Rep.friend ? 2 : 0"
+      },
+      "next": "n_q7d9yb9jgv"
+    },
+    {
+      "uid": "n_q7d9yb9jgv",
+      "type": "line",
+      "speaker": "marta",
+      "variants": [
+        {
+          "uid": "l_60nysnyydw",
+          "when": "result == 'bought'",
+          "text": "Pleasure doing business."
+        },
+        {
+          "uid": "l_2z55kzpepm",
+          "text": "Browsing's free. Mostly."
+        }
+      ],
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_nqwpyhd6q2",
+      "type": "call",
+      "target": "inn/ledger_quest",
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_qm4aps4cev",
+      "type": "line",
+      "when": "quest.ledger >= Stage.active",
+      "speaker": "marta",
+      "variants": [
+        {
+          "uid": "l_febcvbmqsr",
+          "text": "Heard the racket downstairs. Everything settled?"
+        }
+      ],
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_4mytctzv0j",
+      "type": "line",
+      "speaker": "marta",
+      "pick": "random",
+      "variants": [
+        {
+          "uid": "l_bk6zr5vhfc",
+          "text": "Mind the road."
+        },
+        {
+          "uid": "l_8bv6baa6fa",
+          "text": "Don't let the pedlar fleece you."
+        },
+        {
+          "uid": "l_cpd2awd834",
+          "text": "Come back dry next time."
+        }
+      ],
+      "next": "n_3as0zg1p4c"
+    },
+    {
+      "uid": "n_3as0zg1p4c",
+      "type": "end",
+      "result": "left"
+    }
+  ]
+}

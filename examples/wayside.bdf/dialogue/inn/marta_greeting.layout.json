@@ -1,0 +1,71 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "positions": {
+    "n_g096tvs85b": {
+      "x": 0,
+      "y": 0
+    },
+    "n_j5scyvzeqb": {
+      "x": 320,
+      "y": 0
+    },
+    "n_x57jc0nfg1": {
+      "x": 640,
+      "y": -240
+    },
+    "n_ftmgxk5mny": {
+      "x": 640,
+      "y": -80
+    },
+    "n_4mytctzv0j": {
+      "x": 640,
+      "y": 320
+    },
+    "s_032c7w0rrz": {
+      "x": 120,
+      "y": -200
+    }
+  },
+  "collapsed": [
+    "n_ftmgxk5mny"
+  ],
+  "backdrops": [
+    {
+      "title": "Room for the night",
+      "x": 600,
+      "y": -300,
+      "w": 700,
+      "h": 180,
+      "color": "#3b5b7a"
+    }
+  ],
+  "notes": [
+    {
+      "text": "Every branch of the hub returns to it; only \"I'll be on my way\" leaves.",
+      "x": 300,
+      "y": 160
+    }
+  ],
+  "scenarios": [
+    {
+      "uid": "s_032c7w0rrz",
+      "title": "A regular with a room, on a stormy night",
+      "start": "n_j5scyvzeqb",
+      "variables": {
+        "inn.room_paid": true,
+        "marta.rep": "friend",
+        "stats.wits": 5,
+        "world.weather": "storm"
+      },
+      "functions": {
+        "has_item(ledger)": true,
+        "price_of(ale)": 3
+      },
+      "seen": [
+        "l_pcg5trpnv1"
+      ],
+      "seed": 7
+    }
+  ]
+}

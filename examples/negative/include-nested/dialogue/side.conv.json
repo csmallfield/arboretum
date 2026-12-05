@@ -1,0 +1,29 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "uid": "c_ytkyyht0ga",
+  "kind": "topic",
+  "entries": {
+    "start": "n_nxhtmx3gmw"
+  },
+  "nodes": [
+    {
+      "uid": "n_nxhtmx3gmw",
+      "type": "choice",
+      "options": [
+        {
+          "include": "side2"
+        },
+        {
+          "uid": "l_ab44xa6ma1",
+          "text": "One.",
+          "next": "n_d02rbdeypp"
+        }
+      ]
+    },
+    {
+      "uid": "n_d02rbdeypp",
+      "type": "end"
+    }
+  ]
+}

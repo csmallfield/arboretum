@@ -1,0 +1,234 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "enums": {
+    "Rep": {
+      "members": [
+        "hostile",
+        "wary",
+        "neutral",
+        "friend",
+        "ally"
+      ],
+      "ordered": true,
+      "doc": "How an actor feels about the traveller."
+    },
+    "Weather": {
+      "members": [
+        "clear",
+        "rain",
+        "storm"
+      ]
+    },
+    "Tone": {
+      "members": [
+        "warm",
+        "dry",
+        "sharp"
+      ],
+      "doc": "The tone the traveller last took."
+    }
+  },
+  "variables": {
+    "coins": {
+      "type": "int",
+      "owner": "game",
+      "access": "read_write",
+      "mock": 12,
+      "doc": "The traveller's purse; the game keeps it."
+    },
+    "world.weather": {
+      "type": "Weather",
+      "owner": "game",
+      "access": "read",
+      "mock": "rain"
+    },
+    "world.hour": {
+      "type": "int",
+      "owner": "game",
+      "mock": 21,
+      "doc": "Hour of the day, 0-23. Read-only by default."
+    },
+    "stats.wits": {
+      "type": "int",
+      "owner": "game",
+      "access": "read",
+      "mock": 3
+    },
+    "stats.grit": {
+      "type": "int",
+      "owner": "game",
+      "access": "read",
+      "mock": 2
+    },
+    "inn.room_paid": {
+      "type": "bool",
+      "default": false
+    },
+    "inn.tab": {
+      "type": "float",
+      "scope": "save",
+      "default": 0,
+      "doc": "What the traveller owes the house, in coins."
+    },
+    "inn.rounds": {
+      "type": "int",
+      "scope": "conversation",
+      "default": 0
+    },
+    "inn.last_server": {
+      "type": "ref:Character",
+      "default": "marta"
+    },
+    "talk.asked": {
+      "type": "int",
+      "scope": "run",
+      "default": 0
+    },
+    "last.tone": {
+      "type": "Tone",
+      "default": "warm"
+    }
+  },
+  "functions": {
+    "has_item": {
+      "args": {
+        "item": "ref:Item"
+      },
+      "returns": "bool",
+      "mock": "false"
+    },
+    "item_count": {
+      "args": {
+        "item": "ref:Item"
+      },
+      "returns": "int"
+    },
+    "price_of": {
+      "args": {
+        "item": "ref:Item"
+      },
+      "returns": "int",
+      "mock": "4"
+    },
+    "distance": {
+      "args": {
+        "to": "ref:Character"
+      },
+      "returns": "float",
+      "mock": "5.0",
+      "doc": "Metres between the speaker and another actor."
+    }
+  },
+  "commands": {
+    "play_anim": {
+      "args": {
+        "actor": "ref:Character",
+        "clip": "string"
+      },
+      "blocking": true,
+      "doc": "Play a one-shot animation and wait for it."
+    },
+    "camera": {
+      "args": {
+        "shot": "string"
+      },
+      "blocking": false
+    },
+    "give_item": {
+      "args": {
+        "item": "ref:Item",
+        "count": "int"
+      },
+      "blocking": false
+    },
+    "take_item": {
+      "args": {
+        "item": "ref:Item",
+        "count": "int"
+      },
+      "blocking": false
+    },
+    "fade": {
+      "args": {
+        "seconds": "float"
+      },
+      "blocking": true
+    },
+    "start_combat": {
+      "args": {
+        "with": "ref:Character"
+      },
+      "blocking": false
+    },
+    "play_sound": {
+      "args": {
+        "cue": "string"
+      },
+      "blocking": false
+    }
+  },
+  "check_models": {
+    "threshold": {
+      "compare": "input >= difficulty",
+      "outcomes": [
+        "success",
+        "failure"
+      ]
+    },
+    "d20": {
+      "roll": "1d20",
+      "compare": "roll + input >= difficulty",
+      "outcomes": [
+        "success",
+        "failure"
+      ],
+      "auto": {
+        "success": "roll == 20",
+        "failure": "roll == 1"
+      }
+    },
+    "d20_crit": {
+      "roll": "1d20",
+      "compare": "roll + input >= difficulty",
+      "outcomes": [
+        "critical",
+        "success",
+        "failure",
+        "fumble"
+      ],
+      "pass": "success",
+      "fail": "failure",
+      "auto": {
+        "critical": "roll == 20",
+        "fumble": "roll == 1"
+      },
+      "doc": "A d20 test where natural 20 and natural 1 have outcomes of their own."
+    }
+  },
+  "types": {
+    "Character": {
+      "speaks": true,
+      "fields": {
+        "name": "string",
+        "voice": "string"
+      },
+      "variables": {
+        "rep": {
+          "type": "Rep",
+          "default": "neutral"
+        },
+        "met": {
+          "type": "bool",
+          "default": false
+        }
+      }
+    },
+    "Item": {
+      "fields": {
+        "name": "string",
+        "price": "int"
+      }
+    }
+  }
+}

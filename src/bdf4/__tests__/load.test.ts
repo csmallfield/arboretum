@@ -1,0 +1,165 @@
+/*
+ * load.test.ts — the loader on both file-system adapters, the Wayside
+ * fixture, canonical round-trips, indexes and uid generation.
+ */
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { classifyPath, shapeOfKind } from '../files'
+import { formatFile } from '../format'
+import { memoryFs } from '../fs'
+import { nodeFs } from '../fs-node'
+import { parseJson } from '../json'
+import { loadProject } from '../load'
+import { isUid, newUid, seededRandom, uidGenerator, uidKind, UID_ALPHABET } from '../uid'
+import { validateProject } from '../validate'
+
+const WAYSIDE = join(__dirname, '../../../examples/wayside.bdf')
+const wayside = () => loadProject(nodeFs(WAYSIDE))
+
+/** The Wayside files as an in-memory map. */
+function waysideFiles(): Record<string, string> {
+  const fs = nodeFs(WAYSIDE)
+  return Object.fromEntries(fs.list().map(p => [p, fs.read(p)]))
+}
+
+describe('Wayside fixture', () => {
+  it('loads with zero diagnostics of any severity', () => {
+    expect(validateProject(wayside())).toEqual([])
+  })
+
+  it('is a real project of the intended size', () => {
+    const p = wayside()
+    const nodes = p.conversations.flatMap(c => c.file.nodes)
+    expect(p.conversations.length).toBeGreaterThanOrEqual(8)
+    expect(p.conversations.length).toBeLessThanOrEqual(12)
+    expect(nodes.length).toBeGreaterThanOrEqual(60)
+    expect(nodes.length).toBeLessThanOrEqual(100)
+    expect(new Set(nodes.map(n => n.type))).toEqual(new Set(['line', 'choice', 'do', 'select', 'check', 'call', 'jump', 'end']))
+    const picks = new Set(nodes.flatMap(n => (n.type === 'line' ? [n.pick ?? 'first'] : [])))
+    expect(picks).toEqual(new Set(['first', 'sequence', 'cycle', 'shuffle', 'random']))
+    const retries = new Set(nodes.flatMap(n => (n.type === 'check' ? [n.retry ?? 'never'] : [])))
+    expect(retries).toEqual(new Set(['never', 'always', 'after_change']))
+    expect(new Set(p.conversations.map(c => c.file.kind))).toEqual(new Set(['scene', 'topic', 'bark']))
+  })
+
+  it('round-trips every file byte for byte through the canonical writer', () => {
+    for (const [path, text] of Object.entries(waysideFiles())) {
+      const kind = classifyPath(path)!.kind
+      const parsed = parseJson(text)
+      expect(parsed.problems, path).toEqual([])
+      expect(formatFile(shapeOfKind(kind), parsed.value), path).toBe(text)
+    }
+  })
+
+  it('loads the same through the in-memory adapter', () => {
+    const fromMemory = loadProject(memoryFs(waysideFiles()))
+    expect(validateProject(fromMemory)).toEqual([])
+    expect(fromMemory.conversations.map(c => c.address)).toEqual(wayside().conversations.map(c => c.address))
+  })
+})
+
+describe('indexes', () => {
+  const p = wayside()
+  const addresses = (refs: { conversation: string }[] | undefined) => [...new Set((refs ?? []).map(r => r.conversation))].sort()
+
+  it('finds conversations, nodes and lines by uid and address', () => {
+    const marta = p.index.conversationByAddress.get('inn/marta_greeting')!
+    expect(p.index.conversationByUid.get(marta.file.uid)).toBe(marta)
+    const hub = marta.file.nodes.find(n => n.type === 'choice')!
+    expect(p.index.nodeByUid.get(hub.uid)?.conversation).toBe(marta)
+    const firstOption = hub.type === 'choice' ? hub.options[0] : undefined
+    expect(firstOption && 'uid' in firstOption && p.index.lineByUid.get(firstOption.uid)?.node).toBe(hub)
+    expect(p.index.duplicates).toEqual([])
+  })
+
+  it('records callers of a conversation', () => {
+    expect(p.index.callers.get('shared/barter')?.map(r => `${r.kind}:${r.conversation}`).sort()).toEqual(['call:inn/marta_greeting', 'call:road/bryn_pedlar'])
+    expect(p.index.callers.get('shared/common_topics')?.map(r => r.kind)).toEqual(['include', 'include'])
+    expect(p.index.callers.get('road/bryn_farewell')?.every(r => r.kind === 'jump')).toBe(true)
+  })
+
+  it('records uses of variables, functions, commands and speakers', () => {
+    expect(addresses(p.index.uses.variables.get('quest.ledger'))).toEqual(['inn/cellar_dispute', 'inn/ledger_quest', 'inn/marta_greeting'])
+    expect(addresses(p.index.uses.actorVariables.get('Character.rep'))).toContain('shared/barter')
+    expect(addresses(p.index.uses.functions.get('distance'))).toEqual(['barks/patron_barks'])
+    expect(addresses(p.index.uses.commands.get('start_combat'))).toEqual(['inn/cellar_dispute'])
+    expect(addresses(p.index.uses.speakers.get('bryn'))).toEqual(['road/bryn_farewell', 'road/bryn_pedlar'])
+  })
+
+  it('orders dispatch candidates by priority, then specificity', () => {
+    const talk = p.index.dispatch.get('talk')!.map(c => `${c.conversation.address}:${c.specificity}`)
+    expect(talk).toEqual(['inn/marta_greeting:cast', 'road/bryn_pedlar:cast', 'inn/patron_greeting:type'])
+    expect(p.index.dispatch.get('bark')!.map(c => c.priority)).toEqual([5, 0])
+  })
+})
+
+describe('loader robustness', () => {
+  it('never throws on garbage and keeps what is sound', () => {
+    const files = waysideFiles()
+    files['dialogue/broken.conv.json'] = '{ "nodes": [ '
+    files['dialogue/weird.conv.json'] = '[1, 2, 3]\n'
+    files['schema/null.schema.json'] = 'null'
+    files['cast/odd.cast.json'] = '{"format": "bdf", "version": "0.4", "cast": {"x": 5}}'
+    const p = loadProject(memoryFs(files))
+    const ds = validateProject(p)
+    expect(ds.find(d => d.file === 'dialogue/broken.conv.json')).toMatchObject({ code: 'json.syntax', line: 1 })
+    expect(ds.some(d => d.file === 'dialogue/weird.conv.json' && d.code === 'struct.wrong_type')).toBe(true)
+    expect(ds.some(d => d.file === 'cast/odd.cast.json' && d.path === 'cast.x')).toBe(true)
+    expect(p.conversations.length).toBe(wayside().conversations.length)
+  })
+
+  it('reports duplicate keys with their position', () => {
+    const r = parseJson('{\n  "a": 1,\n  "a": 2\n}')
+    expect(r.value).toEqual({ a: 2 })
+    expect(r.problems).toEqual([{ code: 'json.duplicate_key', message: 'duplicate key "a"', line: 3, column: 3 }])
+  })
+
+  it('formats idempotently and never drops unknown members', () => {
+    const messy = '{"nodes":[{"next":"n_1","type":"line","zzz":true,"uid":"n_0","variants":[{"text":"Hi","uid":"l_0"}],"speaker":"a","tags":[]}],"entries":{"start":"n_0"},"uid":"c_0","version":"0.4","format":"bdf"}'
+    const once = formatFile('conversation', parseJson(messy).value)
+    expect(formatFile('conversation', parseJson(once).value)).toBe(once)
+    expect(once).toContain('"zzz": true')
+    expect(once).not.toContain('"tags"')
+    expect(once.indexOf('"uid": "n_0"')).toBeLessThan(once.indexOf('"type": "line"'))
+    expect(once.indexOf('"variants"')).toBeLessThan(once.indexOf('"next"'))
+    expect(once.indexOf('"next"')).toBeLessThan(once.indexOf('"zzz"'))
+  })
+
+  it('reads the negative base project from disk like the Wayside', () => {
+    const base = join(__dirname, '../../../examples/negative/base')
+    expect(readFileSync(join(base, 'project.json'), 'utf8').endsWith('\n')).toBe(true)
+    expect(validateProject(loadProject(nodeFs(base)))).toEqual([])
+  })
+})
+
+describe('uids', () => {
+  it('generates valid, deterministic uids from a seeded source', () => {
+    const a = uidGenerator(seededRandom(1))
+    const b = uidGenerator(seededRandom(1))
+    const xs = ['c', 'n', 'l', 's'].map(k => a(k as 'c'))
+    expect(xs).toEqual(['c', 'n', 'l', 's'].map(k => b(k as 'c')))
+    for (const x of xs) expect(isUid(x)).toBe(true)
+    expect(xs.map(uidKind)).toEqual(['c', 'n', 'l', 's'])
+    expect(isUid(newUid('n'), 'n')).toBe(true)
+  })
+
+  it('uses only the Crockford lowercase alphabet', () => {
+    expect(UID_ALPHABET).toHaveLength(32)
+    expect(UID_ALPHABET).not.toMatch(/[ilou]/)
+    expect(isUid('n_3f8w0p5d2a')).toBe(true)
+    expect(isUid('n_gg55hh66ii')).toBe(false)
+    expect(isUid('n_3F8W0P5D2A')).toBe(false)
+    expect(isUid('x_3f8w0p5d2a')).toBe(false)
+    expect(isUid('n_3f8w0p5d2')).toBe(false)
+    expect(isUid('n_3f8w0p5d2a', 'l')).toBe(false)
+  })
+
+  it('never hands out the same uid twice', () => {
+    const taken = new Set<string>()
+    const gen = uidGenerator(seededRandom(9), taken)
+    for (let i = 0; i < 2000; i++) gen('n')
+    expect(taken.size).toBe(2000)
+  })
+})

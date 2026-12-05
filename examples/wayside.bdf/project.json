@@ -1,0 +1,11 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "name": "Wayside Inn",
+  "source_locale": "en",
+  "locales": [
+    "en",
+    "de"
+  ],
+  "note": "A small hand-authored BDF 0.4 project that uses every part of the format at least once."
+}
