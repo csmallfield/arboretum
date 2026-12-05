@@ -201,7 +201,7 @@ There is exactly one gate: `when`.
     { "uid": "l_9b4t6y1r8e", "when": "not seen(l_9b4t6y1r8e)",
       "text": "Blue! You made it to the city.",
       "direction": "relieved, a little breathless" },
-    { "uid": "l_2c7n5v0k3j", "when": "rep.piper >= Rep.friend",
+    { "uid": "l_2c7n5v0k3j", "when": "piper.rep >= Rep.friend",
       "text": "Back again? Can't stay away, huh." },
     { "uid": "l_6m1x8q4z7h",
       "text": "What do you need, {pc.name}?" }
@@ -250,8 +250,8 @@ There is exactly one gate: `when`.
 
 **⚖ Decision 2 — shared option sets.** At Fallout scale, NPCs share topics
 ("Any work?", "Let's trade."). Recommended: an option row may be
-`{ "include": "shared/common_topics" }`, splicing in the options of that
-conversation's first Choice. The alternative is to wire each NPC to a called
+`{ "include": "shared/common_topics" }`, splicing in the options of the
+Choice at that conversation's `start` entry. The alternative is to wire each NPC to a called
 conversation that owns the whole menu, which is simpler but cannot mix shared
 and local options in one menu.
 
@@ -309,7 +309,7 @@ and local options in one menu.
 
 ```jsonc
 {
-  "uid": "n_gg55hh66ii", "type": "check",
+  "uid": "n_gg55hh66jj", "type": "check",
   "model": "d20_skill",
   "input": "skill.speech",
   "difficulty": "12 + (target.suspicious ? 3 : 0)",
@@ -452,9 +452,17 @@ dialogue waits by default.
   "d20_skill": { "roll": "1d20", "compare": "roll + input >= difficulty",
                  "outcomes": ["success", "failure"],
                  "auto": { "success": "roll == 20", "failure": "roll == 1" } },
-  "threshold": { "compare": "input >= difficulty", "outcomes": ["success", "failure"] }
+  "threshold": { "compare": "input >= difficulty", "outcomes": ["success", "failure"] },
+  "d20_crit":  { "roll": "1d20", "compare": "roll + input >= difficulty",
+                 "outcomes": ["critical", "success", "failure", "fumble"],
+                 "pass": "success", "fail": "failure",
+                 "auto": { "critical": "roll == 20", "fumble": "roll == 1" } }
 }
 ```
+
+An outcome is found by trying `auto` in outcome order, then `compare`: true
+takes `pass`, false takes `fail`. With two outcomes they default to the first
+and the last; a model with more outcomes must name them.
 
 ### 6.6 Cast
 
@@ -644,7 +652,7 @@ Expressions are parsed at build time. Layout, notes and tests are not built.
   "content": "sha256 of the pack index",
   "variables": { "flag.met_piper": true, "piper.rep": "friend" },
   "seen":   { "l_9b4t6y1r8e": 1, "n_5d2a3f8w0p": 3 },
-  "checks": { "n_gg55hh66ii": "failure" },
+  "checks": { "n_gg55hh66jj": "failure" },
   "picks":  { "n_3f8w0p5d2a": { "cursor": 2, "order": [1, 0, 2] } },
   "random": 1015568748,
   "deferred": [ { "cmd": "start_combat", "args": { "with": "piper" } } ],
@@ -815,3 +823,154 @@ Each step leaves something usable and tested.
 6. **Lines**: string tables, `source_rev`, exports, line sheet.
 7. **Scale work**: index, lazy loading, build packs, search; measured against
    a generated 150,000-line project.
+
+---
+
+## 16. Clarifications made during implementation
+
+Recorded while building step 1 (`src/bdf4/`). Each entry says where the spec
+was silent or ambiguous and what the implementation does. **Corrections**
+mark places where the text above was wrong and has been fixed in place.
+
+### Files and identity
+
+1. **File headers.** Every source file — `project.json`, schema, cast,
+   conversation and layout files — starts with `"format": "bdf", "version":
+   "0.4"`. `project.json` holds `name`, `source_locale`, optional `locales`
+   and `note`. Cast files hold their entries under `cast`.
+2. **Uid alphabet.** Crockford-style lowercase base32: digits and letters
+   without `i l o u`. Scenarios use the prefix `s_`. **Correction:** the
+   Check example in §5.6 and the save example in §10.4 used `n_gg55hh66ii`,
+   which contains `i`; now `n_gg55hh66jj`.
+3. **Duplicate JSON keys are errors.** A merge that leaves a key twice would
+   otherwise silently lose one value.
+4. **Every conversation needs a `start` entry.**
+5. **Layout file shape.** `positions` (node and scenario uid → `{x, y}`),
+   `collapsed` (node uids), `backdrops` (`title, x, y, w, h, color`),
+   `notes` (`text, x, y`) and `scenarios`. Stale uids are a warning.
+
+### Names and expressions
+
+6. **Name resolution.** A dotted name resolves in this order: `Enum.member`;
+   an exactly declared variable (`quest.ledger.stage`); an actor reference —
+   a cast id, a role, `speaker` or `pc` — alone (a ref value), or followed by
+   a per-actor variable (writable) or a cast field (read-only); a param;
+   `result`. Check models also see `roll`, `input`, `difficulty`. A
+   declaration that makes a name readable two ways is an error
+   (`name.ambiguous`): a variable that also reads as an actor, per-actor
+   variable, field, enum member or param; a role or param named like a cast
+   id or enum; a cast type named like a cast id; a field and per-actor
+   variable of one type with the same name.
+7. **Reserved names.** `pc`, `speaker` and `result` cannot be cast ids,
+   roles, params, enums, cast types or variable heads; `seen`, `count` and
+   `random` cannot be declared functions. Names are identifiers
+   (`[A-Za-z_][A-Za-z0-9_]*`, not `and or not true false`); variable names
+   are dotted identifiers.
+8. **`pc`** is the cast entry flagged as the player.
+9. **`speaker`** is the actor the conversation is with: supplied by the
+   engine at start, by dispatch for the matched actor, and passed on by a
+   Call. Its static type is the dispatch actor's cast type, else the
+   project's only speaking cast type; otherwise it cannot be used. A Line's
+   `speaker` may be a cast id, a role, `speaker` or `pc`.
+10. **Refs are values.** A bare actor reference is an expression of type
+    `ref:<CastType>`; `==`/`!=` compare refs of the same cast type. As a
+    JSON literal (default, field, scenario), a ref is the cast id string.
+11. **Operators.** int and float mix (float if either side is); int widens
+    to float on assignment; int `/` int and int `%` int stay int, truncating
+    toward zero. `<` `<=` `>` `>=` take numbers or members of one ordered
+    enum only — never strings or bools. Comparisons do not chain. Strings
+    are single-quoted with `\'` and `\\` as the only escapes. `&&`, `||`, `!`
+    and double quotes are syntax errors (one way to write each thing).
+12. **`result`** is readable only in the node a Call's `next` points to, and
+    is a string: an End's `result` is a plain name, not an expression. §10.2's
+    command return values are **not yet declarable**: they need a `returns`
+    on commands and a rule for which action's value wins; deferred to step 2.
+
+### Text
+
+13. **Placeholders hold names only**, resolved as in 6; any type prints.
+    `plural` takes a number (keys `=N` or `zero one two few many other`, `#`
+    is the number); `select` takes an enum (keys must be members) or a
+    string; both need `other`; forms nest.
+14. **Escapes are backslashes**: `\{ \} \# \\`. ICU's apostrophe quoting is
+    not used because it collides with ordinary apostrophes in prose.
+
+### Declarations
+
+15. **Literal values** (defaults, mocks of variables, param defaults, cast
+    fields, scenario values) are JSON: bool, integer, number, string, enum
+    member name as a string, cast id for a ref.
+16. **Variables.** `owner` defaults to `dialogue`. `access` (default `read`)
+    is only for game-owned variables, `scope` (default `save`) and `default`
+    only for dialogue-owned ones, `mock` only for game-owned ones; anything
+    else is an error. Per-actor variables use the same declaration.
+17. **Function `mock`** is a constant expression (as in §6.3's `"5.0"`);
+    variable `mock` is a JSON literal. Function args are positional in
+    declaration order — so maps keep the author's key order everywhere.
+18. **Commands.** `blocking` defaults to false. `wait` is only meaningful on
+    a blocking command; on a non-blocking one it is a warning (the author
+    expects a wait that will not happen, or the command stopped being
+    blocking under them). `at` takes only `"end"` and only on commands.
+19. **Check models.** `pass` and `fail` name the outcomes `compare` leads to
+    (see §6.5, now amended); required with more than two outcomes. `roll` is
+    dice notation `NdM` or `NdM±K`. In the model, `input` and `difficulty`
+    are floats and `roll` an int. A Check's `retry` defaults to `never`.
+20. **Cast types.** `"speaks": true` marks a type whose entries may speak.
+    Every declared field must be given on each entry. Exactly one entry is
+    the player.
+
+### Conversations and flow
+
+21. **Roles** have type `ref:<CastType>`. A Call's `args` bind params and
+    roles by name; every role and every param without a default must be
+    bound. A Jump to a conversation takes the same `entry` and `args` (it is
+    a call that does not return); a `#uid` jump takes neither.
+22. **Includes.** **Correction:** §5.3 said an include splices in "that
+    conversation's first Choice", which depends on node order; it now reads
+    the Choice at its `start` entry. Includes do not nest; the target may
+    not have roles or params without defaults (an include cannot bind them);
+    an include row may carry a `when` that gates the whole set. Proposed for
+    the runtime: picking an included option runs the included conversation
+    from that option's `next`, like a Call, and returns to the including
+    Choice when it ends.
+23. **The gate needs a default output.** Skipping a node continues through
+    `next` (Line, Do, Call), `otherwise` (Choice) or the case without a
+    `when` (Select). Check, Jump and End have none, so a `when` on them —
+    or on a Choice without `otherwise`, or a Select without a default case —
+    is an error.
+24. **Content-free cycles.** A cycle must pass through a Line, a Choice or a
+    Call (a Call runs another conversation, so it counts as content).
+25. **Dispatch.** `tags` is required and non-empty; `priority` is an integer,
+    default 0; specificity is cast id, then cast type, then any actor; the
+    `when` sees no roles or params.
+26. **`kind`** defaults to `scene`. A Choice inside a `bark` is a warning; a
+    weight on a case of a non-random Select is a warning; a `once` option
+    that also gates on `seen()` of itself is reported as redundant (info).
+27. **Correction:** the §5.2 example gated on `rep.piper` — the 0.3-style
+    name §6.2 argues against — now `piper.rep`.
+
+### Scenarios
+
+28. Scenario values are literals as in 15. `variables` may set any variable,
+    global or per-actor, including read-only game variables — that is what
+    mocking is. `functions` are keyed by a call written as source, whose
+    arguments are checked like any expression. `roles` bind cast ids.
+
+### Canonical form and loading
+
+29. **Canonical key order** for every object kind: identity (`format`,
+    `version`, `uid`, `type`, `include`), gate (`when`, `once`,
+    `if_unavailable`), content, actions (`do`), routing (`next`,
+    `otherwise`, `cases`, `outcomes`, a jump's `target`), notes last
+    (`tags`, `note`, `doc`). User-keyed maps keep author order. Unknown
+    members are kept after known ones (formatting never loses data). Empty
+    optional collections are omitted. Nothing is folded onto one line.
+    Values are never normalised (an explicit `"op": "="` stays). The orders
+    are defined once, in `src/bdf4/shapes.ts`.
+30. **Partial loading.** A member with the wrong JSON type is dropped from
+    its object; an object missing a required member is dropped from its
+    parent; bad uids and bad names are reported but kept, so one typo does
+    not cascade. Reachability and cycle checks are skipped for a file with
+    structural errors.
+31. **Diagnostics** have stable codes, listed with severities in
+    `src/bdf4/diagnostics.ts`; `examples/negative/` has a project for each.
