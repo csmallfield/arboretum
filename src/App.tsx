@@ -10,6 +10,8 @@ import { Inspector } from '@/components/Inspector/Inspector'
 import { ProblemsPanel } from '@/components/ProblemsPanel/ProblemsPanel'
 import { AtomStrip } from '@/components/AtomStrip/AtomStrip'
 import { ToastStack } from '@/components/Toast/Toast'
+import { PlayPanel } from '@/components/PlayPanel/PlayPanel'
+import { usePlayStore } from '@/store/playStore'
 import styles from './App.module.css'
 
 /*
@@ -21,7 +23,7 @@ import styles from './App.module.css'
  */
 
 export function App() {
-  const { importProject, saveBundle, exportForEngine, newProject, resetToExample } = useProjectFiles()
+  const { importProject, saveBundle, saveBundleAs, exportForEngine, newProject, resetToExample } = useProjectFiles()
 
   const model = useProjectStore(s => s.model)
   const loaded = useProjectStore(s => s.loaded)
@@ -30,10 +32,12 @@ export function App() {
   const leftPanelOpen = useGraphStore(s => s.leftPanelOpen)
   const activeConversation = useGraphStore(s => s.activeConversation)
   const setActiveConversation = useGraphStore(s => s.setActiveConversation)
+  const playOpen = usePlayStore(s => s.open)
 
-  // Pick an opening conversation once the model is in place.
+  // Pick an opening conversation once the model is in place — and again when
+  // a newly loaded project doesn't contain the one that was open.
   useEffect(() => {
-    if (!model || activeConversation) return
+    if (!model || (activeConversation && model.conversations[activeConversation])) return
     const firstContent = model.contentOrder[0]
     const convs = Object.values(model.conversations)
     const pick = convs
@@ -63,6 +67,7 @@ export function App() {
       <Toolbar
         onImport={importProject}
         onSave={saveBundle}
+        onSaveAs={saveBundleAs}
         onExport={exportForEngine}
         onNewProject={() => { if (confirm('Start a blank project? Your current project will be replaced (it autosaves, but save a bundle first if unsure).')) newProject() }}
         onResetExample={() => { if (confirm('Load the example project? This replaces your current project.')) resetToExample() }}
@@ -90,6 +95,7 @@ export function App() {
           <ProblemsPanel />
         </div>
         <Inspector />
+        {playOpen && <PlayPanel />}
       </div>
       <ToastStack />
     </div>

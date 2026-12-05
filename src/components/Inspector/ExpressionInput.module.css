@@ -21,3 +21,15 @@
   color: var(--color-text-secondary);
 }
 .item.active { background: var(--color-accent-subtle); color: var(--color-text-primary); }
+
+.input[aria-invalid="true"] { border-color: var(--color-status-error); }
+.error {
+  margin-top: 2px;
+  font-family: var(--font-ui); font-size: var(--text-xs);
+  color: var(--color-status-error);
+}
+.tag {
+  float: right; margin-left: 8px;
+  font-family: var(--font-ui); font-size: 0.65rem; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--color-text-muted);
+}

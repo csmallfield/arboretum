@@ -1,4 +1,5 @@
-/* Swatch resolution — the seven role colours used by nodes. */
+/* Swatch resolution — the archetype colours a node can carry (the options the
+   node-type inspector offers). */
 .node[data-swatch="sky"]    { --n-swatch: var(--swatch-sky);    --n-surface: var(--swatch-sky-surface);    }
 .node[data-swatch="amber"]  { --n-swatch: var(--swatch-amber);  --n-surface: var(--swatch-amber-surface);  }
 .node[data-swatch="violet"] { --n-swatch: var(--swatch-violet); --n-surface: var(--swatch-violet-surface); }
@@ -6,6 +7,8 @@
 .node[data-swatch="rose"]   { --n-swatch: var(--swatch-rose);   --n-surface: var(--swatch-rose-surface);   }
 .node[data-swatch="sage"]   { --n-swatch: var(--swatch-sage);   --n-surface: var(--swatch-sage-surface);   }
 .node[data-swatch="gold"]   { --n-swatch: var(--swatch-gold);   --n-surface: var(--swatch-gold-surface);   }
+.node[data-swatch="coral"]  { --n-swatch: var(--swatch-coral);  --n-surface: var(--swatch-coral-surface);  }
+.node[data-swatch="fog"]    { --n-swatch: var(--swatch-fog);    --n-surface: var(--swatch-fog-surface);    }
 
 .node {
   position:         absolute;
@@ -78,10 +81,13 @@
   font-family: var(--font-ui); font-size: var(--text-2xs); font-weight: var(--weight-semibold);
   color: var(--n-swatch, var(--color-text-secondary)); text-transform: uppercase; letter-spacing: 0.04em;
 }
+/* The full dialogue, never clamped: the node grows downward to fit. Safe for
+   wiring — ports sit at fixed offsets from the node's TOP (lib/ports), so a
+   taller body never moves an edge endpoint. Authored line breaks are kept. */
 .text {
   font-family: var(--font-ui); font-size: var(--text-sm); color: var(--color-text-primary);
   line-height: var(--leading-snug);
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+  white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .placeholder { font-family: var(--font-ui); font-size: var(--text-sm); color: var(--color-text-muted); opacity: 0.6; font-style: italic; }
 .check, .cond, .effect {
@@ -119,6 +125,25 @@
   border:           2px solid var(--n-swatch, var(--color-border-strong));
   box-sizing:       border-box;
   z-index:          2;
+}
+/* Generous invisible hit area around every port (the pseudo-element hit-tests
+   as its port, so elementFromPoint drop detection gets it too). The visual dot
+   stays 12px. Outputs stack 24px apart, so their pad is 24px tall and grows
+   outward, away from the card. */
+.port::before {
+  content: '';
+  position: absolute;
+  inset: -6px -12px -6px -6px;
+}
+/* The input is usually a node's only one: give it the biggest target. */
+.portIn::before { inset: -12px -10px -12px -16px; }
+/* While a wire is being drawn (Node sets body[data-connecting]), the input of
+   the node under the pointer lights up — dropping anywhere on a node connects
+   to its input. */
+:global(body[data-connecting]) .node:hover .portIn {
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+  transform: scale(1.35);
 }
 .portIn {
   left: -7px; top: 12px;

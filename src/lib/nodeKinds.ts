@@ -1,7 +1,7 @@
 /*
  * lib/nodeKinds.ts — node ARCHETYPES, the editor's workflow opinion layered
  * over the permissive BDF format. An archetype is a named authoring intent
- * ("Ask", "Skill Check") = an underlying role + the set of inspector fields it
+ * ("Ask", "Check") = an underlying role + the set of inspector fields it
  * exposes + sensible defaults. The format stays agnostic (any entry may carry
  * any field); the archetype decides what the editor *surfaces*, so authors pick
  * an intent instead of a raw role with every field showing.
@@ -22,7 +22,7 @@ export interface NodeKind {
   id: string
   label: string
   role: Role
-  group: 'Content' | 'Flow' | 'Organize'
+  group: 'Content' | 'Flow'
   swatch: string
   hint: string
   fields: FieldId[]
@@ -38,13 +38,13 @@ export const TEMPLATE_1_KINDS: NodeKind[] = [
   { id: 'ask', label: 'Ask', role: 'choice', group: 'Content', swatch: 'amber',
     hint: 'A player option.',
     fields: ['speaker', 'text', 'condition', 'effect', 'whenBlocked', 'ends', 'root'] },
-  { id: 'skill_check', label: 'Skill Check', role: 'choice', group: 'Content', swatch: 'rose',
+  { id: 'skill_check', label: 'Check', role: 'choice', group: 'Content', swatch: 'coral',
     hint: 'A player option whose outcome is rolled — branches success / failure.',
     fields: ['speaker', 'text', 'condition', 'whenBlocked', 'check', 'effect', 'root'] },
   { id: 'hub', label: 'Hub', role: 'hub', group: 'Content', swatch: 'violet',
     hint: 'A re-entry / menu point that spokes loop back to.',
     fields: ['speaker', 'text', 'linkPolicy', 'multiInput', 'root'] },
-  { id: 'branch', label: 'Branch', role: 'branch', group: 'Flow', swatch: 'gold',
+  { id: 'branch', label: 'Branch', role: 'branch', group: 'Flow', swatch: 'rose',
     hint: 'Silently route the path to one of N targets by state — first matching case wins, with a default.',
     fields: [] },
   { id: 'goto', label: 'Jump', role: 'silent', group: 'Flow', swatch: 'teal',
@@ -55,8 +55,39 @@ export const TEMPLATE_1_KINDS: NodeKind[] = [
     fields: ['effect'], advanced: true },
   { id: 'event', label: 'Event', role: 'silent', group: 'Flow', swatch: 'gold',
     hint: 'A silent step that emits an engine signal, then continues.',
-    fields: ['text', 'effect', 'condition'], advanced: true },
+    fields: ['text', 'effect', 'condition', 'ends', 'root', 'multiInput'], advanced: true },
 ]
+
+/*
+ * Bring a template's stored archetype set up to date with the current editor.
+ * Run once at the load boundary (projectStore.loadProject) and when a preset
+ * is applied, so a forked template saved by an older build reads correctly:
+ *  - the retired "Group" archetype (an `isGroup` marker node — never useful,
+ *    removed) is dropped, and the palette's "Organize" section with it;
+ *  - values that are exactly an OLD built-in default are moved to the new
+ *    default: "Skill Check" → "Check" (label only; the id stays `skill_check`
+ *    so saved nodes still resolve) and Branch gold → rose. Anything the author
+ *    customised is left alone;
+ *  - if Check and Branch end up sharing a swatch, Check moves to coral so the
+ *    two stay distinguishable on the canvas.
+ * Pure: returns a new array, never mutates the input.
+ */
+export function migrateNodeKinds(kinds: NodeKind[]): NodeKind[] {
+  const out = kinds
+    .filter(k => !(k as { isGroup?: boolean }).isGroup && !(k.id === 'group' && k.label === 'Group'))
+    .map(k => {
+      const n = { ...k } as NodeKind & { isGroup?: boolean }
+      delete n.isGroup
+      if ((n.group as string) === 'Organize') n.group = 'Flow'
+      if (n.id === 'skill_check' && n.label === 'Skill Check') n.label = 'Check'
+      if (n.id === 'branch' && n.swatch === 'gold') n.swatch = 'rose'
+      return n as NodeKind
+    })
+  const branch = out.find(k => k.id === 'branch')
+  const check = out.find(k => k.id === 'skill_check')
+  if (branch && check && branch.swatch === check.swatch) check.swatch = 'coral'
+  return out
+}
 
 /** The active archetype set: a template override if present, else template 1. */
 export function resolveNodeKinds(model: { template: ComposedModel['template'] }): NodeKind[] {

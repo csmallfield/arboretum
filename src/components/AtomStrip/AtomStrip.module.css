@@ -56,6 +56,7 @@
 .dot[data-swatch="violet"] { background: var(--swatch-lavender); }
 .dot[data-swatch="teal"]   { background: var(--swatch-jade); }
 .dot[data-swatch="rose"]   { background: var(--swatch-rose); }
+.dot[data-swatch="coral"]  { background: var(--swatch-coral); }
 .dot[data-swatch="sage"]   { background: var(--swatch-sage); }
 .dot[data-swatch="gold"]   { background: var(--swatch-gold); }
 .dot[data-swatch="fog"]    { background: var(--swatch-fog); }

@@ -1,16 +1,18 @@
 /*
- * lib/validate.ts — live validation. TS port of bdf_validate.py `step_refcheck`
- * (design §13) plus the §10a asset-field lint.
- *
- * The Python uses light pattern extraction (dotted identifiers, has_item),
- * deliberately conservative so it never false-positives on operators. We match
- * that exactly — the editor is not yet a full expression parser (Phase 4
- * structured builder is deferred).
+ * lib/validate.ts — live validation. Started as a TS port of bdf_validate.py
+ * `step_refcheck` (design §13) plus the §10a asset-field lint; expression
+ * checks now run on the real parser in lib/expr.ts, so syntax errors, unknown
+ * names, unknown functions and bad assignments are all reported precisely.
  */
 
 import type { ComposedModel, Key } from '@/types/model'
 import { key } from '@/types/model'
 import type { AssetTypeDef } from '@/types/bdf'
+import { BUILTINS, BUILTIN_BY_NAME } from '@/lib/builtins'
+import {
+  tryParseExpression, tryParseEffect, parseTemplate, templateExprs, templateErrors,
+  collectRefs, collectCalls, walk, type Expr,
+} from '@/lib/expr'
 
 export type Severity = 'error' | 'warning'
 
@@ -24,28 +26,25 @@ export interface Problem {
     | { kind: 'variable'; name: string }
     | { kind: 'asset'; key: Key }
     | { kind: 'conversation'; key: Key }
+    | { kind: 'project' }
 }
 
-const DOTTED = /\b([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+)\b/g
-const HASITEM = /has_item\(\s*['"]([^'"]+)['"]\s*\)/g
-const ORDERED_CMP = /([A-Za-z_][A-Za-z0-9_.]*)\s*(>=|<=|>|<)\s*'([^']+)'/g
-export const BUILTINS = new Set(['has_item', 'item_count', 'visit_count', 'visited', 'random', 'faction_rank'])
+export { BUILTINS }
 
-function nameRefs(expr: string | null): string[] {
-  if (!expr) return []
+/* ---- legacy pattern extraction: only used as a fallback when an expression
+   does not parse (so a half-typed condition still yields usage hints) ---- */
+const DOTTED = /\b([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+)\b/g
+function regexRefs(expr: string): string[] {
   const out = new Set<string>()
   let m: RegExpExecArray | null
   DOTTED.lastIndex = 0
   while ((m = DOTTED.exec(expr)) !== null) {
-    const id = m[1]
-    if (!BUILTINS.has(id.split('.')[0])) out.add(id)
+    if (!BUILTINS.has(m[1].split('.')[0])) out.add(m[1])
   }
   return [...out]
 }
 
 export interface VarUsage { reads: number; writes: number }
-
-const ASSIGN = /^(?:set\s+)?([A-Za-z_][\w.]*)\s*(=|\+=|-=|\*=|\/=)\s*(.*)$/
 
 /**
  * Per-variable read/write tally. Effects are assignment statements: the
@@ -57,28 +56,129 @@ export function analyzeVariableUsage(model: ComposedModel): Map<string, VarUsage
   const usage = new Map<string, VarUsage>()
   for (const name of Object.keys(model.variables)) usage.set(name, { reads: 0, writes: 0 })
   const ensure = (n: string) => { let u = usage.get(n); if (!u) { u = { reads: 0, writes: 0 }; usage.set(n, u) } return u }
-  const addReads = (expr: string | null) => { for (const id of nameRefs(expr)) ensure(id).reads++ }
+  const isName = (n: string) => n.includes('.') || usage.has(n) || n in model.computed
+  const readExpr = (e: Expr) => { for (const n of new Set(collectRefs(e).map(r => r.name))) if (isName(n)) ensure(n).reads++ }
+  const addReads = (expr: string | null) => {
+    if (!expr || !expr.trim()) return
+    const r = tryParseExpression(expr)
+    if (r.ok) readExpr(r.value)
+    else for (const id of regexRefs(expr)) ensure(id).reads++
+  }
   const addEffect = (expr: string | null) => {
-    if (!expr) return
-    for (const stmt of expr.split(/[;\n]+/)) {
-      const s = stmt.trim(); if (!s) continue
-      const m = s.match(ASSIGN)
-      if (m && !BUILTINS.has(m[1].split('.')[0])) {
-        ensure(m[1]).writes++
-        if (m[2] !== '=') ensure(m[1]).reads++   // compound assignment reads too
-        addReads(m[3])
-      } else {
-        addReads(s)
-      }
+    if (!expr || !expr.trim()) return
+    const r = tryParseEffect(expr)
+    if (!r.ok) { for (const id of regexRefs(expr)) ensure(id).reads++; return }
+    for (const st of r.value) {
+      if (st.t === 'assign') {
+        ensure(st.target).writes++
+        if (st.op !== '=') ensure(st.target).reads++   // compound assignment reads too
+        readExpr(st.value)
+      } else readExpr(st.expr)
     }
   }
   for (const e of Object.values(model.entries)) {
     addReads(e.condition); addEffect(e.effect)
-    for (const f of e.fields) addReads(f.value)   // inline {flag.x: ...} / {pc.Title} refs
+    for (const f of e.fields) for (const x of templateExprs(parseTemplate(f.value ?? ''))) readExpr(x)   // inline {flag.x: ...} / {pc.Title}
+    for (const v of e.menu_variants ?? []) for (const x of templateExprs(parseTemplate(v))) readExpr(x)
+    if (e.check) {
+      addReads(e.check.input)
+      if (typeof e.check.difficulty === 'string') addReads(e.check.difficulty)
+    }
   }
   for (const l of model.links) addReads(l.condition)
   for (const c of Object.values(model.computed)) addReads(c.expression)
   return usage
+}
+
+/* ---- expression checking (parser-backed) ---- */
+
+interface ExprCtx {
+  model: ComposedModel
+  known: Set<string>
+  extIds: Set<string>
+  /** every enum member in the project, for the bare-word leniency */
+  allMembers: Set<string>
+  report: (severity: Severity, message: string) => void
+}
+
+function checkExpr(e: Expr, ctx: ExprCtx, assignTarget?: string): void {
+  const { model } = ctx
+  for (const ref of collectRefs(e)) {
+    const n = ref.name
+    if (ctx.known.has(n) || n.startsWith('pc.')) continue
+    if (n.includes('.')) { ctx.report('error', `references unknown variable '${n}'`); continue }
+    // bare word: fine when it is a member of the enum it is compared with / assigned to
+    const partner = ref.comparedWith ?? assignTarget
+    const members = partner ? model.variables[partner]?.members : undefined
+    if (members?.includes(n)) continue
+    ctx.report('warning', `'${n}' is not a known variable — it will be read as the text '${n}'. Quote it if that is intended`)
+  }
+  for (const call of collectCalls(e)) {
+    const def = BUILTIN_BY_NAME[call.name]
+    if (!def) { ctx.report('error', `calls unknown function '${call.name}()'`); continue }
+    if (call.args.length < def.minArgs || call.args.length > def.maxArgs) {
+      ctx.report('error', `${def.signature} takes ${def.minArgs === def.maxArgs ? def.minArgs : `${def.minArgs}–${def.maxArgs}`} argument(s), got ${call.args.length}`)
+    }
+    const a0 = call.args[0]
+    if ((call.name === 'has_item' || call.name === 'item_count')
+      && a0?.t === 'lit' && typeof a0.v === 'string' && !ctx.extIds.has(a0.v)) {
+      ctx.report('error', `${call.name}('${a0.v}') has no matching asset external_id`)
+    }
+  }
+  walk(e, n => {
+    if (n.t !== 'bin' || !['<', '<=', '>', '>='].includes(n.op)) return
+    for (const side of [n.a, n.b]) {
+      if (side.t === 'ref' && model.variables[side.name]?.type === 'enum') {
+        ctx.report('warning', `uses '${n.op}' comparison on enum '${side.name}' — ordering of enum members is engine-defined`)
+      }
+    }
+  })
+}
+
+function checkCondition(src: string | null | undefined, what: string, ctx: ExprCtx): void {
+  if (!src || !src.trim()) return
+  const r = tryParseExpression(src)
+  if (!r.ok) { ctx.report('error', `${what} has a syntax error: ${r.error.message}`); return }
+  checkExpr(r.value, ctx)
+}
+
+function checkEffect(src: string | null, ctx: ExprCtx): void {
+  if (!src || !src.trim()) return
+  const r = tryParseEffect(src)
+  if (!r.ok) { ctx.report('error', `effect has a syntax error: ${r.error.message}`); return }
+  for (const st of r.value) {
+    if (st.t === 'expr') {
+      checkExpr(st.expr, ctx)
+      if (st.expr.t !== 'call') ctx.report('warning', 'effect contains a statement that changes nothing (did you mean an assignment?)')
+      continue
+    }
+    const v = ctx.model.variables[st.target]
+    if (ctx.model.computed[st.target]) ctx.report('error', `effect assigns to computed variable '${st.target}'`)
+    else if (!v && !st.target.startsWith('pc.')) ctx.report('error', `effect assigns to unknown variable '${st.target}'`)
+    checkExpr(st.value, ctx, st.target)
+    if (v && st.op === '=' && st.value.t === 'lit') {
+      const lit = st.value.v
+      if (v.type === 'enum' && v.members?.length && typeof lit === 'string' && !v.members.includes(lit)) {
+        ctx.report('error', `effect sets enum '${v.name}' to '${lit}', which is not one of its members`)
+      }
+      if ((v.type === 'int' || v.type === 'float') && typeof lit !== 'number') {
+        ctx.report('warning', `effect sets numeric variable '${v.name}' to a non-number`)
+      }
+      if (v.type === 'bool' && typeof lit !== 'boolean') {
+        ctx.report('warning', `effect sets bool variable '${v.name}' to a non-boolean`)
+      }
+    }
+    if (v && st.op !== '=' && v.type !== 'int' && v.type !== 'float') {
+      ctx.report('warning', `effect uses '${st.op}' on non-numeric variable '${v.name}'`)
+    }
+  }
+}
+
+function checkText(text: string, ctx: ExprCtx): void {
+  if (!text || !text.includes('{')) return
+  const parts = parseTemplate(text)
+  for (const err of templateErrors(parts)) ctx.report('error', `text has a broken {…} expression ${err.raw}: ${err.error.message}`)
+  for (const e of templateExprs(parts)) checkExpr(e, ctx)
 }
 
 export function validate(model: ComposedModel): Problem[] {
@@ -89,6 +189,19 @@ export function validate(model: ComposedModel): Problem[] {
   const extIds = new Set(
     Object.values(model.assets).map(a => a.external_id).filter((x): x is string => Boolean(x)),
   )
+
+  const allMembers = new Set(Object.values(model.variables).flatMap(v => v.members ?? []))
+  const hasPc = Object.values(model.assets).some(a => a.is_pc)
+  const globalCtx = (target: Problem['target'], prefix: string): ExprCtx => ({
+    model, known: knownNames, extIds, allMembers,
+    report: (severity, message) => problems.push({ severity, message: `${prefix} ${message}`, target }),
+  })
+
+  // link conditions + computed expressions get the same parser-backed checks
+  for (const l of model.links) checkCondition(l.condition, 'condition', globalCtx({ kind: 'link', id: l.id }, `link ${l.id}`))
+  for (const c of Object.values(model.computed)) {
+    checkCondition(c.expression, 'expression', globalCtx({ kind: 'variable', name: c.name }, `computed '${c.name}'`))
+  }
 
   // variable default sanity (variables now carry their own type)
   for (const v of Object.values(model.variables)) {
@@ -118,28 +231,18 @@ export function validate(model: ComposedModel): Problem[] {
         problems.push({ severity: 'error', message: `entry ${ek} speaker ${sk} does not resolve to a known asset`, target: { kind: 'entry', key: ek } })
       }
     }
-    for (const expr of [e.condition, e.effect]) {
-      for (const ref of nameRefs(expr)) {
-        if (ref.startsWith('pc.')) continue
-        if (!knownNames.has(ref)) {
-          problems.push({ severity: 'error', message: `entry ${ek} references unknown variable '${ref}'`, target: { kind: 'entry', key: ek } })
-        }
-      }
-      if (expr) {
-        ORDERED_CMP.lastIndex = 0
-        let m: RegExpExecArray | null
-        while ((m = ORDERED_CMP.exec(expr)) !== null) {
-          const vv = model.variables[m[1]]
-          if (vv && vv.type === 'enum') {
-            problems.push({ severity: 'warning', message: `entry ${ek} uses '${m[2]}' comparison on enum '${m[1]}' — ordering of enum members is engine-defined`, target: { kind: 'entry', key: ek } })
-          }
-        }
-        HASITEM.lastIndex = 0
-        while ((m = HASITEM.exec(expr)) !== null) {
-          if (!extIds.has(m[1])) {
-            problems.push({ severity: 'error', message: `entry ${ek} has_item('${m[1]}') has no matching asset external_id`, target: { kind: 'entry', key: ek } })
-          }
-        }
+    const ctx: ExprCtx = { model, known: knownNames, extIds, allMembers, report: (severity, message) =>
+      problems.push({ severity, message: `entry ${ek} ${message}`, target: { kind: 'entry', key: ek } }) }
+    checkCondition(e.condition, 'condition', ctx)
+    checkEffect(e.effect, ctx)
+    for (const f of e.fields) checkText(f.value ?? '', ctx)
+    for (const v of e.menu_variants ?? []) checkText(v, ctx)
+
+    // speaker assigned — a spoken node with nobody speaking is almost always an
+    // oversight. A choice may lean on the project's player-character asset.
+    if ((e.role === 'say' || e.role === 'choice') && (e.speaker_ref === undefined || e.speaker_ref === null)) {
+      if (e.role === 'say' || !hasPc) {
+        problems.push({ severity: 'error', message: `entry ${ek} has no speaker assigned`, target: { kind: 'entry', key: ek } })
       }
     }
     if (e.check) {
@@ -147,6 +250,8 @@ export function validate(model: ComposedModel): Problem[] {
       if (!model.resolution_models[res] && !presetRes.has(res)) {
         problems.push({ severity: 'error', message: `entry ${ek} check uses unknown resolution '${res}'`, target: { kind: 'entry', key: ek } })
       }
+      checkCondition(e.check.input, 'check input', ctx)
+      if (typeof e.check.difficulty === 'string') checkCondition(e.check.difficulty, 'check difficulty', ctx)
     }
 
     // §10a asset-field lint (required-but-empty advisory)
@@ -185,12 +290,13 @@ export function validate(model: ComposedModel): Problem[] {
     }
   }
 
-  // end-of-conversation discipline: every non-group entry must either continue
+  // end-of-conversation discipline: every entry must either continue
   // somewhere or be explicitly marked as ending the conversation. Catches
   // accidental orphans and forces an intentional decision about where a
   // conversation stops.
   const outCount = new Map<Key, number>()
   for (const l of model.links) {
+    if (l.detached) continue   // a wireless Branch case leads nowhere
     const ok = key(l.origin_module, l.origin_entry_id)
     outCount.set(ok, (outCount.get(ok) ?? 0) + 1)
   }
@@ -205,8 +311,10 @@ export function validate(model: ComposedModel): Problem[] {
     }
   }
 
-  // link destinations resolve (cross-module aware)
+  // link destinations resolve (cross-module aware). A detached Branch case has
+  // no live target — its destination is only the last-known one — so skip it.
   for (const l of model.links) {
+    if (l.detached) continue
     const dk = key(l.destination_module, l.destination_entry_id)
     if (!model.entries[dk]) {
       problems.push({ severity: 'error', message: `link ${l.id} (origin ${l.origin_module}) → ${dk} does not resolve to a known entry`, target: { kind: 'link', id: l.id } })
@@ -216,6 +324,7 @@ export function validate(model: ComposedModel): Problem[] {
   // roots exist + reachability (unreachable = warning)
   const adj = new Map<Key, Key[]>()
   for (const l of model.links) {
+    if (l.detached) continue
     const ok = key(l.origin_module, l.origin_entry_id)
     const dk = key(l.destination_module, l.destination_entry_id)
     if (!adj.has(ok)) adj.set(ok, [])

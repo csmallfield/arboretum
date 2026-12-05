@@ -47,7 +47,7 @@ export interface TemplatePreset {
 const STANDARD: TemplatePreset = {
   id: 'standard',
   name: 'Standard',
-  description: 'The full set — Say, Ask, Skill Check, Hub, Goto, Switch — with dice checks and RPG-style variable types. A good default for most dialogue with mechanics.',
+  description: 'The full set — Say, Ask, Check, Hub, Jump, Branch — with dice checks and RPG-style variable types. A good default for most dialogue with mechanics.',
   builtin: true,
   node_kinds: TEMPLATE_1_KINDS,
   check_presets: {
@@ -58,12 +58,12 @@ const STANDARD: TemplatePreset = {
   asset_types: ['Character', 'Item'],
 }
 
-/* ── Narrative: pure branching dialogue, no dice. Skill Check is dropped from
+/* ── Narrative: pure branching dialogue, no dice. Check is dropped from
  *    the palette; no check presets. For visual-novel / story-first work.    ── */
 const NARRATIVE: TemplatePreset = {
   id: 'narrative',
   name: 'Narrative',
-  description: 'Story-first branching with no dice. Say, Ask, Hub, Goto, Switch — Skill Check is removed and there are no check presets. Lean variable types for flags and state.',
+  description: 'Story-first branching with no dice. Say, Ask, Hub, Jump, Branch — Check is removed and there are no check presets. Lean variable types for flags and state.',
   builtin: true,
   node_kinds: TEMPLATE_1_KINDS.filter(k => k.id !== 'skill_check').map(k => ({ ...k })),
   asset_types: ['Character'],

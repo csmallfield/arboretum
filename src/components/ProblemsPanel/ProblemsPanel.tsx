@@ -57,6 +57,7 @@ function targetLabel(p: Problem): string {
     case 'link': return `link ${p.target.id}`
     case 'variable': return p.target.name
     case 'conversation': return p.target.key
+    case 'project': return 'project'
   }
 }
 
@@ -90,6 +91,8 @@ function navigateTo(p: Problem) {
       graph.setActiveConversation(p.target.key)
       break
     }
+    case 'project':
+      break
     case 'variable':
       graph.setInspectorTarget({ kind: 'variable', name: p.target.name })
       break

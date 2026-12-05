@@ -6,6 +6,7 @@ import type { Key, Role, VarType, VariableRec, EntryRec, AssetRec, LinkRec, Comp
 import type { AssetTypeDef, AssetFieldDef, BdfCheck, BdfField } from '@/types/bdf'
 import { Tooltip } from '@/components/Tooltip/Tooltip'
 import { ExpressionInput } from './ExpressionInput'
+import { NameInput } from './NameInput'
 import { BUILTINS, analyzeVariableUsage } from '@/lib/validate'
 import { resolveNodeKinds, archetypeOf, clearedOnSwitch, normalizeRole } from '@/lib/nodeKinds'
 import { parseSetEffect, serializeSetEffect, operatorsForType, operatorMeta, isVarRef, formatLiteral, displayLiteral } from '@/lib/setEffect'
@@ -680,9 +681,8 @@ function SetOpEditor({ entryKey, entry, model }: { entryKey: Key; entry: EntryRe
     <>
       <SectionHead hint="This node applies one variable change, then continues. The operators offered match the variable's type.">Set variable</SectionHead>
       <Row label="Name" hint="The variable to change — type it or pick a declared one; its type filters the operators.">
-        <input className={styles.input} list="setop-vars" value={variable} placeholder="e.g. gold"
-          onChange={e => write({ variable: e.target.value.trim() })} />
-        <datalist id="setop-vars">{varList.map(v => <option key={v.name} value={v.name} />)}</datalist>
+        <NameInput value={variable} placeholder="e.g. gold" suggestions={varList.map(v => v.name)}
+          onCommit={v => write({ variable: v.trim() })} />
       </Row>
       {variable && !targetVar && <div className={styles.emptyHint}>No declared variable named &ldquo;{variable}&rdquo; — operators aren&rsquo;t filtered.</div>}
       <Row label="Operator" hint="Filtered by the variable's type.">
@@ -918,6 +918,7 @@ function ModuleInspector({ id }: { id: string }) {
 
 function ResolutionInspector({ name }: { name: string }) {
   const model = useProjectStore(s => s.model)!
+  const updateResolutionModel = useProjectStore(s => s.updateResolutionModel)
   const r = model.resolution_models[name]
   if (!r) return <div className={styles.empty}>Resolution not found</div>
   const usedBy = Object.values(model.entries).filter(e => e.check?.resolution === name).length
@@ -934,6 +935,10 @@ function ResolutionInspector({ name }: { name: string }) {
       <Row label="Auto success" hint="Optional threshold/condition for an automatic success."><span className={styles.metaValue}>{r.auto_success || '—'}</span></Row>
       <Row label="Auto fail" hint="Optional threshold/condition for an automatic failure."><span className={styles.metaValue}>{r.auto_fail || '—'}</span></Row>
       <Row label="Module" hint="The library module that holds this resolution."><span className={styles.metaValue}>{r.module}</span></Row>
+      <SectionHead hint="Your notes on this resolver: what it should do once it's wired up in the game engine, so authors know how a check using it will play out. Saved with the project; no runtime effect.">Description</SectionHead>
+      <Buffered value={r.description ?? ''} multiline
+        placeholder="What should this resolver do in the engine? e.g. roll 2d6 + skill vs difficulty; a natural 12 always succeeds."
+        onCommit={v => updateResolutionModel(name, { description: v })} />
       <SectionHead hint="How many Check nodes call this resolution.">Usage</SectionHead>
       <Row label="Checks" hint="Check nodes referencing this resolution."><span className={styles.metaValue}>{usedBy}</span></Row>
     </>
@@ -1029,7 +1034,7 @@ const FIELD_OPTIONS: { id: FieldId; label: string }[] = [
   { id: 'text', label: 'Content text' },
   { id: 'condition', label: 'Condition (gate)' },
   { id: 'effect', label: 'Effect (mutation)' },
-  { id: 'check', label: 'Skill check' },
+  { id: 'check', label: 'Check (roll)' },
   { id: 'whenBlocked', label: 'When condition fails' },
   { id: 'linkPolicy', label: 'Link policy' },
   { id: 'ends', label: 'Ends conversation' },
@@ -1037,8 +1042,8 @@ const FIELD_OPTIONS: { id: FieldId; label: string }[] = [
   { id: 'multiInput', label: 'Accept multiple inputs' },
   { id: 'jumpTarget', label: 'Jump target' },
 ]
-const SWATCHES = ['sky', 'amber', 'violet', 'rose', 'teal', 'sage', 'gold', 'fog']
-const KIND_GROUPS = ['Content', 'Flow', 'Organize'] as const
+const SWATCHES = ['sky', 'amber', 'violet', 'rose', 'coral', 'teal', 'sage', 'gold', 'fog']
+const KIND_GROUPS = ['Content', 'Flow'] as const
 
 function ArchetypeInspector({ id }: { id: string }) {
   const model = useProjectStore(s => s.model)!

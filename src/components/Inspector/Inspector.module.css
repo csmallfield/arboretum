@@ -46,6 +46,7 @@
 .headDot[data-swatch="violet"] { background: var(--swatch-lavender); }
 .headDot[data-swatch="teal"]   { background: var(--swatch-jade); }
 .headDot[data-swatch="rose"]   { background: var(--swatch-rose); }
+.headDot[data-swatch="coral"]  { background: var(--swatch-coral); }
 .headDot[data-swatch="sage"]   { background: var(--swatch-sage); }
 .headDot[data-swatch="gold"]   { background: var(--swatch-gold); }
 .headDot[data-swatch="fog"]    { background: var(--swatch-fog); }

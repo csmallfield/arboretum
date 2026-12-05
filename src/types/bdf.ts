@@ -137,6 +137,9 @@ export interface ResolutionModel {
   auto_success?: string
   auto_fail?: string
   label?: string
+  /** Author-facing note: what this resolver is meant to do once it's wired up
+   *  in the engine. Documentation only — no runtime meaning. */
+  description?: string
 }
 
 export interface LibraryFile {

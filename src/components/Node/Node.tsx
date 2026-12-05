@@ -24,6 +24,23 @@ import styles from './Node.module.css'
  * co-selected nodes) via useNodeDrag, which also live-follows connected edges.
  */
 
+/*
+ * Where a dragged wire lands. An input port wins (its padded hit area is
+ * deliberately large); failing that, releasing anywhere over another node's
+ * card connects to that node's input — nodes have a single input, so the card
+ * is an unambiguous, far bigger target. Releasing over the wire's own origin
+ * card does nothing (only its input port makes a self-loop, e.g. a hub
+ * re-entry). Portals are not drop targets.
+ */
+function dropTargetAt(clientX: number, clientY: number, originKey: Key): Key | null {
+  const el = document.elementFromPoint(clientX, clientY) as HTMLElement | null
+  const portNode = el?.closest('[data-port][data-port-side="in"]')?.getAttribute('data-node-id')
+  if (portNode) return portNode
+  const cardNode = el?.closest('[data-node-root]')?.getAttribute('data-node-id')
+  if (cardNode && cardNode !== originKey && !cardNode.startsWith('portal:')) return cardNode
+  return null
+}
+
 interface NodeProps {
   entryKey: Key
   getViewerZoom: () => number
@@ -87,6 +104,7 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
     const from = { x: here.x + off.x, y: here.y + off.y }
     const connect = useConnectStore.getState()
     connect.begin({ fromNodeId: entryKey, fromPort: portId, from, to: from })
+    document.body.dataset.connecting = ''
 
     const onMove = (me: PointerEvent) => {
       connect.moveTo(screenToWorld(me.clientX, me.clientY))
@@ -95,9 +113,8 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
       document.removeEventListener('pointermove', onMove)
       document.removeEventListener('pointerup', onUp)
       connect.clear()
-      const el = document.elementFromPoint(ue.clientX, ue.clientY) as HTMLElement | null
-      const portEl = el?.closest('[data-port][data-port-side="in"]') as HTMLElement | null
-      const targetNode = portEl?.getAttribute('data-node-id')
+      delete document.body.dataset.connecting
+      const targetNode = dropTargetAt(ue.clientX, ue.clientY, entryKey)
       if (targetNode) createLink(entryKey, targetNode, portId)
     }
     document.addEventListener('pointermove', onMove)
@@ -114,7 +131,7 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
     const m = store.model
     const self = m?.entries[entryKey]
     if (!m || !self) return
-    const incoming = m.links.filter(l => l.destination_module === self.module && l.destination_entry_id === self.id)
+    const incoming = m.links.filter(l => !l.detached && l.destination_module === self.module && l.destination_entry_id === self.id)
     if (incoming.length === 0) return            // nothing to grab; ignore
     e.stopPropagation()
     e.preventDefault()
@@ -134,6 +151,7 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
     let moved = false
     const onMove = (me: PointerEvent) => {
       if (!moved && Math.hypot(me.clientX - startX, me.clientY - startY) < 4) return
+      if (!moved) document.body.dataset.connecting = ''
       moved = true
       connect.moveTo(screenToWorld(me.clientX, me.clientY))
     }
@@ -141,10 +159,9 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
       document.removeEventListener('pointermove', onMove)
       document.removeEventListener('pointerup', onUp)
       connect.clear()
+      delete document.body.dataset.connecting
       if (!moved) return                          // a click, not a drag — leave the wire
-      const el = document.elementFromPoint(ue.clientX, ue.clientY) as HTMLElement | null
-      const portEl = el?.closest('[data-port][data-port-side="in"]') as HTMLElement | null
-      const targetNode = portEl?.getAttribute('data-node-id')
+      const targetNode = dropTargetAt(ue.clientX, ue.clientY, originKey)
       const s2 = useProjectStore.getState()
       s2.reconnectLink(grabbed.id, targetNode ? targetNode : null)
     }

@@ -8,7 +8,8 @@ import type { ProjectSnapshot } from '@/store/snapshot'
 import { compose } from '@/lib/compose'
 import { seedCounters, nextId } from '@/lib/idAllocator'
 import { autoLayoutConversation } from '@/lib/layout'
-import { resolveNodeKinds, kindById, TEMPLATE_1_KINDS } from '@/lib/nodeKinds'
+import { portLayout } from '@/lib/ports'
+import { resolveNodeKinds, kindById, TEMPLATE_1_KINDS, migrateNodeKinds } from '@/lib/nodeKinds'
 import type { NodeKind } from '@/lib/nodeKinds'
 import { WORLD_CENTER } from '@/lib/world'
 import { useHistoryStore } from '@/store/historyStore'
@@ -38,7 +39,14 @@ export const BACKDROP_MIN_H = 120
  * Clipboard holds deep-cloned source entries + the links internal to that set
  * (links to outside nodes are intentionally dropped — they'd dangle). Both
  * duplicate and paste run the same clone, remapping ids into the target
- * conversation and offsetting positions. */
+ * conversation and offsetting positions.
+ *
+ * The one exception is a Branch's CASES: a case is authored logic (its
+ * condition), not just a wire, so a copied Branch keeps every case even when
+ * the case's target isn't part of the copy — it arrives DETACHED (condition
+ * kept, no target), ready to be rewired. That's what makes a Branch reusable
+ * ("route by faction" built once, pasted wherever it's needed). The default
+ * exit is a fixed port, so a default wire to an outside node is simply dropped. */
 type CloneSource = {
   entries: EntryRec[]
   links: LinkRec[]
@@ -48,14 +56,47 @@ type CloneSource = {
 let clipboard: CloneSource | null = null
 export function hasClipboard() { return clipboard !== null }
 
+/** A link that is one of a Branch node's cases (not its default exit). */
+function isBranchCase(m: ComposedModel, l: LinkRec): boolean {
+  return m.entries[key(l.origin_module, l.origin_entry_id)]?.role === 'branch' && l.branch !== 'default'
+}
+
+/*
+ * Remove links by id — EXCEPT a Branch's case links, which are detached
+ * instead. A case port and its condition only ever disappear through explicit
+ * deletion (the inspector's × / deleteLink); replacing a wire, re-pointing an
+ * input, or deleting the case's target node just leaves the case wireless and
+ * flagged in Problems. Check outcome refs (on_success/on_failure) pointing at
+ * a link that is actually removed are cleared. Mutates `m`.
+ */
+function dropOrDetachLinks(m: ComposedModel, ids: Iterable<number>) {
+  const rm = new Set(ids)
+  if (rm.size === 0) return
+  const removed = new Set<number>()
+  m.links = m.links.filter(l => {
+    if (!rm.has(l.id)) return true
+    if (isBranchCase(m, l)) { l.detached = true; return true }
+    removed.add(l.id)
+    return false
+  })
+  if (removed.size === 0) return
+  for (const e of Object.values(m.entries)) {
+    if (!e.check) continue
+    if (e.check.on_success != null && removed.has(e.check.on_success)) e.check.on_success = undefined
+    if (e.check.on_failure != null && removed.has(e.check.on_failure)) e.check.on_failure = undefined
+  }
+}
+
 function gatherSource(
   s: { model: ComposedModel; positions: Record<Key, { x: number; y: number }>; entryMeta: Record<Key, { multiInput?: boolean; kind?: string }> },
   keys: Key[],
 ): CloneSource {
   const entries = keys.map(k => s.model.entries[k]).filter(Boolean) as EntryRec[]
   const srcSet = new Set(entries.map(e => key(e.module, e.id)))
+  // internal links, plus every case of a copied Branch (its target may be outside)
   const links = s.model.links.filter(l =>
-    srcSet.has(key(l.origin_module, l.origin_entry_id)) && srcSet.has(key(l.destination_module, l.destination_entry_id)))
+    srcSet.has(key(l.origin_module, l.origin_entry_id)) &&
+    (srcSet.has(key(l.destination_module, l.destination_entry_id)) || isBranchCase(s.model, l)))
   const positions: Record<Key, { x: number; y: number }> = {}
   const entryMeta: Record<Key, { multiInput?: boolean; kind?: string }> = {}
   for (const e of entries) {
@@ -96,17 +137,36 @@ function clonePartial(
     if (src.entryMeta[ok]) entryMeta[nk] = { ...src.entryMeta[ok] }
   }
   const srcSet = new Set(src.entries.map(e => key(e.module, e.id)))
+  // Link ids are global (see createLink): allocate past the project-wide max
+  // so a clone never shares an identity with an existing wire.
+  let nextLinkId = model.links.reduce((mx, l) => Math.max(mx, l.id), 0)
+  const linkIdMap = new Map<number, number>()
   for (const l of src.links) {
     const ok = key(l.origin_module, l.origin_entry_id)
     const dk = key(l.destination_module, l.destination_entry_id)
-    if (!srcSet.has(ok) || !srcSet.has(dk)) continue
+    if (!srcSet.has(ok)) continue
+    const internal = srcSet.has(dk)
+    // only a Branch case may leave the copied set — it arrives detached
+    if (!internal && (model.entries[idMap.get(ok)!]?.role !== 'branch' || l.branch === 'default')) continue
     const no = parseKey(idMap.get(ok)!)
-    const nd = parseKey(idMap.get(dk)!)
     const lc = structuredClone(l)
-    lc.id = nextId(counters, no.module)
+    lc.id = ++nextLinkId
+    linkIdMap.set(l.id, lc.id)
     lc.origin_module = no.module; lc.origin_entry_id = no.id; lc.origin_conversation_id = target.convId
-    lc.destination_module = nd.module; lc.destination_entry_id = nd.id; lc.destination_conversation_id = target.convId
+    if (internal) {
+      const nd = parseKey(idMap.get(dk)!)
+      lc.destination_module = nd.module; lc.destination_entry_id = nd.id; lc.destination_conversation_id = target.convId
+    } else {
+      lc.detached = true   // destination left as the last-known target; ignored while detached
+    }
     model.links.push(lc)
+  }
+  // a cloned check must point at the cloned outcome wires, not the originals
+  for (const nk of newKeys) {
+    const c = model.entries[nk].check
+    if (!c) continue
+    c.on_success = c.on_success != null ? linkIdMap.get(c.on_success) : undefined
+    c.on_failure = c.on_failure != null ? linkIdMap.get(c.on_failure) : undefined
   }
   return { model, idCounters: counters, positions, entryMeta, newKeys }
 }
@@ -118,6 +178,8 @@ interface ProjectState {
   idCounters: Record<string, number>
   entryMeta: Record<Key, { multiInput?: boolean; kind?: string }>   // editor-only per-entry flags
   loaded: boolean
+  /** non-fatal notes from the last compose() (duplicate ids, module mismatches) */
+  loadNotes: string[]
 
   loadProject: (files: ProjectFiles) => void
 
@@ -137,7 +199,9 @@ interface ProjectState {
   deleteAsset: (assetKey: Key) => void
 
   // entries
-  createEntry: (convKey: Key, role: Role, pos: { x: number; y: number }, kindId?: string) => Key | null
+  /** `connectFrom`: also wire that node's continuation port into the new node
+   *  (same undo step) — see autoConnectOrigin. */
+  createEntry: (convKey: Key, role: Role, pos: { x: number; y: number }, kindId?: string, connectFrom?: Key | null) => Key | null
   setEntryKind: (entryKey: Key, kindId: string) => void
   updateEntryField: (entryKey: Key, title: string, value: string) => void
   setHubMenu: (entryKey: Key, patch: { variants?: string[]; mode?: 'clamp' | 'cycle' | 'random' }) => void
@@ -155,6 +219,7 @@ interface ProjectState {
   setRootEntry: (entryKey: Key) => void
   deleteEntries: (entryKeys: Key[]) => void
   moveEntries: (updates: { key: Key; pos: { x: number; y: number } }[]) => void
+  autoLayout: (convKey: Key, heights?: Record<Key, number>) => void
   copyEntries: (keys: Key[]) => number
   pasteEntries: (targetConvKey: Key, anchor?: { x: number; y: number }) => Key[]
   duplicateEntries: (keys: Key[]) => Key[]
@@ -185,6 +250,7 @@ interface ProjectState {
   // resolution models (check systems)
   createResolutionModel: (name: string, roll_fn?: string, label?: string) => boolean
   deleteResolutionModel: (name: string) => void
+  updateResolutionModel: (name: string, patch: Partial<{ description: string }>) => void
 
   // node archetypes (the template's authoring opinion)
   createNodeKind: () => string | null
@@ -248,6 +314,24 @@ function forkTemplateKinds(m: ComposedModel): NodeKind[] {
   return t.node_kinds
 }
 
+/** Build a fresh link record origin → dest leaving `fromPort`. Link ids are
+ *  GLOBAL (see createLink), so the caller passes the allocated id. */
+function newLinkRec(id: number, origin: EntryRec, dest: EntryRec, fromPort: string): LinkRec {
+  return {
+    id,
+    origin_module: origin.module,
+    origin_conversation_id: origin.conversation_id,
+    origin_entry_id: origin.id,
+    destination_module: dest.module,
+    destination_conversation_id: dest.conversation_id,
+    destination_entry_id: dest.id,
+    priority: 'Normal',
+    condition: null,
+    ...(fromPort === 'true' || fromPort === 'false' ? { branch: fromPort } : {}),
+    ...(fromPort === 'default' ? { branch: 'default' as const } : {}),
+  }
+}
+
 function defaultFieldsForAssetType(def: AssetTypeDef | undefined): BdfField[] {
   if (!def || !def.fields) return [{ title: 'DisplayName', value: '', type: 'Text' }]
   return def.fields.map((fd: AssetFieldDef) => ({
@@ -260,7 +344,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     const s = get()
     if (s.model) useHistoryStore.getState().push(snapshotOf(s))
   }
-  const afterMutate = () => useValidationStore.getState().recompute(get().model)
+  const afterMutate = () => useValidationStore.getState().recompute(get().model, get().loadNotes)
 
   const withModel = (fn: (m: ComposedModel) => ComposedModel) =>
     set(s => (s.model ? { model: fn(structuredClone(s.model)) } : s))
@@ -272,9 +356,13 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     idCounters: {},
     entryMeta: {},
     loaded: false,
+    loadNotes: [],
 
     loadProject: (files) => {
-      const { model } = compose(files)
+      const { model, errors: loadNotes } = compose(files)
+      // bring a forked archetype set saved by an older build up to date
+      const tpl = model.template as { node_kinds?: NodeKind[] }
+      if (Array.isArray(tpl.node_kinds)) tpl.node_kinds = migrateNodeKinds(tpl.node_kinds)
       const counters = seedCounters(model)
       const positions: Record<Key, { x: number; y: number }> = {}
       for (const e of Object.values(model.entries)) {
@@ -291,7 +379,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const backdrops = structuredClone(model.manifest['x-editor']?.backdrops ?? {})
       const entryMeta = structuredClone(model.manifest['x-editor']?.entryMeta ?? {})
       useHistoryStore.getState().reset()
-      set({ model, positions, backdrops, idCounters: counters, entryMeta, loaded: true })
+      set({ model, positions, backdrops, idCounters: counters, entryMeta, loaded: true, loadNotes })
       afterMutate()
     },
 
@@ -485,9 +573,11 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       return part.newKeys
     },
 
-    createEntry: (convKey, role, pos, kindId) => {
+    createEntry: (convKey, role, pos, kindId, connectFrom) => {
       const s = get(); if (!s.model) return null
       const conv = s.model.conversations[convKey]; if (!conv) return null
+      const origin = connectFrom ? s.model.entries[connectFrom] : undefined
+      const fromPort = origin ? autoConnectPort(origin, s.model.links) : null
       snapshot()
       const counters = { ...s.idCounters }
       const id = nextId(counters, conv.module)
@@ -512,6 +602,11 @@ export const useProjectStore = create<ProjectState>((set, get) => {
             ? { input: '', resolution: Object.keys(m.resolution_models)[0] ?? '', difficulty: '', persistence: 'retryable' }
             : null,
           canvas: { x: Math.round(pos.x), y: Math.round(pos.y) },
+        }
+        // auto-connect: inside the same mutation, so create + wire = one undo
+        if (origin && fromPort) {
+          const linkId = m.links.reduce((mx, l) => Math.max(mx, l.id), 0) + 1
+          m.links.push(newLinkRec(linkId, origin, m.entries[k], fromPort))
         }
         return m
       })
@@ -647,11 +742,11 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const kill = new Set(entryKeys)
       withModel(m => {
         for (const k of entryKeys) delete m.entries[k]
-        // drop links touching deleted entries (either end)
-        m.links = m.links.filter(l =>
-          !kill.has(key(l.origin_module, l.origin_entry_id)) &&
-          !kill.has(key(l.destination_module, l.destination_entry_id)))
-        // clear check targets that referenced removed links handled by re-derive on render
+        // drop links touching deleted entries (either end) — except a surviving
+        // Branch's cases into a deleted node, which stay as detached cases
+        dropOrDetachLinks(m, m.links
+          .filter(l => kill.has(key(l.origin_module, l.origin_entry_id)) || kill.has(key(l.destination_module, l.destination_entry_id)))
+          .map(l => l.id))
         return m
       })
       set(st => {
@@ -677,6 +772,21 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         }
         return m
       })
+    },
+
+    // Re-lay-out a whole conversation (toolbar button). The layout is anchored
+    // so the root keeps its current spot — the graph tidies in place instead of
+    // jumping to the world centre, away from its backdrops. One moveEntries
+    // call = one undo step.
+    autoLayout: (convKey, heights) => {
+      const s = get(); if (!s.model) return
+      const conv = s.model.conversations[convKey]; if (!conv) return
+      const laid = autoLayoutConversation(s.model, convKey, heights)
+      const rootKey = key(conv.module, conv.root_entry_id)
+      const anchor = s.positions[rootKey] && laid[rootKey]
+        ? { x: s.positions[rootKey].x - laid[rootKey].x, y: s.positions[rootKey].y - laid[rootKey].y }
+        : { x: 0, y: 0 }
+      get().moveEntries(Object.entries(laid).map(([k, p]) => ({ key: k, pos: { x: p.x + anchor.x, y: p.y + anchor.y } })))
     },
 
     // ---------------- links ----------------
@@ -712,7 +822,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       }
       if (!acceptsMultiInput(dest, s.entryMeta[destKey])) {
         for (const l of s.model.links) {
-          if (l.destination_module === dest.module && l.destination_entry_id === dest.id) replaceIds.push(l.id)
+          if (!l.detached && l.destination_module === dest.module && l.destination_entry_id === dest.id) replaceIds.push(l.id)
         }
       }
 
@@ -722,29 +832,9 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       // share one identity. max-of-all + 1 guarantees a fresh, project-wide id.
       const id = s.model.links.reduce((mx, l) => Math.max(mx, l.id), 0) + 1
       withModel(m => {
-        if (replaceIds.length) {
-          const rm = new Set(replaceIds)
-          m.links = m.links.filter(l => !rm.has(l.id))
-          for (const e of Object.values(m.entries)) {
-            if (e.check) {
-              if (e.check.on_success != null && rm.has(e.check.on_success)) e.check.on_success = undefined
-              if (e.check.on_failure != null && rm.has(e.check.on_failure)) e.check.on_failure = undefined
-            }
-          }
-        }
-        m.links.push({
-          id,
-          origin_module: origin.module,
-          origin_conversation_id: origin.conversation_id,
-          origin_entry_id: origin.id,
-          destination_module: dest.module,
-          destination_conversation_id: dest.conversation_id,
-          destination_entry_id: dest.id,
-          priority: 'Normal',
-          condition: null,
-          ...(fromPort === 'true' || fromPort === 'false' ? { branch: fromPort } : {}),
-          ...(fromPort === 'default' ? { branch: 'default' as const } : {}),
-        })
+        // a replaced wire that was another Branch's case is detached, not lost
+        dropOrDetachLinks(m, replaceIds)
+        m.links.push(newLinkRec(id, origin, dest, fromPort))
         // wire check ports
         const e = m.entries[originKey]
         if (e && e.check) {
@@ -782,7 +872,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     // branch, priority). newDestKey = the new target; null = disconnect. A
     // disconnected switch case is kept (detached) and flagged in Problems —
     // rerouting must never silently destroy an authored case. Other roles
-    // delete on disconnect, as before.
+    // delete on disconnect, as before. The same rule covers a case that gets
+    // displaced from a single-input target (see dropOrDetachLinks).
     reconnectLink: (linkId, newDestKey) => {
       const s = get(); if (!s.model) return
       const link = s.model.links.find(l => l.id === linkId); if (!link) return
@@ -793,7 +884,11 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         const multi = acceptsMultiInput(dest, s.entryMeta[newDestKey])
         withModel(m => {
           if (!multi) {
-            m.links = m.links.filter(l => l.id === linkId || !(l.destination_module === dest.module && l.destination_entry_id === dest.id))
+            // single-input target: its current wire is replaced (a Branch case
+            // wired there is detached, keeping its condition)
+            dropOrDetachLinks(m, m.links
+              .filter(l => l.id !== linkId && !l.detached && l.destination_module === dest.module && l.destination_entry_id === dest.id)
+              .map(l => l.id))
           }
           const l = m.links.find(x => x.id === linkId); if (!l) return m
           l.destination_module = dest.module
@@ -808,16 +903,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           withModel(m => { const l = m.links.find(x => x.id === linkId); if (l) l.detached = true; return m })
           toast.info('Case kept without a target — rewire it or delete it in the inspector')
         } else {
-          withModel(m => {
-            m.links = m.links.filter(l => l.id !== linkId)
-            for (const e of Object.values(m.entries)) {
-              if (e.check) {
-                if (e.check.on_success === linkId) e.check.on_success = undefined
-                if (e.check.on_failure === linkId) e.check.on_failure = undefined
-              }
-            }
-            return m
-          })
+          withModel(m => { dropOrDetachLinks(m, [linkId]); return m })
         }
       }
       afterMutate()
@@ -851,7 +937,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       snapshot()
       withModel(m => {
         const t = m.template
-        t.node_kinds = structuredClone(preset.node_kinds)
+        t.node_kinds = migrateNodeKinds(structuredClone(preset.node_kinds))
         if (preset.check_presets) t.check_presets = { ...(t.check_presets ?? {}), ...preset.check_presets }
         if (preset.asset_types) {
           const presetCats = normalizeAssetTypes(preset.asset_types)
@@ -1108,6 +1194,18 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       return true
     },
 
+    // Author documentation on a resolver (what it should do in the engine).
+    // Snapshots itself, so its inspector field commits once on blur.
+    updateResolutionModel: (name, patch) => {
+      snapshot()
+      withModel(m => {
+        const r = m.resolution_models[name]; if (!r) return m
+        if (patch.description !== undefined) r.description = patch.description.trim() ? patch.description : undefined
+        return m
+      })
+      afterMutate()
+    },
+
     deleteResolutionModel: (name) => {
       snapshot()
       withModel(m => { delete m.resolution_models[name]; return m })
@@ -1216,6 +1314,52 @@ export function roleSwatch(role: Role): string { return ROLE_META[role].swatch }
  */
 export function acceptsMultiInput(e: { role: string }, meta?: { multiInput?: boolean; kind?: string }): boolean {
   return meta?.multiInput ?? (e.role === 'hub')
+}
+
+/*
+ * Auto-connect on create. When exactly one node is selected and a new node is
+ * created in the same conversation, the selected node's continuation is wired
+ * into the new node — but only when "its continuation" is unambiguous:
+ *   plain node (Say / Ask / Set / Jump / Event) → its single `out` port
+ *   Hub / Branch                                → the spare port (a new spoke /
+ *                                                 a new, condition-less case)
+ * A Check (success vs failure) or a node that ends the conversation has no
+ * single obvious exit, so nothing is wired.
+ */
+export function autoConnectPort(origin: EntryRec, links: LinkRec[]): string | null {
+  const outs = portLayout(origin, links).ports.filter(p => p.side === 'out')
+  if (origin.role === 'hub' || origin.role === 'branch') return outs.some(p => p.id === 'out') ? 'out' : null
+  return outs.length === 1 && outs[0].id === 'out' && outs[0].kind === 'plain' ? 'out' : null
+}
+
+/** The selected node to auto-connect from when creating into `convKey`, or null
+ *  if the selection isn't exactly one wireable node of that conversation. */
+export function autoConnectOrigin(convKey: Key): Key | null {
+  const m = useProjectStore.getState().model
+  const sel = [...useSelectionStore.getState().selectedIds]
+  if (!m || sel.length !== 1) return null
+  const e = m.entries[sel[0]]
+  if (!e || key(e.module, e.conversation_id) !== convKey) return null
+  return autoConnectPort(e, m.links) ? sel[0] : null
+}
+
+/** A spot for a node created FROM `originKey` (palette + auto-connect): one
+ *  column to the right, level with the origin, stepping down past any node
+ *  already there — so repeated spawns (Say → Ask, Ask, Ask) fan out in a
+ *  column instead of stacking. */
+export function slotRightOf(originKey: Key): { x: number; y: number } | null {
+  const s = useProjectStore.getState()
+  const o = s.positions[originKey]; if (!o || !s.model) return null
+  const e = s.model.entries[originKey]
+  const x = o.x + NODE_W + 100
+  const taken = Object.entries(s.positions)
+    .filter(([k]) => { const n = s.model!.entries[k]; return n && e && n.module === e.module && n.conversation_id === e.conversation_id })
+    .map(([, p]) => p)
+  let y = o.y
+  for (let guard = 0; guard < 200 && taken.some(p => Math.abs(p.x - x) < NODE_W && Math.abs(p.y - y) < NODE_H); guard++) {
+    y += NODE_H + 24
+  }
+  return { x, y }
 }
 
 /** The conversation's current root entry, IF assigning `entryKey` as root would
