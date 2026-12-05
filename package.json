@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "test": "vitest run",
+    "examples": "UPDATE_EXAMPLES=1 vitest run src/lib/__tests__/examples.test.ts",
     "check": "npm run lint && npm run test && npm run build",
     "preview": "vite preview"
   },
