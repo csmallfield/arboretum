@@ -1,0 +1,327 @@
+/*
+ * bdf4/types.ts — TypeScript shapes of every BDF 0.4 source file.
+ *
+ * These describe files as they are on disk, after the loader has checked
+ * their structure (shapes.ts). Strings that hold expressions are typed
+ * `ExprSrc`, strings that hold player-visible text `TextSrc`, and strings
+ * that hold a type name `TypeName`, so a reader can tell what each string
+ * means without consulting the spec.
+ *
+ * The member list of each interface is mirrored, in canonical order, by a
+ * descriptor in shapes.ts; a compile-time check there fails the build if the
+ * two ever differ.
+ */
+
+/** A uid: c_/n_/l_/s_ + 10 Crockford base32 characters (uid.ts). */
+export type Uid = string
+/** Source of an expression (§9.1), e.g. "quest.stage >= Stage.active". */
+export type ExprSrc = string
+/** Player-visible text with {name} and ICU plural/select placeholders (§9.2). */
+export type TextSrc = string
+/** bool | int | float | string | <EnumName> | ref:<CastType> */
+export type TypeName = string
+/** A JSON literal used for defaults, mocks, cast fields and scenario values. */
+export type JsonScalar = string | number | boolean
+
+export interface FileHeader {
+  format: string
+  version: string
+}
+
+// ───────────────────────── project.json ─────────────────────────
+
+export interface ProjectFile extends FileHeader {
+  name: string
+  source_locale: string
+  locales?: string[]
+  note?: string
+}
+
+// ───────────────────────── schema/*.schema.json ─────────────────────────
+
+export interface SchemaFile extends FileHeader {
+  enums?: Record<string, EnumDecl>
+  variables?: Record<string, VariableDecl>
+  functions?: Record<string, FunctionDecl>
+  commands?: Record<string, CommandDecl>
+  check_models?: Record<string, CheckModelDecl>
+  types?: Record<string, CastTypeDecl>
+}
+
+export interface EnumDecl {
+  members: string[]
+  ordered?: boolean
+  doc?: string
+}
+
+export type VariableOwner = 'dialogue' | 'game'
+export type VariableAccess = 'read' | 'read_write'
+export type VariableScope = 'save' | 'conversation' | 'run'
+
+export interface VariableDecl {
+  type: TypeName
+  /** dialogue (default): BDF stores it; game: the engine stores it */
+  owner?: VariableOwner
+  /** game-owned only; default read */
+  access?: VariableAccess
+  /** dialogue-owned only; default save */
+  scope?: VariableScope
+  /** dialogue-owned only; falls back to the type's zero value */
+  default?: JsonScalar
+  /** game-owned only: the value Playtest uses when no scenario sets it */
+  mock?: JsonScalar
+  doc?: string
+}
+
+export interface FunctionDecl {
+  /** positional, in declaration order */
+  args?: Record<string, TypeName>
+  returns: TypeName
+  /** constant expression Playtest returns when no scenario mocks the call */
+  mock?: ExprSrc
+  doc?: string
+}
+
+export interface CommandDecl {
+  args?: Record<string, TypeName>
+  /** whether dialogue waits for it by default; default false */
+  blocking?: boolean
+  doc?: string
+}
+
+export interface CheckModelDecl {
+  /** dice notation, e.g. 1d20 or 2d6+1; makes `roll` available */
+  roll?: string
+  /** bool expression over roll, input and difficulty */
+  compare: ExprSrc
+  outcomes: string[]
+  /** outcome taken when compare is true; default outcomes[0] (required with more than two outcomes) */
+  pass?: string
+  /** outcome taken when compare is false; default the last outcome (required with more than two outcomes) */
+  fail?: string
+  /** outcome → bool expression; tried in outcome order before compare */
+  auto?: Record<string, ExprSrc>
+  doc?: string
+}
+
+export interface CastTypeDecl {
+  /** entries of this type may be Line speakers */
+  speaks?: boolean
+  fields?: Record<string, TypeName>
+  /** per-actor variables, addressed as <actor>.<name> */
+  variables?: Record<string, VariableDecl>
+  doc?: string
+}
+
+// ───────────────────────── cast/*.cast.json ─────────────────────────
+
+export interface CastFile extends FileHeader {
+  cast: Record<string, CastEntry>
+}
+
+export interface CastEntry {
+  type: string
+  player?: boolean
+  fields?: Record<string, JsonScalar>
+  note?: string
+}
+
+// ───────────────────────── dialogue/**/*.conv.json ─────────────────────────
+
+export type ConversationKind = 'scene' | 'topic' | 'bark'
+
+export interface ConversationFile extends FileHeader {
+  uid: Uid
+  title?: string
+  kind?: ConversationKind
+  /** role name → ref:<CastType> */
+  roles?: Record<string, TypeName>
+  params?: Record<string, ParamDecl>
+  dispatch?: Dispatch
+  entries: Record<string, Uid>
+  nodes: Node[]
+}
+
+export interface ParamDecl {
+  type: TypeName
+  default?: JsonScalar
+  doc?: string
+}
+
+export interface Dispatch {
+  /** a cast id, a cast type, or absent for any actor */
+  actor?: string
+  tags: string[]
+  when?: ExprSrc
+  priority?: number
+}
+
+export type NodeType = 'line' | 'choice' | 'do' | 'select' | 'check' | 'call' | 'jump' | 'end'
+export type Pick = 'first' | 'sequence' | 'cycle' | 'shuffle' | 'random'
+
+interface NodeBase {
+  uid: Uid
+  when?: ExprSrc
+  do?: Action[]
+  tags?: string[]
+  note?: string
+}
+
+export interface LineNode extends NodeBase {
+  type: 'line'
+  speaker: string
+  pick?: Pick
+  variants: Variant[]
+  next?: Uid
+}
+
+export interface Variant {
+  uid: Uid
+  when?: ExprSrc
+  text: TextSrc
+  direction?: string
+  context?: string
+  tags?: string[]
+  note?: string
+}
+
+export interface ChoiceNode extends NodeBase {
+  type: 'choice'
+  options: OptionRow[]
+  otherwise?: Uid
+}
+
+export type OptionRow = Option | IncludeRow
+
+export interface Option {
+  uid: Uid
+  when?: ExprSrc
+  once?: boolean
+  if_unavailable?: 'hide' | 'lock'
+  text: TextSrc
+  direction?: string
+  context?: string
+  do?: Action[]
+  next?: Uid
+  tags?: string[]
+  note?: string
+}
+
+export interface IncludeRow {
+  /** conversation address whose start Choice's options are spliced in */
+  include: string
+  when?: ExprSrc
+  note?: string
+}
+
+export interface DoNode extends NodeBase {
+  type: 'do'
+  do: Action[]
+  next?: Uid
+}
+
+export interface SelectNode extends NodeBase {
+  type: 'select'
+  pick?: Pick
+  cases: Case[]
+}
+
+export interface Case {
+  when?: ExprSrc
+  weight?: number
+  next?: Uid
+  note?: string
+}
+
+export type Retry = 'never' | 'always' | 'after_change'
+
+export interface CheckNode extends NodeBase {
+  type: 'check'
+  model: string
+  input: ExprSrc
+  difficulty: ExprSrc
+  retry?: Retry
+  /** outcome name → node uid; keys exactly the model's outcomes */
+  outcomes?: Record<string, Uid>
+}
+
+export interface CallNode extends NodeBase {
+  type: 'call'
+  target: string
+  entry?: string
+  /** param or role name → expression */
+  args?: Record<string, ExprSrc>
+  next?: Uid
+}
+
+export interface JumpNode extends NodeBase {
+  type: 'jump'
+  /** a conversation address, or #<node uid> in the same file */
+  target: string
+  entry?: string
+  args?: Record<string, ExprSrc>
+}
+
+export interface EndNode extends NodeBase {
+  type: 'end'
+  result?: string
+}
+
+export type Node = LineNode | ChoiceNode | DoNode | SelectNode | CheckNode | CallNode | JumpNode | EndNode
+
+export type SetOp = '=' | '+=' | '-=' | '*=' | '/='
+
+/** One action; exactly one of set / cmd is present (checked by the validator). */
+export interface Action {
+  set?: string
+  op?: SetOp
+  to?: ExprSrc
+  cmd?: string
+  args?: Record<string, ExprSrc>
+  wait?: boolean
+  at?: 'end'
+}
+
+// ───────────────────────── dialogue/**/*.layout.json ─────────────────────────
+
+export interface LayoutFile extends FileHeader {
+  /** node or scenario uid → canvas position */
+  positions?: Record<Uid, Position>
+  collapsed?: Uid[]
+  backdrops?: Backdrop[]
+  notes?: LayoutNote[]
+  scenarios?: Scenario[]
+}
+
+export interface Position { x: number; y: number }
+
+export interface Backdrop {
+  title?: string
+  x: number
+  y: number
+  w: number
+  h: number
+  color?: string
+}
+
+export interface LayoutNote {
+  text: string
+  x: number
+  y: number
+}
+
+export interface Scenario {
+  uid: Uid
+  title?: string
+  /** any node of the conversation; default its start entry */
+  start?: Uid
+  /** role → cast id */
+  roles?: Record<string, string>
+  /** variable name (incl. actor.var) → value */
+  variables?: Record<string, JsonScalar>
+  /** call written as source, e.g. "has_item(ledger)" → value */
+  functions?: Record<string, JsonScalar>
+  seen?: Uid[]
+  seed?: number
+  note?: string
+}
