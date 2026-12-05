@@ -9,6 +9,7 @@ import { useTooltipStore } from '@/store/tooltipStore'
 import { ContextMenu } from '@/components/ContextMenu/ContextMenu'
 import type { ContextMenuItem } from '@/components/ContextMenu/ContextMenu'
 import { TemplatePicker } from '@/components/TemplatePicker/TemplatePicker'
+import { usePlayStore } from '@/store/playStore'
 import styles from './Toolbar.module.css'
 
 /*
@@ -48,6 +49,8 @@ export function Toolbar({ onImport, onSave, onExport, onNewProject, onResetExamp
   const toggleLeftPanel = useGraphStore(s => s.toggleLeftPanel)
   const leftPanelOpen = useGraphStore(s => s.leftPanelOpen)
   const toggleProblems = useGraphStore(s => s.toggleProblems)
+  const togglePlay = usePlayStore(s => s.toggle)
+  const playOpen = usePlayStore(s => s.open)
 
   const errorCount = useValidationStore(s => s.problems.filter(p => p.severity === 'error').length)
   const warnCount = useValidationStore(s => s.problems.filter(p => p.severity === 'warning').length)
@@ -108,6 +111,10 @@ export function Toolbar({ onImport, onSave, onExport, onNewProject, onResetExamp
       </div>
 
       <div className={styles.right}>
+        <button className={styles.problemsBtn} onClick={togglePlay} aria-pressed={playOpen}
+          title="Playtest the open conversation">
+          ▶ Play
+        </button>
         <button className={styles.problemsBtn} onClick={toggleProblems} title="Toggle problems panel">
           Problems
           {errorCount > 0 && <span className={`${styles.badge} ${styles.badgeErr}`}>{errorCount}</span>}
