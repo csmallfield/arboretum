@@ -28,12 +28,13 @@ import styles from './Toolbar.module.css'
 interface ToolbarProps {
   onImport: () => void
   onSave: () => void
+  onSaveAs: () => void
   onExport: () => void
   onNewProject: () => void
   onResetExample: () => void
 }
 
-export function Toolbar({ onImport, onSave, onExport, onNewProject, onResetExample }: ToolbarProps) {
+export function Toolbar({ onImport, onSave, onSaveAs, onExport, onNewProject, onResetExample }: ToolbarProps) {
   const projectName = useProjectStore(s => s.model?.manifest.project ?? 'Untitled project')
   const undo = useProjectStore(s => s.undo)
   const redo = useProjectStore(s => s.redo)
@@ -74,7 +75,8 @@ export function Toolbar({ onImport, onSave, onExport, onNewProject, onResetExamp
   const fileItems: ContextMenuItem[] = [
     { label: 'New project', onClick: onNewProject },
     { label: 'Import project…', divider: true, onClick: onImport },
-    { label: 'Save bundle', onClick: onSave },
+    { label: 'Save', onClick: onSave },
+    { label: 'Save as…', onClick: onSaveAs },
     { label: 'Export for engine', onClick: onExport },
     { label: 'Templates…', divider: true, onClick: () => setTemplatesOpen(true) },
     { label: 'Load example project', divider: true, onClick: onResetExample },

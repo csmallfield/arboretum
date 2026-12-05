@@ -103,6 +103,25 @@ function download(name: string, text: string) {
   URL.revokeObjectURL(url)
 }
 
+/* ---- File System Access (Chromium): save in place instead of re-downloading.
+   Where the API is missing (Firefox, Safari) every path below falls back to
+   the download / <input type=file> behaviour, so nothing depends on it. ---- */
+interface FileHandle {
+  name: string
+  getFile(): Promise<File>
+  createWritable(): Promise<{ write(data: string): Promise<void>; close(): Promise<void> }>
+}
+interface PickerWindow {
+  showSaveFilePicker?: (opts: { suggestedName?: string; types?: { description: string; accept: Record<string, string[]> }[] }) => Promise<FileHandle>
+  showOpenFilePicker?: (opts: { multiple?: boolean; types?: { description: string; accept: Record<string, string[]> }[] }) => Promise<FileHandle[]>
+}
+const pickers = (): PickerWindow => window as unknown as PickerWindow
+const BDF_TYPES = [{ description: 'BDF project', accept: { 'application/json': ['.json'] } }]
+const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError'
+
+/** The file the open project was loaded from / last saved to, if any. */
+let bundleHandle: FileHandle | null = null
+
 /** A saved bundle is a ProjectFiles object (no top-level `kind`). */
 function isBundle(doc: unknown): doc is ProjectFiles {
   return !!doc && typeof doc === 'object'
@@ -177,49 +196,75 @@ export function useProjectFiles() {
   }, [])
 
   const newProject = useCallback(() => {
+    bundleHandle = null
     loadProject(blankProject())
     toast.success('Started a blank project')
   }, [loadProject])
 
   const resetToExample = useCallback(() => {
+    bundleHandle = null
     loadProject(EXAMPLE_PROJECT)
     toast.success('Loaded the example project')
   }, [loadProject])
 
+  /** Parse picked files and load them; returns true when a project was loaded. */
+  const loadPicked = useCallback(async (files: File[]): Promise<boolean> => {
+    if (files.length === 0) return false
+    let docs: { name: string; doc: unknown }[]
+    try {
+      docs = await Promise.all(files.map(async f => ({
+        name: f.name,
+        doc: JSON.parse(await f.text()) as unknown,
+      })))
+    } catch {
+      toast.error('Could not parse one of the selected files as JSON.')
+      return false
+    }
+    // A single saved bundle file loads directly (Save ↔ Import).
+    const project = docs.length === 1 && isBundle(docs[0].doc)
+      ? docs[0].doc
+      : assembleProject(docs)
+    if (typeof project === 'string') { toast.error(project); return false }
+    const shapeError = checkProjectShape(project)
+    if (shapeError) { toast.error(`Not a loadable BDF project: ${shapeError}`); return false }
+    try {
+      loadProject(project)
+      toast.success(`Loaded "${project.manifest.project ?? 'project'}"${files.length > 1 ? ` (${files.length} files)` : ''}`)
+      return true
+    } catch (err) {
+      toast.error(`Could not load project: ${err instanceof Error ? err.message : String(err)}`)
+      return false
+    }
+  }, [loadProject])
+
   const importProject = useCallback(() => {
+    const open = pickers().showOpenFilePicker
+    if (open) {
+      void (async () => {
+        try {
+          const handles = await open({ multiple: true, types: BDF_TYPES })
+          const files = await Promise.all(handles.map(h => h.getFile()))
+          const single = files.length === 1
+          let wasBundle = false
+          if (single) { try { wasBundle = isBundle(JSON.parse(await files[0].text())) } catch { /* reported by loadPicked */ } }
+          // only a single bundle file can be saved back in place
+          if (await loadPicked(files)) bundleHandle = single && wasBundle ? handles[0] : null
+        } catch (e) {
+          if (!isAbort(e)) toast.error('Could not open the selected files.')
+        }
+      })()
+      return
+    }
     const input = document.createElement('input')
     input.type = 'file'
     input.multiple = true
     input.accept = '.json,.bdf.json'
     input.onchange = async (e) => {
       const files = Array.from((e.target as HTMLInputElement).files ?? [])
-      if (files.length === 0) return
-      let docs: { name: string; doc: unknown }[]
-      try {
-        docs = await Promise.all(files.map(async f => ({
-          name: f.name,
-          doc: JSON.parse(await f.text()) as unknown,
-        })))
-      } catch {
-        toast.error('Could not parse one of the selected files as JSON.')
-        return
-      }
-      // A single saved bundle file loads directly (Save bundle ↔ Import).
-      const project = docs.length === 1 && isBundle(docs[0].doc)
-        ? docs[0].doc
-        : assembleProject(docs)
-      if (typeof project === 'string') { toast.error(project); return }
-      const shapeError = checkProjectShape(project)
-      if (shapeError) { toast.error(`Not a loadable BDF project: ${shapeError}`); return }
-      try {
-        loadProject(project)
-        toast.success(`Loaded "${project.manifest.project ?? 'project'}"${files.length > 1 ? ` (${files.length} files)` : ''}`)
-      } catch (err) {
-        toast.error(`Could not load project: ${err instanceof Error ? err.message : String(err)}`)
-      }
+      if (await loadPicked(files)) bundleHandle = null
     }
     input.click()
-  }, [loadProject])
+  }, [loadPicked])
 
   const currentFiles = useCallback((): ProjectFiles | null => {
     const s = useProjectStore.getState()
@@ -227,14 +272,39 @@ export function useProjectFiles() {
     return decompose(s.model, { positions: s.positions, backdrops: s.backdrops, idCounters: s.idCounters, entryMeta: s.entryMeta })
   }, [])
 
-  /** Save the full project as a single bundle JSON (keeps x-editor for round-trip). */
-  const saveBundle = useCallback(() => {
+  /**
+   * Save the full project as a single bundle JSON (keeps x-editor for
+   * round-trip). With File System Access the first save asks where, and later
+   * saves write the same file in place; `saveAs` always asks. Elsewhere it
+   * downloads.
+   */
+  const writeBundle = useCallback(async (saveAs: boolean) => {
     const files = currentFiles()
     if (!files) return
     const name = (files.manifest.project ?? 'project').replace(/[^a-z0-9_-]/gi, '_').toLowerCase()
-    download(`${name}.bundle.bdf.json`, JSON.stringify(files, null, 2))
-    toast.success('Saved project bundle')
+    const text = JSON.stringify(files, null, 2)
+    const save = pickers().showSaveFilePicker
+    if (!save) {
+      download(`${name}.bundle.bdf.json`, text)
+      toast.success('Saved project bundle')
+      return
+    }
+    try {
+      if (saveAs || !bundleHandle) bundleHandle = await save({ suggestedName: `${name}.bundle.bdf.json`, types: BDF_TYPES })
+      const w = await bundleHandle.createWritable()
+      await w.write(text)
+      await w.close()
+      toast.success(`Saved ${bundleHandle.name}`)
+    } catch (e) {
+      if (isAbort(e)) return
+      // permission lost or the file moved: don't lose the work
+      bundleHandle = null
+      download(`${name}.bundle.bdf.json`, text)
+      toast.error('Could not write the file in place — downloaded a copy instead.')
+    }
   }, [currentFiles])
+  const saveBundle = useCallback(() => { void writeBundle(false) }, [writeBundle])
+  const saveBundleAs = useCallback(() => { void writeBundle(true) }, [writeBundle])
 
   /** Export each module as its own file (engine-facing: x-editor stripped). */
   const exportForEngine = useCallback(() => {
@@ -246,5 +316,5 @@ export function useProjectFiles() {
     toast.success('Exported engine bundle (x-editor stripped)')
   }, [currentFiles])
 
-  return { importProject, saveBundle, exportForEngine, newProject, resetToExample }
+  return { importProject, saveBundle, saveBundleAs, exportForEngine, newProject, resetToExample }
 }

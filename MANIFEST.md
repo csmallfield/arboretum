@@ -1,172 +1,109 @@
-# Arboretum — BDF Editor
+# Arboretum — architecture
 
-A web-based node-graph editor for the **BDF (Branching Dialogue File)** format,
-harvested from the Scriptyard codebase per the Revision 3 design doc. React 19 +
-Vite + TypeScript + Zustand, bespoke SVG edge layer (no React Flow).
+How the editor is put together and where things live. For what it does and how
+to run it see [`README.md`](README.md); for how a conversation plays see
+[`docs/runtime-semantics.md`](docs/runtime-semantics.md).
 
-**Status:** builds clean (`tsc -b && vite build`) and the core data path is
-runtime-verified (compose → validate → view-graph → round-trip → export). This
-is roughly **end of Phase 2 into Phase 3, plus Phase 4 (live validation) and a
-lite Phase 5 (bundle save / engine export)**. Player runtime (Phase 7) is out.
+## The keystone decision
 
----
-
-## How to run
-
-```bash
-npm install
-npm run dev      # http://localhost:5173
-npm run build    # tsc -b && vite build  → dist/
-```
-
-The bundled example project (the `region_north` / `region_south` sample from the
-kickoff) loads automatically on first mount, so the canvas is populated on launch.
-
----
-
-## The keystone decision, realized
-
-Per design §2, **the validator's composed model IS the editor's runtime model.**
-The Zustand store holds exactly the dict that `step_compose` produces — flat
-`Record<Key, …>` maps of entries / assets / conversations + a `LinkRec[]`, keyed
-`"module:id"`. There is **no card/entity/instance triple**: a canvas node *is* a
-single BDF dialogue entry. `src/lib/compose.ts` and `src/lib/decompose.ts` are the
-load/save boundary; everything in between mutates the composed model directly.
+**The validator's composed model is the editor's runtime model.** The store
+holds exactly what `compose()` produces — flat `Record<Key, …>` maps of
+entries, assets and conversations plus a `LinkRec[]`, keyed `"module:id"`.
+There is no card/entity/instance triple: a canvas node *is* one BDF dialogue
+entry. `compose.ts` and `decompose.ts` are the load/save boundary; everything
+between mutates the composed model directly.
 
 ```
 ProjectFiles (on-disk BDF)
-   │  compose()                        decompose()  │
-   ▼                                                ▲
-ComposedModel  ──►  projectStore (the spine)  ──►  download
-   │                     │
-   │                     ├─ positions / backdrops / idCounters  (x-editor overlay)
-   │                     └─ undo/redo via structuredClone snapshots
-   ▼
-validate()  ──►  validationStore  ──►  ProblemsPanel + inline node badges
+   │  projectGuard → compose()                decompose()  │
+   ▼                                                       ▲
+ComposedModel ──► projectStore (the spine) ──► save / export / autosave
+   │                   ├─ positions · backdrops · idCounters · entryMeta  (x-editor overlay)
+   │                   └─ undo/redo via structuredClone snapshots
+   ├─► validate()  ──► validationStore ──► Problems panel + node badges
+   └─► DialogueRuntime ──► playStore ──► Playtest panel
 ```
 
----
+Both `validate()` and `DialogueRuntime` sit on the same expression engine
+(`lib/expr.ts`), so the editor can never flag as valid something the runtime
+reads differently.
 
-## Layout of the build
+## Layout
 
 ```
 src/
-  types/        bdf.ts (on-disk shapes)   model.ts (ComposedModel + ROLE_META + ports)
-  lib/          compose · decompose · validate · ports · geometry · layout
-                viewGraph (entries + cross-conv portals) · edgeRegistry (60fps drag)
-                viewportMath · world · idAllocator · exampleProject
-  store/        projectStore (THE SPINE) · graphStore · selectionStore · viewerStore
-                validationStore · historyStore · connectStore · themeStore · toastStore
-  hooks/        useNodeDrag · useProjectFiles · useLongPress · useMediaQuery
+  types/
+    bdf.ts            on-disk shapes (the authoritative description of the format)
+    model.ts          ComposedModel, roles, ports
+  lib/                pure logic — no React, no stores
+    compose · decompose     load/save boundary
+    projectGuard            shape check on untrusted input before compose
+    expr                    expression language: tokenizer, parser, evaluator, text templates
+    builtins                the engine functions (signature, arity, doc)
+    validate                live validation, on the parser
+    runtime                 reference interpreter (what Playtest and an engine port follow)
+    nodeKinds               authoring presets over the five roles; migration of older sets
+    ports · layout · nodeMetrics · geometry · viewGraph · edgeRegistry · viewportMath
+    setEffect               structured face of a Set node's effect string
+    templatePresets · exampleProject · idAllocator · world
+    __tests__/              round-trip, expressions, runtime, store behaviour, node kinds
+  store/
+    projectStore      THE SPINE: model + overlay + every mutation
+    validationStore · historyStore · snapshot
+    playStore         the Playtest session
+    graphStore · selectionStore · viewerStore · connectStore
+    themeStore · toastStore · tooltipStore · editorSignalStore
+  hooks/
+    useProjectFiles   persistence: autosave, import, save in place, engine export
+    useNodeDrag · useLongPress · useMediaQuery
   components/
-    Toolbar/        file lifecycle + view controls + problems badge
-    LeftPanel/      Graphs (conversations) + Library (assets by type)
-    Canvas/         pan/zoom/pinch/selecto/long-press; hosts the three layers:
-      Backdrop/       editor-only visual grouping (stripped on export)
-      EdgeLayer/      bespoke SVG bezier edges + rubber-band connect
-      Node/           one node = one entry;  PortalNode = cross-graph jump target
-    Inspector/      entry / asset / link detail editor
-    ProblemsPanel/  live validation, click-to-navigate
-    AtomStrip/      role palette (Content / Flow / Organize)
-    TabMenu/        spotlight create (7 roles)
-  App.tsx · main.tsx
+    Toolbar · LeftPanel · Canvas (Backdrop, EdgeLayer, Node, PortalNode)
+    Inspector (ExpressionInput, NameInput) · ProblemsPanel · PlayPanel
+    AtomStrip · TabMenu · ContextMenu · TemplatePicker · Toast · Tooltip
 ```
 
----
+## Roles and node kinds
 
-## What works
+The format has five roles: `say`, `choice`, `hub`, `branch`, `silent`. Older
+role names (`line`, `condition`, `switch`, `set`, `event`, `jump`) are mapped
+on load by `normalizeRole`.
 
-- **Compose/decompose round-trip** — verified: load → edit → save bundle → reload
-  preserves the model. `asset_types` migrates from the 0.2 `string[]` form to the
-  0.3 object-map at load.
-- **Five roles** (say/choice/hub/branch/silent) with per-role port layouts;
-  node archetypes ("kinds": Say, Ask, Check, Hub, Branch, Jump, Set, Event)
-  layer over them in `src/lib/nodeKinds.ts`.
-- **Graph editing** — create (double-click / Tab / right-click / AtomStrip), drag
-  (edges follow live), connect (drag from an output port to an input port),
-  delete, multi-select rubber-band, backdrops.
-- **Cross-conversation links render as portals** (§8a). One graph = one
-  conversation; a link whose destination lives in another conversation shows as a
-  teal portal node you can click to jump to the target graph.
-- **Inspector** edits everything inside a node — role, visibility, speaker,
-  fields, condition/effect, check, link policy, root flag, group flag — plus
-  assets (template-declared fields by widget) and links (priority/condition).
-- **Live validation** (§13) recomputed after every mutation; errors/warnings show
-  in the Problems dock and as per-node badges.
-- **Save bundle** (round-trippable, keeps `x-editor`) and **Export for engine**
-  (strips `x-editor`). **Import** takes a multi-file picker.
-- Undo/redo, dark/light theme, frame-all, keyboard shortcuts.
+Authors pick a **node kind** — Say, Ask, Check, Hub, Branch, Jump, Set, Event —
+which is a role plus the inspector fields it exposes plus a colour. Kinds are
+editor opinion, stored in the template (`node_kinds`) and stamped per entry in
+`x-editor.entryMeta`; the engine only ever sees roles.
 
----
+## Persistence
 
-## Deviations from the design (please review)
+- **Autosave** to `localStorage` (one slot, debounced) so a refresh is safe.
+- **Save / Save as** write one round-trippable `.bundle.bdf.json`. Chromium
+  browsers write the file in place through the File System Access API; others
+  download it.
+- **Import** takes a bundle, or loose BDF modules assembled by `kind`. Input
+  is shape-checked first; non-fatal load notes (duplicate ids, module
+  mismatches) appear in the Problems panel.
+- **Export for engine** strips `x-editor` and canvas positions.
 
-These are the places I made a call you should sign off on or correct:
+## Deliberate deviations from the original design
 
-1. **No browser filesystem, so file I/O is download/upload, not per-module split.**
-   Save emits a single `.bundle.bdf.json`; Export emits a single stripped
-   `.engine.bdf.json`; Import takes multiple files and reassembles by `kind`. The
-   per-module split write + the `.bdfdb` SQLite path (sql.js) are Phase 5 proper —
-   not done here. The example is **embedded** as the default project.
+1. **Overlay lives in `projectStore`**, not a separate editor store, so one
+   undo snapshot captures model and layout together.
+2. **Single-file bundle** rather than a per-module split on disk; the `.bdfdb`
+   SQLite path is not built.
+3. **Portal nodes** (cross-conversation link targets) are positioned
+   deterministically and are not draggable.
+4. **Backdrops** are plain `{id, title, note, color, position, size}`.
 
-2. **Merged the editor overlay into `projectStore` rather than the strict
-   two-store split in §12.** Positions, backdrops, and id counters live alongside
-   the model in one store so a single undo snapshot captures model + overlay
-   together. The design's separate `editorStore` would split undo across two
-   histories. Flagged in code comments; reversible if you want the strict split.
+## Known limits
 
-3. **`condition` true/false port routing is inferred.** BDF has no per-link
-   true/false flag — routing semantics live in `link_policy` /
-   `false_condition_action`. Condition nodes render true/false ports and links are
-   attributed to the `true` port by default. The design itself flagged this as the
-   detail most likely to change; it needs your ruling on how a condition's two
-   branches map to links.
+- Validation and undo both work on the whole model per mutation: fine at the
+  scale of the bundled projects (tens of entries), untested at thousands.
+- `Inspector.tsx` and `projectStore.ts` are large single files.
+- Touch can pan, pinch and create, but not draw wires.
+- Cross-graph navigation is click-a-portal only: no breadcrumb or back.
 
-4. **Portal nodes are positioned deterministically and are not draggable** this
-   milestone (`derivePortalPos`, origin-relative). They're editor-only
-   projections of a cross-graph link, so they don't persist a position yet.
-
-5. **Backdrops simplified hard** to `{id,title,note,color,position,size}` — the
-   attribute-schema machinery from Scriptyard backdrops was dropped as out of
-   scope.
-
-6. **Dropped `marked` and `react-moveable`**; **reconstructed `tsconfig.app.json`**
-   (it was missing from the kickoff) and removed its now-deprecated `baseUrl`
-   (TS 6 resolves `paths` without it).
-
-7. **`group` is gone.** It was folded onto `is_group`, then removed entirely
-   (testing notes 007). `migrateNodeKinds` (lib/nodeKinds) drops a stored
-   Group archetype when an older project loads; use backdrops to group.
-
----
-
-## Known risks / things to feel out
-
-- **Connection-drag UX.** Dragging from a port hit-tests the input port under the
-  pointer on release (`elementFromPoint`). It works but the feel (hit target size,
-  snapping, cancel) wants real-hands testing — this is the interaction most likely
-  to need tuning.
-- **Cross-graph navigation** via portals is functional but minimal: click to jump.
-  No breadcrumb, no "show both graphs", no back button yet.
-- **Touch edge-drawing is deferred** (design §0). Pan/pinch/long-press/tap-create
-  work on touch; drawing links does not.
-- **Validation cost** is fine at single-conversation scale; it recomputes the
-  whole model on each mutation. If projects get large, debounce or scope it.
-
----
-
-## Build verification
+## Verifying
 
 ```
-tsc -b && vite build   → ✓ 92 modules, dist/ generated, 0 type errors
-runtime smoke test     → compose 6 entries / 2 conv / 4 assets / 6 links
-                         validate: 0 problems
-                         north graph: 5 nodes + 1 portal + 6 edges
-                         round-trip: entries preserved
-                         export: x-editor stripped
+npm run check     # eslint · vitest · tsc -b && vite build
 ```
-
-(The `vite build` emits one rolldown `[INVALID_ANNOTATION]` warning about a
-`/*#__PURE__*/` comment inside `@daybrush/utils`, a transitive dependency of
-`react-selecto`. It is a dead-code-elimination hint the bundler couldn't place,
-not an error in this code, and does not affect the output.)
