@@ -7,7 +7,8 @@ and export a file your game engine can run.
 React 19 · Vite · TypeScript · Zustand · a bespoke SVG edge layer (no React Flow).
 
 **Status: beta.** The editor, validator, expression language and reference
-runtime are in place and tested. There is no engine-side integration yet — see
+runtime are in place and tested. A Godot 4.5 port of the runtime exists but has
+not yet been run on a real engine — see [Godot](#godot) and
 [What's missing](#whats-missing).
 
 ## Quick start
@@ -27,6 +28,7 @@ use **File ▸ Save** to keep a real file (written in place in Chromium browsers
 | `npm run test` | unit tests (Vitest) |
 | `npm run lint` | ESLint |
 | `npm run check` | lint + test + build — what CI runs |
+| `npm run examples` | regenerate `examples/` (and the copies in `godot/data/`) |
 
 ## What it does
 
@@ -61,11 +63,21 @@ use **File ▸ Save** to keep a real file (written in place in Chromium browsers
 have no React or store dependencies. They are the reference implementation to
 port from, and `src/lib/__tests__/` is the behaviour to match.
 
+## Godot
+
+[`godot/`](godot/) is a Godot 4.5 project: a GDScript port of the runtime
+(`godot/addons/bdf/`, no scene-tree dependency, drop it into any game) plus a
+small sample player that plays any BDF bundle and can replay every recorded
+conformance case in one click. See [`godot/README.md`](godot/README.md).
+
+`npm run examples` regenerates `examples/` and refreshes the copies in
+`godot/data/`; a test fails if those copies drift.
+
 ## What's missing
 
-- **An engine integration.** Nothing outside this repo consumes BDF yet. The
-  reference runtime exists so a Godot (or other) port has something exact to
-  mirror.
+- **Engines other than Godot.** The Godot port in `godot/` passes all 277
+  conformance transcripts on Godot 4.5; nothing else consumes BDF yet, and the
+  port has not been used in a real game.
 - **Localization UI.** The format declares `locales` and a `localized` field
   widget; the editor does not edit translations.
 - **Project-wide search**, and a per-module split when saving to disk.

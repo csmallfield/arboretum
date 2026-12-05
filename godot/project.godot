@@ -1,0 +1,25 @@
+; Engine configuration file.
+; Hand-written for the BDF sample player (Godot 4.5+). Opening the project in
+; the editor may rewrite this file; that is fine.
+
+config_version=5
+
+[application]
+
+config/name="BDF Player"
+config/description="Plays Arboretum BDF branching-dialogue projects; includes the reference conformance check."
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.5", "GL Compatibility")
+config/icon="res://icon.svg"
+
+[display]
+
+window/size/viewport_width=1100
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
