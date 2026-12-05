@@ -5,11 +5,10 @@ player. The runtime is a line-for-line port of the TypeScript reference in
 `src/lib/` (`expr.ts`, `runtime.ts`, `compose.ts`, `conformance.ts`) and is
 meant to play every project exactly as the Arboretum editor's Playtest does.
 
-> **Unverified.** This port was written and desk-checked without ever being
-> executed — no Godot binary was available where it was written. Before
-> relying on it, run the conformance check (below). It replays 277 recorded
-> playthroughs and must report all of them passing. If anything fails, the
-> first differing line it prints is where to look.
+> **Verified against the reference** on Godot 4.5-stable: the conformance
+> check (below) replays 277 recorded playthroughs and all of them match the
+> TypeScript runtime line for line. Re-run it after changing the runtime; if
+> anything fails, the first differing line it prints is where to look.
 
 ## Run it
 
@@ -38,7 +37,9 @@ The sample player:
 ## Headless conformance test
 
 ```bash
+godot --headless --path godot --import                               # once, on a fresh clone
 godot --headless --path godot -s res://tests/run_conformance.gd
+godot --headless --path godot -s res://tests/ui_smoke.gd              # the sample game itself
 ```
 
 It runs two blocks and exits 0 only if both pass:
@@ -151,6 +152,7 @@ files/folders*.
 | `addons/bdf/bdf_runtime.gd` | the interpreter |
 | `addons/bdf/bdf_conformance.gd` | the shared LCG, transcript format and `run_script` |
 | `tests/run_conformance.gd` | headless acceptance test |
+| `tests/ui_smoke.gd` | plays every conversation through the game's own views, then runs the in-game permutation check |
 | `main.tscn`, `game/` | the sample player (UI built in code) |
 | `data/` | the Branching Sampler project and its expected transcripts |
 

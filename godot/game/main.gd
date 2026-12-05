@@ -215,7 +215,7 @@ func _show_list() -> void:
 	if _list_box.get_child_count() > 1:
 		var first: Control = _list_box.get_child(1) as Control
 		if first != null:
-			first.grab_focus.call_deferred()
+			UiTheme.focus_later(first)
 
 
 func _play(conv_key: String) -> void:

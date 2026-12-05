@@ -98,3 +98,15 @@ static func hex(c: Color) -> String:
 ## Escape text for BBCode output.
 static func esc(s: String) -> String:
 	return s.replace("[", "[lb]")
+
+
+## Give `control` keyboard focus on the next idle frame — if it still exists by
+## then. Controls are rebuilt on every step, so a deferred grab_focus can
+## otherwise land on a button that has already been removed.
+static func focus_later(control: Control) -> void:
+	if control == null:
+		return
+	(func() -> void:
+		if is_instance_valid(control) and control.is_inside_tree() and control.is_visible_in_tree():
+			control.grab_focus()
+	).call_deferred()

@@ -104,7 +104,7 @@ func _show(step: Dictionary) -> void:
 		var who: String = "Narration" if typeof(speaker) == TYPE_NIL else String(speaker)
 		_append("[color=%s][b]%s[/b][/color]  %s" % [UiTheme.hex(UiTheme.SPEAKER), UiTheme.esc(who), UiTheme.esc(String(step["text"]))])
 		var b: Button = _button("Continue   (Space)", _on_continue)
-		b.grab_focus.call_deferred()
+		UiTheme.focus_later(b)
 	elif t == "menu":
 		var options: Array = step["options"]
 		var first: Button = null
@@ -120,7 +120,7 @@ func _show(step: Dictionary) -> void:
 			if first == null and not o["locked"]:
 				first = b
 		if first != null:
-			first.grab_focus.call_deferred()
+			UiTheme.focus_later(first)
 	elif t == "check":
 		var c: Dictionary = step["check"]
 		var info: String = "Check — %s = %s  vs  difficulty %s   (%s, roll %s)" % [
@@ -133,7 +133,7 @@ func _show(step: Dictionary) -> void:
 		var roll: Button = _button("Roll", _on_roll, row)
 		_button("Force success", _on_force.bind(true), row)
 		_button("Force failure", _on_force.bind(false), row)
-		roll.grab_focus.call_deferred()
+		UiTheme.focus_later(roll)
 	elif t == "end":
 		var reason: String = String(step["reason"])
 		var color: Color = UiTheme.MUTED if reason == "ends_conversation" else UiTheme.ERROR
@@ -145,7 +145,7 @@ func _show(step: Dictionary) -> void:
 		_controls.add_child(row2)
 		var again: Button = _button("Play again", _on_play_again, row2)
 		_button("Back to list", _on_back, row2)
-		again.grab_focus.call_deferred()
+		UiTheme.focus_later(again)
 	state_changed.emit()
 
 

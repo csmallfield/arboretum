@@ -75,11 +75,9 @@ conformance case in one click. See [`godot/README.md`](godot/README.md).
 
 ## What's missing
 
-- **A verified engine integration.** The Godot port in `godot/` was written
-  to match the reference line for line but has not been executed yet; treat it
-  as unverified until its conformance run (`godot --headless --path godot -s
-  res://tests/run_conformance.gd`, or **Run all permutations** in the sample)
-  passes on a real engine. No other engine consumes BDF yet.
+- **Engines other than Godot.** The Godot port in `godot/` passes all 277
+  conformance transcripts on Godot 4.5; nothing else consumes BDF yet, and the
+  port has not been used in a real game.
 - **Localization UI.** The format declares `locales` and a `localized` field
   widget; the editor does not edit translations.
 - **Project-wide search**, and a per-module split when saving to disk.

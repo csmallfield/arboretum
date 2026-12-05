@@ -151,7 +151,7 @@ func _rebuild_vars() -> void:
 		var ed: Control = _make_editor(var_name)
 		ed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_var_grid.add_child(ed)
-		_editors[name] = ed
+		_editors[var_name] = ed
 
 
 func _make_editor(var_name: String) -> Control:
@@ -277,8 +277,8 @@ func refresh() -> void:
 	for var_name in names:
 		if not _editors.has(var_name):
 			continue
-		var ed: Control = _editors[name]
-		var v: Variant = runtime.vars[name]
+		var ed: Control = _editors[var_name]
+		var v: Variant = runtime.vars[var_name]
 		if ed is CheckBox:
 			(ed as CheckBox).set_pressed_no_signal(BdfExprScript.truthy(v))
 		elif ed is SpinBox:
