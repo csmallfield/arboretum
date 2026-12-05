@@ -1,0 +1,278 @@
+/*
+ * bdf4/validate-conversation.ts — semantic checks inside one conversation:
+ * its roles, params, entries and dispatch block; every expression, text,
+ * set target, command and speaker (via sites.ts); calls, jumps and includes;
+ * Check nodes against their models; and the shape of each action.
+ *
+ * Routing and flow are validate-flow.ts; layout files validate-layout.ts.
+ */
+
+import { at, diag, place, type Diagnostic, type Where } from './diagnostics'
+import { conversationScopes, dispatchActorType, type LoadedConversation, type Project } from './model'
+import { RESERVED_NAMES } from './names'
+import { walkExpr, type Expr } from './expr'
+import { actorType, assignable, isNumeric, parseTypeName, resolveName, tyName, tyOf, type Resolution, type Scope, type Ty } from './scope'
+import { isLocalJump } from './routing'
+import { actionsOf, conversationRefsOf, nodePath, sitesOf, type Site } from './sites'
+import { checkText } from './text'
+import { checkExpr } from './typecheck'
+import type { Action, ConversationFile, SetOp } from './types'
+import { checkValue, compareBindings } from './values'
+import { describeResolution } from './validate-schema'
+
+/** Which set operators each target type accepts. */
+function operatorsFor(t: Ty): readonly SetOp[] {
+  if (t.k === 'unknown') return ['=', '+=', '-=', '*=', '/=']
+  if (isNumeric(t)) return ['=', '+=', '-=', '*=', '/=']
+  if (t.k === 'string') return ['=', '+=']
+  return ['=']
+}
+
+/** An action with exactly one of set / cmd; other actions are reported as action.kind and skipped. */
+function wellFormed(a: Action): boolean {
+  return (a.set !== undefined) !== (a.cmd !== undefined)
+}
+
+export function validateConversation(project: Project, conv: LoadedConversation): Diagnostic[] {
+  const out: Diagnostic[] = []
+  const file = conv.path
+  const c = conv.file
+  const { schema, cast, index } = project
+  const scopes = conversationScopes(project, c)
+  const where = (path: string, uid?: string): Where => ({ file, path, uid })
+  const emit = (code: Diagnostic['code'], message: string, path: string, uid?: string) => out.push(diag(code, message, where(path, uid)))
+
+  // ── roles and params: types, reserved names, clashes ──
+  const heads = (name: string, kind: string, path: string) => {
+    if (RESERVED_NAMES.has(name)) emit('name.reserved', `"${name}" is reserved and cannot name a ${kind}`, path)
+    else if (cast.entries.has(name)) emit('name.ambiguous', `${kind} "${name}" has the same name as a cast id`, path)
+    else if (schema.enums.has(name)) emit('name.ambiguous', `${kind} "${name}" has the same name as an enum`, path)
+  }
+  for (const [role, typeName] of Object.entries(c.roles ?? {})) {
+    const path = at('roles', role)
+    heads(role, 'role', path)
+    const t = parseTypeName(typeName, schema)
+    if (!t) emit('ref.unknown_type', `"${typeName}" is not a type`, path)
+    else if (t.k !== 'ref') emit('type.mismatch', `a role must have a ref:<cast type> type, found ${typeName}`, path)
+  }
+  for (const [name, p] of Object.entries(c.params ?? {})) {
+    const path = at('params', name)
+    heads(name, 'param', path)
+    if (c.roles?.[name] !== undefined) emit('name.ambiguous', `"${name}" is both a role and a param`, path)
+    const t = parseTypeName(p.type, schema)
+    if (!t) emit('ref.unknown_type', `"${p.type}" is not a type`, at(path, 'type'))
+    if (t && p.default !== undefined) {
+      const problem = checkValue(t, p.default, schema, cast)
+      if (problem) out.push(place(problem, where(at(path, 'default'))))
+    }
+  }
+  // variables a role or param would shadow
+  const localHeads = new Set([...Object.keys(c.roles ?? {}), ...Object.keys(c.params ?? {})])
+  for (const [name, v] of schema.variables) {
+    const head = name.split('.')[0]
+    if (!localHeads.has(head)) continue
+    const other = resolveName(name, scopes.base, { skipVariables: true })
+    const path = c.roles?.[head] !== undefined ? at('roles', head) : at('params', head)
+    if (other.k !== 'error') emit('name.ambiguous', `variable "${name}" (${v.file}) also reads as ${describeResolution(other.k)} in this conversation`, path)
+  }
+
+  // ── entries ──
+  if (c.entries.start === undefined) emit('entry.missing_start', 'the conversation has no "start" entry', 'entries', c.uid)
+  const ownNodes = new Set(c.nodes.map(n => n.uid))
+  for (const [name, target] of Object.entries(c.entries)) {
+    if (!ownNodes.has(target) && !conv.droppedUids.has(target)) {
+      emit('ref.unknown_node', `entry "${name}" points to ${target}, which is not a node of this conversation`, at('entries', name))
+    }
+  }
+
+  // ── dispatch ──
+  if (c.dispatch?.actor !== undefined && dispatchActorType(project, c.dispatch.actor) === undefined) {
+    emit('ref.unknown_actor', `dispatch actor "${c.dispatch.actor}" is neither a cast id nor a cast type`, 'dispatch.actor', c.uid)
+  }
+
+  // ── actions: exactly one kind, members that fit it ──
+  for (const { action, path, node } of actionsOf(c)) {
+    if (!wellFormed(action)) {
+      emit('action.kind', action.set !== undefined ? 'an action cannot both set and run a command' : 'an action needs "set" or "cmd"', path, node.uid)
+      continue
+    }
+    const misplaced = action.set !== undefined
+      ? (['args', 'wait', 'at'] as const).filter(m => action[m] !== undefined)
+      : (['op', 'to'] as const).filter(m => action[m] !== undefined)
+    for (const m of misplaced) {
+      const why = action.set !== undefined ? (m === 'at' ? 'assignments are never deferred; only commands take "at"' : `"${m}" belongs to commands`) : `"${m}" belongs to set actions`
+      emit('struct.misplaced_member', why, at(path, m), node.uid)
+    }
+    if (action.set !== undefined && action.to === undefined) emit('struct.missing_member', 'a set action needs "to"', path, node.uid)
+  }
+
+  // ── every expression, text, target, command and speaker ──
+  for (const site of sitesOf(c)) {
+    if ('action' in site && site.action && !wellFormed(site.action)) continue
+    const scope = site.node ? scopes.node(site.node) : scopes.dispatch
+    checkSite(project, conv, site, scope, out)
+  }
+
+  // ── calls, jumps, includes ──
+  for (const ref of conversationRefsOf(c)) {
+    const target = index.conversationByAddress.get(ref.target)
+    const uid = ref.node.uid
+    if (!target) { emit('ref.unknown_conversation', `no conversation "${ref.target}"`, ref.path, uid); continue }
+    const t = target.file
+    if (ref.kind === 'include') {
+      const start = t.nodes.find(n => n.uid === t.entries.start)
+      if (start?.type !== 'choice') {
+        emit('include.not_choice', `"${ref.target}" cannot be included: its start entry is not a Choice`, ref.path, uid)
+      } else if (start.options.some(o => 'include' in o)) {
+        emit('include.nested', `the start Choice of "${ref.target}" itself includes other options; includes do not nest`, ref.path, uid)
+      }
+      const unbindable = [...Object.keys(t.roles ?? {}), ...Object.entries(t.params ?? {}).filter(([, p]) => p.default === undefined).map(([n]) => n)]
+      if (unbindable.length > 0) emit('include.unbindable', `"${ref.target}" has roles or params without defaults (${unbindable.join(', ')}), which an include cannot bind`, ref.path, uid)
+      continue
+    }
+    const node = ref.node
+    if (node.type !== 'call' && node.type !== 'jump') continue
+    const np = nodePath(c.nodes.indexOf(node))
+    if (node.entry !== undefined && t.entries[node.entry] === undefined) emit('ref.unknown_entry', `"${ref.target}" has no entry "${node.entry}"`, at(np, 'entry'), uid)
+    const declared = [...Object.keys(t.params ?? {}), ...Object.keys(t.roles ?? {})]
+    const required = [...Object.entries(t.params ?? {}).filter(([, p]) => p.default === undefined).map(([n]) => n), ...Object.keys(t.roles ?? {})]
+    const b = compareBindings(Object.keys(node.args ?? {}), declared, required)
+    for (const n of b.missing) emit('binding.missing', `"${ref.target}" needs "${n}"${t.roles?.[n] !== undefined ? ' (a role)' : ''}`, np, uid)
+    for (const n of b.unknown) emit('binding.unknown', `"${ref.target}" has no param or role "${n}"`, at(at(np, 'args'), n), uid)
+  }
+  for (const [ni, node] of c.nodes.entries()) {
+    if (node.type !== 'jump' || !isLocalJump(node.target)) continue
+    for (const m of ['entry', 'args'] as const) {
+      if (node[m] !== undefined) emit('struct.misplaced_member', `a #uid jump stays in this file and takes no "${m}"`, at(nodePath(ni), m), node.uid)
+    }
+  }
+
+  // ── check nodes ──
+  for (const [ni, node] of c.nodes.entries()) {
+    if (node.type !== 'check') continue
+    const np = nodePath(ni)
+    const model = schema.checkModels.get(node.model)?.decl
+    if (!model) { emit('ref.unknown_check_model', `no check model "${node.model}"`, at(np, 'model'), node.uid); continue }
+    const given = Object.keys(node.outcomes ?? {})
+    const b = compareBindings(given, model.outcomes, model.outcomes)
+    if (b.missing.length || b.unknown.length) {
+      const parts = [b.missing.length ? `missing ${b.missing.join(', ')}` : '', b.unknown.length ? `not in the model: ${b.unknown.join(', ')}` : ''].filter(Boolean)
+      emit('check.outcomes_mismatch', `outcomes must be exactly ${model.outcomes.join(', ')} (${parts.join('; ')})`, at(np, 'outcomes'), node.uid)
+    }
+  }
+
+  return out
+}
+
+function checkSite(project: Project, conv: LoadedConversation, site: Site, scope: Scope, out: Diagnostic[]): void {
+  const file = conv.path
+  const uid = site.node?.uid
+  const w = (span?: Where['span']): Where => ({ file, path: site.path, uid, span })
+  const emit = (code: Diagnostic['code'], message: string) => out.push(diag(code, message, w()))
+  const expr = (src: string) => {
+    const r = checkExpr(src, scope)
+    for (const d of r.diagnostics) out.push(place(d, w()))
+    return r
+  }
+
+  switch (site.k) {
+    case 'speaker': {
+      // a speaker is always an actor: resolve it as one (rule b), not as a general name
+      const castType = site.name.includes('.') ? undefined : actorType(site.name, scope)
+      if (castType === null) { emit('ref.unknown_speaker', '"speaker" has no known type here; give the conversation a dispatch actor or use a role'); return }
+      if (castType === undefined) { emit('ref.unknown_speaker', `speaker "${site.name}" is not a cast id, a role, speaker or pc`); return }
+      if (project.schema.types.get(castType)?.decl.speaks !== true) emit('ref.not_a_speaker', `"${site.name}" is a ${castType}, which cannot speak (its cast type needs "speaks": true)`)
+      return
+    }
+    case 'text': {
+      const r = checkText(site.src, scope)
+      for (const d of r.diagnostics) out.push(place(d, w()))
+      return
+    }
+    case 'set_target': {
+      const r = resolveName(site.name, scope)
+      if (r.k === 'error') { out.push(place(r.diag, w())); return }
+      if (!isWritable(r)) { emit('type.not_writable', `"${site.name}" is ${describeTarget(r)} and cannot be set`); return }
+      const op = site.action.op ?? '='
+      if (!operatorsFor(r.type).includes(op)) emit('type.bad_operator', `'${op}' does not apply to ${tyName(r.type)}`)
+      return
+    }
+    case 'command': {
+      const cmd = project.schema.commands.get(site.name)?.decl
+      if (!cmd) { emit('ref.unknown_command', `no command "${site.name}"`); return }
+      const args = cmd.args ?? {}
+      const b = compareBindings(Object.keys(site.action.args ?? {}), Object.keys(args), Object.keys(args))
+      for (const n of b.missing) emit('binding.missing', `command ${site.name} needs argument "${n}"`)
+      for (const n of b.unknown) out.push(diag('binding.unknown', `command ${site.name} has no argument "${n}"`, { file, uid, path: at(at(site.actionPath, 'args'), n) }))
+      if (site.action.wait !== undefined && cmd.blocking !== true) {
+        out.push(diag('action.wait_ignored', `${site.name} is not blocking, so "wait" has no effect`, { file, uid, path: at(site.actionPath, 'wait') }))
+      }
+      return
+    }
+    case 'expr': {
+      const r = expr(site.src)
+      const t = r.type
+      if (t.k === 'unknown') return
+      switch (site.role) {
+        case 'gate':
+          if (t.k !== 'bool') emit('type.not_bool', `a when must be bool, found ${tyName(t)}`)
+          if (site.option?.once && r.expr && seesItself(r.expr, site.option.uid)) {
+            out.push(diag('option.redundant_once', `once already hides this option after it is picked; "seen(${site.option.uid})" is redundant`, { file, path: site.path, uid: site.option.uid }))
+          }
+          return
+        case 'check_input': case 'check_difficulty':
+          if (!isNumeric(t)) emit('type.mismatch', `${site.role === 'check_input' ? 'input' : 'difficulty'} must be a number, found ${tyName(t)}`)
+          return
+        case 'set_value': {
+          const target = resolveName(site.action!.set!, scope)
+          if (target.k === 'error' || !isWritable(target)) return
+          const want = target.type
+          const op = site.action!.op ?? '='
+          if (!operatorsFor(want).includes(op)) return
+          if (!assignable(want, t)) emit('type.mismatch', `"${site.action!.set}" is ${tyName(want)}, but "to" is ${tyName(t)}`)
+          return
+        }
+        case 'command_arg': {
+          const decl = project.schema.commands.get(site.action!.cmd!)?.decl.args?.[site.arg!]
+          if (decl === undefined) return
+          const want = tyOf(decl, project.schema)
+          if (!assignable(want, t)) emit('type.mismatch', `argument "${site.arg}" must be ${tyName(want)}, found ${tyName(t)}`)
+          return
+        }
+        case 'call_arg': {
+          const node = site.node
+          if (!node || (node.type !== 'call' && node.type !== 'jump')) return
+          const target = project.index.conversationByAddress.get(node.target)?.file
+          if (!target) return
+          const want = bindingType(project, target, site.arg!)
+          if (want && !assignable(want, t)) emit('type.mismatch', `"${site.arg}" must be ${tyName(want)}, found ${tyName(t)}`)
+          return
+        }
+      }
+    }
+  }
+}
+
+function bindingType(project: Project, target: ConversationFile, name: string): Ty | undefined {
+  const p = target.params?.[name]
+  if (p) return tyOf(p.type, project.schema)
+  const role = target.roles?.[name]
+  if (role !== undefined) return tyOf(role, project.schema)
+  return undefined
+}
+
+function isWritable(r: Resolution): r is Extract<Resolution, { k: 'variable' | 'actor_variable' }> {
+  return (r.k === 'variable' || r.k === 'actor_variable') && r.writable
+}
+
+function describeTarget(r: Resolution): string {
+  if (r.k === 'variable' || r.k === 'actor_variable') return 'a game variable with read access'
+  return describeResolution(r.k)
+}
+
+/** Does the expression call seen() on the given uid? */
+function seesItself(e: Expr, uid: string): boolean {
+  let found = false
+  walkExpr(e, n => { if (n.k === 'call' && n.callee === 'seen' && n.args[0]?.k === 'name' && n.args[0].name === uid) found = true })
+  return found
+}

@@ -1,0 +1,39 @@
+/*
+ * bdf4/validate.ts — static validation of a loaded project (§12.3).
+ *
+ * validateProject() returns every diagnostic for the project: those found
+ * while loading (JSON, files, structure, duplicate declarations, canonical
+ * form) followed by the semantic checks, grouped by file in path order and
+ * otherwise in the order found. It never throws.
+ *
+ * The checks themselves live in small modules:
+ *   validate-schema.ts         declarations, cast, project-wide name clashes
+ *   validate-conversation.ts   names, expressions, text, calls, checks, actions
+ *   validate-flow.ts           routing, soft-locks, reachability, cycles
+ *   validate-layout.ts         layout files and scenarios
+ */
+
+import { diag, type Diagnostic } from './diagnostics'
+import type { Project } from './model'
+import { validateConversation } from './validate-conversation'
+import { validateFlow } from './validate-flow'
+import { validateLayout } from './validate-layout'
+import { validateSchema } from './validate-schema'
+
+export function validateProject(project: Project): Diagnostic[] {
+  const out: Diagnostic[] = [...project.diagnostics, ...validateSchema(project)]
+
+  for (const d of project.index.duplicates) {
+    out.push(diag('uid.duplicate', `uid ${d.uid} is already used in ${d.first.file} at ${d.first.path}`, { file: d.again.file, path: d.again.path, uid: d.uid }))
+  }
+
+  for (const conv of project.conversations) {
+    out.push(...validateConversation(project, conv), ...validateFlow(conv), ...validateLayout(project, conv))
+  }
+
+  // group by file, keeping the order found within a file
+  return out
+    .map((d, i) => [d, i] as const)
+    .sort(([a, i], [b, j]) => (a.file < b.file ? -1 : a.file > b.file ? 1 : i - j))
+    .map(([d]) => d)
+}

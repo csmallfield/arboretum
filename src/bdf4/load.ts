@@ -1,0 +1,149 @@
+/*
+ * bdf4/load.ts — reads a project directory into a Project.
+ *
+ * Loading never throws on bad content. Every file is read, parsed and
+ * structure-checked on its own, so one broken file costs only itself:
+ *
+ *   1. classify each listed path (files.ts); BDF files in the wrong folder
+ *      are reported and skipped;
+ *   2. parse JSON (json.ts) — syntax errors and duplicate keys carry the
+ *      file, line and column;
+ *   3. compare the text with the canonical writer's output (format.ts) and
+ *      report format.not_canonical if they differ;
+ *   4. check format/version and structure (structure.ts), keeping what is
+ *      sound;
+ *   5. merge every schema file and every cast file — a name declared twice
+ *      is decl.duplicate naming both files;
+ *   6. attach each layout file to its sibling conversation;
+ *   7. build the indexes (indexes.ts).
+ *
+ * Semantic checks are validate.ts's job; validateProject() returns these
+ * load diagnostics together with its own.
+ */
+
+import { at, diag, type Diagnostic } from './diagnostics'
+import { classifyPath, conversationAddress, conversationPathForLayout, FORMAT, PROJECT_FILE, shapeOfKind, VERSION, type FileKind } from './files'
+import { formatFile } from './format'
+import type { BdfFs } from './fs'
+import { buildIndex } from './indexes'
+import { isJsonObject, parseJson } from './json'
+import type { LoadedConversation, Project, SourceFile } from './model'
+import type { CastView, Declared, SchemaView } from './scope'
+import { checkField, type StructureContext } from './structure'
+import type { CastEntry, CastFile, ConversationFile, LayoutFile, ProjectFile, SchemaFile } from './types'
+
+interface Parsed { file: SourceFile; value: unknown; dropped: Set<string>; clean: boolean }
+
+export function loadProject(fs: BdfFs): Project {
+  const diagnostics: Diagnostic[] = []
+  const files = new Map<string, SourceFile>()
+  const parsed: Parsed[] = []
+
+  for (const path of [...fs.list()].sort()) {
+    const cls = classifyPath(path)
+    if (!cls) continue
+    if (cls.misplaced) {
+      diagnostics.push(diag('file.misplaced', `${path} is a ${cls.kind} file outside its folder and was not loaded`, { file: path }))
+      continue
+    }
+    let text: string
+    try { text = fs.read(path) } catch (e) {
+      diagnostics.push(diag('json.syntax', `could not read file: ${(e as Error).message}`, { file: path }))
+      continue
+    }
+    const p = readFile(path, cls.kind, text, diagnostics)
+    files.set(path, p.file)
+    if (p.value !== undefined) parsed.push(p)
+  }
+
+  const config = (parsed.find(p => p.file.kind === 'project')?.value as ProjectFile | undefined) ?? null
+  if (!files.has(PROJECT_FILE)) diagnostics.push(diag('file.missing_project', 'the project has no project.json', { file: PROJECT_FILE }))
+
+  const schema = mergeSchema(parsed.filter(p => p.file.kind === 'schema'), diagnostics)
+  const cast = mergeCast(parsed.filter(p => p.file.kind === 'cast'), diagnostics)
+
+  const layouts = new Map<string, Parsed>()
+  for (const p of parsed.filter(q => q.file.kind === 'layout')) layouts.set(conversationPathForLayout(p.file.path), p)
+
+  const conversations: LoadedConversation[] = []
+  for (const p of parsed.filter(q => q.file.kind === 'conversation')) {
+    const layout = layouts.get(p.file.path)
+    layouts.delete(p.file.path)
+    conversations.push({
+      address: conversationAddress(p.file.path),
+      path: p.file.path,
+      file: p.value as ConversationFile,
+      layout: layout?.value as LayoutFile | undefined,
+      layoutPath: layout?.file.path,
+      droppedUids: p.dropped,
+      structurallyClean: p.clean,
+    })
+  }
+  for (const [convPath, p] of layouts) {
+    diagnostics.push(diag('file.orphan_layout', `no conversation ${convPath} for this layout file`, { file: p.file.path }))
+  }
+  conversations.sort((a, b) => (a.address < b.address ? -1 : a.address > b.address ? 1 : 0))
+
+  const partial = { files, config, schema, cast, conversations, diagnostics }
+  return { ...partial, index: buildIndex(partial) }
+}
+
+function readFile(path: string, kind: FileKind, text: string, out: Diagnostic[]): Parsed {
+  const file: SourceFile = { path, kind, text }
+  const json = parseJson(text)
+  for (const pr of json.problems) out.push(diag(pr.code, pr.message, { file: path, line: pr.line, column: pr.column }))
+  if (json.value === undefined) return { file, value: undefined, dropped: new Set(), clean: false }
+  file.raw = json.value
+
+  const shape = shapeOfKind(kind)
+  if (formatFile(shape, json.value) !== text) {
+    out.push(diag('format.not_canonical', 'the file is not in canonical form; formatting it would change it', { file: path }))
+  }
+  const v = json.value
+  if (isJsonObject(v) && typeof v.format === 'string' && typeof v.version === 'string' && (v.format !== FORMAT || v.version !== VERSION)) {
+    out.push(diag('format.version', `expected "format": "${FORMAT}", "version": "${VERSION}", found "${v.format}" ${v.version}`, { file: path }))
+  }
+  const dropped = new Set<string>()
+  const structural: Diagnostic[] = []
+  const ctx: StructureContext = { file: path, out: structural, onDropped: uid => dropped.add(uid) }
+  const value = checkField(v, { k: 'shape', shape }, '', ctx)
+  out.push(...structural)
+  return { file, value, dropped, clean: !structural.some(d => d.code.startsWith('struct.')) }
+}
+
+const SCHEMA_SECTIONS = [
+  ['enums', 'enums'], ['variables', 'variables'], ['functions', 'functions'],
+  ['commands', 'commands'], ['check_models', 'checkModels'], ['types', 'types'],
+] as const satisfies readonly (readonly [keyof SchemaFile, keyof SchemaView])[]
+
+function mergeSchema(files: Parsed[], out: Diagnostic[]): SchemaView {
+  const merged = { enums: new Map(), variables: new Map(), functions: new Map(), commands: new Map(), checkModels: new Map(), types: new Map() }
+  for (const p of files) {
+    const s = p.value as SchemaFile
+    for (const [section, key] of SCHEMA_SECTIONS) {
+      const target = merged[key] as Map<string, Declared<unknown>>
+      for (const [name, decl] of Object.entries(s[section] ?? {})) {
+        const path = at(section, name)
+        const first = target.get(name)
+        if (first) out.push(diag('decl.duplicate', `${section} "${name}" is declared in ${first.file} and again in ${p.file.path}`, { file: p.file.path, path }))
+        else target.set(name, { decl, file: p.file.path, path })
+      }
+    }
+  }
+  return merged as SchemaView
+}
+
+function mergeCast(files: Parsed[], out: Diagnostic[]): CastView {
+  const entries = new Map<string, Declared<CastEntry>>()
+  let player: string | null = null
+  for (const p of files) {
+    for (const [id, entry] of Object.entries((p.value as CastFile).cast)) {
+      const path = at('cast', id)
+      const first = entries.get(id)
+      if (first) { out.push(diag('decl.duplicate', `cast id "${id}" is declared in ${first.file} and again in ${p.file.path}`, { file: p.file.path, path })); continue }
+      entries.set(id, { decl: entry, file: p.file.path, path })
+      if (entry.player && player === null) player = id
+    }
+  }
+  return { entries, player }
+}

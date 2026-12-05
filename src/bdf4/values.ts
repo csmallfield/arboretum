@@ -1,0 +1,56 @@
+/*
+ * bdf4/values.ts — checks for JSON literal values and named bindings.
+ *
+ * Literal values appear wherever state is written down rather than computed:
+ * variable defaults and mocks, param defaults, cast fields, scenario values.
+ * They all follow one rule: bool → true/false, int → an integer, float → any
+ * number, string → a string, an enum → the member name as a string
+ * ("neutral"), ref:T → the id of a cast entry of type T.
+ *
+ * Bindings are name → value maps checked against a declaration: command
+ * args, call/jump args (params and roles), cast fields, scenario roles.
+ */
+
+import type { LocalDiag } from './diagnostics'
+import { tyName, type CastView, type SchemaView, type Ty } from './scope'
+import type { JsonScalar } from './types'
+
+export function checkValue(ty: Ty, v: JsonScalar, schema: SchemaView, cast: CastView): LocalDiag | null {
+  const mismatch = (): LocalDiag => ({ code: 'type.mismatch', message: `expected ${describeTy(ty)}, found ${JSON.stringify(v)}` })
+  switch (ty.k) {
+    case 'unknown': return null
+    case 'bool': return typeof v === 'boolean' ? null : mismatch()
+    case 'int': return typeof v === 'number' && Number.isInteger(v) ? null : mismatch()
+    case 'float': return typeof v === 'number' ? null : mismatch()
+    case 'string': return typeof v === 'string' ? null : mismatch()
+    case 'enum': {
+      if (typeof v !== 'string') return mismatch()
+      const members = schema.enums.get(ty.name)?.decl.members ?? []
+      return members.includes(v) ? null : { code: 'enum.unknown_member', message: `enum ${ty.name} has no member "${v}"` }
+    }
+    case 'ref': {
+      if (typeof v !== 'string') return mismatch()
+      const entry = cast.entries.get(v)
+      if (!entry) return { code: 'ref.unknown_actor', message: `no cast entry "${v}"` }
+      return entry.decl.type === ty.castType ? null : { code: 'type.mismatch', message: `"${v}" is a ${entry.decl.type}, expected ${ty.castType}` }
+    }
+  }
+}
+
+function describeTy(ty: Ty): string {
+  if (ty.k === 'enum') return `a member of ${ty.name}`
+  if (ty.k === 'ref') return `a ${ty.castType} cast id`
+  return tyName(ty)
+}
+
+export interface BindingProblems { missing: string[]; unknown: string[] }
+
+/** Compare given binding names with declared ones; `required` names must be given. */
+export function compareBindings(given: Iterable<string>, declared: Iterable<string>, required: Iterable<string>): BindingProblems {
+  const g = new Set(given)
+  const d = new Set(declared)
+  return {
+    missing: [...required].filter(n => !g.has(n)),
+    unknown: [...g].filter(n => !d.has(n)),
+  }
+}

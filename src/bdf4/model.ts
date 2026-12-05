@@ -1,0 +1,132 @@
+/*
+ * bdf4/model.ts — the loaded Project and the scopes expressions are checked in.
+ *
+ * load.ts builds a Project; validate.ts and indexes.ts read it. The scope
+ * builders live here because both the validator (type checks) and the index
+ * (who uses which variable) must resolve names in exactly the same scope.
+ *
+ * `speaker` (recorded in spec §16) is the actor the conversation is with:
+ * the engine supplies it at start, dispatch supplies the matched actor, and
+ * a Call passes the caller's speaker on. Its static type is the dispatch
+ * actor's cast type; failing that, the project's only speaking cast type;
+ * failing that it is not available.
+ */
+
+import type { Diagnostic } from './diagnostics'
+import type { FileKind } from './files'
+import type { ProjectIndex } from './indexes'
+import type { JsonValue } from './json'
+import { parseTypeName, type CastView, type SchemaView, type Scope, type Ty } from './scope'
+import type { ConversationFile, LayoutFile, Node, ProjectFile } from './types'
+
+export interface SourceFile {
+  path: string
+  kind: FileKind
+  text: string
+  /** the parsed JSON, before structure checks; absent on a syntax error */
+  raw?: JsonValue
+}
+
+export interface LoadedConversation {
+  /** path under dialogue/ without .conv.json, e.g. inn/marta_greeting */
+  address: string
+  /** project-relative file path */
+  path: string
+  file: ConversationFile
+  layout?: LayoutFile
+  layoutPath?: string
+  /** uids of nodes/lines dropped for structural problems (not reported again as unknown) */
+  droppedUids: ReadonlySet<string>
+  /** false when the file had structural errors; flow analysis is then skipped */
+  structurallyClean: boolean
+}
+
+export interface Project {
+  files: ReadonlyMap<string, SourceFile>
+  config: ProjectFile | null
+  schema: SchemaView
+  cast: CastView
+  /** sorted by address */
+  conversations: LoadedConversation[]
+  index: ProjectIndex
+  /** problems found while loading (JSON, files, structure, duplicate declarations) */
+  diagnostics: Diagnostic[]
+}
+
+// ───────────────────────── scopes ─────────────────────────
+
+/** Cast types whose entries may speak. */
+export function speakingTypes(schema: SchemaView): string[] {
+  return [...schema.types].filter(([, d]) => d.decl.speaks === true).map(([name]) => name)
+}
+
+/** The cast type a dispatch actor names (a cast id or a cast type), or undefined. */
+export function dispatchActorType(project: Pick<Project, 'schema' | 'cast'>, actor: string): string | undefined {
+  const entry = project.cast.entries.get(actor)
+  if (entry) return entry.decl.type
+  return project.schema.types.has(actor) ? actor : undefined
+}
+
+export function speakerType(project: Pick<Project, 'schema' | 'cast'>, conv: ConversationFile): string | null {
+  const actor = conv.dispatch?.actor
+  if (actor !== undefined) {
+    const t = dispatchActorType(project, actor)
+    if (t !== undefined) return t
+  }
+  const speaking = speakingTypes(project.schema)
+  return speaking.length === 1 ? speaking[0] : null
+}
+
+/** Role name → cast type, for roles whose type is a valid ref:<CastType>. */
+export function roleTypes(project: Pick<Project, 'schema'>, conv: ConversationFile): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const [role, typeName] of Object.entries(conv.roles ?? {})) {
+    const t = parseTypeName(typeName, project.schema)
+    if (t?.k === 'ref') out.set(role, t.castType)
+  }
+  return out
+}
+
+export function paramTypes(project: Pick<Project, 'schema'>, conv: ConversationFile): Map<string, Ty> {
+  const out = new Map<string, Ty>()
+  for (const [name, p] of Object.entries(conv.params ?? {})) out.set(name, parseTypeName(p.type, project.schema) ?? { k: 'unknown' })
+  return out
+}
+
+/** Nodes a Call continues to: the only places `result` is readable. */
+export function resultNodes(conv: ConversationFile): Set<string> {
+  const out = new Set<string>()
+  for (const n of conv.nodes) if (n.type === 'call' && n.next !== undefined) out.add(n.next)
+  return out
+}
+
+export interface ConversationScopes {
+  /** roles and params, no result */
+  base: Scope
+  /** the dispatch block's scope: no roles, params or result */
+  dispatch: Scope
+  /** the scope for expressions on or inside a node */
+  node(node: Node): Scope
+}
+
+export function conversationScopes(project: Pick<Project, 'schema' | 'cast' | 'index'>, conv: ConversationFile): ConversationScopes {
+  const hasUid = (uid: string) => project.index.nodeByUid.has(uid) || project.index.lineByUid.has(uid)
+  const speaker = speakerType(project, conv)
+  const base: Scope = {
+    schema: project.schema, cast: project.cast,
+    roles: roleTypes(project, conv), params: paramTypes(project, conv),
+    speaker, result: false, hasUid,
+  }
+  const withResult: Scope = { ...base, result: true }
+  const results = resultNodes(conv)
+  return {
+    base,
+    dispatch: { ...base, roles: new Map(), params: new Map() },
+    node: n => (results.has(n.uid) ? withResult : base),
+  }
+}
+
+/** A scope with only schema and cast: function mocks, defaults. */
+export function globalScope(project: Pick<Project, 'schema' | 'cast'>, locals?: ReadonlyMap<string, Ty>): Scope {
+  return { schema: project.schema, cast: project.cast, roles: new Map(), params: new Map(), speaker: null, result: false, locals }
+}
