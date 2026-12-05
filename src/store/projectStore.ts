@@ -118,6 +118,8 @@ interface ProjectState {
   idCounters: Record<string, number>
   entryMeta: Record<Key, { multiInput?: boolean; kind?: string }>   // editor-only per-entry flags
   loaded: boolean
+  /** non-fatal notes from the last compose() (duplicate ids, module mismatches) */
+  loadNotes: string[]
 
   loadProject: (files: ProjectFiles) => void
 
@@ -260,7 +262,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     const s = get()
     if (s.model) useHistoryStore.getState().push(snapshotOf(s))
   }
-  const afterMutate = () => useValidationStore.getState().recompute(get().model)
+  const afterMutate = () => useValidationStore.getState().recompute(get().model, get().loadNotes)
 
   const withModel = (fn: (m: ComposedModel) => ComposedModel) =>
     set(s => (s.model ? { model: fn(structuredClone(s.model)) } : s))
@@ -272,9 +274,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     idCounters: {},
     entryMeta: {},
     loaded: false,
+    loadNotes: [],
 
     loadProject: (files) => {
-      const { model } = compose(files)
+      const { model, errors: loadNotes } = compose(files)
       const counters = seedCounters(model)
       const positions: Record<Key, { x: number; y: number }> = {}
       for (const e of Object.values(model.entries)) {
@@ -291,7 +294,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const backdrops = structuredClone(model.manifest['x-editor']?.backdrops ?? {})
       const entryMeta = structuredClone(model.manifest['x-editor']?.entryMeta ?? {})
       useHistoryStore.getState().reset()
-      set({ model, positions, backdrops, idCounters: counters, entryMeta, loaded: true })
+      set({ model, positions, backdrops, idCounters: counters, entryMeta, loaded: true, loadNotes })
       afterMutate()
     },
 

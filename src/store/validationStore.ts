@@ -10,14 +10,21 @@ import type { ComposedModel } from '@/types/model'
  */
 interface ValidationStore {
   problems: Problem[]
-  recompute: (model: ComposedModel | null) => void
+  recompute: (model: ComposedModel | null, loadNotes?: string[]) => void
   errorCount: () => number
   warnCount: () => number
 }
 
 export const useValidationStore = create<ValidationStore>((set, get) => ({
   problems: [],
-  recompute: (model) => set({ problems: model ? validate(model) : [] }),
+  recompute: (model, loadNotes = []) => set({
+    problems: model
+      ? [
+          ...loadNotes.map<Problem>(n => ({ severity: 'error', message: `on load: ${n}`, target: { kind: 'project' } })),
+          ...validate(model),
+        ]
+      : [],
+  }),
   errorCount: () => get().problems.filter(p => p.severity === 'error').length,
   warnCount:  () => get().problems.filter(p => p.severity === 'warning').length,
 }))

@@ -3,6 +3,7 @@ import { useProjectStore } from '@/store/projectStore'
 import { decompose, stripForExport } from '@/lib/decompose'
 import { EXAMPLE_PROJECT } from '@/lib/exampleProject'
 import { toast } from '@/store/toastStore'
+import { checkProjectShape } from '@/lib/projectGuard'
 import type {
   ProjectFiles, ManifestFile, TemplateFile, LibraryFile, ContentFile,
 } from '@/types/bdf'
@@ -37,7 +38,7 @@ function readAutosave(): ProjectFiles | null {
     const t = localStorage.getItem(AUTOSAVE_KEY)
     if (!t) return null
     const d = JSON.parse(t) as unknown
-    return isBundle(d) ? d : null
+    return isBundle(d) && checkProjectShape(d) === null ? d : null
   } catch { return null }
 }
 
@@ -163,7 +164,8 @@ export function useProjectFiles() {
     const unsub = useProjectStore.subscribe((s, prev) => {
       if (!s.loaded || !s.model) return
       if (s.model === prev.model && s.positions === prev.positions
-        && s.backdrops === prev.backdrops && s.idCounters === prev.idCounters) return
+        && s.backdrops === prev.backdrops && s.idCounters === prev.idCounters
+        && s.entryMeta === prev.entryMeta) return
       if (timer) window.clearTimeout(timer)
       timer = window.setTimeout(() => {
         const st = useProjectStore.getState()
@@ -192,24 +194,28 @@ export function useProjectFiles() {
     input.onchange = async (e) => {
       const files = Array.from((e.target as HTMLInputElement).files ?? [])
       if (files.length === 0) return
+      let docs: { name: string; doc: unknown }[]
       try {
-        const docs = await Promise.all(files.map(async f => ({
+        docs = await Promise.all(files.map(async f => ({
           name: f.name,
           doc: JSON.parse(await f.text()) as unknown,
         })))
-        // A single saved bundle file loads directly (Save bundle ↔ Import).
-        if (docs.length === 1 && isBundle(docs[0].doc)) {
-          const bundle = docs[0].doc
-          loadProject(bundle)
-          toast.success(`Loaded "${bundle.manifest.project ?? 'project'}"`)
-          return
-        }
-        const project = assembleProject(docs)
-        if (typeof project === 'string') { toast.error(project); return }
-        loadProject(project)
-        toast.success(`Loaded "${project.manifest.project ?? 'project'}" (${files.length} files)`)
       } catch {
         toast.error('Could not parse one of the selected files as JSON.')
+        return
+      }
+      // A single saved bundle file loads directly (Save bundle ↔ Import).
+      const project = docs.length === 1 && isBundle(docs[0].doc)
+        ? docs[0].doc
+        : assembleProject(docs)
+      if (typeof project === 'string') { toast.error(project); return }
+      const shapeError = checkProjectShape(project)
+      if (shapeError) { toast.error(`Not a loadable BDF project: ${shapeError}`); return }
+      try {
+        loadProject(project)
+        toast.success(`Loaded "${project.manifest.project ?? 'project'}"${files.length > 1 ? ` (${files.length} files)` : ''}`)
+      } catch (err) {
+        toast.error(`Could not load project: ${err instanceof Error ? err.message : String(err)}`)
       }
     }
     input.click()

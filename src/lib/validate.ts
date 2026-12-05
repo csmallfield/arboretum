@@ -24,6 +24,7 @@ export interface Problem {
     | { kind: 'variable'; name: string }
     | { kind: 'asset'; key: Key }
     | { kind: 'conversation'; key: Key }
+    | { kind: 'project' }
 }
 
 const DOTTED = /\b([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+)\b/g
