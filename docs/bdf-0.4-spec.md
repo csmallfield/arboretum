@@ -1,10 +1,10 @@
 # BDF 0.4 — design draft
 
-**Status: draft for review.** Nothing here is implemented. 0.3 files are
-disposable, so this is a clean break: no migration, no compatibility shims.
+**Status: accepted direction, in implementation.** 0.3 files are disposable,
+so this is a clean break: no migration, no compatibility shims.
 
-Sections marked **⚖ Decision** need a ruling; each states a recommendation.
-They are collected in [§14](#14-decisions-needed).
+The five shaping decisions were ruled on 2026-12-05 and are recorded in
+[§14](#14-decisions). Sections still marked **⚖ Decision** are open.
 
 ---
 
@@ -125,12 +125,15 @@ my_game.bdf/
   variable is used) are built on load and may be cached in a git-ignored
   `.bdfcache/`.
 
-**⚖ Decision 1 — file syntax.** JSON as above (recommended: one parser, easy
-tooling, the editor is the primary authoring surface), or a line-oriented text
-syntax that writers can also type by hand. A text syntax is friendlier to
-prose and to merges, at the cost of a second parser in every engine port. A
-middle path, recommended for later: keep JSON as the format and give the
-*editor* a script view that reads and writes the same nodes as text.
+**Decided — source and build are different things.** JSON files are the
+source of truth: the only thing anyone edits, commits or reviews. A build
+compiles them one way into what a game loads (§10.3). The relationship is
+`.usda` to `.usdc`: one readable and diffable for authoring, one fast for
+consumption, the same data. SQLite is the intended build and editor-index
+format once content is large enough to need it; it is never a source, because
+a binary file cannot be merged or reviewed in git. A hand-writable text syntax
+was considered and set aside in favour of a script view in the editor that
+reads and writes the same nodes.
 
 ### Identity
 
@@ -272,6 +275,13 @@ and local options in one menu.
   each argument is an expression.
 - Actions run in order. A command the schema marks as blocking is awaited
   before the next action unless `wait: false`.
+- **Deferred commands.** `"at": "end"` queues a command to run when the
+  dialogue closes, whichever path gets there:
+  `{ "cmd": "start_combat", "args": { "with": "speaker" }, "at": "end" }`.
+  Insult an NPC mid-conversation and they attack when it is over. Deferred
+  commands run in the order they were queued, after the final End, and are
+  part of save state. Assignments are never deferred: state changes apply as
+  nodes run and stick even if the player walks away.
 - Every node type accepts a `do` list, run on entry. The Do node exists for
   actions that stand alone.
 
@@ -602,7 +612,11 @@ runs it from a coroutine, a test harness loops over it.
 
 ### 10.3 Loading
 
-A **build** (`bdf build`) turns the project directory into a pack:
+A **build** (`bdf build`) compiles the project directory, one way, into what
+the game loads. The build is deterministic, and Playtest runs through the same
+compile step in memory, so what is tested is what ships. Two targets:
+
+- **JSON pack** (first, and the fallback for engines without SQLite):
 
 ```
 game.bdfpack/
@@ -611,8 +625,15 @@ game.bdfpack/
   strings/en/c_7h2k9m4q1x.json
 ```
 
-The runtime loads the index at start and a chunk when a conversation is first
-entered, so memory follows what is in play, not the size of the game.
+- **SQLite pack** (added with the scale work, §15 step 7): one file with
+  tables for conversations, nodes, lines, strings per locale and the dispatch
+  index. Dispatch becomes an indexed query, text search is built in, and the
+  runtime reads only the rows it needs. The editor uses the same database as
+  its local index for search and references, rebuilt from the source files
+  and git-ignored.
+
+Either way the runtime loads the index at start and a conversation when it is
+first entered, so memory follows what is in play, not the size of the game.
 Expressions are parsed at build time. Layout, notes and tests are not built.
 
 ### 10.4 Save state
@@ -626,6 +647,7 @@ Expressions are parsed at build time. Layout, notes and tests are not built.
   "checks": { "n_gg55hh66ii": "failure" },
   "picks":  { "n_3f8w0p5d2a": { "cursor": 2, "order": [1, 0, 2] } },
   "random": 1015568748,
+  "deferred": [ { "cmd": "start_combat", "args": { "with": "piper" } } ],
   "stack":  [ { "conversation": "c_7h2k9m4q1x", "node": "n_5d2a3f8w0p", "locals": {} } ]
 }
 ```
@@ -638,9 +660,9 @@ Expressions are parsed at build time. Layout, notes and tests are not built.
 - `random` is the generator's state, so a reload does not let the player
   re-roll.
 
-**⚖ Decision 5 — saving mid-conversation.** Recommended: supported, as above.
-Many games simply forbid saving in dialogue, which removes `stack` and `picks`
-from the contract and is a legitimate simplification.
+**Decided — saving mid-conversation is supported.** It costs little, since
+Call needs the same stack. A game that prefers to disable saving during
+dialogue simply never calls save while a conversation is running.
 
 ---
 
@@ -740,19 +762,26 @@ Not format, but the format is designed for it.
 
 ---
 
-## 14. Decisions needed
+## 14. Decisions
+
+Ruled 2026-12-05:
+
+| # | Question | Ruling |
+|---|---|---|
+| 1 | File syntax and storage | JSON source files, one per conversation. SQLite as a later build target and editor index, never a source. Script view in the editor instead of a text syntax. |
+| 5 | Saving mid-conversation | Supported; plus `at: end` deferred commands. |
+| 7 | Options as rows of a Choice node | Yes. |
+| 3 | Dispatch in the format | Yes. |
+| 9 | Strict typing, no bare words, no coercion | Yes. |
+
+Still open, proceeding on the recommendation until ruled otherwise:
 
 | # | Question | Recommendation |
 |---|---|---|
-| 1 | File syntax: JSON, or a hand-writable text syntax? | JSON; add a script view in the editor |
 | 2 | Shared option sets via `include`? | Yes |
-| 3 | Dispatch (which conversation plays) in the format? | Yes |
 | 4 | ICU plural/select inside text? | Yes |
-| 5 | Saving mid-conversation? | Yes |
 | 6 | Per-actor variables (`piper.rep`)? | Yes — generic conversations depend on it |
-| 7 | Options as rows of a Choice node, rather than a node each? | Yes — the largest single reduction in graph size |
 | 8 | Check as its own node with named outcomes? | Yes |
-| 9 | Strict typing, no bare words, no coercion? | Yes |
 | 10 | Layout in a sibling file rather than inside the conversation? | Yes |
 
 Open questions with no recommendation yet:
