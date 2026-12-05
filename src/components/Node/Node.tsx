@@ -114,7 +114,7 @@ export function NodeComponent({ entryKey, getViewerZoom }: NodeProps) {
     const m = store.model
     const self = m?.entries[entryKey]
     if (!m || !self) return
-    const incoming = m.links.filter(l => l.destination_module === self.module && l.destination_entry_id === self.id)
+    const incoming = m.links.filter(l => !l.detached && l.destination_module === self.module && l.destination_entry_id === self.id)
     if (incoming.length === 0) return            // nothing to grab; ignore
     e.stopPropagation()
     e.preventDefault()

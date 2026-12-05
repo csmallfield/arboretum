@@ -38,7 +38,14 @@ export const BACKDROP_MIN_H = 120
  * Clipboard holds deep-cloned source entries + the links internal to that set
  * (links to outside nodes are intentionally dropped — they'd dangle). Both
  * duplicate and paste run the same clone, remapping ids into the target
- * conversation and offsetting positions. */
+ * conversation and offsetting positions.
+ *
+ * The one exception is a Branch's CASES: a case is authored logic (its
+ * condition), not just a wire, so a copied Branch keeps every case even when
+ * the case's target isn't part of the copy — it arrives DETACHED (condition
+ * kept, no target), ready to be rewired. That's what makes a Branch reusable
+ * ("route by faction" built once, pasted wherever it's needed). The default
+ * exit is a fixed port, so a default wire to an outside node is simply dropped. */
 type CloneSource = {
   entries: EntryRec[]
   links: LinkRec[]
@@ -48,14 +55,47 @@ type CloneSource = {
 let clipboard: CloneSource | null = null
 export function hasClipboard() { return clipboard !== null }
 
+/** A link that is one of a Branch node's cases (not its default exit). */
+function isBranchCase(m: ComposedModel, l: LinkRec): boolean {
+  return m.entries[key(l.origin_module, l.origin_entry_id)]?.role === 'branch' && l.branch !== 'default'
+}
+
+/*
+ * Remove links by id — EXCEPT a Branch's case links, which are detached
+ * instead. A case port and its condition only ever disappear through explicit
+ * deletion (the inspector's × / deleteLink); replacing a wire, re-pointing an
+ * input, or deleting the case's target node just leaves the case wireless and
+ * flagged in Problems. Check outcome refs (on_success/on_failure) pointing at
+ * a link that is actually removed are cleared. Mutates `m`.
+ */
+function dropOrDetachLinks(m: ComposedModel, ids: Iterable<number>) {
+  const rm = new Set(ids)
+  if (rm.size === 0) return
+  const removed = new Set<number>()
+  m.links = m.links.filter(l => {
+    if (!rm.has(l.id)) return true
+    if (isBranchCase(m, l)) { l.detached = true; return true }
+    removed.add(l.id)
+    return false
+  })
+  if (removed.size === 0) return
+  for (const e of Object.values(m.entries)) {
+    if (!e.check) continue
+    if (e.check.on_success != null && removed.has(e.check.on_success)) e.check.on_success = undefined
+    if (e.check.on_failure != null && removed.has(e.check.on_failure)) e.check.on_failure = undefined
+  }
+}
+
 function gatherSource(
   s: { model: ComposedModel; positions: Record<Key, { x: number; y: number }>; entryMeta: Record<Key, { multiInput?: boolean; kind?: string }> },
   keys: Key[],
 ): CloneSource {
   const entries = keys.map(k => s.model.entries[k]).filter(Boolean) as EntryRec[]
   const srcSet = new Set(entries.map(e => key(e.module, e.id)))
+  // internal links, plus every case of a copied Branch (its target may be outside)
   const links = s.model.links.filter(l =>
-    srcSet.has(key(l.origin_module, l.origin_entry_id)) && srcSet.has(key(l.destination_module, l.destination_entry_id)))
+    srcSet.has(key(l.origin_module, l.origin_entry_id)) &&
+    (srcSet.has(key(l.destination_module, l.destination_entry_id)) || isBranchCase(s.model, l)))
   const positions: Record<Key, { x: number; y: number }> = {}
   const entryMeta: Record<Key, { multiInput?: boolean; kind?: string }> = {}
   for (const e of entries) {
@@ -96,17 +136,36 @@ function clonePartial(
     if (src.entryMeta[ok]) entryMeta[nk] = { ...src.entryMeta[ok] }
   }
   const srcSet = new Set(src.entries.map(e => key(e.module, e.id)))
+  // Link ids are global (see createLink): allocate past the project-wide max
+  // so a clone never shares an identity with an existing wire.
+  let nextLinkId = model.links.reduce((mx, l) => Math.max(mx, l.id), 0)
+  const linkIdMap = new Map<number, number>()
   for (const l of src.links) {
     const ok = key(l.origin_module, l.origin_entry_id)
     const dk = key(l.destination_module, l.destination_entry_id)
-    if (!srcSet.has(ok) || !srcSet.has(dk)) continue
+    if (!srcSet.has(ok)) continue
+    const internal = srcSet.has(dk)
+    // only a Branch case may leave the copied set — it arrives detached
+    if (!internal && (model.entries[idMap.get(ok)!]?.role !== 'branch' || l.branch === 'default')) continue
     const no = parseKey(idMap.get(ok)!)
-    const nd = parseKey(idMap.get(dk)!)
     const lc = structuredClone(l)
-    lc.id = nextId(counters, no.module)
+    lc.id = ++nextLinkId
+    linkIdMap.set(l.id, lc.id)
     lc.origin_module = no.module; lc.origin_entry_id = no.id; lc.origin_conversation_id = target.convId
-    lc.destination_module = nd.module; lc.destination_entry_id = nd.id; lc.destination_conversation_id = target.convId
+    if (internal) {
+      const nd = parseKey(idMap.get(dk)!)
+      lc.destination_module = nd.module; lc.destination_entry_id = nd.id; lc.destination_conversation_id = target.convId
+    } else {
+      lc.detached = true   // destination left as the last-known target; ignored while detached
+    }
     model.links.push(lc)
+  }
+  // a cloned check must point at the cloned outcome wires, not the originals
+  for (const nk of newKeys) {
+    const c = model.entries[nk].check
+    if (!c) continue
+    c.on_success = c.on_success != null ? linkIdMap.get(c.on_success) : undefined
+    c.on_failure = c.on_failure != null ? linkIdMap.get(c.on_failure) : undefined
   }
   return { model, idCounters: counters, positions, entryMeta, newKeys }
 }
@@ -650,11 +709,11 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const kill = new Set(entryKeys)
       withModel(m => {
         for (const k of entryKeys) delete m.entries[k]
-        // drop links touching deleted entries (either end)
-        m.links = m.links.filter(l =>
-          !kill.has(key(l.origin_module, l.origin_entry_id)) &&
-          !kill.has(key(l.destination_module, l.destination_entry_id)))
-        // clear check targets that referenced removed links handled by re-derive on render
+        // drop links touching deleted entries (either end) — except a surviving
+        // Branch's cases into a deleted node, which stay as detached cases
+        dropOrDetachLinks(m, m.links
+          .filter(l => kill.has(key(l.origin_module, l.origin_entry_id)) || kill.has(key(l.destination_module, l.destination_entry_id)))
+          .map(l => l.id))
         return m
       })
       set(st => {
@@ -715,7 +774,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       }
       if (!acceptsMultiInput(dest, s.entryMeta[destKey])) {
         for (const l of s.model.links) {
-          if (l.destination_module === dest.module && l.destination_entry_id === dest.id) replaceIds.push(l.id)
+          if (!l.detached && l.destination_module === dest.module && l.destination_entry_id === dest.id) replaceIds.push(l.id)
         }
       }
 
@@ -725,16 +784,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       // share one identity. max-of-all + 1 guarantees a fresh, project-wide id.
       const id = s.model.links.reduce((mx, l) => Math.max(mx, l.id), 0) + 1
       withModel(m => {
-        if (replaceIds.length) {
-          const rm = new Set(replaceIds)
-          m.links = m.links.filter(l => !rm.has(l.id))
-          for (const e of Object.values(m.entries)) {
-            if (e.check) {
-              if (e.check.on_success != null && rm.has(e.check.on_success)) e.check.on_success = undefined
-              if (e.check.on_failure != null && rm.has(e.check.on_failure)) e.check.on_failure = undefined
-            }
-          }
-        }
+        // a replaced wire that was another Branch's case is detached, not lost
+        dropOrDetachLinks(m, replaceIds)
         m.links.push({
           id,
           origin_module: origin.module,
@@ -785,7 +836,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     // branch, priority). newDestKey = the new target; null = disconnect. A
     // disconnected switch case is kept (detached) and flagged in Problems —
     // rerouting must never silently destroy an authored case. Other roles
-    // delete on disconnect, as before.
+    // delete on disconnect, as before. The same rule covers a case that gets
+    // displaced from a single-input target (see dropOrDetachLinks).
     reconnectLink: (linkId, newDestKey) => {
       const s = get(); if (!s.model) return
       const link = s.model.links.find(l => l.id === linkId); if (!link) return
@@ -796,7 +848,11 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         const multi = acceptsMultiInput(dest, s.entryMeta[newDestKey])
         withModel(m => {
           if (!multi) {
-            m.links = m.links.filter(l => l.id === linkId || !(l.destination_module === dest.module && l.destination_entry_id === dest.id))
+            // single-input target: its current wire is replaced (a Branch case
+            // wired there is detached, keeping its condition)
+            dropOrDetachLinks(m, m.links
+              .filter(l => l.id !== linkId && !l.detached && l.destination_module === dest.module && l.destination_entry_id === dest.id)
+              .map(l => l.id))
           }
           const l = m.links.find(x => x.id === linkId); if (!l) return m
           l.destination_module = dest.module
@@ -811,16 +867,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           withModel(m => { const l = m.links.find(x => x.id === linkId); if (l) l.detached = true; return m })
           toast.info('Case kept without a target — rewire it or delete it in the inspector')
         } else {
-          withModel(m => {
-            m.links = m.links.filter(l => l.id !== linkId)
-            for (const e of Object.values(m.entries)) {
-              if (e.check) {
-                if (e.check.on_success === linkId) e.check.on_success = undefined
-                if (e.check.on_failure === linkId) e.check.on_failure = undefined
-              }
-            }
-            return m
-          })
+          withModel(m => { dropOrDetachLinks(m, [linkId]); return m })
         }
       }
       afterMutate()

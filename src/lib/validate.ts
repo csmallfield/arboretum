@@ -296,6 +296,7 @@ export function validate(model: ComposedModel): Problem[] {
   // conversation stops.
   const outCount = new Map<Key, number>()
   for (const l of model.links) {
+    if (l.detached) continue   // a wireless Branch case leads nowhere
     const ok = key(l.origin_module, l.origin_entry_id)
     outCount.set(ok, (outCount.get(ok) ?? 0) + 1)
   }
@@ -310,8 +311,10 @@ export function validate(model: ComposedModel): Problem[] {
     }
   }
 
-  // link destinations resolve (cross-module aware)
+  // link destinations resolve (cross-module aware). A detached Branch case has
+  // no live target — its destination is only the last-known one — so skip it.
   for (const l of model.links) {
+    if (l.detached) continue
     const dk = key(l.destination_module, l.destination_entry_id)
     if (!model.entries[dk]) {
       problems.push({ severity: 'error', message: `link ${l.id} (origin ${l.origin_module}) → ${dk} does not resolve to a known entry`, target: { kind: 'link', id: l.id } })
@@ -321,6 +324,7 @@ export function validate(model: ComposedModel): Problem[] {
   // roots exist + reachability (unreachable = warning)
   const adj = new Map<Key, Key[]>()
   for (const l of model.links) {
+    if (l.detached) continue
     const ok = key(l.origin_module, l.origin_entry_id)
     const dk = key(l.destination_module, l.destination_entry_id)
     if (!adj.has(ok)) adj.set(ok, [])
