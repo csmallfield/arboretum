@@ -55,7 +55,7 @@ export function decompose(model: ComposedModel, overlay: DecomposeOverlay): Proj
         .map(c => ({ name: c.name, type: c.type, expression: c.expression })),
       resolution_models: Object.values(model.resolution_models)
         .filter(r => r.module === mod)
-        .map(r => ({ name: r.name, roll_fn: r.roll_fn, auto_success: r.auto_success, auto_fail: r.auto_fail, label: r.label })),
+        .map(r => ({ name: r.name, roll_fn: r.roll_fn, auto_success: r.auto_success, auto_fail: r.auto_fail, label: r.label, description: r.description })),
     }
     return { path: model.modulePaths[mod], doc }
   })

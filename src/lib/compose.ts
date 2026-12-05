@@ -107,7 +107,7 @@ export function compose(files: ProjectFiles): ComposeResult {
     for (const rm of d.resolution_models ?? []) {
       model.resolution_models[rm.name] = {
         name: rm.name, roll_fn: rm.roll_fn, auto_success: rm.auto_success,
-        auto_fail: rm.auto_fail, label: rm.label, module: mod,
+        auto_fail: rm.auto_fail, label: rm.label, description: rm.description, module: mod,
       }
     }
   }

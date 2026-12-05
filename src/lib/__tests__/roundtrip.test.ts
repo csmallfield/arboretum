@@ -51,6 +51,15 @@ describe('compose / decompose round-trip', () => {
     expect(again.manifest['x-editor']?.entryMeta?.[k]).toEqual({ kind: 'say' })
   })
 
+  it('a resolution model\'s description round-trips', () => {
+    const m = compose(exampleFiles()).model
+    const name = Object.keys(m.resolution_models)[0]
+    expect(name).toBeDefined()
+    m.resolution_models[name].description = 'Roll 2d6 + skill vs difficulty.\nA 12 always succeeds.'
+    const again = compose(decompose(m, NO_OVERLAY)).model
+    expect(again.resolution_models[name].description).toBe('Roll 2d6 + skill vs difficulty.\nA 12 always succeeds.')
+  })
+
   it('engine export strips editor data', () => {
     const files = decompose(compose(demoFiles()).model, { ...NO_OVERLAY, positions: { 'x:1': { x: 1, y: 1 } } })
     const out = JSON.stringify(stripForExport(files))

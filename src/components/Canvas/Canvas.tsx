@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react'
 import Selecto from 'react-selecto'
-import { useProjectStore, NODE_W, NODE_H, hasClipboard } from '@/store/projectStore'
+import { useProjectStore, NODE_W, NODE_H, hasClipboard, autoConnectOrigin } from '@/store/projectStore'
 import { useGraphStore } from '@/store/graphStore'
 import { useSelectionStore } from '@/store/selectionStore'
 import { useViewerStore } from '@/store/viewerStore'
@@ -17,6 +17,7 @@ import { buildViewGraph } from '@/lib/viewGraph'
 import { registerShell } from '@/lib/viewportMath'
 import { WORLD_SIZE, WORLD_CENTER } from '@/lib/world'
 import { resolveNodeKinds } from '@/lib/nodeKinds'
+import { measureNodeHeights } from '@/lib/nodeMetrics'
 import type { Role } from '@/types/model'
 import styles from './Canvas.module.css'
 
@@ -99,9 +100,12 @@ export function Canvas() {
     return { x: (p1.x + p2.x) / 2 - rect.left, y: (p1.y + p2.y) / 2 - rect.top }
   }, [])
 
+  // Every canvas create path (double-click / double-tap / Tab menu / context
+  // menu) lands here: the node goes where the author pointed, and if exactly
+  // one wireable node is selected it's auto-connected to it (one undo step).
   const newEntry = useCallback((role: Role, wx: number, wy: number, kindId?: string) => {
     if (!convKey) return
-    createEntry(convKey, role, { x: wx - NODE_W / 2, y: wy - NODE_H / 2 }, kindId)
+    createEntry(convKey, role, { x: wx - NODE_W / 2, y: wy - NODE_H / 2 }, kindId, autoConnectOrigin(convKey))
   }, [convKey, createEntry])
 
   const startPan = useCallback((pointerId: number, screenX: number, screenY: number, worldEl: HTMLElement) => {
@@ -229,7 +233,8 @@ export function Canvas() {
     if (!shell || !model || !convKey) return
     const g = buildViewGraph(model, convKey)
     const pts: { x: number; y: number; w: number; h: number }[] = []
-    for (const n of g.nodes) { const p = positions[n.id]; if (p) pts.push({ x: p.x, y: p.y, w: NODE_W, h: NODE_H }) }
+    const heights = measureNodeHeights()   // nodes grow with their text
+    for (const n of g.nodes) { const p = positions[n.id]; if (p) pts.push({ x: p.x, y: p.y, w: NODE_W, h: heights[n.id] ?? NODE_H }) }
     for (const b of (backdrops[convKey] ?? [])) pts.push({ x: b.position.x, y: b.position.y, w: b.size.width, h: b.size.height })
     if (pts.length === 0) return
     const PAD = 80

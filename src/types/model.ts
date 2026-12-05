@@ -53,6 +53,7 @@ export interface ResolutionRec {
   auto_success?: string
   auto_fail?: string
   label?: string
+  description?: string
   module: string
 }
 
@@ -129,7 +130,7 @@ export interface ComposedModel {
   contentOrder: string[]                 // content module_ids in manifest order
 }
 
-/* ---- the eight roles (design §8); `group` is folded into is_group ---- */
+/* ---- the five consolidated roles; archetypes ("node kinds") layer over them in lib/nodeKinds ---- */
 export const ENTRY_ROLES = [
   'say', 'choice', 'hub', 'branch', 'silent',
 ] as const
@@ -138,7 +139,7 @@ export type Role = (typeof ENTRY_ROLES)[number]
 export interface RoleMeta {
   role: Role
   label: string
-  group: 'Content' | 'Flow' | 'Organize'
+  group: 'Content' | 'Flow'
   /** whether this role renders to the player at runtime (design §8 table) */
   renders: boolean
   swatch: string
@@ -150,7 +151,7 @@ export const ROLE_META: Record<Role, RoleMeta> = {
   say:    { role: 'say',    label: 'Say',    group: 'Content', renders: true,  swatch: 'sky',    hint: 'Speaker utterance presented to the player' },
   choice: { role: 'choice', label: 'Choice', group: 'Content', renders: true,  swatch: 'amber',  hint: 'A selectable player option' },
   hub:    { role: 'hub',    label: 'Hub',    group: 'Content', renders: true,  swatch: 'violet', hint: 'Re-entry / looping menu point' },
-  branch: { role: 'branch', label: 'Branch', group: 'Flow',    renders: false, swatch: 'gold',   hint: 'Silent N-way router: first matching case wins, with a default' },
+  branch: { role: 'branch', label: 'Branch', group: 'Flow',    renders: false, swatch: 'rose',   hint: 'Silent N-way router: first matching case wins, with a default' },
   silent: { role: 'silent', label: 'Silent', group: 'Flow',    renders: false, swatch: 'sage',   hint: 'Apply effect (if any), then follow the link' },
 }
 

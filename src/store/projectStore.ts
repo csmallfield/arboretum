@@ -8,7 +8,8 @@ import type { ProjectSnapshot } from '@/store/snapshot'
 import { compose } from '@/lib/compose'
 import { seedCounters, nextId } from '@/lib/idAllocator'
 import { autoLayoutConversation } from '@/lib/layout'
-import { resolveNodeKinds, kindById, TEMPLATE_1_KINDS } from '@/lib/nodeKinds'
+import { portLayout } from '@/lib/ports'
+import { resolveNodeKinds, kindById, TEMPLATE_1_KINDS, migrateNodeKinds } from '@/lib/nodeKinds'
 import type { NodeKind } from '@/lib/nodeKinds'
 import { WORLD_CENTER } from '@/lib/world'
 import { useHistoryStore } from '@/store/historyStore'
@@ -198,7 +199,9 @@ interface ProjectState {
   deleteAsset: (assetKey: Key) => void
 
   // entries
-  createEntry: (convKey: Key, role: Role, pos: { x: number; y: number }, kindId?: string) => Key | null
+  /** `connectFrom`: also wire that node's continuation port into the new node
+   *  (same undo step) — see autoConnectOrigin. */
+  createEntry: (convKey: Key, role: Role, pos: { x: number; y: number }, kindId?: string, connectFrom?: Key | null) => Key | null
   setEntryKind: (entryKey: Key, kindId: string) => void
   updateEntryField: (entryKey: Key, title: string, value: string) => void
   setHubMenu: (entryKey: Key, patch: { variants?: string[]; mode?: 'clamp' | 'cycle' | 'random' }) => void
@@ -216,6 +219,7 @@ interface ProjectState {
   setRootEntry: (entryKey: Key) => void
   deleteEntries: (entryKeys: Key[]) => void
   moveEntries: (updates: { key: Key; pos: { x: number; y: number } }[]) => void
+  autoLayout: (convKey: Key, heights?: Record<Key, number>) => void
   copyEntries: (keys: Key[]) => number
   pasteEntries: (targetConvKey: Key, anchor?: { x: number; y: number }) => Key[]
   duplicateEntries: (keys: Key[]) => Key[]
@@ -246,6 +250,7 @@ interface ProjectState {
   // resolution models (check systems)
   createResolutionModel: (name: string, roll_fn?: string, label?: string) => boolean
   deleteResolutionModel: (name: string) => void
+  updateResolutionModel: (name: string, patch: Partial<{ description: string }>) => void
 
   // node archetypes (the template's authoring opinion)
   createNodeKind: () => string | null
@@ -309,6 +314,24 @@ function forkTemplateKinds(m: ComposedModel): NodeKind[] {
   return t.node_kinds
 }
 
+/** Build a fresh link record origin → dest leaving `fromPort`. Link ids are
+ *  GLOBAL (see createLink), so the caller passes the allocated id. */
+function newLinkRec(id: number, origin: EntryRec, dest: EntryRec, fromPort: string): LinkRec {
+  return {
+    id,
+    origin_module: origin.module,
+    origin_conversation_id: origin.conversation_id,
+    origin_entry_id: origin.id,
+    destination_module: dest.module,
+    destination_conversation_id: dest.conversation_id,
+    destination_entry_id: dest.id,
+    priority: 'Normal',
+    condition: null,
+    ...(fromPort === 'true' || fromPort === 'false' ? { branch: fromPort } : {}),
+    ...(fromPort === 'default' ? { branch: 'default' as const } : {}),
+  }
+}
+
 function defaultFieldsForAssetType(def: AssetTypeDef | undefined): BdfField[] {
   if (!def || !def.fields) return [{ title: 'DisplayName', value: '', type: 'Text' }]
   return def.fields.map((fd: AssetFieldDef) => ({
@@ -337,6 +360,9 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
     loadProject: (files) => {
       const { model, errors: loadNotes } = compose(files)
+      // bring a forked archetype set saved by an older build up to date
+      const tpl = model.template as { node_kinds?: NodeKind[] }
+      if (Array.isArray(tpl.node_kinds)) tpl.node_kinds = migrateNodeKinds(tpl.node_kinds)
       const counters = seedCounters(model)
       const positions: Record<Key, { x: number; y: number }> = {}
       for (const e of Object.values(model.entries)) {
@@ -547,9 +573,11 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       return part.newKeys
     },
 
-    createEntry: (convKey, role, pos, kindId) => {
+    createEntry: (convKey, role, pos, kindId, connectFrom) => {
       const s = get(); if (!s.model) return null
       const conv = s.model.conversations[convKey]; if (!conv) return null
+      const origin = connectFrom ? s.model.entries[connectFrom] : undefined
+      const fromPort = origin ? autoConnectPort(origin, s.model.links) : null
       snapshot()
       const counters = { ...s.idCounters }
       const id = nextId(counters, conv.module)
@@ -574,6 +602,11 @@ export const useProjectStore = create<ProjectState>((set, get) => {
             ? { input: '', resolution: Object.keys(m.resolution_models)[0] ?? '', difficulty: '', persistence: 'retryable' }
             : null,
           canvas: { x: Math.round(pos.x), y: Math.round(pos.y) },
+        }
+        // auto-connect: inside the same mutation, so create + wire = one undo
+        if (origin && fromPort) {
+          const linkId = m.links.reduce((mx, l) => Math.max(mx, l.id), 0) + 1
+          m.links.push(newLinkRec(linkId, origin, m.entries[k], fromPort))
         }
         return m
       })
@@ -741,6 +774,21 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       })
     },
 
+    // Re-lay-out a whole conversation (toolbar button). The layout is anchored
+    // so the root keeps its current spot — the graph tidies in place instead of
+    // jumping to the world centre, away from its backdrops. One moveEntries
+    // call = one undo step.
+    autoLayout: (convKey, heights) => {
+      const s = get(); if (!s.model) return
+      const conv = s.model.conversations[convKey]; if (!conv) return
+      const laid = autoLayoutConversation(s.model, convKey, heights)
+      const rootKey = key(conv.module, conv.root_entry_id)
+      const anchor = s.positions[rootKey] && laid[rootKey]
+        ? { x: s.positions[rootKey].x - laid[rootKey].x, y: s.positions[rootKey].y - laid[rootKey].y }
+        : { x: 0, y: 0 }
+      get().moveEntries(Object.entries(laid).map(([k, p]) => ({ key: k, pos: { x: p.x + anchor.x, y: p.y + anchor.y } })))
+    },
+
     // ---------------- links ----------------
     createLink: (originKey, destKey, fromPort) => {
       const s = get(); if (!s.model) return null
@@ -786,19 +834,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       withModel(m => {
         // a replaced wire that was another Branch's case is detached, not lost
         dropOrDetachLinks(m, replaceIds)
-        m.links.push({
-          id,
-          origin_module: origin.module,
-          origin_conversation_id: origin.conversation_id,
-          origin_entry_id: origin.id,
-          destination_module: dest.module,
-          destination_conversation_id: dest.conversation_id,
-          destination_entry_id: dest.id,
-          priority: 'Normal',
-          condition: null,
-          ...(fromPort === 'true' || fromPort === 'false' ? { branch: fromPort } : {}),
-          ...(fromPort === 'default' ? { branch: 'default' as const } : {}),
-        })
+        m.links.push(newLinkRec(id, origin, dest, fromPort))
         // wire check ports
         const e = m.entries[originKey]
         if (e && e.check) {
@@ -901,7 +937,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       snapshot()
       withModel(m => {
         const t = m.template
-        t.node_kinds = structuredClone(preset.node_kinds)
+        t.node_kinds = migrateNodeKinds(structuredClone(preset.node_kinds))
         if (preset.check_presets) t.check_presets = { ...(t.check_presets ?? {}), ...preset.check_presets }
         if (preset.asset_types) {
           const presetCats = normalizeAssetTypes(preset.asset_types)
@@ -1158,6 +1194,18 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       return true
     },
 
+    // Author documentation on a resolver (what it should do in the engine).
+    // Snapshots itself, so its inspector field commits once on blur.
+    updateResolutionModel: (name, patch) => {
+      snapshot()
+      withModel(m => {
+        const r = m.resolution_models[name]; if (!r) return m
+        if (patch.description !== undefined) r.description = patch.description.trim() ? patch.description : undefined
+        return m
+      })
+      afterMutate()
+    },
+
     deleteResolutionModel: (name) => {
       snapshot()
       withModel(m => { delete m.resolution_models[name]; return m })
@@ -1266,6 +1314,52 @@ export function roleSwatch(role: Role): string { return ROLE_META[role].swatch }
  */
 export function acceptsMultiInput(e: { role: string }, meta?: { multiInput?: boolean; kind?: string }): boolean {
   return meta?.multiInput ?? (e.role === 'hub')
+}
+
+/*
+ * Auto-connect on create. When exactly one node is selected and a new node is
+ * created in the same conversation, the selected node's continuation is wired
+ * into the new node — but only when "its continuation" is unambiguous:
+ *   plain node (Say / Ask / Set / Jump / Event) → its single `out` port
+ *   Hub / Branch                                → the spare port (a new spoke /
+ *                                                 a new, condition-less case)
+ * A Check (success vs failure) or a node that ends the conversation has no
+ * single obvious exit, so nothing is wired.
+ */
+export function autoConnectPort(origin: EntryRec, links: LinkRec[]): string | null {
+  const outs = portLayout(origin, links).ports.filter(p => p.side === 'out')
+  if (origin.role === 'hub' || origin.role === 'branch') return outs.some(p => p.id === 'out') ? 'out' : null
+  return outs.length === 1 && outs[0].id === 'out' && outs[0].kind === 'plain' ? 'out' : null
+}
+
+/** The selected node to auto-connect from when creating into `convKey`, or null
+ *  if the selection isn't exactly one wireable node of that conversation. */
+export function autoConnectOrigin(convKey: Key): Key | null {
+  const m = useProjectStore.getState().model
+  const sel = [...useSelectionStore.getState().selectedIds]
+  if (!m || sel.length !== 1) return null
+  const e = m.entries[sel[0]]
+  if (!e || key(e.module, e.conversation_id) !== convKey) return null
+  return autoConnectPort(e, m.links) ? sel[0] : null
+}
+
+/** A spot for a node created FROM `originKey` (palette + auto-connect): one
+ *  column to the right, level with the origin, stepping down past any node
+ *  already there — so repeated spawns (Say → Ask, Ask, Ask) fan out in a
+ *  column instead of stacking. */
+export function slotRightOf(originKey: Key): { x: number; y: number } | null {
+  const s = useProjectStore.getState()
+  const o = s.positions[originKey]; if (!o || !s.model) return null
+  const e = s.model.entries[originKey]
+  const x = o.x + NODE_W + 100
+  const taken = Object.entries(s.positions)
+    .filter(([k]) => { const n = s.model!.entries[k]; return n && e && n.module === e.module && n.conversation_id === e.conversation_id })
+    .map(([, p]) => p)
+  let y = o.y
+  for (let guard = 0; guard < 200 && taken.some(p => Math.abs(p.x - x) < NODE_W && Math.abs(p.y - y) < NODE_H); guard++) {
+    y += NODE_H + 24
+  }
+  return { x, y }
 }
 
 /** The conversation's current root entry, IF assigning `entryKey` as root would

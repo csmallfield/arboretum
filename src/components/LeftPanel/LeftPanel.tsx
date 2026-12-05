@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type React from 'react'
 import { useProjectStore, assetDisplayName } from '@/store/projectStore'
 import { Tooltip } from '@/components/Tooltip/Tooltip'
 import { useGraphStore } from '@/store/graphStore'
@@ -15,7 +16,25 @@ import styles from './LeftPanel.module.css'
  * reference targets, so they live here and are pointed at from entries. Graphs
  * lists conversations; selecting one opens it on the canvas (one graph = one
  * conversation, §6).
+ *
+ * Readability: each kind of thing carries a subtle colour of its own — a tint
+ * set as `--lp-tint` (always one of the design-token swatches, so it reads in
+ * both themes) on its section, group or row. The CSS uses it sparingly: a thin
+ * rule on the section head, a faint wash on group heads, coloured glyphs.
+ * Library categories each get a stable colour hashed from their name; node
+ * types show their own archetype swatch.
  */
+
+const SECTION_TINT = { graphs: 'sky', library: 'teal', variables: 'amber', resolutions: 'mauve', nodetypes: 'lavender' } as const
+const CATEGORY_TINTS = ['teal', 'coral', 'lilac', 'ochre', 'mint', 'periwinkle', 'rust', 'jade', 'sand', 'pine']
+const tint = (swatch: string) => ({ '--lp-tint': `var(--swatch-${swatch})` } as React.CSSProperties)
+/** Stable per-category colour: hash of the name, so it never shifts when other
+ *  categories are added or removed. */
+function categoryTint(name: string): string {
+  let h = 0
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0
+  return CATEGORY_TINTS[Math.abs(h) % CATEGORY_TINTS.length]
+}
 
 export function LeftPanel() {
   const model = useProjectStore(s => s.model)
@@ -136,7 +155,7 @@ export function LeftPanel() {
           </button>
         </div>
       </div>
-      <section className={styles.section}>
+      <section className={styles.section} style={tint(SECTION_TINT.graphs)}>
         <header className={styles.sectionHead}>
           {chevron('sec:graphs')}
           <Tooltip text="Conversations grouped by content module. Each graph is one conversation; cross-conversation links appear as portals." placement="bottom">
@@ -247,7 +266,7 @@ export function LeftPanel() {
         </>)}
       </section>
 
-      <section className={styles.section}>
+      <section className={styles.section} style={tint(SECTION_TINT.library)}>
         <header className={styles.sectionHead}>
           {chevron('sec:library')}
           <Tooltip text="Reusable assets — characters, items, locations — referenced by nodes (e.g. a line\u2019s speaker). Assets are references, not graph nodes. Group them into categories." placement="bottom">
@@ -274,7 +293,7 @@ export function LeftPanel() {
           const declared = type in assetTypes
           const catActive = inspectorTarget?.kind === 'assetType' && inspectorTarget.name === type
           return (
-            <div key={type} className={styles.group}>
+            <div key={type} className={styles.group} style={tint(categoryTint(type))}>
               <div className={styles.groupHead}>
                 {chevron(`cat:${type}`)}
                 {renamingCategory === type ? (
@@ -338,7 +357,7 @@ export function LeftPanel() {
         </>)}
       </section>
 
-      <section className={styles.section}>
+      <section className={styles.section} style={tint(SECTION_TINT.variables)}>
         <header className={styles.sectionHead}>
           {chevron('sec:variables')}
           <Tooltip text="Variables your conditions and effects can reference. Declaring them here enables autocomplete and lets the validator catch typos." placement="bottom">
@@ -363,7 +382,7 @@ export function LeftPanel() {
         )}
         <ul className={styles.list}>
           {Object.values(model.variables).sort(cmp(v => ({ name: v.name, type: v.type, id: v.name, external: v.name }))).map(v => (
-            <li key={v.name} className={styles.item}
+            <li key={v.name} className={`${styles.item} ${inspectorTarget?.kind === 'variable' && inspectorTarget.name === v.name ? styles.itemActive : ''}`}
               onClick={() => setInspectorTarget({ kind: 'variable', name: v.name })}
               onDoubleClick={() => { setRenamingVar(v.name); setVarRenameValue(v.name) }}>
               <span className={styles.itemGlyph}>ƒ</span>
@@ -390,7 +409,7 @@ export function LeftPanel() {
         </>)}
       </section>
 
-      <section className={styles.section}>
+      <section className={styles.section} style={tint(SECTION_TINT.resolutions)}>
         <header className={styles.sectionHead}>
           {chevron('sec:resolutions')}
           <Tooltip text="Resolution models are the check systems (e.g. a dice roll) that Check nodes use. Declared here, they appear in a Check node's Resolution dropdown." placement="bottom">
@@ -434,7 +453,7 @@ export function LeftPanel() {
         </>)}
       </section>
 
-      <section className={styles.section}>
+      <section className={styles.section} style={tint(SECTION_TINT.nodetypes)}>
         <header className={styles.sectionHead}>
           {chevron('sec:nodetypes')}
           <Tooltip text="Node archetypes — the named authoring intents in the palette and inspector (this is your editable 'template 1'). Editing forks the built-in defaults into this project's template." placement="bottom">
@@ -446,9 +465,10 @@ export function LeftPanel() {
         {isOpen('sec:nodetypes') && (
         <ul className={styles.list}>
           {resolveNodeKinds(model).slice().sort(cmp(k => ({ name: k.label, type: k.role, id: k.id, external: k.id }))).map(k => (
-            <li key={k.id} className={styles.item}
+            <li key={k.id} className={`${styles.item} ${inspectorTarget?.kind === 'nodeKind' && inspectorTarget.id === k.id ? styles.itemActive : ''}`}
+              style={tint(k.swatch)}
               onClick={() => setInspectorTarget({ kind: 'nodeKind', id: k.id })}>
-              <span className={styles.itemGlyph} data-swatch={k.swatch}>◆</span>
+              <span className={styles.itemGlyph}>◆</span>
               <span className={styles.itemLabel}>{k.label}</span>
               <span className={styles.itemMeta}>{k.advanced ? 'adv' : k.role}</span>
               <button className={styles.addBtnSm} title="Delete node type"

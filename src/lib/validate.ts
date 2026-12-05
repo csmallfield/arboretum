@@ -290,7 +290,7 @@ export function validate(model: ComposedModel): Problem[] {
     }
   }
 
-  // end-of-conversation discipline: every non-group entry must either continue
+  // end-of-conversation discipline: every entry must either continue
   // somewhere or be explicitly marked as ending the conversation. Catches
   // accidental orphans and forces an intentional decision about where a
   // conversation stops.

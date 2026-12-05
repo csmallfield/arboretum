@@ -79,8 +79,9 @@ src/
 - **Compose/decompose round-trip** — verified: load → edit → save bundle → reload
   preserves the model. `asset_types` migrates from the 0.2 `string[]` form to the
   0.3 object-map at load.
-- **Seven roles** (line/choice/hub/jump/condition/set/event) with per-role port
-  layouts; the eighth, `group`, is folded onto the `is_group` flag.
+- **Five roles** (say/choice/hub/branch/silent) with per-role port layouts;
+  node archetypes ("kinds": Say, Ask, Check, Hub, Branch, Jump, Set, Event)
+  layer over them in `src/lib/nodeKinds.ts`.
 - **Graph editing** — create (double-click / Tab / right-click / AtomStrip), drag
   (edges follow live), connect (drag from an output port to an input port),
   delete, multi-select rubber-band, backdrops.
@@ -133,10 +134,9 @@ These are the places I made a call you should sign off on or correct:
    (it was missing from the kickoff) and removed its now-deprecated `baseUrl`
    (TS 6 resolves `paths` without it).
 
-7. **`group` role folded onto `is_group`.** The AtomStrip's "Organize → Group"
-   creates a `line` entry with `is_group` set, per design §0. If you'd rather
-   `group` be a first-class eighth role with its own port rules, that's a model
-   change.
+7. **`group` is gone.** It was folded onto `is_group`, then removed entirely
+   (testing notes 007). `migrateNodeKinds` (lib/nodeKinds) drops a stored
+   Group archetype when an older project loads; use backdrops to group.
 
 ---
 

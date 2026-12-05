@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { useProjectStore } from '@/store/projectStore'
+import { useProjectStore, autoConnectOrigin, slotRightOf } from '@/store/projectStore'
+import { useSelectionStore } from '@/store/selectionStore'
+import { autoLayoutConversation } from '@/lib/layout'
 import { useHistoryStore } from '@/store/historyStore'
 import { validate } from '@/lib/validate'
 import { demoFiles } from './fixtures'
@@ -108,5 +110,96 @@ describe('re-wiring never loses a Branch case', () => {
     expect(useHistoryStore.getState().past.length).toBe(n + 1)
     S().undo()
     expect(caseLink().detached).toBeUndefined()
+  })
+})
+
+describe('auto-connect on create', () => {
+  const freshConv = () => {
+    const conv = S().createConversation('main', 'auto')!
+    const root = Object.values(S().model!.entries).find(e => e.conversation_id === Number(conv.split(':')[1]))!
+    return { conv, rootKey: `${root.module}:${root.id}` }
+  }
+
+  it('wires a selected Say into the new node, as one undo step', () => {
+    const { conv, rootKey } = freshConv()
+    useSelectionStore.getState().select(rootKey)
+    const from = autoConnectOrigin(conv)
+    expect(from).toBe(rootKey)
+    const n = useHistoryStore.getState().past.length
+    const k = S().createEntry(conv, 'choice', slotRightOf(rootKey)!, 'ask', from)!
+    expect(useHistoryStore.getState().past.length).toBe(n + 1)
+    const outs = linksFrom(rootKey)
+    expect(outs.map(l => `${l.destination_module}:${l.destination_entry_id}`)).toEqual([k])
+    S().undo()
+    expect(S().model!.entries[k]).toBeUndefined()
+    expect(linksFrom(rootKey)).toEqual([])
+  })
+
+  it('palette slot sits right of the origin and steps down past siblings', () => {
+    const { conv, rootKey } = freshConv()
+    const o = S().positions[rootKey]
+    const a = S().createEntry(conv, 'choice', slotRightOf(rootKey)!, 'ask', rootKey)!
+    const b = S().createEntry(conv, 'choice', slotRightOf(rootKey)!, 'ask', rootKey)!
+    expect(S().positions[a].x).toBeGreaterThan(o.x)
+    expect(S().positions[a].y).toBe(o.y)
+    expect(S().positions[b].y).toBeGreaterThan(S().positions[a].y)
+    expect(linksFrom(rootKey)).toHaveLength(2)
+  })
+
+  it('ambiguous selections do not connect', () => {
+    const { conv, rootKey } = freshConv()
+    const other = S().createEntry(conv, 'say', { x: 0, y: 0 })!
+    useSelectionStore.getState().selectMany([rootKey, other])
+    expect(autoConnectOrigin(conv)).toBeNull()                      // two selected
+    const chk = S().createEntry(conv, 'choice', { x: 0, y: 0 }, 'skill_check')!
+    useSelectionStore.getState().select(chk)
+    expect(autoConnectOrigin(conv)).toBeNull()                      // success vs failure
+    S().updateEntryMeta(other, { ends_conversation: true })
+    useSelectionStore.getState().select(other)
+    expect(autoConnectOrigin(conv)).toBeNull()                      // terminal
+    useSelectionStore.getState().select(rootKey)
+    expect(autoConnectOrigin('main:1012')).toBeNull()               // other conversation
+  })
+
+  it('a selected Branch connects through its spare port as a new case', () => {
+    useSelectionStore.getState().select(BRANCH)
+    const from = autoConnectOrigin('main:100')
+    expect(from).toBe(BRANCH)
+    const before = linksFrom(BRANCH).length
+    S().createEntry('main:100', 'say', { x: 0, y: 0 }, 'say', from)
+    const outs = linksFrom(BRANCH)
+    expect(outs).toHaveLength(before + 1)
+    expect(outs[outs.length - 1].branch).toBeUndefined()            // a case, not the default
+  })
+})
+
+describe('auto-layout', () => {
+  it('lays every node of the conversation out, no two on the same spot', () => {
+    const laid = autoLayoutConversation(S().model!, 'main:100')
+    const members = Object.values(S().model!.entries).filter(e => e.module === 'main' && e.conversation_id === 100)
+    expect(Object.keys(laid)).toHaveLength(members.length)
+    const spots = new Set(Object.values(laid).map(p => `${p.x},${p.y}`))
+    expect(spots.size).toBe(members.length)
+  })
+
+  it('stacks rows by measured height', () => {
+    const m = S().model!
+    const tall = Object.fromEntries(Object.keys(m.entries).map(k => [k, 400]))
+    const laid = autoLayoutConversation(m, 'main:100', tall)
+    const byCol = new Map<number, number[]>()
+    for (const p of Object.values(laid)) byCol.set(p.x, [...(byCol.get(p.x) ?? []), p.y])
+    for (const ys of byCol.values()) {
+      ys.sort((a, b) => a - b)
+      for (let i = 1; i < ys.length; i++) expect(ys[i] - ys[i - 1]).toBeGreaterThanOrEqual(400)
+    }
+  })
+
+  it('store action keeps the root in place and is one undo step', () => {
+    const rootKey = 'main:' + S().model!.conversations['main:100'].root_entry_id
+    const before = { ...S().positions[rootKey] }
+    const n = useHistoryStore.getState().past.length
+    S().autoLayout('main:100')
+    expect(S().positions[rootKey]).toEqual(before)
+    expect(useHistoryStore.getState().past.length).toBe(n + 1)
   })
 })

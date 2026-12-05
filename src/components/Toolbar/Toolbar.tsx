@@ -10,11 +10,12 @@ import { ContextMenu } from '@/components/ContextMenu/ContextMenu'
 import type { ContextMenuItem } from '@/components/ContextMenu/ContextMenu'
 import { TemplatePicker } from '@/components/TemplatePicker/TemplatePicker'
 import { usePlayStore } from '@/store/playStore'
+import { measureNodeHeights } from '@/lib/nodeMetrics'
 import styles from './Toolbar.module.css'
 
 /*
  * Toolbar — the top chrome. Left: wordmark + project title + panel toggles.
- * Center: undo/redo, zoom HUD, frame-all, theme. Right: the file lifecycle
+ * Center: undo/redo, zoom HUD, frame-all, auto-layout, theme. Right: the file lifecycle
  * (Import / Save bundle / Export for engine) and the Problems toggle with a
  * live error/warning badge.
  *
@@ -42,6 +43,8 @@ export function Toolbar({ onImport, onSave, onExport, onNewProject, onResetExamp
   const zoom = useViewerStore(s => s.viewport.zoom)
   const requestZoom = useViewerStore(s => s.requestZoom)
   const requestFrame = useViewerStore(s => s.requestFrame)
+  const autoLayout = useProjectStore(s => s.autoLayout)
+  const activeConversation = useGraphStore(s => s.activeConversation)
 
   const theme = useThemeStore(s => s.theme)
   const toggleTheme = useThemeStore(s => s.toggle)
@@ -104,6 +107,11 @@ export function Toolbar({ onImport, onSave, onExport, onNewProject, onResetExamp
           <button className={styles.zoomBtn} onClick={() => requestZoom({ type: 'in' })} title="Zoom in">+</button>
         </div>
         <button className={styles.iconBtn} onClick={requestFrame} title="Frame all (F)" aria-label="Frame all"><FrameIcon /></button>
+        {/* re-lay-out the open conversation (one undo step), then frame it */}
+        <button className={styles.iconBtn} disabled={!activeConversation} title="Auto-layout this conversation" aria-label="Auto-layout"
+          onClick={() => { if (!activeConversation) return; autoLayout(activeConversation, measureNodeHeights()); requestFrame() }}>
+          <LayoutIcon />
+        </button>
         <button className={styles.iconBtn} onClick={toggleTheme}
           title={theme === 'dark' ? 'Light mode' : 'Dark mode'} aria-label="Toggle theme">
           {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
@@ -153,6 +161,16 @@ function FrameIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
       <rect x="2" y="2" width="10" height="10" rx="1.5" stroke="currentColor" strokeWidth="1.4" fill="none"/>
+    </svg>
+  )
+}
+function LayoutIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+      <rect x="1.5" y="5" width="3.5" height="4" rx="0.8" stroke="currentColor" strokeWidth="1.3"/>
+      <rect x="9" y="1.5" width="3.5" height="4" rx="0.8" stroke="currentColor" strokeWidth="1.3"/>
+      <rect x="9" y="8.5" width="3.5" height="4" rx="0.8" stroke="currentColor" strokeWidth="1.3"/>
+      <path d="M5 7h2M7 3.5v7M7 3.5h2M7 10.5h2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
     </svg>
   )
 }
