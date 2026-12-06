@@ -27,7 +27,8 @@ export function syntheticProject(conversations: number): { texts: Record<string,
     const layout = base[layoutPath] ? JSON.parse(base[layoutPath]) : undefined
     const { file: copy, layout: copyLayout } = renewUids(file, layout, gen)
     delete copy.dispatch
-    const copies = Math.max(1, Math.round(20 / file.nodes.length))
+    // a topic's start Choice is the only one exempt from the soft-lock rule, so topics are copied once per file
+    const copies = file.kind === 'topic' ? 1 : Math.max(1, Math.round(26 / file.nodes.length))
     for (let j = 2; j <= copies; j++) {
       const extra = renewUids(file, layout, gen)
       copy.nodes.push(...extra.file.nodes)

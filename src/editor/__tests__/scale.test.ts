@@ -59,7 +59,8 @@ describe('scale', () => {
       `diagnostics list after the edits: ${diagnostics} ms (${doc.diagnostics.length} diagnostics)`,
     ].join('\n'))
 
-    expect(nodes).toBeGreaterThan(30000)
+    expect(nodes).toBeGreaterThan(40000)
+    expect(full).toEqual([])                                  // the synthetic project is as clean as Wayside
     expect(layoutReport).toMatchObject({ scope: 'layout', revalidated: [conv.address] })
     expect(contentReport).toMatchObject({ scope: 'conversation', revalidated: [conv.address] })
     expect(layoutEdit).toBeLessThan(50)
