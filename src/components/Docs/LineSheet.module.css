@@ -8,18 +8,19 @@
 .check { display: flex; gap: 4px; align-items: center; color: var(--color-text-muted); }
 .btn { height: 26px; padding: 0 10px; font-size: var(--text-xs); color: var(--color-text-secondary); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); }
 .btn:hover { background: var(--color-surface-hover); color: var(--color-text-primary); }
-.scroller { flex: 1; overflow: auto; position: relative; }
+.scroller { flex: 1; overflow: auto; position: relative; contain: strict; }
 .headerRow { position: sticky; top: 0; z-index: 2; display: flex; height: 30px; background: var(--color-surface-base); border-bottom: 1px solid var(--color-border-strong); }
-.th { text-align: left; padding: 0 8px; color: var(--color-text-muted); font-weight: var(--weight-semibold); flex: 0 0 auto; white-space: nowrap; overflow: hidden; }
+.th { box-sizing: border-box; text-align: left; padding: 0 8px; color: var(--color-text-muted); font-weight: var(--weight-semibold); flex: 0 0 auto; white-space: nowrap; overflow: hidden; }
 .th:hover { color: var(--color-text-primary); }
-.row { position: absolute; left: 0; display: flex; height: 30px; border-bottom: 1px solid var(--color-border); }
+.row { position: absolute; left: 0; display: flex; height: 30px; border-bottom: 1px solid var(--color-border); contain: layout style paint; box-sizing: border-box; }
 .row:hover { background: var(--color-surface-hover); }
-.td { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; padding: 0 4px; min-width: 0; overflow: hidden; }
+.td { flex: 0 0 auto; box-sizing: border-box; display: flex; align-items: center; gap: 4px; padding: 0 4px; min-width: 0; overflow: hidden; }
 .plain { padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
 .cell { flex: 1; min-width: 0; height: 24px; padding: 0 4px; font-size: var(--text-xs); color: var(--color-text-primary); background: transparent; border: 1px solid transparent; border-radius: var(--radius-xs); }
 .cell:hover { border-color: var(--color-border); }
 .cell:focus { border-color: var(--color-border-focus); background: var(--color-surface-inset); outline: none; }
-.cell::placeholder { color: var(--color-text-disabled); font-style: italic; }
+.cell::placeholder, span.cell[data-empty] { color: var(--color-text-disabled); font-style: italic; }
+span.cell { display: block; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: text; }
 .link { font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--color-accent-hover); white-space: nowrap; }
 :global([data-theme="light"]) .link { color: var(--color-accent); }
 .status { font-size: var(--text-2xs); padding: 0 6px; border-radius: var(--radius-full); white-space: nowrap; }
