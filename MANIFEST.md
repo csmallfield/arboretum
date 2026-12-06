@@ -49,7 +49,12 @@ conversation edit swaps its contribution to the index and re-checks it,
 plus its callers when its *surface* changed (uid, kind, partner, memory,
 entries, roles, params, the shape of its start Choice) and whoever names a
 uid that appeared or disappeared (`index.uidRefs`). Schema, entities and
-rules re-merge and re-check everything, without re-parsing. A test proves
+rules re-merge and re-check everything, without re-parsing — except an
+edit that only changes docs or notes, which swaps the declarations in place
+and re-runs the project-wide declaration checks (1.4 ms per keystroke at
+2,000 conversations, against ~1 s). A strings file (translations) re-checks
+only its conversation. A change touching more than twelve files (a rename)
+re-reads them and refreshes once (`setMany`: 0.9 s for 311 files). A test proves
 the diagnostics always equal a full `validateProject(loadProject())` after
 every kind of edit and every negative fixture applied and reverted.
 Measured on 2,000 conversations / 41,500 nodes
@@ -74,39 +79,50 @@ src/
     doc/
       ProjectDoc.ts         files, apply / undo / redo, dirty, working copy
       ops.ts                layout edits as pure functions (positions, backdrops, notes, collapsed, scenarios)
-      edits.ts              every editing operation (nodes, wiring, rows, entries, conversations, board items, scenarios, quick fixes)
+      edits.ts              every editing operation (nodes, wiring, rows, entries, conversations, extract, board items, scenarios, quick fixes)
+      declEdits.ts          declarations, entities, rules, project.json and declaration files (plain edits + the library's refactorings)
     persistence/
       directory.ts          ProjectDirectory interface + in-memory implementation
       fsAccess.ts           over a FileSystemDirectoryHandle (picked folder or OPFS)
       idb.ts                tiny IndexedDB key-value store
       session.ts            readProject, saveProject, WorkingCopyStore
       example.ts            Wayside embedded with import.meta.glob ?raw
+      templates.ts          File ▸ New project: the empty starter and the Wayside copy
     graph/
       shapes.ts             node geometry: header/row sizes, port offsets, height estimate (one place)
       graph.ts              a conversation as a canvas graph; editor-placed (virtual) positions
       heights.ts            measured node heights
       diagnosticIndex.ts    diagnostics filed per conversation / node / scenario
     play/
-      PlayController.ts     Playtest: start points, transcript, inputs, replay, state, tools, save-as-scenario
+      PlayController.ts     Playtest: start points, transcript, inputs, replay, state, tools, save-as-scenario, locale
+      tryRule.ts            "try it" for a rule: against the running Playtest, else the defaults
+    search/textIndex.ts     the open project's text index (bdf4 search.ts), synced lazily
       defaults.ts           a sensible partner and roles for a start
     __tests__/              doc, persistence, play, scale (+ synthetic project generator)
   store/                    Zustand bindings
     projectStore.ts         the open ProjectDoc; open / save / revert; autosave
-    viewStore.ts            open conversation, back/forward, selection, inspector target, panels
+    viewStore.ts            open conversation, back/forward, selection, inspector target, panels, centre documents (tabs),
+                            return-wire toggle, a pending Call/Jump, usages shown
+    dialogStore.ts          the app's own dialogs (never prompt/confirm/alert)
+    usageActions.ts         Find usages / Rename… wherever a name appears
     playStore.ts            the PlayController, run options, stale flag
     canvasActions.ts        canvas gestures → layout edits (one undo step each)
     editActions.ts          editing gestures → edits.ts (auto-connect, clipboard, delete with Undo toast, nudge, reorder, quick fix)
     viewerStore · themeStore · toastStore    (salvaged)
   hooks/                    useProject (revision-aware reads), useItemDrag, useSpeakerLabel, useLongPress
   lib/                      viewportMath, geometry (wire beziers, backward U loops), canvasRegistry (gesture geometry),
-                            wireDrag (port-to-node wiring), exprTokens (syntax colouring), pendingEdits (field drafts)
+                            wireDrag (port-to-node wiring), exprTokens (syntax colouring), pendingEdits (field drafts),
+                            drafts (a line's text as typed, shown on the canvas before the commit)
   components/
     Toolbar/  ProjectTree/ (+ ConversationDialog)  Canvas/ (+ AddNodeMenu, create)
     Node/ (NodeView, Rows, Bodies, Chips, meta, InPlace, portDrag)
     EdgeLayer/  Backdrop/  Scenario/ (cards, notes)  ConversationHeader/  StatusLine/
     Fields/ (CodeField: coloured, checked, completing expression / text field; Fields: typed inputs, pickers)
     Inspector/ (Inspector, NodeInspector, ActionsEditor, ConversationEditor, ScenarioEditor,
-                BoardInspector, OtherInspectors (read-only schema / entity / rule), members, goTo)
+                BoardInspector, WireInspector, members, goTo)
+    Docs/ (DocView + DocTabs, parts/common, VariablesDoc, VariableForm, EnumsDoc, CallablesDoc, ArgsEditor,
+           CheckModelsDoc, TagsDoc, TypesDoc, EntitiesDoc, RulesDoc, SettingsDoc, LineSheet)
+    SearchPanel/  Dialog/  Canvas/TargetPrompt
     ProblemsPanel/  PlayPanel/ (PlayPanel, Transcript, Prompt, StateTab, ToolsTab, ValueInput)
     QuickOpen/  ContextMenu/  Toast/  Code/
   styles/                   tokens.css (dark + light), globals.css
@@ -124,6 +140,11 @@ src/
   never moves a port. The edge layer and auto-layout use the same numbers,
   and `Node.module.css` reads them as CSS variables set from those
   constants.
+- Return stubs: the canvas decides which wires are returns (a back edge to
+  a Choice from the library's `backEdges`, or a backward wire longer than
+  900 world units) and the edge layer draws them as a stub and a chip; the
+  target's NodeView shows "returns: N". Drags update stub and chip
+  imperatively like any wire.
 - Drags (nodes, scenarios, backdrops, notes) write transforms and wire
   paths directly during the gesture (`lib/canvasRegistry.ts`) and commit
   once. A wire drag from a port is imperative too (`lib/wireDrag.ts`): a
@@ -138,6 +159,16 @@ src/
   source, or at the canvas centre), so nothing moves; if it lands off
   screen the view pans by the minimum to show it. Nodes the layout file does not place are placed by the library's
   `placeMissing()` and written with the first move in that conversation.
+
+## Documents
+
+Every editor of what is not a conversation graph is a document tab in the
+centre (`viewStore.openDoc`); the canvas is the first tab and the inspector
+is hidden while a document is shown. A document is a list and a detail
+form built from the same field components; edits are `declEdits.ts` (one
+`apply` each), renames and argument changes the library's refactorings,
+usages the library's `findUsages`. A type change is previewed with
+`ProjectDoc.trial` (applied to the workspace and taken back).
 
 ## Playtest
 

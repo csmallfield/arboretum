@@ -210,8 +210,10 @@ function Schema({ project, q, open, toggle }: TreeProps) {
   )
   const list = (section: 'enums' | 'functions' | 'commands' | 'checkModels' | 'tags' | 'types', glyph: string, meta: (name: string) => string) =>
     <Items q={q} depth={1} items={[...s[section].keys()].sort().map(n => ({ id: n, label: n, meta: meta(n), target: { kind: 'schema', section, name: n } as InspectorTarget, glyph }))} />
+  const docs: [DocKind, string][] = [['variables', 'Variables'], ['enums', 'Enums'], ['functions', 'Functions'], ['commands', 'Commands'], ['checkModels', 'Check models'], ['tags', 'Tags'], ['types', 'Entity types']]
   return (
     <div className={styles.list}>
+      <div className={styles.docLinks}>{docs.map(([k, label]) => <button key={k} className={styles.docLink} onClick={() => useViewStore.getState().openDoc(k)} data-testid={`tree-doc-${k}`}>{label}</button>)}</div>
       {sub('schema:variables', 'Variables', s.variables.size, (
         <div>
           {[...groups.keys()].map(head => {

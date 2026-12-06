@@ -7,7 +7,8 @@ and is verified against it by the reference's own conformance transcripts.
 
 > **Verified on Godot 4.5-stable** (measured, headless): **199 of 199**
 > conformance cases match the reference byte for byte (12,763 transcript
-> lines) after 125 unit checks; the save/restore property holds at **1,859**
+> lines) after 128 unit checks (three of them: `set_locale` and the German
+> string table with source fallback); the save/restore property holds at **1,859**
 > restore points (the same count as the reference); at all **110** points
 > of the cross-implementation save fixture this port writes the reference's
 > blob and continues from it (and the reference restores this port's
@@ -186,8 +187,10 @@ points (and the reference reading this port's); the printer and the int
 range on shared boundary vectors. The sample game's flows are
 verified by the smoke test and were inspected in screenshots.
 
-Not verified: locales other than the source one (the plural hook is there,
-only English is exercised); packs much larger than Wayside (no performance
+Locales: `set_locale()` switches the rendered locale (a line without a
+translation falls back to the source); the German table of the Wayside
+pack is exercised by a unit check. Not verified: plural rules other than
+English (the hook is there); packs much larger than Wayside (no performance
 work beyond lazy chunk loading); stale-content restores beyond what the
 reference's cases cover; the in-game host on another pack than Wayside
 (it loads and plays on mocks, nothing checks it); real game use.

@@ -62,7 +62,7 @@ const blob = rt.save()                                    // JSON (null inside a
 | `project.index` | Conversations by address/uid, nodes and lines by uid, callers, uses of variables/functions/rules/entities/commands/speakers (in conversations and rules), what each rule uses (`ruleUses`), dispatch candidates. |
 | `buildPack(project, { debug? })`, `writePack(pack)` | Compile to the JSON pack (refused with diagnostics on errors), every expression and text compiled (spec §10.3.1); `debug: true` keeps each one's source as `src` for Playtest. The pack as path → text. |
 | `Program(source)`, `memorySource`, `filesSource` | A loaded pack, shared by runtimes; chunks load on first use. Nothing is parsed at run time. |
-| `Runtime(program, { host, seed, locale, plural, trace })` | The state machine. Steps: `advance`, `choose`, `commandDone`, `checkDone`. Dialogue: `start` (closes a running dialogue first, as abandoned — refused over an `interrupt: never` one), `stop()` / `stop('parked')`, `interrupt`, `resume`, `find`. Beside a dialogue: `bark`, `run(logic, { entry, args, roles, partner })` → `{ result, commands, errors }`, `evaluate(rule, args)` → `{ ok, value }` / `{ ok: false, error }`. Entities: `register(id, type, fields, variables?, { ephemeral? })`, `unregister(id)` → `{ ok }` / `{ ok: false, error }`; `entities` is the registry. `save()` → the blob (version 4: frames with resting descriptors, a check's remembered values as printed text, spec §10.4), or `null` with `save.refused` from inside a host callback; `restore`; `running`, `parked`, `errors`. |
+| `Runtime(program, { host, seed, locale, plural, trace })` | The state machine (`setLocale` switches the locale; lines fall back to the source). Steps: `advance`, `choose`, `commandDone`, `checkDone`. Dialogue: `start` (closes a running dialogue first, as abandoned — refused over an `interrupt: never` one), `stop()` / `stop('parked')`, `interrupt`, `resume`, `find`. Beside a dialogue: `bark`, `run(logic, { entry, args, roles, partner })` → `{ result, commands, errors }`, `evaluate(rule, args)` → `{ ok, value }` / `{ ok: false, error }`. Entities: `register(id, type, fields, variables?, { ephemeral? })`, `unregister(id)` → `{ ok }` / `{ ok: false, error }`; `entities` is the registry. `save()` → the blob (version 4: frames with resting descriptors, a check's remembered values as printed text, spec §10.4), or `null` with `save.refused` from inside a host callback; `restore`; `running`, `parked`, `errors`. |
 | `HostProvider`, `Step` (`host.ts`) | The engine contract: game-owned globals (`getVariable` / `setVariable`) and per-entity variables (`getEntityVariable(entity, name)` / `setEntityVariable`), `callFunction`, `command(call)` (its `args` a list of `{ name, value }` in the command's declaration order), optional `resolveCheck` and `ended(end)` told of every close (result, or `abandoned`). Steps: line, options, command, check, end, suspended. `MockHost` (strict, with the host interaction log: read and call sets, ordered writes), `playtest(program, setup)` stand in for a game. |
 | `formatValue`, `formatInt`, `formatFloat` | The one value printer (spec §10.6): ints plain, floats in fixed point with at most four fractional digits (undefined — a runtime failure — outside ±2^53 / 10000). |
 | `runScript`, `explore`, `Runner` | Conformance transcripts (spec §17, format version 6: fixed-point floats, scalars by declared type, read / call sets). |
@@ -78,6 +78,13 @@ const blob = rt.save()                                    // JSON (null inside a
 | `quickFixes(diagnostic, ctx)` (`quickfix.ts`) | The obvious repairs for a diagnostic, as file changes. |
 | `previewText(src, scope, valueOf)` (`preview.ts`) | A line text rendered with given values or each name's default. |
 | `SWATCHES`, `isSwatch` | The board colours a backdrop may name (`layout.bad_color` otherwise). |
+| `backEdges(conv)` | The wires that return to an ancestor in flow order (auto-layout leaves them out; the editor draws them as return stubs). |
+| `walkProject(project, files, hooks)` (`walk.ts`) | Visit or rewrite every place a declaration is named, in the validator's scopes: names, calls and select keys in expressions and texts (translations too), set targets, speakers, command names and argument maps, tags, Check models and outcomes, types, literals, scenario keys, registered entities. |
+| `refactor-decl.ts`: `renameVariable`, `renameEntityVariable`, `renameField`, `renameEnum`, `renameEnumMember`, `reorderEnumMembers`, `renameFunction`, `setFunctionArgs`, `renameRule`, `setRuleParams`, `renameCommand`, `setCommandArgs`, `renameCheckModel`, `setOutcomes`, `renameTag`, `renameTagNamespace`, `renameEntityType`, `renameEntity`, `findUsages` | Declaration refactorings by span over the walker; argument lists change by a mapping (reorder, drop, add with a reported placeholder). |
+| `extractConversation` (`extract.ts`) | Move nodes into a new conversation the old one calls; refused with reasons unless the meaning is kept. |
+| `TextIndex`, `replaceText` (`search.ts`) | The project's text index (incremental `sync`), queries with kind / folder / speaker / tag filters and regex; replace in line text only. |
+| `sourceRev`, `lineStatus`, `targetLocales`, `validateLocales` (`locales.ts`) | Translations (§11): the source revision, missing / stale / ok, the strings-file checks. |
+| `lineRows`, `wordCount`, `toCsv`, `parseCsv`, `linesCsv`, `importTranslationsCsv`, `translationsOf`, `setTranslation`, `markReviewed` (`lines.ts`) | The line sheet's rows and every translation edit; RFC 4180 CSV out and in. |
 | `explainFind` (on `Runtime`), trace `{ kind: 'node' }` | Tool views: every dispatch candidate with why it won or lost; a trace event when a node takes effect (not part of conformance). |
 
 ## Where things are
@@ -91,7 +98,8 @@ writer · `expr.ts` / `typecheck.ts` / `scope.ts` expressions and names ·
 rule scopes) · `workspace.ts` incremental refresh · `autolayout.ts` node
 positions · `clone.ts` copies under fresh uids · editing helpers:
 `paths.ts`, `rewrite.ts`, `refactor.ts`, `ports.ts`, `nodekit.ts`,
-`fields.ts`, `complete.ts`, `quickfix.ts`, `preview.ts`, `swatches.ts` · `validate*.ts` checks (`validate-rules.ts` for rules) ·
+`fields.ts`, `complete.ts`, `quickfix.ts`, `preview.ts`, `swatches.ts`,
+`walk.ts`, `refactor-decl.ts`, `extract.ts`, `search.ts`, `locales.ts`, `lines.ts` · `validate*.ts` checks (`validate-rules.ts` for rules) ·
 `diagnostics.ts` codes · `compile.ts` expressions and texts into the
 compiled form · `build.ts` the pack.
 

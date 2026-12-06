@@ -357,7 +357,9 @@ in one menu.
 ```
 
 - `pick: first` is if / else-if / else: the first case whose `when` passes.
-  A case with no `when` is the default.
+  A case with no `when` is the default. A case whose `when` is empty (`""`,
+  as an editor creates the first case of a new Select) is never taken and
+  is the warning `flow.empty_when` until a condition is written (§16 #104).
 - `random` (optionally weighted with `"weight": 3`), `sequence`, `cycle` and
   `shuffle` choose among the passing cases, as for Line variants.
 - Replaces 0.3's branch node, link conditions, link priority and link policy.
@@ -1041,7 +1043,8 @@ game.bdfpack/
   (`x = x + e`), so a pack has no `op`; a command's `wait` is present
   (`true`) exactly when it blocks (blocking in the schema, not `wait:
   false` — a deferred one included, §10.2). Line text, compiled, is in the string
-  table of each built locale (the source locale for now): line uid →
+  table of each built locale (the source locale, and each locale
+  `project.json` lists with its translations, §11): line uid →
   `{ "parts": [ … ] }`. **Order is never a map's key order** (§4): what is
   ordered is an array in the order that matters — the `args` of functions
   and commands and the `params` of rules as lists of `{ name, type }`, a
@@ -1620,9 +1623,34 @@ run(logic, { entry?, args?, roles?, partner? }) → { result?, commands, errors 
   { "l_9b4t6y1r8e": { "text": "Blue! Du hast es in die Stadt geschafft.", "source_rev": "a41c" } }
   ```
 
-- **`source_rev`** is a short hash of the source text at translation time.
-  When the source changes, the translation and any recording are flagged
-  stale rather than silently mismatched.
+  A strings file has the usual header and one map, `strings`: line uid →
+  `{ "text", "source_rev", "note"? }`. Its path mirrors the conversation's
+  address (`locales/de/inn/marta_greeting.strings.json`), so a conversation
+  that moves takes its translations with it. A translation's text has the
+  same placeholders and plural / select forms as the source and is checked
+  in the line's scope.
+
+- **`source_rev`** is a short hash of the source text at translation time:
+  the first 8 lowercase hex digits of the SHA-256 of the source text's
+  UTF-8 bytes (`sourceRev`, `src/bdf4/locales.ts`), so every tool computes
+  the same value. When the source changes, the translation and any
+  recording are flagged stale rather than silently mismatched. A line's
+  status in a locale is **missing** (no entry), **stale** (`source_rev`
+  differs) or **ok**. Marking a translation reviewed sets its `source_rev`
+  to the current source's.
+- **Diagnostics.** `locale.unknown` (a folder for a locale `project.json`
+  does not list), `locale.orphan_file` (no such conversation),
+  `locale.orphan` (not a line of the conversation) are warnings;
+  `locale.stale` and `locale.missing` are info. `locale.missing` is reported
+  once per started strings file with the count of lines it lacks; a
+  conversation with no strings file in a locale is simply untranslated and
+  not reported (the line sheet shows every line's status).
+- **Build.** Each locale `project.json` lists (other than the source) gets
+  a string table per conversation (empty when nothing is translated, so a
+  port never reads a missing file), and `index.locales` lists them; a
+  runtime renders a line from the current locale's table and falls back to
+  the source locale's per line. Runtimes offer `setLocale` / `set_locale`.
+  The pack format is unchanged (version 4).
 - **Voice.** The audio file for a line is `<locale>/<line uid>.<ext>`. No
   mapping table to maintain.
 - **Line metadata** travels with the line: `direction` (for the actor),
@@ -2351,6 +2379,34 @@ sub-decision the rulings left open.
     `flow.empty_do` (the node only passes flow on), not a structural
     error. Pack version unchanged: a Do with no actions compiles to a node
     that goes to `next`.
+
+104. **An empty `when` on a Select case is a warning, not a syntax error**
+    (`flow.empty_when`): the case is never taken (it compiles to `false`).
+    An editor can then start a new Select with its first case's condition
+    empty and focused instead of a placeholder `true`. Pack unchanged.
+105. **Translations are files** (§11): `locales/<locale>/<address>.strings.json`,
+    header plus `strings`. They are loaded with the project and checked with
+    their conversation (the workspace re-checks only that conversation when
+    one changes).
+106. **`source_rev` is specified**: SHA-256 over the source text's UTF-8
+    bytes, first 8 hex digits. (The example in §11 used 4 digits; any
+    length was allowed before.)
+107. **Missing translations are counted per started file** (§11), not per
+    line and not for conversations no one has begun translating — a project
+    with a new locale would otherwise report every line of the game.
+108. **Refactorings carry translations**: a rename rewrites names inside
+    translations too and, when the source line was rewritten by the same
+    rename and the translation was current, keeps it current; deleting
+    lines drops their translations; extracting nodes moves them.
+109. **Extract to conversation** (`src/bdf4/extract.ts`) moves nodes,
+    uids kept, into a new conversation the old one calls; it is refused
+    unless the meaning is kept: one way in, at most one way out, no End or
+    Jump inside, no local jump into it, every name still known (partner type
+    and memory are carried over, params and roles are not inferred).
+110. **Return wires are an editor view, not format.** The editor draws a
+    wire back to an ancestor Choice in flow order (`backEdges`, a
+    depth-first walk from the entries) as a short return stub; auto-layout
+    leaves those edges out when layering. Nothing in the files changes.
 
 ---
 
