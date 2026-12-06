@@ -9,8 +9,9 @@
  *   callers                                   address → calls, jumps, includes of it
  *   uses                                      variables, per-entity variables,
  *                                             functions, rules, entities, commands,
- *                                             speakers → where used (in conversations
- *                                             and in rules)
+ *                                             speakers, enum members, entity fields,
+ *                                             tags, check models → where used (in
+ *                                             conversations and in rules)
  *   ruleUses                                  rule → the variables, per-entity variables,
  *                                             functions, entities and other rules its
  *                                             expression uses
@@ -38,7 +39,7 @@
 import { parseExpr, walkExpr, type Expr } from './expr'
 import { conversationScopes, dispatchActorType, ruleScope, type LoadedConversation, type Project } from './model'
 import { resolveName, type Resolution, type Scope } from './scope'
-import { conversationRefsOf, linesOf, nodePath, sitesOf } from './sites'
+import { conversationRefsOf, linesOf, nodePath, sitesOf, tagListsOf } from './sites'
 import { at } from './diagnostics'
 import { forEachTextExpr, parseText } from './text'
 import type { Node, Option, Scenario, Variant } from './types'
@@ -90,6 +91,14 @@ export interface ProjectIndex {
     entities: Map<string, Reference[]>
     commands: Map<string, Reference[]>
     speakers: Map<string, Reference[]>
+    /** keyed <Enum>.<member>: members named in expressions (not a select's keys, not literals) */
+    enumMembers: Map<string, Reference[]>
+    /** keyed <EntityType>.<field> */
+    entityFields: Map<string, Reference[]>
+    /** tags in tag lists: `dispatch:<tag>` for a dispatch block's bare tags, else <namespace>:<tag> */
+    tags: Map<string, Reference[]>
+    /** check models named by Check nodes */
+    checkModels: Map<string, Reference[]>
   }
   /** what each rule's expression uses, every list sorted and without repeats */
   ruleUses: Map<string, RuleUses>
@@ -119,7 +128,10 @@ export function buildIndex(project: Omit<Project, 'index'>): ProjectIndex {
     conversationByAddress: new Map(), conversationByUid: new Map(),
     nodeByUid: new Map(), lineByUid: new Map(), scenarioByUid: new Map(), rowByUid: new Map(),
     duplicates: [], callers: new Map(), uidRefs: new Map(),
-    uses: { variables: new Map(), entityVariables: new Map(), functions: new Map(), rules: new Map(), entities: new Map(), commands: new Map(), speakers: new Map() },
+    uses: {
+      variables: new Map(), entityVariables: new Map(), functions: new Map(), rules: new Map(), entities: new Map(), commands: new Map(), speakers: new Map(),
+      enumMembers: new Map(), entityFields: new Map(), tags: new Map(), checkModels: new Map(),
+    },
     ruleUses: new Map(),
     dispatch: new Map(),
   }
@@ -168,7 +180,7 @@ export function buildIndex(project: Omit<Project, 'index'>): ProjectIndex {
       const refs: Contribution[] = []
       noteExprUses(project, p.expr, ruleScope(withIndex, d.decl), where, refs)
       applyRefs(index, refs)
-      for (const c of refs) if (c.map in found) found[c.map as UseKind].add(c.key)
+      for (const c of refs) if (c.map in found) found[c.map as keyof RuleUses].add(c.key)
     }
     const sorted = (keys: Set<string>) => [...keys].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
     index.ruleUses.set(name, {
@@ -254,6 +266,10 @@ function conversationPart(project: Omit<Project, 'index'> & { index: ProjectInde
       }
     }
   }
+  for (const list of tagListsOf(file)) {
+    list.tags.forEach((t, i) => refs.push({ map: 'tags', key: list.dispatch ? `dispatch:${t}` : t, ref: { ...ref(at(list.path, i)), uid: list.uid } }))
+  }
+  file.nodes.forEach((n, i) => { if (n.type === 'check') refs.push({ map: 'checkModels', key: n.model, ref: ref(at(nodePath(i), 'model'), n) }) })
   view.layout?.scenarios?.forEach((s, i) => {
     const where: Reference = { conversation: view.address, file: view.layoutPath!, uid: s.uid, path: at('scenarios', i) }
     if (s.start !== undefined) refs.push({ map: 'uidRefs', key: s.start, ref: { ...where, path: at(where.path, 'start') } })
@@ -339,7 +355,7 @@ export function reindexConversation(project: Project, conv: LoadedConversation, 
   return true
 }
 
-type UseKind = keyof RuleUses
+type UseKind = keyof ProjectIndex['uses']
 
 /** Record every name and call in an expression: variables, per-entity variables, entities, functions, rules, and the uid of seen()/count(). */
 function noteExprUses(project: Omit<Project, 'index'>, expr: Expr, scope: Scope, where: Reference, out: Contribution[]): void {
@@ -355,6 +371,8 @@ function noteExprUses(project: Omit<Project, 'index'>, expr: Expr, scope: Scope,
 function recordResolution(project: Omit<Project, 'index'>, r: Resolution, note: (kind: UseKind, key: string) => void): void {
   if (r.k === 'variable') note('variables', r.name)
   else if (r.k === 'entity_variable') note('entityVariables', `${r.entityType}.${r.variable}`)
+  else if (r.k === 'entity_field') note('entityFields', `${r.entityType}.${r.field}`)
+  else if (r.k === 'enum_member') note('enumMembers', `${r.enumName}.${r.member}`)
   if (r.k === 'entity' || r.k === 'entity_variable' || r.k === 'entity_field') {
     // only entities named by id (or pc): a role, partner or a param names no particular entity
     const id = r.entity === 'pc' ? project.entities.player : project.entities.entries.has(r.entity) ? r.entity : null

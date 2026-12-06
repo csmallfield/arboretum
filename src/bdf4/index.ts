@@ -68,3 +68,10 @@ export { isOption } from './shapes'
 export { at as pathAt } from './diagnostics'
 export { readFile, assembleProject, type ParsedFile } from './load'
 export { previewText, type ValueOf } from './preview'
+export { walkProject, rewriteExprWith, rewriteTextWith, type Hooks, type Place, type CallInfo, type WalkOptions } from './walk'
+export {
+  renameVariable, renameEntityVariable, renameField, renameEnum, renameEnumMember, reorderEnumMembers,
+  renameFunction, setFunctionArgs, renameRule, setRuleParams, renameCommand, setCommandArgs,
+  renameCheckModel, setOutcomes, renameTag, renameTagNamespace, renameEntityType, renameEntity,
+  findUsages, defaultLiteral, filesOfKind, type UsageTarget, type ArgMapping,
+} from './refactor-decl'
