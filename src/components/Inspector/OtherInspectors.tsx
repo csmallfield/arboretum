@@ -1,86 +1,14 @@
 /*
- * components/Inspector/OtherInspectors.tsx — read-only views of everything
- * that is not a node: the conversation (when nothing is selected), a
- * scenario, a schema declaration, an entity and a rule — each with where it
- * is used (the library's project index), every usage a link.
+ * components/Inspector/OtherInspectors.tsx — read-only views of what phase 2
+ * does not edit yet: a schema declaration, an entity and a rule — each with
+ * where it is used (the library's project index), every usage a link. (The
+ * conversation and scenario editors are ConversationEditor/ScenarioEditor.)
  */
 
-import type { LoadedConversation, Project, Reference, Scenario } from '@/bdf4'
-import { KIND_META } from '@/components/Node/meta'
-import { useDiagnosticIndex } from '@/hooks/useProject'
-import { usePlayStore } from '@/store/playStore'
+import type { Project, Reference } from '@/bdf4'
 import { useViewStore, type SchemaSection } from '@/store/viewStore'
-import { Diagnostics, ExprValue, Field, Head, Json, Muted, Section, Tags, Target, Uid, UsedBy } from './members'
+import { ExprValue, Field, Head, Json, Muted, Section, Tags, UsedBy } from './members'
 import styles from './Inspector.module.css'
-
-export function ConversationInspector({ conv, project }: { conv: LoadedConversation; project: Project }) {
-  const diag = useDiagnosticIndex()
-  const f = conv.file
-  const kind = KIND_META[f.kind ?? 'scene']
-  return (
-    <>
-      <Head swatch={kind.swatch} kicker={`${kind.label} conversation`} title={f.title ?? conv.address} sub={conv.path} />
-      <Diagnostics list={diag?.index.conversationLevel.get(conv.address)} />
-      <Section title="Conversation">
-        <Field label="uid"><Uid uid={f.uid} /></Field>
-        <Field label="kind">{f.kind ?? 'scene'}</Field>
-        <Field label="partner" mono>{f.partner ?? <Muted>none declared</Muted>}</Field>
-        <Field label="memory">{f.memory ?? 'global'}</Field>
-        <Field label="interrupt">{f.interrupt ?? 'abandon'}{f.on_resume ? ` · on resume: ${f.on_resume}` : ''}</Field>
-        <Field label="nodes">{f.nodes.length}</Field>
-      </Section>
-      <Section title="Entries" count={Object.keys(f.entries).length}>
-        {Object.entries(f.entries).map(([n, u]) => <Field key={n} label={n}><Target uid={u} address={conv.address} /></Field>)}
-      </Section>
-      {(f.roles || f.params) && (
-        <Section title="Roles and params">
-          {Object.entries(f.roles ?? {}).map(([r, t]) => <Field key={r} label={`role ${r}`} mono>{t}</Field>)}
-          {Object.entries(f.params ?? {}).map(([p, d]) => <Field key={p} label={`param ${p}`} mono>{d.type}{d.default !== undefined ? ` = ${JSON.stringify(d.default)}` : ''}</Field>)}
-        </Section>
-      )}
-      {f.dispatch && (
-        <Section title="Dispatch">
-          <Field label="entity" mono>{f.dispatch.entity ?? <Muted>any</Muted>}</Field>
-          <Field label="tags"><Tags tags={f.dispatch.tags} /></Field>
-          <Field label="when"><ExprValue src={f.dispatch.when} /></Field>
-          <Field label="priority">{f.dispatch.priority ?? 0}</Field>
-        </Section>
-      )}
-      <UsedBy refs={project.index.callers.get(conv.address)} empty="Nothing calls, jumps to or includes it." />
-    </>
-  )
-}
-
-export function ScenarioInspector({ conv, scenario }: { conv: LoadedConversation; scenario: Scenario }) {
-  const diag = useDiagnosticIndex()
-  const entries = (m: Record<string, unknown> | undefined) => Object.entries(m ?? {})
-  return (
-    <>
-      <Head swatch="periwinkle" kicker="Scenario" title={scenario.title ?? scenario.uid} sub={conv.layoutPath} />
-      <Diagnostics list={diag?.index.byScenario.get(scenario.uid)} />
-      <div className={styles.actionsRow}>
-        <button className={styles.button} onClick={() => { useViewStore.getState().setPanel('playOpen', true); usePlayStore.getState().play({ kind: 'scenario', conversation: conv.address, scenario: scenario.uid }) }}>▶ Play this scenario</button>
-      </div>
-      <Section title="Start">
-        <Field label="uid"><Uid uid={scenario.uid} /></Field>
-        <Field label="start"><Target uid={scenario.start ?? conv.file.entries.start} address={conv.address} label={scenario.start ?? 'start entry'} /></Field>
-        <Field label="partner" mono>{scenario.partner ?? <Muted>none</Muted>}</Field>
-        {entries(scenario.roles).map(([r, e]) => <Field key={r} label={`role ${r}`} mono>{String(e)}</Field>)}
-        <Field label="seed">{scenario.seed ?? <Muted>1</Muted>}</Field>
-      </Section>
-      <Section title="Variables" count={entries(scenario.variables).length}>
-        {entries(scenario.variables).length ? entries(scenario.variables).map(([k, v]) => <Field key={k} label={k} mono><Json value={v} /></Field>) : <Muted>none</Muted>}
-      </Section>
-      <Section title="Function results" count={entries(scenario.functions).length}>
-        {entries(scenario.functions).length ? entries(scenario.functions).map(([k, v]) => <Field key={k} label={k} mono><Json value={v} /></Field>) : <Muted>none</Muted>}
-      </Section>
-      <Section title="Seen" count={scenario.seen?.length ?? 0}>
-        {scenario.seen?.length ? <span className={styles.tags}>{scenario.seen.map(k => <span key={k} className={styles.tag}>{k}</span>)}</span> : <Muted>none</Muted>}
-      </Section>
-      {scenario.note && <Section title="Note"><span className={styles.note}>{scenario.note}</span></Section>}
-    </>
-  )
-}
 
 export function SchemaInspector({ project, section, name }: { project: Project; section: SchemaSection; name: string }) {
   const s = project.schema

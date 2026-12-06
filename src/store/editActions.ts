@@ -10,6 +10,7 @@
  * fragment, mirrored to the system clipboard as JSON so it survives a tab).
  */
 
+import { moveItems } from './canvasActions'
 import { portsOf, type Fragment, type NodeType, type Position } from '@/bdf4'
 import * as E from '@/editor/doc/edits'
 import { buildGraph } from '@/editor/graph/graph'
@@ -171,7 +172,7 @@ export function nudge(dx: number, dy: number) {
     const n = g.byUid.get(id) ?? g.scenarios.find(s => s.scenario.uid === id)
     if (n) moves[id] = { x: n.x + dx, y: n.y + dy }
   }
-  if (Object.keys(moves).length) void import('./canvasActions').then(m => m.moveItems(v.address!, moves, 'Nudge'))
+  if (Object.keys(moves).length) moveItems(v.address!, moves, 'Nudge')
 }
 
 /** Alt+↑/↓: move the selected row (an option or case port) up or down; the selection and its wire follow. */

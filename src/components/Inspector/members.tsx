@@ -1,14 +1,12 @@
 /*
  * components/Inspector/members.tsx — the small read-only building blocks the
- * inspector is made of: a section, a labelled field, an expression, a text,
- * a copyable uid, an action list, tags, a route target, diagnostics, and
- * "used by". Each is one member of a file shape; phase 2 turns them into
- * editors one by one without touching the inspectors that compose them.
+ * inspectors share: a section, a labelled field, an expression, a copyable
+ * uid, tags, a route target, diagnostics, "used by", a heading. The editors
+ * (components/Fields) sit beside them in the same sections.
  */
 
-import type { Action, Diagnostic, Reference } from '@/bdf4'
-import { Expr, Text } from '@/components/Code/Code'
-import { ActionLine } from '@/components/Node/Chips'
+import type { Diagnostic, Reference } from '@/bdf4'
+import { Expr } from '@/components/Code/Code'
 import { toast } from '@/store/toastStore'
 import { useViewStore } from '@/store/viewStore'
 import { goTo } from './goTo'
@@ -40,21 +38,12 @@ export function ExprValue({ src }: { src: string | undefined }) {
   return src === undefined ? <Muted>—</Muted> : <Expr src={src} className={styles.expr} />
 }
 
-export function TextValue({ src }: { src: string }) {
-  return <div className={styles.text}><Text src={src} /></div>
-}
-
 export function Uid({ uid }: { uid: string }) {
   return (
     <button className={styles.uid} title="Copy" onClick={() => { void navigator.clipboard?.writeText(uid); toast.info(`Copied ${uid}`) }}>
       {uid} <span className={styles.copy}>⧉</span>
     </button>
   )
-}
-
-export function Actions({ actions }: { actions: Action[] | undefined }) {
-  if (!actions?.length) return <Muted>none</Muted>
-  return <div className={styles.actions}>{actions.map((a, i) => <ActionLine key={i} a={a} />)}</div>
 }
 
 export function Tags({ tags }: { tags: string[] | undefined }) {
