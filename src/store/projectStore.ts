@@ -95,7 +95,7 @@ let persisting = true
 let unsubscribe: (() => void) | null = null
 
 /** A declaration edit re-checks this many milliseconds at once; the rest waits for idle time. */
-export const CHECK_NOW_MS = 20
+export const CHECK_NOW_MS = 12
 /** One idle slice of queued re-checks, at most (ms). */
 const CHECK_SLICE_MS = 10
 

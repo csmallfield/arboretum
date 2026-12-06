@@ -11,6 +11,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { findUsages, parseTypeName, type Diagnostic, type Place, type Project, type UsageTarget } from '@/bdf4'
 import type { EditResult } from '@/editor/doc/edits'
+import type { ProjectDoc } from '@/editor/doc/ProjectDoc'
 import { declFileName, filesOf, newFile, type DeclFileKind } from '@/editor/doc/declEdits'
 import { useDiagnosticIndex, useDoc } from '@/hooks/useProject'
 import { ask, confirmDialog } from '@/store/dialogStore'
@@ -73,9 +74,11 @@ export const placeLabel = (p: Place) => p.conversation ?? (p.rule ? `rule ${p.ru
 
 /**
  * The usages of a declaration, as of the current revision once found. Finding them walks every file that
- * may name it (100 ms at 2,000 conversations), so it never runs while rendering: it runs once per
- * revision and target in idle time, shared by every component asking, and until then the previous
- * revision's list is returned (`pending` says so).
+ * may name it (60–100 ms at 2,000 conversations), so it never runs while rendering, nor in one piece: it
+ * runs once per revision and target in idle-time slices of a few milliseconds (the files handed to the
+ * library's findUsages a few conversations at a time — each with its layout and translations — then the
+ * declaration files), shared by every component asking. Until done, the previous revision's list is
+ * returned (`pending` says so).
  */
 export function useUsagesState(target: UsageTarget | null): { list: Place[]; pending: boolean } {
   const doc = useDoc()
@@ -91,15 +94,13 @@ export function useUsagesState(target: UsageTarget | null): { list: Place[]; pen
     cache.set(key, e)
     const done = () => bump(n => n + 1)
     e.waiting.add(done)
-    if (e.waiting.size === 1) {
-      const t = target
-      runWhenIdle(() => {
-        if (doc.revision !== e.rev) { e.list = findUsages(doc.project, filesOf(doc), t); e.rev = doc.revision }
-        const waiting = [...e.waiting]
-        e.waiting.clear()
-        for (const f of waiting) f()
-      })
-    }
+    if (e.waiting.size === 1) findInSlices(doc, target, list => {
+      e.list = list
+      e.rev = doc.revision
+      const waiting = [...e.waiting]
+      e.waiting.clear()
+      for (const f of waiting) f()
+    })
     return () => { e.waiting.delete(done) }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `rev` and `key` identify the target and the doc state
   }, [doc, rev, key, fresh])
@@ -118,7 +119,35 @@ function usageCache(doc: object): Map<string, UsageEntry> {
   if (!m) usageCaches.set(doc, (m = new Map()))
   return m
 }
-const runWhenIdle = (f: () => void) => { if (typeof requestIdleCallback === 'function') requestIdleCallback(f, { timeout: 300 }); else setTimeout(f, 0) }
+const runWhenIdle = (f: (d?: IdleDeadline) => void) => { if (typeof requestIdleCallback === 'function') requestIdleCallback(f, { timeout: 300 }); else setTimeout(f, 0) }
+
+/** findUsages over the doc's files in idle slices (groups: each conversation with its layout and strings, then the rest), then `done` with the places in file order. */
+function findInSlices(doc: ProjectDoc, target: UsageTarget, done: (list: Place[]) => void): void {
+  const files = filesOf(doc)
+  const rev = doc.revision
+  const groups = new Map<string, string[]>()
+  for (const p of Object.keys(files)) {
+    const m = /^(?:dialogue\/(.+)\.(?:conv|layout)\.json|locales\/[^/]+\/(.+)\.strings\.json)$/.exec(p)
+    const g = m ? (m[1] ?? m[2]) : ''
+    const list = groups.get(g)
+    if (list) list.push(p)
+    else groups.set(g, [p])
+  }
+  const queue = [...groups.keys()]
+  const out: Place[] = []
+  const step = (deadline?: IdleDeadline) => {
+    if (doc.revision !== rev) { findInSlices(doc, target, done); return }   // changed meanwhile: start over on the new files
+    const t0 = performance.now()
+    while (queue.length && performance.now() - t0 < Math.min(8, deadline && !deadline.didTimeout ? Math.max(2, deadline.timeRemaining()) : 8)) {
+      const part: Record<string, unknown> = {}
+      for (const p of groups.get(queue.shift()!)!) part[p] = files[p]
+      out.push(...findUsages(doc.project, part, target))
+    }
+    if (queue.length) runWhenIdle(step)
+    else done(out.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0)))
+  }
+  runWhenIdle(step)
+}
 
 /** Ask which file a new declaration goes into: an existing one, or a new file named here. Returns its path. */
 export async function chooseFile(kind: DeclFileKind, title: string, extra: { key: string; label: string; value?: string; options?: string[]; validate?: (v: string) => string | null }[] = []): Promise<{ path: string; values: Record<string, string> } | null> {

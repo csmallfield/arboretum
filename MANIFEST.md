@@ -71,8 +71,8 @@ Tests prove the diagnostics and the index always equal a full
 declaration edit, random sequences of them, refactorings, and every
 negative fixture applied and reverted.
 
-Deferring: the editor sets `ProjectDoc.deferChecks(20)`, so an edit
-re-checks at most ~20 ms at once and queues the rest; the store drains the
+Deferring: the editor sets `ProjectDoc.deferChecks(12)`, so an edit
+re-checks at most ~12 ms at once and queues the rest; the store drains the
 queue in idle slices of ≤10 ms (`projectStore.ts`), the status line says
 "checking…" and problem counts show stale until it is done, and Playtest
 and Save settle it first. Measured on 2,000 conversations / 41,500 nodes
@@ -89,8 +89,8 @@ holds a draft and commits when editing pauses (250 ms for typing, 200 ms
 for a burst of picks), on blur, and before undo, save, the working-copy
 flush and Playtest (`hooks/useDraft.ts` over `lib/pendingEdits.ts`): a
 commit re-validates what the edit reaches and re-renders, so it is not
-done per keystroke. A declaration's usages are found in idle time, once
-per revision.
+done per keystroke. A declaration's usages are found in idle-time slices,
+once per revision.
 
 ## Layout
 

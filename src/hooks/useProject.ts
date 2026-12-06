@@ -27,9 +27,14 @@ export function useConversation(address: string | null): LoadedConversation | nu
   return (address && p?.index.conversationByAddress.get(address)) || null
 }
 
+/** The diagnostics filed per conversation / node / scenario; made once per diagnostics list (shared by every component asking). */
 export function useDiagnosticIndex(): { diagnostics: Diagnostic[]; index: DiagnosticIndex } | null {
   const doc = useDoc()
   if (!doc) return null
   const diagnostics = doc.diagnostics
-  return { diagnostics, index: indexDiagnostics(doc.project, diagnostics) }
+  let hit = indexed.get(diagnostics)
+  if (!hit) indexed.set(diagnostics, (hit = { diagnostics, index: indexDiagnostics(doc.project, diagnostics) }))
+  return hit
 }
+
+const indexed = new WeakMap<Diagnostic[], { diagnostics: Diagnostic[]; index: DiagnosticIndex }>()

@@ -21,8 +21,8 @@
  * folders exist through the conversations in them).
  */
 
-import { useMemo, useState } from 'react'
-import type { LoadedConversation, Project } from '@/bdf4'
+import { memo, useCallback, useMemo, useRef, useState } from 'react'
+import type { ConversationKind, LoadedConversation, Project } from '@/bdf4'
 import { ContextMenu, type ContextMenuItem } from '@/components/ContextMenu/ContextMenu'
 import { KIND_META } from '@/components/Node/meta'
 import { worst } from '@/editor/graph/diagnosticIndex'
@@ -30,6 +30,7 @@ import { useDiagnosticIndex, useDoc, useProject } from '@/hooks/useProject'
 import { edits } from '@/store/editActions'
 import { ask, confirmDialog } from '@/store/dialogStore'
 import { canRename, renameDialog, showUsages, type NameTarget } from '@/store/usageActions'
+import { useProjectStore } from '@/store/projectStore'
 import { toast } from '@/store/toastStore'
 import { useViewStore, type DocKind, type InspectorTarget } from '@/store/viewStore'
 import { ConversationDialog, type DialogMode } from './ConversationDialog'
@@ -75,7 +76,7 @@ export function ProjectTree() {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); buttons[Math.max(0, Math.min(buttons.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]?.focus() }
         else if ((e.key === 'ArrowRight' && b.getAttribute('aria-expanded') === 'false') || (e.key === 'ArrowLeft' && b.getAttribute('aria-expanded') === 'true')) { e.preventDefault(); b.click() }
       }}>
-        {section('dialogue', 'Dialogue', project.conversations.length, 'sky', <DialogueTree project={project} q={q} open={open} toggle={toggle} onDialog={setDialog} />, () => setDialog({ kind: 'new', folder: useViewStore.getState().address?.split('/').slice(0, -1).join('/') ?? '' }))}
+        {section('dialogue', 'Dialogue', project.conversations.length, 'sky', <DialogueTree project={project} q={q} open={open} toggle={toggle} onDialog={setDialog} openKey={`${q}\u0000${[...closed].sort().join(',')}`} />, () => setDialog({ kind: 'new', folder: useViewStore.getState().address?.split('/').slice(0, -1).join('/') ?? '' }))}
         {section('entities', 'Entities', project.entities.entries.size, 'amber', <Entities project={project} q={q} open={open} toggle={toggle} />, undefined, 'entities')}
         {section('schema', 'Schema', project.schema.variables.size, 'violet', <Schema project={project} q={q} open={open} toggle={toggle} />, undefined, 'variables')}
         {section('rules', 'Rules', project.schema.rules.size, 'sage', <Items q={q} items={[...project.schema.rules.keys()].sort().map(n => ({ id: n, label: n, meta: project.schema.rules.get(n)!.decl.returns, target: { kind: 'rule', name: n } as InspectorTarget, glyph: 'ƒ' }))} />, undefined, 'rules')}
@@ -91,7 +92,7 @@ interface TreeProps { project: Project; q: string; open: (id: string) => boolean
 
 interface Folder { name: string; path: string; folders: Map<string, Folder>; convs: LoadedConversation[] }
 
-function DialogueTree({ project, q, open, toggle, onDialog }: TreeProps & { onDialog: (m: DialogMode) => void }) {
+function DialogueTree({ project, q, open, toggle, onDialog, openKey }: TreeProps & { onDialog: (m: DialogMode) => void; openKey: string }) {
   const address = useViewStore(s => s.address)
   const diag = useDiagnosticIndex()
   const doc = useDoc()
@@ -123,6 +124,13 @@ function DialogueTree({ project, q, open, toggle, onDialog }: TreeProps & { onDi
     { label: 'New conversation here…', onClick: () => onDialog({ kind: 'new', folder: path }) },
     { label: 'New folder…', onClick: () => { void ask({ title: 'New folder', message: 'A folder exists once a conversation is in it: name the folder, then the first conversation.', confirm: 'Continue', fields: [{ key: 'name', label: 'folder name', validate: v => (/^[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(v) ? null : 'letters, digits, _ and -') }] }).then(r => { if (r) onDialog({ kind: 'new', folder: `${path}/${r.name}` }) }) } },
   ]
+  // one stable callback for every row: a row re-renders only when its own props change (2,000 conversations)
+  const menuRef = useRef(convMenu)
+  menuRef.current = convMenu
+  const onConvMenu = useCallback((address: string, x: number, y: number) => {
+    const c = useProjectStore.getState().doc?.project.index.conversationByAddress.get(address)
+    if (c) setMenu({ x, y, items: menuRef.current(c) })
+  }, [])
   const root = useMemo(() => {
     const r: Folder = { name: '', path: '', folders: new Map(), convs: [] }
     for (const c of project.conversations) {
@@ -150,28 +158,43 @@ function DialogueTree({ project, q, open, toggle, onDialog }: TreeProps & { onDi
           {open(`dir:${sub.path}`) && render(sub, depth + 1)}
         </div>
       ))}
-      {f.convs.filter(matches).map(c => {
-        const kind = KIND_META[c.file.kind ?? 'scene']
-        const sev = worst(diag?.index.byConversation.get(c.address)?.filter(d => d.severity !== 'info'))
-        return (
-          <button key={c.address} className={`${styles.item} ${address === c.address ? styles.itemActive : ''}`} style={{ paddingLeft: 12 + depth * 12 }}
-            onClick={() => useViewStore.getState().open(c.address)} title={`${c.address}${c.file.title ? ` — ${c.file.title}` : ''} (${kind.label})`} data-conversation={c.address}
-            onContextMenu={e => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, items: convMenu(c) }) }}>
-            <span className={styles.glyph} data-swatch={kind.swatch} title={kind.label}>{kind.glyph}</span>
-            <span className={styles.label}>{c.address.split('/').pop()}</span>
-            {sev && <span className={styles.dot} data-severity={sev} />}
-          </button>
-        )
-      })}
+      {f.convs.filter(matches).map(c => (
+        <ConvItem key={c.address} address={c.address} title={c.file.title} kind={c.file.kind ?? 'scene'} depth={depth} active={address === c.address}
+          sev={worst(diag?.index.byConversation.get(c.address)?.filter(d => d.severity !== 'info'))} onMenu={onConvMenu} />
+      ))}
     </>
   )
+  // the rows rendered again only when what they show changed — not on every edit of a 2,000-conversation project
+  const sevKey = [...(diag?.index.byConversation ?? [])].map(([a, ds]) => `${a}:${worst(ds.filter(d => d.severity !== 'info'))}`).join('|')
+  const labelKey = project.conversations.map(c => `${c.file.kind ?? ''}${c.file.title ?? ''}`).join('|')
+  const renderRef = useRef(render)
+  renderRef.current = render
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the keys stand for what the rows read (open folders, filter, problems, labels)
+  const rows = useMemo(() => renderRef.current(root, 0), [root, openKey, address, sevKey, labelKey])
   return (
     <div className={styles.list}>
-      {render(root, 0)}
+      {rows}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
     </div>
   )
 }
+
+/** One conversation in the tree; memoized, so a change elsewhere in the project does not re-render it. */
+const ConvItem = memo(function ConvItem({ address, title, kind, depth, active, sev, onMenu }: {
+  address: string; title: string | undefined; kind: ConversationKind; depth: number; active: boolean; sev: 'error' | 'warning' | 'info' | null
+  onMenu: (address: string, x: number, y: number) => void
+}) {
+  const meta = KIND_META[kind]
+  return (
+    <button className={`${styles.item} ${active ? styles.itemActive : ''}`} style={{ paddingLeft: 12 + depth * 12 }}
+      onClick={() => useViewStore.getState().open(address)} title={`${address}${title ? ` — ${title}` : ''} (${meta.label})`} data-conversation={address}
+      onContextMenu={e => { e.preventDefault(); onMenu(address, e.clientX, e.clientY) }}>
+      <span className={styles.glyph} data-swatch={meta.swatch} title={meta.label}>{meta.glyph}</span>
+      <span className={styles.label}>{address.split('/').pop()}</span>
+      {sev && <span className={styles.dot} data-severity={sev} />}
+    </button>
+  )
+})
 
 function Entities({ project, q, open, toggle }: TreeProps) {
   const byType = new Map<string, string[]>()
