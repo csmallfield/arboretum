@@ -4,12 +4,12 @@
   "scenarios": [
     {
       "uid": "s_1dy3ke63br",
-      "title": "Old Dov is the brawler, and he already dislikes you",
+      "title": "Old Dov is the brawler, and he can't stand you",
       "roles": {
         "brawler": "dov"
       },
       "variables": {
-        "dov.rep": "wary",
+        "dov.rep": "hostile",
         "stats.grit": 1
       },
       "seed": 3

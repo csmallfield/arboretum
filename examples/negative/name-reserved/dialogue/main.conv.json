@@ -4,7 +4,7 @@
   "uid": "c_jaxhbxfp9s",
   "title": "Main",
   "roles": {
-    "speaker": "ref:Person"
+    "partner": "ref:Person"
   },
   "entries": {
     "start": "n_46py63km9j"

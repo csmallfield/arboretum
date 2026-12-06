@@ -18,7 +18,7 @@
     {
       "uid": "n_r5yc1y2he1",
       "type": "line",
-      "speaker": "speaker",
+      "speaker": "partner",
       "pick": "shuffle",
       "variants": [
         {
@@ -27,7 +27,7 @@
         },
         {
           "uid": "l_hjt2pgepha",
-          "when": "speaker.rep <= Rep.wary",
+          "when": "partner.rep <= Rep.wary",
           "text": "Keep walking, stranger."
         },
         {

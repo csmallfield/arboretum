@@ -3,8 +3,9 @@
 **Status: accepted direction, in implementation.** 0.3 files are disposable,
 so this is a clean break: no migration, no compatibility shims.
 
-The five shaping decisions were ruled on 2026-12-05 and are recorded in
-[§14](#14-decisions). Sections still marked **⚖ Decision** are open.
+The five shaping decisions were ruled on 2026-12-05, five further rulings
+and the remaining recommendations on 2026-12-06; all are recorded in
+[§14](#14-decisions).
 
 ---
 
@@ -195,7 +196,7 @@ There is exactly one gate: `when`.
 ```jsonc
 {
   "uid": "n_3f8w0p5d2a", "type": "line",
-  "speaker": "piper",                 // a cast id, or a role (§7)
+  "speaker": "piper",                 // a cast id, a role, partner or pc (§7)
   "pick": "first",                    // first | sequence | cycle | shuffle | random
   "variants": [
     { "uid": "l_9b4t6y1r8e", "when": "not seen(l_9b4t6y1r8e)",
@@ -248,12 +249,24 @@ There is exactly one gate: `when`.
 - Options may carry `do` actions and `tags` (for example a wheel slot or a
   tone: `"tags": ["tone:sarcastic"]`).
 
-**⚖ Decision 2 — shared option sets.** At Fallout scale, NPCs share topics
-("Any work?", "Let's trade."). Recommended: an option row may be
+**Shared option sets (decided, §14).** At Fallout scale, NPCs share topics
+("Any work?", "Let's trade."). An option row may be
 `{ "include": "shared/common_topics" }`, splicing in the options of the
-Choice at that conversation's `start` entry. The alternative is to wire each NPC to a called
-conversation that owns the whole menu, which is simpler but cannot mix shared
-and local options in one menu.
+Choice at that conversation's `start` entry, so shared and local options mix
+in one menu.
+
+- **Scope.** An included option's `when`, text and actions are evaluated in
+  the *included* conversation's scope — its params at their defaults, no
+  roles — with `partner` inherited from the including conversation. The
+  include row's own `when` gates the whole set and is evaluated in the
+  including conversation's scope.
+- **Picking one runs the included conversation**, like a Call: from that
+  option's `next`, inside the included conversation. When it ends (an End,
+  whatever its `result`), control returns to the including Choice node,
+  which is entered again exactly as if a wire led back to it (its `when`,
+  `do` and count apply again) and so presents the menu again.
+- Includes do not nest, and an include cannot target a conversation with
+  roles or with params that lack defaults (an include binds nothing).
 
 ### 5.4 Do
 
@@ -277,7 +290,7 @@ and local options in one menu.
   before the next action unless `wait: false`.
 - **Deferred commands.** `"at": "end"` queues a command to run when the
   dialogue closes, whichever path gets there:
-  `{ "cmd": "start_combat", "args": { "with": "speaker" }, "at": "end" }`.
+  `{ "cmd": "start_combat", "args": { "with": "partner" }, "at": "end" }`.
   Insult an NPC mid-conversation and they attack when it is over. Deferred
   commands run in the order they were queued, after the final End, and are
   part of save state. Assignments are never deferred: state changes apply as
@@ -406,10 +419,18 @@ An enum is declared once and shared by any number of variables. Only an
 - **`scope`** for dialogue-owned variables: `save` (persists), `conversation`
   (reset each time that conversation starts at top level), `run` (reset when
   dialogue ends).
+- **`access`** for game-owned variables: `read` (the default) or
+  `read_write`. A game-owned variable is read-only to dialogue unless it says
+  otherwise.
 - **Per-actor variables.** Declared on a cast type and addressed through an
-  actor: `rep` on `Character` is read as `piper.rep`, or `speaker.rep`, or
+  actor: `rep` on `Character` is read as `piper.rep`, or `partner.rep`, or
   through a role, `merchant.rep`. Without this, ten thousand variables named
-  `rep.<npc>` are needed and generic conversations cannot be written.
+  `rep.<npc>` are needed and generic conversations cannot be written. Each
+  actor starts at the declared `default` unless its cast entry overrides it
+  (§6.6).
+- **`partner`** is the reserved name for the actor the conversation is with
+  (supplied at start, by dispatch, and passed on by Call and include). It
+  reads like any actor: `partner.rep`, `partner.name`.
 
 ### 6.3 Functions
 
@@ -475,7 +496,19 @@ and the last; a model with more outcomes must name them.
 ```
 
 Cast entries (`cast/*.cast.json`) give each speaker and item an id, a type and
-field values. One entry is flagged as the player.
+field values. One entry is flagged as the player. An entry may give its own
+starting values for the per-actor variables of its type:
+
+```jsonc
+"dov": { "type": "Character", "fields": { "name": "Old Dov", "voice": "dov" },
+         "variables": { "rep": "wary" } }
+```
+
+Each name must be a dialogue-owned per-actor variable of the entry's type
+(`cast.unknown_variable` otherwise; a game-owned one is
+`struct.misplaced_member`, since the game supplies it) and each value a
+literal of its type. The override replaces the declared `default` for that
+actor only.
 
 ---
 
@@ -500,8 +533,8 @@ field values. One entry is flagged as the player.
 
 - **Entries.** Named starting nodes. The engine starts a conversation at an
   entry (`start` by default); calls may name one.
-- **Roles.** Named speaker slots. A Line's `speaker` may be a cast id or a
-  role. Roles are what let one conversation serve many NPCs — every settler,
+- **Roles.** Named speaker slots. A Line's `speaker` may be a cast id, a
+  role, `partner` or `pc`. Roles are what let one conversation serve many NPCs — every settler,
   every merchant, every guard — which at this scale is most of the game.
 - **Params.** Typed values a caller passes in.
 - **Kind.** `scene` (a normal conversation), `topic` (meant to be called or
@@ -572,10 +605,10 @@ Text is prose plus substitution. No logic.
 - Anything that changes *what is said* is a variant (§5.2), so each
   alternative is its own line with its own id, translation and recording.
 
-**⚖ Decision 4 — ICU plural/select in text.** Recommended. The alternative is
-substitution only, pushing every plural into variants; that is simpler to
-implement and worse for translators (languages with several plural forms
-would need variants the source language does not have).
+**ICU plural/select in text (decided, §14).** The alternative, substitution
+only, would push every plural into variants: simpler to implement and worse
+for translators (languages with several plural forms would need variants the
+source language does not have).
 
 ---
 
@@ -602,7 +635,7 @@ one **step**; the host handles it and calls back:
 ```
 line     → advance()
 options  → choose(index)
-command  → command_done(result?)
+command  → command_done()
 check    → check_done(outcome)        (only if the host handles checks)
 end      → finished (result)
 ```
@@ -616,7 +649,8 @@ runs it from a coroutine, a test harness loops over it.
   yielding the step; an unknown command can only come from a stale build.
 - A host that has no handler for a declared command logs it and continues.
   Dialogue never hangs on a missing handler.
-- A command may return a value, which the next node reads as `result`.
+- Commands return nothing. `result` exists only in the node a Call
+  continues to (§5.7).
 
 ### 10.3 Loading
 
@@ -782,15 +816,27 @@ Ruled 2026-12-05:
 | 3 | Dispatch in the format | Yes. |
 | 9 | Strict typing, no bare words, no coercion | Yes. |
 
-Still open, proceeding on the recommendation until ruled otherwise:
+Ruled by the owner 2026-12-06:
 
-| # | Question | Recommendation |
+| # | Question | Ruling |
 |---|---|---|
-| 2 | Shared option sets via `include`? | Yes |
+| 11 | `include` semantics | As proposed: picking an included option runs the included conversation from that option's `next`, like a Call; when it ends, control returns to the including Choice, which is presented again. Includes do not nest; no roles or required params on the target. Included options are evaluated in the included conversation's scope, `partner` inherited (§5.3). |
+| 12 | The reserved name for "the actor this conversation is with" | `partner` (was `speaker`). A Line's `speaker` member keeps its name; `speaker` is no longer reserved. |
+| 13 | Command return values | Dropped. Commands return nothing; `result` exists only after a Call (§10.2). |
+| 14 | Per-actor variable defaults per actor | A cast entry may override them with `variables` (§6.6). |
+| 15 | Default `access` of game-owned variables | `read` (§6.2). |
+
+Decided — proceeding on recommendation, 2026-12-06:
+
+| # | Question | Decision |
+|---|---|---|
+| 2 | Shared option sets via `include`? | Yes (semantics: ruling 11) |
 | 4 | ICU plural/select inside text? | Yes |
 | 6 | Per-actor variables (`piper.rep`)? | Yes — generic conversations depend on it |
 | 8 | Check as its own node with named outcomes? | Yes |
 | 10 | Layout in a sibling file rather than inside the conversation? | Yes |
+| — | Check models gain `pass`/`fail` rules (§6.5, §16 #19) | Yes |
+| — | Jump accepts `entry`/`args` like a Call (§16 #21) | Yes |
 
 Open questions with no recommendation yet:
 
@@ -853,7 +899,7 @@ mark places where the text above was wrong and has been fixed in place.
 
 6. **Name resolution.** A dotted name resolves in this order: `Enum.member`;
    an exactly declared variable (`quest.ledger.stage`); an actor reference —
-   a cast id, a role, `speaker` or `pc` — alone (a ref value), or followed by
+   a cast id, a role, `partner` or `pc` — alone (a ref value), or followed by
    a per-actor variable (writable) or a cast field (read-only); a param;
    `result`. Check models also see `roll`, `input`, `difficulty`. A
    declaration that makes a name readable two ways is an error
@@ -861,17 +907,18 @@ mark places where the text above was wrong and has been fixed in place.
    variable, field, enum member or param; a role or param named like a cast
    id or enum; a cast type named like a cast id; a field and per-actor
    variable of one type with the same name.
-7. **Reserved names.** `pc`, `speaker` and `result` cannot be cast ids,
+7. **Reserved names.** `pc`, `partner` and `result` cannot be cast ids,
    roles, params, enums, cast types or variable heads; `seen`, `count` and
    `random` cannot be declared functions. Names are identifiers
    (`[A-Za-z_][A-Za-z0-9_]*`, not `and or not true false`); variable names
    are dotted identifiers.
 8. **`pc`** is the cast entry flagged as the player.
-9. **`speaker`** is the actor the conversation is with: supplied by the
-   engine at start, by dispatch for the matched actor, and passed on by a
-   Call. Its static type is the dispatch actor's cast type, else the
-   project's only speaking cast type; otherwise it cannot be used. A Line's
-   `speaker` may be a cast id, a role, `speaker` or `pc`.
+9. **`partner`** (renamed from `speaker` by ruling 12) is the actor the
+   conversation is with: supplied by the engine at start, by dispatch for
+   the matched actor, and passed on by a Call, a Jump and an include. Its
+   static type is the dispatch actor's cast type, else the project's only
+   speaking cast type; otherwise it cannot be used. A Line's `speaker` may
+   be a cast id, a role, `partner` or `pc`.
 10. **Refs are values.** A bare actor reference is an expression of type
     `ref:<CastType>`; `==`/`!=` compare refs of the same cast type. As a
     JSON literal (default, field, scenario), a ref is the cast id string.
@@ -882,9 +929,8 @@ mark places where the text above was wrong and has been fixed in place.
     are single-quoted with `\'` and `\\` as the only escapes. `&&`, `||`, `!`
     and double quotes are syntax errors (one way to write each thing).
 12. **`result`** is readable only in the node a Call's `next` points to, and
-    is a string: an End's `result` is a plain name, not an expression. §10.2's
-    command return values are **not yet declarable**: they need a `returns`
-    on commands and a rule for which action's value wins; deferred to step 2.
+    is a string: an End's `result` is a plain name, not an expression.
+    Commands return nothing (ruling 13).
 
 ### Text
 
@@ -900,8 +946,8 @@ mark places where the text above was wrong and has been fixed in place.
 15. **Literal values** (defaults, mocks of variables, param defaults, cast
     fields, scenario values) are JSON: bool, integer, number, string, enum
     member name as a string, cast id for a ref.
-16. **Variables.** `owner` defaults to `dialogue`. `access` (default `read`)
-    is only for game-owned variables, `scope` (default `save`) and `default`
+16. **Variables.** `owner` defaults to `dialogue`. `access` (default `read`,
+    now stated in §6.2) is only for game-owned variables, `scope` (default `save`) and `default`
     only for dialogue-owned ones, `mock` only for game-owned ones; anything
     else is an error. Per-actor variables use the same declaration.
 17. **Function `mock`** is a constant expression (as in §6.3's `"5.0"`);
@@ -917,7 +963,7 @@ mark places where the text above was wrong and has been fixed in place.
     are floats and `roll` an int. A Check's `retry` defaults to `never`.
 20. **Cast types.** `"speaks": true` marks a type whose entries may speak.
     Every declared field must be given on each entry. Exactly one entry is
-    the player.
+    the player. An entry's `variables` overrides per-actor defaults (§6.6).
 
 ### Conversations and flow
 
@@ -929,10 +975,8 @@ mark places where the text above was wrong and has been fixed in place.
     conversation's first Choice", which depends on node order; it now reads
     the Choice at its `start` entry. Includes do not nest; the target may
     not have roles or params without defaults (an include cannot bind them);
-    an include row may carry a `when` that gates the whole set. Proposed for
-    the runtime: picking an included option runs the included conversation
-    from that option's `next`, like a Call, and returns to the including
-    Choice when it ends.
+    an include row may carry a `when` that gates the whole set. The runtime
+    semantics were ruled on 2026-12-06 and are stated in §5.3.
 23. **The gate needs a default output.** Skipping a node continues through
     `next` (Line, Do, Call), `otherwise` (Choice) or the case without a
     `when` (Select). Check, Jump and End have none, so a `when` on them —

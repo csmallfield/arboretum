@@ -18,7 +18,7 @@
  *     uid token; random() → float; random(min, max) → int with int bounds;
  *   - declared functions take their args positionally, in declaration order,
  *     and are checked against the signature (ref:T args accept any actor
- *     reference of cast type T: a cast id, a role, speaker, pc).
+ *     reference of cast type T: a cast id, a role, partner, pc).
  *
  * Once a sub-expression is broken its type is `unknown`, which satisfies
  * every rule, so one mistake yields one diagnostic.

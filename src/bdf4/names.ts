@@ -20,7 +20,7 @@ const DOTTED_RE = new RegExp(`^${IDENT_SOURCE}(?:\\.${IDENT_SOURCE})*$`)
 export const KEYWORDS: ReadonlySet<string> = new Set(['and', 'or', 'not', 'true', 'false'])
 
 /** Actor and context words resolved by the runtime, not declared. */
-export const RESERVED_NAMES: ReadonlySet<string> = new Set(['pc', 'speaker', 'result'])
+export const RESERVED_NAMES: ReadonlySet<string> = new Set(['pc', 'partner', 'result'])
 
 /** Functions BDF itself provides. */
 export const BUILTIN_FUNCTIONS: ReadonlySet<string> = new Set(['seen', 'count', 'random'])

@@ -117,7 +117,7 @@
       },
       "returns": "float",
       "mock": "5.0",
-      "doc": "Metres between the speaker and another actor."
+      "doc": "Metres between the partner and another actor."
     }
   },
   "commands": {

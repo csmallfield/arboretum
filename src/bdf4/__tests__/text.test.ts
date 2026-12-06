@@ -17,7 +17,7 @@ const scope: Scope = {
     types: map<CastTypeDecl>({ Person: { speaks: true, fields: { name: 'string' } } }),
   },
   cast: { entries: map<CastEntry>({ hero: { type: 'Person', player: true } }), player: 'hero' },
-  roles: new Map(), params: new Map([['n', T.float]]), speaker: null, result: false,
+  roles: new Map(), params: new Map([['n', T.float]]), partner: null, result: false,
 }
 
 const flat = (parts: TextPart[]): string => parts.map(p => {

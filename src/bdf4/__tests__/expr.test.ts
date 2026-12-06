@@ -34,7 +34,7 @@ function scope(over: Partial<Scope> = {}): Scope {
     },
     roles: new Map([['merchant', 'Person']]),
     params: new Map<string, Ty>([['discount', T.int]]),
-    speaker: 'Person',
+    partner: 'Person',
     result: false,
     hasUid: u => u === 'l_9b4t6y1r8e' || u === 'n_3f8w0p5d2a',
     ...over,
@@ -118,11 +118,14 @@ describe('type checker', () => {
     expect(typeOf('ann.rep >= Rep.mid')).toBe('bool')
     expect(typeOf('pc.name')).toBe('string')
     expect(typeOf('merchant.rep')).toBe('enum:Rep')
-    expect(typeOf('speaker.name')).toBe('string')
+    expect(typeOf('partner.name')).toBe('string')
     expect(typeOf('discount * 2')).toBe('int')
     expect(codes('result')).toEqual(['name.unknown'])
     expect(typeOf('result', scope({ result: true }))).toBe('string')
-    expect(codes('speaker.name', scope({ speaker: null }))).toEqual(['name.unknown'])
+    expect(codes('partner.name', scope({ partner: null }))).toEqual(['name.unknown'])
+    // `speaker` is not reserved: in an expression it is simply an unknown name
+    expect(codes('speaker.name')).toEqual(['name.unknown'])
+    expect(codes('speaker')).toEqual(['name.unknown'])
   })
 
   it('is strict: no bare words, no coercion', () => {
@@ -158,7 +161,7 @@ describe('type checker', () => {
     expect(codes('random(1.5, 2)')).toEqual(['type.mismatch'])
     expect(typeOf('has_item(key)')).toBe('bool')
     expect(typeOf('dist(merchant, 2)')).toBe('float')
-    expect(typeOf('dist(speaker, 1.5)')).toBe('float')
+    expect(typeOf('dist(partner, 1.5)')).toBe('float')
     expect(codes('has_item(ann)')).toEqual(['type.mismatch'])
     expect(codes('has_item()')).toEqual(['type.arity'])
     expect(codes('nope(1)')).toEqual(['ref.unknown_function'])

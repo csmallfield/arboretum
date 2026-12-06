@@ -7,7 +7,7 @@
  *
  *   0. Enum.member            two segments whose head is a declared enum
  *   a. a declared variable    the exact dotted name (flag.met, quest.ledger.stage)
- *   b. an actor reference     head is a cast id, a role, `speaker` or `pc`:
+ *   b. an actor reference     head is a cast id, a role, `partner` or `pc`:
  *                               head alone       → the actor (type ref:<CastType>)
  *                               head.var         → a per-actor variable (writable)
  *                               head.field       → a cast-type field (read-only)
@@ -110,8 +110,8 @@ export interface Scope {
   /** role → cast type */
   roles: ReadonlyMap<string, string>
   params: ReadonlyMap<string, Ty>
-  /** cast type of `speaker`, or null where it has no known type */
-  speaker: string | null
+  /** cast type of `partner` (the actor the conversation is with), or null where it has no known type */
+  partner: string | null
   /** whether `result` is readable here (directly after a Call) */
   result: boolean
   /** extra names, e.g. roll/input/difficulty inside a check model */
@@ -136,8 +136,8 @@ export function isWritableVariable(d: VariableDecl): boolean {
 }
 
 /**
- * The cast type an actor head names: a role, a cast id, `pc` or `speaker`.
- * undefined when `head` is not an actor; null for `speaker` without a known type.
+ * The cast type an actor head names: a role, a cast id, `pc` or `partner`.
+ * undefined when `head` is not an actor; null for `partner` without a known type.
  */
 export function actorType(head: string, scope: Scope): string | null | undefined {
   const role = scope.roles.get(head)
@@ -145,7 +145,7 @@ export function actorType(head: string, scope: Scope): string | null | undefined
   const entry = scope.cast.entries.get(head)
   if (entry) return entry.decl.type
   if (head === 'pc') return scope.cast.player ? scope.cast.entries.get(scope.cast.player)?.decl.type : undefined
-  if (head === 'speaker') return scope.speaker
+  if (head === 'partner') return scope.partner
   return undefined
 }
 
@@ -171,7 +171,7 @@ export function resolveName(name: string, scope: Scope, opts: ResolveOptions = {
   }
 
   const castType = actorType(head, scope)
-  if (castType === null) return err('name.unknown', `"speaker" has no known type here; give the conversation a dispatch actor or use a role`)
+  if (castType === null) return err('name.unknown', `"partner" has no known type here; give the conversation a dispatch actor or use a role`)
   if (castType !== undefined) {
     if (segs.length === 1) return { k: 'actor', actor: head, castType, type: { k: 'ref', castType } }
     const ct = scope.schema.types.get(castType)?.decl

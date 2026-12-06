@@ -179,8 +179,8 @@ function checkSite(project: Project, conv: LoadedConversation, site: Site, scope
     case 'speaker': {
       // a speaker is always an actor: resolve it as one (rule b), not as a general name
       const castType = site.name.includes('.') ? undefined : actorType(site.name, scope)
-      if (castType === null) { emit('ref.unknown_speaker', '"speaker" has no known type here; give the conversation a dispatch actor or use a role'); return }
-      if (castType === undefined) { emit('ref.unknown_speaker', `speaker "${site.name}" is not a cast id, a role, speaker or pc`); return }
+      if (castType === null) { emit('ref.unknown_speaker', '"partner" has no known type here; give the conversation a dispatch actor or use a role'); return }
+      if (castType === undefined) { emit('ref.unknown_speaker', `speaker "${site.name}" is not a cast id, a role, partner or pc`); return }
       if (project.schema.types.get(castType)?.decl.speaks !== true) emit('ref.not_a_speaker', `"${site.name}" is a ${castType}, which cannot speak (its cast type needs "speaks": true)`)
       return
     }

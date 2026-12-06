@@ -145,6 +145,15 @@ export function validateSchema(project: Project): Diagnostic[] {
       const problem = checkValue(tyOf(fields[f], schema), v, schema, cast)
       if (problem) out.push(place(problem, { file, path: at(at(path, 'fields'), f) }))
     }
+    // per-actor variable overrides: declared on the type, dialogue-owned, a value of its type
+    for (const [name, v] of Object.entries(decl.variables ?? {})) {
+      const p = at(at(path, 'variables'), name)
+      const pv = type.variables?.[name]
+      if (!pv) { out.push(diag('cast.unknown_variable', `${decl.type} declares no per-actor variable "${name}"`, { file, path: p })); continue }
+      if (pv.owner === 'game') { out.push(diag('struct.misplaced_member', `"${name}" is game-owned; the game supplies its value, so a cast entry cannot set it`, { file, path: p })); continue }
+      const problem = checkValue(tyOf(pv.type, schema), v, schema, cast)
+      if (problem) out.push(place(problem, { file, path: p }))
+    }
   }
   if (players.length === 0) {
     const file = [...cast.entries.values()][0]?.file ?? 'project.json'

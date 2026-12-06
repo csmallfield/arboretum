@@ -30,6 +30,9 @@
       "fields": {
         "name": "Old Dov",
         "voice": "dov"
+      },
+      "variables": {
+        "rep": "wary"
       }
     },
     "room_key": {

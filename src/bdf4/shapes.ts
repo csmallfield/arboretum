@@ -213,7 +213,8 @@ export const SHAPES: Record<ShapeName, readonly Member[]> = {
   ]),
   cast_entry: members<CastEntry>()([
     { name: 'type', field: STRING, required: true }, { name: 'player', field: BOOL },
-    { name: 'fields', field: { k: 'map', of: SCALAR, keys: 'ident' } }, NOTE,
+    { name: 'fields', field: { k: 'map', of: SCALAR, keys: 'ident' } },
+    { name: 'variables', field: { k: 'map', of: SCALAR, keys: 'ident' } }, NOTE,
   ]),
   conversation: members<ConversationFile>()([
     FORMAT, VERSION, { name: 'uid', field: { k: 'uid', kind: 'c' }, required: true },

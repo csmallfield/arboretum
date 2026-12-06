@@ -5,11 +5,12 @@
  * builders live here because both the validator (type checks) and the index
  * (who uses which variable) must resolve names in exactly the same scope.
  *
- * `speaker` (recorded in spec §16) is the actor the conversation is with:
- * the engine supplies it at start, dispatch supplies the matched actor, and
- * a Call passes the caller's speaker on. Its static type is the dispatch
- * actor's cast type; failing that, the project's only speaking cast type;
- * failing that it is not available.
+ * `partner` (spec §6.2, §16) is the actor the conversation is with: the
+ * engine supplies it at start, dispatch supplies the matched actor, and a
+ * Call or include passes the caller's partner on. Its static type is the
+ * dispatch actor's cast type; failing that, the project's only speaking cast
+ * type; failing that it is not available. (A Line's own `speaker` member is
+ * unrelated: it names who says the line, and may be `partner`.)
  */
 
 import type { Diagnostic } from './diagnostics'
@@ -67,8 +68,12 @@ export function dispatchActorType(project: Pick<Project, 'schema' | 'cast'>, act
   return project.schema.types.has(actor) ? actor : undefined
 }
 
-export function speakerType(project: Pick<Project, 'schema' | 'cast'>, conv: ConversationFile): string | null {
-  const actor = conv.dispatch?.actor
+export function partnerType(project: Pick<Project, 'schema' | 'cast'>, conv: Pick<ConversationFile, 'dispatch'>): string | null {
+  return partnerTypeFor(project, conv.dispatch?.actor)
+}
+
+/** The static type of `partner` for a dispatch actor (a cast id, a cast type, or none). */
+export function partnerTypeFor(project: Pick<Project, 'schema' | 'cast'>, actor: string | undefined): string | null {
   if (actor !== undefined) {
     const t = dispatchActorType(project, actor)
     if (t !== undefined) return t
@@ -111,11 +116,11 @@ export interface ConversationScopes {
 
 export function conversationScopes(project: Pick<Project, 'schema' | 'cast' | 'index'>, conv: ConversationFile): ConversationScopes {
   const hasUid = (uid: string) => project.index.nodeByUid.has(uid) || project.index.lineByUid.has(uid)
-  const speaker = speakerType(project, conv)
+  const partner = partnerType(project, conv)
   const base: Scope = {
     schema: project.schema, cast: project.cast,
     roles: roleTypes(project, conv), params: paramTypes(project, conv),
-    speaker, result: false, hasUid,
+    partner, result: false, hasUid,
   }
   const withResult: Scope = { ...base, result: true }
   const results = resultNodes(conv)
@@ -128,5 +133,5 @@ export function conversationScopes(project: Pick<Project, 'schema' | 'cast' | 'i
 
 /** A scope with only schema and cast: function mocks, defaults. */
 export function globalScope(project: Pick<Project, 'schema' | 'cast'>, locals?: ReadonlyMap<string, Ty>): Scope {
-  return { schema: project.schema, cast: project.cast, roles: new Map(), params: new Map(), speaker: null, result: false, locals }
+  return { schema: project.schema, cast: project.cast, roles: new Map(), params: new Map(), partner: null, result: false, locals }
 }

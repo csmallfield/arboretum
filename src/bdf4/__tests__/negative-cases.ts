@@ -156,8 +156,8 @@ export const NEGATIVE_CASES: NegativeCase[] = [
     build: b => { b.variant.when = 'flag.b' } },
   { folder: 'name-ambiguous', codes: ['name.ambiguous'], description: 'A variable is named "ann", the same as a cast id, so "ann" reads two ways.',
     build: b => { b.schema.variables.ann = { type: 'bool' } } },
-  { folder: 'name-reserved', codes: ['name.reserved'], description: 'The conversation declares a role named "speaker".',
-    build: b => { b.conv.roles = { speaker: 'ref:Person' } } },
+  { folder: 'name-reserved', codes: ['name.reserved'], description: 'The conversation declares a role named "partner".',
+    build: b => { b.conv.roles = { partner: 'ref:Person' } } },
   { folder: 'enum-unknown-member', codes: ['enum.unknown_member'], description: 'A variant compares mood with Mood.happy, which is not a member.',
     build: b => { b.variant.when = 'mood == Mood.happy' } },
 
@@ -184,6 +184,10 @@ export const NEGATIVE_CASES: NegativeCase[] = [
     build: b => { b.variant.when = `not seen(${b.uid('l')})` } },
   { folder: 'ref-unknown-actor', codes: ['ref.unknown_actor'], description: 'The dispatch actor "nobody" is neither a cast id nor a cast type.',
     build: b => { b.conv.dispatch = { actor: 'nobody', tags: ['talk'] } } },
+  { folder: 'cast-unknown-variable', codes: ['cast.unknown_variable'], description: 'Cast entry ann overrides "mood", which Person does not declare per actor.',
+    build: b => { ((b.files['cast/main.cast.json'].cast as Obj).ann as Obj).variables = { mood: 'calm' } } },
+  { folder: 'cast-variable-type', codes: ['type.mismatch'], description: 'Cast entry ann starts rep at 3, but rep is a Rep.',
+    build: b => { ((b.files['cast/main.cast.json'].cast as Obj).ann as Obj).variables = { rep: 3 } } },
   { folder: 'cast-player-count', codes: ['cast.player_count'], description: 'No cast entry is flagged as the player.',
     build: b => { delete ((b.files['cast/main.cast.json'].cast as Obj).hero as Obj).player } },
 

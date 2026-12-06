@@ -123,6 +123,8 @@ export interface CastEntry {
   type: string
   player?: boolean
   fields?: Record<string, JsonScalar>
+  /** this actor's starting values for per-actor variables of its type (dialogue-owned only) */
+  variables?: Record<string, JsonScalar>
   note?: string
 }
 

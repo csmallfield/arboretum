@@ -82,6 +82,20 @@ describe('schema', () => {
   })
 })
 
+describe('cast', () => {
+  const INN = 'cast/inn.cast.json'
+  it('checks per-actor variable overrides on cast entries', () => {
+    expect(withChanges({ [INN]: o => { o.cast.marta.variables = { rep: 'friend', met: true } } })).toEqual([])
+    expect(withChanges({ [INN]: o => { o.cast.marta.variables = { mood: 'x' } } })).toEqual(['cast.unknown_variable @ cast.marta.variables.mood'])
+    expect(withChanges({ [INN]: o => { o.cast.marta.variables = { rep: 'besotted' } } })).toEqual(['enum.unknown_member @ cast.marta.variables.rep'])
+    expect(withChanges({ [INN]: o => { o.cast.ale.variables = { rep: 'friend' } } })).toEqual(['cast.unknown_variable @ cast.ale.variables.rep'])
+    expect(withChanges({
+      'schema/core.schema.json': o => { o.types.Character.variables.mood = { type: 'int', owner: 'game' } },
+      [INN]: o => { o.cast.marta.variables = { mood: 1 } },
+    })).toEqual(['struct.misplaced_member @ cast.marta.variables.mood'])
+  })
+})
+
 describe('nodes', () => {
   it('checks check input and dispatch when', () => {
     expect(withChanges({ [MARTA]: o => { node(o, 'check').input = "'high'" } })).toEqual(['type.mismatch @ nodes[8].input'])

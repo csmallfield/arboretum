@@ -44,7 +44,7 @@ export const CATALOG = {
   'decl.bad_name': { severity: 'error', description: 'A declared name is not a valid identifier (or dotted identifier, for variables).' },
   'name.unknown': { severity: 'error', description: 'A name in an expression, text or set target does not resolve.' },
   'name.ambiguous': { severity: 'error', description: 'Two declarations make the same name resolvable in two ways.' },
-  'name.reserved': { severity: 'error', description: 'A declaration uses a reserved name (pc, speaker, result, or a builtin function).' },
+  'name.reserved': { severity: 'error', description: 'A declaration uses a reserved name (pc, partner, result, or a builtin function).' },
   'enum.unknown_member': { severity: 'error', description: 'A value names a member its enum does not have.' },
 
   // ── references ──
@@ -52,7 +52,7 @@ export const CATALOG = {
   'ref.unknown_node': { severity: 'error', description: 'A node reference does not resolve within the conversation.' },
   'ref.unknown_conversation': { severity: 'error', description: 'A call, jump or include target is not a conversation address.' },
   'ref.unknown_entry': { severity: 'error', description: 'A call or jump names an entry its target does not declare.' },
-  'ref.unknown_speaker': { severity: 'error', description: 'A Line speaker is not a cast id, a role, speaker or pc.' },
+  'ref.unknown_speaker': { severity: 'error', description: 'A Line speaker is not a cast id, a role, partner or pc.' },
   'ref.not_a_speaker': { severity: 'error', description: 'A Line speaker resolves to an actor whose cast type cannot speak.' },
   'ref.unknown_command': { severity: 'error', description: 'An action runs a command the schema does not declare.' },
   'ref.unknown_function': { severity: 'error', description: 'An expression calls a function that is neither declared nor builtin.' },
@@ -60,6 +60,7 @@ export const CATALOG = {
   'ref.unknown_uid': { severity: 'error', description: 'seen()/count() or a scenario names a line or node uid that does not exist.' },
   'ref.unknown_actor': { severity: 'error', description: 'A dispatch actor, scenario role or ref value is not a cast id (or cast type, for dispatch).' },
   'cast.player_count': { severity: 'error', description: 'Exactly one cast entry must be flagged as the player.' },
+  'cast.unknown_variable': { severity: 'error', description: 'A cast entry overrides a variable its cast type does not declare per actor.' },
 
   // ── types ──
   'type.mismatch': { severity: 'error', description: 'A value or expression has a type that does not fit where it is used.' },

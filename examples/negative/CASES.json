@@ -150,7 +150,7 @@
     "codes": [
       "name.reserved"
     ],
-    "description": "The conversation declares a role named \"speaker\"."
+    "description": "The conversation declares a role named \"partner\"."
   },
   {
     "folder": "enum-unknown-member",
@@ -235,6 +235,20 @@
       "ref.unknown_actor"
     ],
     "description": "The dispatch actor \"nobody\" is neither a cast id nor a cast type."
+  },
+  {
+    "folder": "cast-unknown-variable",
+    "codes": [
+      "cast.unknown_variable"
+    ],
+    "description": "Cast entry ann overrides \"mood\", which Person does not declare per actor."
+  },
+  {
+    "folder": "cast-variable-type",
+    "codes": [
+      "type.mismatch"
+    ],
+    "description": "Cast entry ann starts rep at 3, but rep is a Rep."
   },
   {
     "folder": "cast-player-count",

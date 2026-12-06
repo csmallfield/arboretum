@@ -18,7 +18,7 @@
     {
       "uid": "n_8xv02g82wn",
       "type": "line",
-      "speaker": "speaker",
+      "speaker": "partner",
       "pick": "random",
       "variants": [
         {
@@ -31,7 +31,7 @@
         },
         {
           "uid": "l_d3sd15njx7",
-          "when": "speaker.rep >= Rep.friend",
+          "when": "partner.rep >= Rep.friend",
           "text": "Sit, sit. {pc.name}, isn't it?"
         }
       ],
@@ -53,7 +53,7 @@
     {
       "uid": "n_gfy4nv6qdj",
       "type": "line",
-      "speaker": "speaker",
+      "speaker": "partner",
       "variants": [
         {
           "uid": "l_5q2xmar5kr",
