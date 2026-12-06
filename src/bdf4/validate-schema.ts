@@ -55,6 +55,15 @@ export function validateSchema(project: Project): Diagnostic[] {
     })
   }
 
+  // tag namespaces
+  for (const [ns, { decl, file, path }] of schema.tags) {
+    const seen = new Set<string>()
+    decl.forEach((t, i) => {
+      if (seen.has(t)) out.push(diag('decl.duplicate', `tag namespace ${ns} lists "${t}" twice`, { file, path: at(path, i) }))
+      seen.add(t)
+    })
+  }
+
   // variables
   const scope = globalScope(project)
   for (const [name, { decl, file, path }] of schema.variables) {

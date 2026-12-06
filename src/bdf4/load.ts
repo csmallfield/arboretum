@@ -113,11 +113,11 @@ function readFile(path: string, kind: FileKind, text: string, out: Diagnostic[])
 
 const SCHEMA_SECTIONS = [
   ['enums', 'enums'], ['variables', 'variables'], ['functions', 'functions'],
-  ['commands', 'commands'], ['check_models', 'checkModels'], ['types', 'types'],
+  ['commands', 'commands'], ['check_models', 'checkModels'], ['types', 'types'], ['tags', 'tags'],
 ] as const satisfies readonly (readonly [keyof SchemaFile, keyof SchemaView])[]
 
 function mergeSchema(files: Parsed[], out: Diagnostic[]): SchemaView {
-  const merged = { enums: new Map(), variables: new Map(), functions: new Map(), commands: new Map(), checkModels: new Map(), types: new Map() }
+  const merged = { enums: new Map(), variables: new Map(), functions: new Map(), commands: new Map(), checkModels: new Map(), types: new Map(), tags: new Map() }
   for (const p of files) {
     const s = p.value as SchemaFile
     for (const [section, key] of SCHEMA_SECTIONS) {

@@ -76,6 +76,7 @@ const BASE_SCHEMA: Obj = {
     Person: { speaks: true, fields: { name: 'string' }, variables: { rep: { type: 'Rep', default: 'mid' } } },
     Item: { fields: { name: 'string' } },
   },
+  tags: { dispatch: ['talk', 'bark'] },
 }
 const BASE_ENTITIES: Obj = {
   hero: { type: 'Person', player: true, fields: { name: 'Hero' } },

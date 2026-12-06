@@ -230,5 +230,22 @@
         "price": "int"
       }
     }
+  },
+  "tags": {
+    "dispatch": [
+      "talk",
+      "bark"
+    ],
+    "beat": [
+      "greeting"
+    ],
+    "tone": [
+      "warm",
+      "dry",
+      "sharp"
+    ],
+    "gesture": [
+      "shrug"
+    ]
   }
 }

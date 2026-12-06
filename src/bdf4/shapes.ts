@@ -180,6 +180,7 @@ export const SHAPES: Record<ShapeName, readonly Member[]> = {
     { name: 'commands', field: { k: 'map', of: { k: 'shape', shape: 'command' }, keys: 'ident' } },
     { name: 'check_models', field: { k: 'map', of: { k: 'shape', shape: 'check_model' }, keys: 'ident' } },
     { name: 'types', field: { k: 'map', of: { k: 'shape', shape: 'entity_type' }, keys: 'ident' } },
+    { name: 'tags', field: { k: 'map', of: { k: 'array', of: { k: 'ident' }, nonEmpty: true }, keys: 'ident' } },
   ]),
   enum: members<EnumDecl>()([
     { name: 'members', field: { k: 'array', of: { k: 'ident' }, nonEmpty: true }, required: true },

@@ -71,6 +71,8 @@ export interface SchemaView extends TypeSchema {
   functions: ReadonlyMap<string, Declared<FunctionDecl>>
   commands: ReadonlyMap<string, Declared<CommandDecl>>
   checkModels: ReadonlyMap<string, Declared<CheckModelDecl>>
+  /** tag namespace → its tags */
+  tags: ReadonlyMap<string, Declared<string[]>>
 }
 
 export interface EntityView {

@@ -46,6 +46,8 @@ export interface SchemaFile extends FileHeader {
   commands?: Record<string, CommandDecl>
   check_models?: Record<string, CheckModelDecl>
   types?: Record<string, EntityTypeDecl>
+  /** namespace → its tags (§6.7): a tag is written <namespace>:<tag>, except the bare dispatch tags of dispatch.tags */
+  tags?: Record<string, string[]>
 }
 
 export interface EnumDecl {

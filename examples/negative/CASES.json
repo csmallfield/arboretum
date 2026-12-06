@@ -552,6 +552,13 @@
     "description": "A select on Mood has a key \"angry\", which is not a member."
   },
   {
+    "folder": "tag-unknown",
+    "codes": [
+      "tag.unknown"
+    ],
+    "description": "The Line is tagged \"kind\" without its namespace (tone:kind), and the dispatch block names \"greet\", which the dispatch namespace does not declare."
+  },
+  {
     "folder": "layout-unknown-uid",
     "codes": [
       "layout.unknown_uid"

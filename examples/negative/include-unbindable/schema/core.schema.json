@@ -85,5 +85,14 @@
         "name": "string"
       }
     }
+  },
+  "tags": {
+    "dispatch": [
+      "talk"
+    ],
+    "tone": [
+      "kind",
+      "curt"
+    ]
   }
 }

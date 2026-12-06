@@ -70,6 +70,7 @@ function base(): CaseBuilder {
       Person: { speaks: true, fields: { name: 'string' }, variables: { rep: { type: 'Rep', default: 'mid' } } },
       Item: { fields: { name: 'string' } },
     } as Record<string, Obj>,
+    tags: { dispatch: ['talk'], tone: ['kind', 'curt'] } as Record<string, string[]>,
   }
   const files: Record<string, Obj> = {
     'project.json': { ...HEADER, name: 'Negative case', source_locale: 'en' },
@@ -309,6 +310,10 @@ export const NEGATIVE_CASES: NegativeCase[] = [
     build: b => { b.variant.text = 'You have {coins, plural, one {# coin}}.' } },
   { folder: 'text-unknown-select-key', codes: ['text.unknown_select_key'], description: 'A select on Mood has a key "angry", which is not a member.',
     build: b => { b.variant.text = '{mood, select, calm {Fine.} angry {Grr.} other {Hm.}}' } },
+
+  // ── tags ──
+  { folder: 'tag-unknown', codes: ['tag.unknown'], description: 'The Line is tagged "kind" without its namespace (tone:kind), and the dispatch block names "greet", which the dispatch namespace does not declare.',
+    build: b => { b.line.tags = ['kind']; b.conv.dispatch = { entity: 'ann', tags: ['greet'] } } },
 
   // ── layout ──
   { folder: 'layout-unknown-uid', codes: ['layout.unknown_uid'], description: 'The layout file positions a node uid the conversation does not have.',

@@ -94,6 +94,26 @@ export function* sitesOf(conv: ConversationFile): Generator<Site> {
   }
 }
 
+/**
+ * Every tag list of a conversation: the dispatch block's (bare dispatch tags) and each node's,
+ * variant's and option's (namespaced tags), with its path.
+ */
+export function* tagListsOf(conv: ConversationFile): Generator<{ tags: string[]; path: string; dispatch: boolean; uid?: string }> {
+  if (conv.dispatch) yield { tags: conv.dispatch.tags, path: 'dispatch.tags', dispatch: true, uid: conv.uid }
+  for (const [ni, node] of conv.nodes.entries()) {
+    const np = nodePath(ni)
+    if (node.tags) yield { tags: node.tags, path: at(np, 'tags'), dispatch: false, uid: node.uid }
+    if (node.type === 'line') {
+      for (const [vi, v] of node.variants.entries()) if (v.tags) yield { tags: v.tags, path: at(at(at(np, 'variants'), vi), 'tags'), dispatch: false, uid: v.uid }
+    }
+    if (node.type === 'choice') {
+      for (const [oi, row] of node.options.entries()) {
+        if ('uid' in row && row.tags) yield { tags: row.tags, path: at(at(at(np, 'options'), oi), 'tags'), dispatch: false, uid: row.uid }
+      }
+    }
+  }
+}
+
 export interface ConversationRef {
   kind: 'call' | 'jump' | 'include'
   /** conversation address */

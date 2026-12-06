@@ -13,7 +13,7 @@ import { RESERVED_NAMES } from './names'
 import { walkExpr, type Expr } from './expr'
 import { entityHeadType, assignable, isNumeric, parseTypeName, resolveName, tyName, tyOf, type Resolution, type Scope, type Ty } from './scope'
 import { isLocalJump } from './routing'
-import { actionsOf, conversationRefsOf, nodePath, sitesOf, type Site } from './sites'
+import { actionsOf, conversationRefsOf, nodePath, sitesOf, tagListsOf, type Site } from './sites'
 import { checkText } from './text'
 import { checkExpr } from './typecheck'
 import type { Action, ConversationFile, SetOp } from './types'
@@ -100,6 +100,14 @@ export function validateConversation(project: Project, conv: LoadedConversation)
     const t = dispatchActorType(project, c.dispatch.entity)
     if (t === undefined) emit('ref.unknown_entity', `dispatch entity "${c.dispatch.entity}" is neither an entity id nor an entity type`, 'dispatch.entity', c.uid)
     else if (ownPartner !== null && t !== ownPartner) emit('partner.mismatch', `dispatch entity "${c.dispatch.entity}" is a ${t}, but the conversation's partner is ${ownPartner}`, 'dispatch.entity', c.uid)
+  }
+
+  // ── tags (§6.7): bare dispatch tags in dispatch.tags, <namespace>:<tag> everywhere else ──
+  for (const list of tagListsOf(c)) {
+    list.tags.forEach((tag, i) => {
+      const problem = tagProblem(schema, tag, list.dispatch)
+      if (problem) emit('tag.unknown', problem, at(list.path, i), list.uid)
+    })
   }
 
   // ── actions: exactly one kind, members that fit it ──
@@ -285,6 +293,20 @@ function checkSite(project: Project, conv: LoadedConversation, site: Site, scope
       }
     }
   }
+}
+
+/** Why a tag is not declared (§6.7), or undefined. Dispatch reads bare tags of the `dispatch` namespace; every other tag is written <namespace>:<tag>. */
+function tagProblem(schema: Project['schema'], tag: string, dispatch: boolean): string | undefined {
+  const colon = tag.indexOf(':')
+  if (dispatch) {
+    if (colon >= 0) return `dispatch tags are written bare ("${tag.slice(colon + 1)}"), from the dispatch namespace`
+    return schema.tags.get('dispatch')?.decl.includes(tag) ? undefined : `"${tag}" is not declared in the dispatch tag namespace`
+  }
+  if (colon < 0) return `"${tag}" needs its namespace: write <namespace>:${tag}`
+  const ns = tag.slice(0, colon)
+  const list = schema.tags.get(ns)?.decl
+  if (!list) return `"${ns}" is not a declared tag namespace`
+  return list.includes(tag.slice(colon + 1)) ? undefined : `"${tag.slice(colon + 1)}" is not declared in the ${ns} tag namespace`
 }
 
 function bindingType(project: Project, target: ConversationFile, name: string): Ty | undefined {
