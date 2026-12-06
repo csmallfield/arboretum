@@ -49,7 +49,11 @@
 import type { CommandCall, Step } from './host'
 import type { PackNode } from './pack'
 import type { PickState } from './pick'
-import type { CheckRecord, Frame, Phase, Runtime } from './runtime'
+import { drain } from './closing'
+import type { CheckRecord, Frame, Phase, RuntimeCore } from './core'
+import { abandonParked } from './interrupts'
+import { pump } from './machine'
+import { present } from './steps'
 import type { RuntimeError } from './runtime-errors'
 import { RUNTIME_ID } from './entities'
 import type { JsonScalar, Uid } from './types'
@@ -103,7 +107,7 @@ const sorted = <T>(m: Iterable<[string, T]>): Record<string, T> =>
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 
-export function saveRuntime(rt: Runtime): SaveBlob {
+export function saveRuntime(rt: RuntimeCore): SaveBlob {
   // nothing keyed to an ephemeral entity is saved: its per-entity variables, its per-partner memory
   const ephemeral = (id: string | undefined) => id !== undefined && rt.entities.isEphemeral(id)
   const keyed = (key: string) => ephemeral(key.includes('@') ? key.slice(key.indexOf('@') + 1) : undefined)
@@ -139,7 +143,7 @@ const savedFrame = (f: Frame): SavedFrame => ({ ...clone({ ...f, params: {} }), 
 const PHASES: readonly Phase[] = ['enter', 'actions', 'command', 'line', 'options', 'check', 'call', 'include']
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-export function restoreRuntime(rt: Runtime, blob: unknown): RestoreReport {
+export function restoreRuntime(rt: RuntimeCore, blob: unknown): RestoreReport {
   const before = rt.errors.length
   const report = (ok: boolean, contentChanged: boolean, step: Step): RestoreReport =>
     ({ ok, contentChanged, errors: rt.errors.slice(before), step })
@@ -223,7 +227,7 @@ export function restoreRuntime(rt: Runtime, blob: unknown): RestoreReport {
       else rt.error('save.bad_value', `parked run-scope value "${key}" dropped`)
     }
     rt.parked = { stack, deferred, run }
-    if (stack.length === 0) rt.stop('parked')
+    if (stack.length === 0) abandonParked(rt)
   }
 
   // a dialogue that had reached its End, waiting for a blocking deferred command: it waits again (not re-delivered)
@@ -237,19 +241,19 @@ export function restoreRuntime(rt: Runtime, blob: unknown): RestoreReport {
       return report(true, contentChanged, rt.step = { kind: 'command', command: rt.closing.waiting })
     }
     if (w !== undefined) rt.error('save.unknown_command', 'the deferred command the dialogue was waiting for is no longer declared, or its arguments no longer fit')
-    return report(true, contentChanged, rt.resumeClosing())
+    return report(true, contentChanged, drain(rt))
   }
 
   const saved = Array.isArray(blob.stack) ? blob.stack : []
   rt.stack = framesFrom(rt, saved)
   if (saved.length === 0) return report(true, contentChanged, rt.step = rt.parked ? { kind: 'suspended' } : { kind: 'end' })
   const top = rt.stack[rt.stack.length - 1]
-  const step = top && rt.stack.length === saved.length && ['line', 'options', 'command', 'check'].includes(top.phase) ? rt.present(top) : rt.pump()
+  const step = top && rt.stack.length === saved.length && ['line', 'options', 'command', 'check'].includes(top.phase) ? present(rt, top) : pump(rt)
   return report(true, contentChanged, step)
 }
 
 /** Saved deferred commands still declared and whose arguments still fit (others dropped, reported). */
-function deferredFrom(rt: Runtime, raw: unknown): CommandCall[] {
+function deferredFrom(rt: RuntimeCore, raw: unknown): CommandCall[] {
   const out: CommandCall[] = []
   for (const d of Array.isArray(raw) ? raw : []) {
     if (!isObj(d) || typeof d.cmd !== 'string' || !rt.program.schema.commands.has(d.cmd)) { rt.error('save.unknown_command', `deferred: command ${isObj(d) ? String(d.cmd) : '?'} is not declared`); continue }
@@ -261,7 +265,7 @@ function deferredFrom(rt: Runtime, raw: unknown): CommandCall[] {
 }
 
 /** Saved frames, bottom first, up to (not including) the lowest one that points at missing content (reported). */
-function framesFrom(rt: Runtime, raw: unknown): Frame[] {
+function framesFrom(rt: RuntimeCore, raw: unknown): Frame[] {
   const out: Frame[] = []
   for (const r of Array.isArray(raw) ? raw : []) {
     const f = frameFrom(rt, r)
@@ -272,7 +276,7 @@ function framesFrom(rt: Runtime, raw: unknown): Frame[] {
 }
 
 /** A saved frame as a live one, or null when it points at missing content. */
-function frameFrom(rt: Runtime, raw: unknown): Frame | null {
+function frameFrom(rt: RuntimeCore, raw: unknown): Frame | null {
   const { program } = rt
   if (!isObj(raw) || typeof raw.conversation !== 'string' || typeof raw.node !== 'string' || !PHASES.includes(raw.phase as Phase)) return null
   const conv = program.conversation(raw.conversation)
@@ -352,7 +356,7 @@ function frameFrom(rt: Runtime, raw: unknown): Frame | null {
 }
 
 /** Saved command arguments checked against the command's declared types (refs must name an entity now); null when they no longer fit. */
-function commandArgs(rt: Runtime, cmd: string, raw: unknown): Record<string, JsonScalar> | null {
+function commandArgs(rt: RuntimeCore, cmd: string, raw: unknown): Record<string, JsonScalar> | null {
   const decl = rt.program.schema.commands.get(cmd)?.decl
   if (!decl || !isObj(raw)) return null
   const out: Record<string, JsonScalar> = {}
