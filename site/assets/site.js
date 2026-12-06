@@ -9,6 +9,10 @@
   var root = document.documentElement
   var base = document.body.getAttribute('data-base') || '/'
 
+  // ── on phones the page contents start folded, so the page itself comes first ──
+  var tocDetails = document.querySelector('.toc details')
+  if (tocDetails && window.matchMedia('(max-width: 640px)').matches) tocDetails.removeAttribute('open')
+
   // ── theme ──
   var themeBtn = document.querySelector('.theme-btn')
   if (themeBtn) themeBtn.addEventListener('click', function () {
