@@ -1537,7 +1537,7 @@ replays them all; the editor shows which pass.
 ### 12.4 Conformance
 
 A runtime in any engine is correct when it reproduces the reference
-transcripts, exactly as the Godot port is verified today. The 0.4 transcript
+transcripts, exactly as the Godot port is verified (§19). The 0.4 transcript
 format is defined in §17; `examples/wayside.expected.json` holds the
 reference cases for `examples/wayside.bdfpack/`.
 
@@ -1653,7 +1653,7 @@ Each step leaves something usable and tested.
 4. **Playtest**: scenarios, mocks, command stubs.
 5. **Godot runtime** ported to 0.4 and verified by conformance; a host
    implementation showing commands, dispatch and save/restore in a small
-   scene.
+   scene. *(Done: `godot/`, §19.)*
 6. **Lines**: string tables, `source_rev`, exports, line sheet.
 7. **Scale work**: index, lazy loading, build packs, search; measured against
    a generated 150,000-line project.
@@ -2229,31 +2229,60 @@ the text now lives in the body:
 
 ## 19. What a port must implement
 
-A port (the Godot runtime is next) is correct when it reproduces every
-transcript in `examples/wayside.expected.json` from `examples/wayside.bdfpack/`
-byte for byte (§17). It implements the runtime side only: it never parses
-an expression, resolves a name or infers a type (§10.3.1). Sizes are the
-reference TypeScript, as a rough guide.
+A port is correct when it reproduces every transcript in
+`examples/wayside.expected.json` from `examples/wayside.bdfpack/` byte for
+byte (§17). It implements the runtime side only: it never parses an
+expression, resolves a name or infers a type (§10.3.1). Sizes are lines,
+comments included: the reference TypeScript, and the Godot 4.5 port
+(`godot/addons/bdf/`, done 2026-12-06: all 199 cases and the save/restore
+property pass), which mirrors the reference module for module.
 
-| # | Part | Spec | Reference | Size |
-|---|---|---|---|---|
-| 1 | **Pack loading**: `index.json` (schema subset, entities, conversations, dispatch, uids, rules), chunks and string tables on first use; SHA-256 of `index.json` for saves | §10.3 | `pack.ts`, `program.ts`, `sha256.ts` (an engine has SHA-256) | ~200 |
-| 2 | **Values**: int / float / bool / string / enum / ref, kept apart as declared; JSON conversion against a declared type; number printing | §10.6 | `value.ts` | ~120 |
-| 3 | **Evaluator** for every compiled kind, with the one failure rule and site fallbacks; `rule` evaluated in its own scope with a depth limit | §10.3.1, §10.5, §9.3 | `eval.ts`, `env.ts` | ~360 |
-| 4 | **Text rendering**: literal, value, `#`, plural (exact, category, other), select | §9.2, §10.3.1 | `render.ts` | ~100 |
-| 5 | **Randomness**: the LCG, draw accounting, Fisher–Yates; **pick modes** | §10.7, §10.8 | `rng.ts`, `pick.ts` | ~150 |
-| 6 | **Check models**: dice, auto, compare, pass/fail; retry rules; host `resolve_check` | §5.6, §6.5, §10.1 | `check.ts` | ~90 |
-| 7 | **Variable storage** routed by compiled kind; run scope reset, swap (bark, run, parked) | §6.2, §10.7 | `vars.ts` | ~160 |
-| 8 | **Entity registry**: authored + registered, runtime id rule, register / unregister with refusal and cleanup | §6.6, §10.10 | `entities.ts`, `registration.ts` | ~130 |
-| 9 | **State machine**: frames and phases, entering nodes in order, menus and includes, Call / Jump / End, results, dead ends, loop guard, per-partner memory keys | §5, §7, §10.1, §10.7, §10.9 | `core.ts`, `machine.ts`, `steps.ts` | ~870 |
-| 10 | **Closing**: deferred queue, blocking deferred awaited at a normal End (`closing`), abandonment, `ended` | §10.1, §10.2 | `closing.ts` | ~90 |
-| 11 | **Interruptions**: policy of the bottom frame, park, `suspended` step, resume with `on_resume` and re-presentation, `stop('parked')`, `start()` vs `never` | §10.11 | `interrupts.ts` | ~100 |
-| 12 | **Asides**: `bark()` and `run()` with private stack / deferred / run scope, auto-resolved checks, `run()` returning commands; `find()`; `evaluate()` | §8, §10.1, §10.12 | `asides.ts`, `dispatch.ts`, `evaluate.ts` | ~170 |
-| 13 | **Save / restore**: blob v2 (entities, variables, memory, picks, random, deferred, stack, parked, closing), ephemeral exclusion, tolerant restore in the stated order | §10.4 | `save.ts` | ~350 |
-| 14 | **Host contract**: line, options, command, check steps; variables (global and per-entity), functions, commands, `resolve_check`, `ended` | §10, §10.2 | `host.ts` (types), `runtime.ts` (the facade) | ~300 |
-| 15 | **Conformance runner + strict mock host**: setup, runs and inputs, every transcript line, the host interaction log | §17 | `conformance.ts`, `mock-host.ts` | ~750 (test-side) |
+| # | Part | Spec | Reference | TS | GDScript |
+|---|---|---|---|---|---|
+| 1 | **Pack loading**: `index.json` (schema subset, entities, conversations, dispatch, uids, rules), chunks and string tables on first use; SHA-256 of `index.json` for saves | §10.3 | `pack.ts`, `program.ts`, `sha256.ts` (an engine has SHA-256) | ~200 | 227 `bdf_program` |
+| 2 | **Values**: int / float / bool / string / enum / ref, kept apart as declared; JSON conversion against a declared type; number printing | §10.6 | `value.ts` | ~120 | 378 `bdf_value` (150 of it exact shortest-digit printing, below) |
+| 3 | **Evaluator** for every compiled kind, with the one failure rule and site fallbacks; `rule` evaluated in its own scope with a depth limit | §10.3.1, §10.5, §9.3 | `eval.ts`, `env.ts` | ~360 | 562 `bdf_eval`, `bdf_env` |
+| 4 | **Text rendering**: literal, value, `#`, plural (exact, category, other), select | §9.2, §10.3.1 | `render.ts` | ~100 | 99 `bdf_render` |
+| 5 | **Randomness**: the LCG, draw accounting, Fisher–Yates; **pick modes** | §10.7, §10.8 | `rng.ts`, `pick.ts` | ~150 | 165 `bdf_rng`, `bdf_pick` |
+| 6 | **Check models**: dice, auto, compare, pass/fail; retry rules; host `resolve_check` | §5.6, §6.5, §10.1 | `check.ts` | ~90 | 130 `bdf_check` |
+| 7 | **Variable storage** routed by compiled kind; run scope reset, swap (bark, run, parked) | §6.2, §10.7 | `vars.ts` | ~160 | 197 `bdf_vars` |
+| 8 | **Entity registry**: authored + registered, runtime id rule, register / unregister with refusal and cleanup | §6.6, §10.10 | `entities.ts`, `registration.ts` | ~130 | 197 `bdf_entities`, `bdf_registration` |
+| 9 | **State machine**: frames and phases, entering nodes in order, menus and includes, Call / Jump / End, results, dead ends, loop guard, per-partner memory keys | §5, §7, §10.1, §10.7, §10.9 | `core.ts`, `machine.ts`, `steps.ts` | ~870 | 925 `bdf_core`, `bdf_machine`, `bdf_steps` |
+| 10 | **Closing**: deferred queue, blocking deferred awaited at a normal End (`closing`), abandonment, `ended` | §10.1, §10.2 | `closing.ts` | ~90 | 97 `bdf_closing` |
+| 11 | **Interruptions**: policy of the bottom frame, park, `suspended` step, resume with `on_resume` and re-presentation, `stop('parked')`, `start()` vs `never` | §10.11 | `interrupts.ts` | ~100 | 112 `bdf_interrupts` |
+| 12 | **Asides**: `bark()` and `run()` with private stack / deferred / run scope, auto-resolved checks, `run()` returning commands; `find()`; `evaluate()` | §8, §10.1, §10.12 | `asides.ts`, `dispatch.ts`, `evaluate.ts` | ~170 | 211 `bdf_asides`, `bdf_dispatch`, `bdf_evaluate` |
+| 13 | **Save / restore**: blob v2 (entities, variables, memory, picks, random, deferred, stack, parked, closing), ephemeral exclusion, tolerant restore in the stated order | §10.4 | `save.ts` | ~350 | 476 `bdf_save` |
+| 14 | **Host contract**: line, options, command, check steps; variables (global and per-entity), functions, commands, `resolve_check`, `ended` | §10, §10.2 | `host.ts` (types), `runtime.ts` (the facade), `runtime-errors.ts` | ~360 | 271 `bdf_host`, `bdf_runtime`, `bdf_runtime_errors` |
+| 15 | **Conformance runner + strict mock host**: setup, runs and inputs, every transcript line, the host interaction log | §17 | `conformance.ts`, `mock-host.ts` | ~750 (test-side) | 633 `bdf_conformance`, `bdf_mock_host` |
 
-Order that works: 1–5, then 9 with 6–7 (enough for the first Wayside
-cases), then 10, 13, 12, 8, 11, and 15 alongside from the start (it is how
-progress is measured). The runtime errors a port reports are the catalog in
+The runtime proper (1–14) is about 4,050 lines of GDScript against about
+3,250 of TypeScript; the order of the work did not matter much once the
+types were fixed, because the conformance runner (15) was written with the
+rest and all 199 cases passed on the first full run. Order that works: 1–5,
+then 9 with 6–7, then 10, 13, 12, 8, 11, and 15 alongside from the start.
+The runtime errors a port reports are the catalog in
 `src/bdf4/runtime-errors.ts`; codes appear in transcripts, messages do not.
+
+**What the Godot port taught** (each is a trap for the next port too):
+
+- **JSON numbers carry no int/float distinction** in most engines. Follow the
+  compiled literal's `k` and the declared type, never the parsed number's
+  type; after a save goes through JSON every count, cursor, dice value,
+  action index and the generator state comes back as a float.
+- **Number printing cannot lean on the engine.** Godot's string → float
+  conversion (`JSON.parse_string`, `String.to_float`, float literals) is not
+  correctly rounded for some 16–17 digit decimals, so "add digits until it
+  parses back" prints wrong digits, and `String.num_scientific` is close but
+  not always shortest. The port generates shortest digits exactly
+  (Burger & Dybvig over small big integers) and was checked against
+  `formatNumber` on 9,000 doubles. Keep floats in content and saves short
+  (≤ 15 significant digits) and they survive any engine's JSON.
+- **Writers sort keys.** Godot's `JSON.stringify` sorts object keys unless
+  told not to, which would reorder command arguments (printed in written
+  order) in a save; §16 #33's "keys keep their order" assumes the writer
+  cooperates as well as the reader.
+- **No exceptions.** The failure rule (§10.5) becomes a flag on the
+  evaluation environment that every node checks after each child, so that
+  nothing after the first failure runs (no further host reads or calls).
+- **Static caches can leak**: a `RegEx` held in a GDScript `static var` is
+  reported as leaked at exit; the port checks runtime ids and dice by hand.
