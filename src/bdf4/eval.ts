@@ -9,7 +9,9 @@
  *   - state nodes read through an EvalEnv (the runtime supplies one per frame);
  *   - add / sub / mul / div / mod / neg compute in their `type`: `int` needs
  *     two int values and truncates toward zero (% takes the dividend's sign);
- *     `float` converts both sides to float. Division or % by zero fails;
+ *     `float` converts both sides to float. Division or % by zero fails, and
+ *     so does every result outside the value range (checked(), below): an
+ *     int beyond ±(2^53 − 1), a float that is NaN or infinite;
  *   - concat joins two strings;
  *   - eq / ne compare numbers numerically across int and float, other values
  *     by kind and value; lt le gt ge compare two numbers (`number`) or two
@@ -18,6 +20,17 @@
  *     arguments and operands are evaluated left to right;
  *   - seen is count > 0; random is one draw; random_int one draw, an int in
  *     [min, max] (rng.ts).
+ *
+ * ── The value range (spec §10.6), in one place: checked() ──
+ *
+ * Every int and float the evaluator produces — a literal, an arithmetic
+ * result, a random_int span — passes through checked(), which fails with
+ * eval.out_of_range when an int falls outside ±(2^53 − 1) or a float is NaN
+ * or infinite. Values from the host, saves and setups are range-checked where
+ * they enter (value.ts fromJson). JavaScript computes int arithmetic in
+ * doubles; because rounding is monotonic, a double result inside the range
+ * is exact and an exact result outside it rounds to a double outside it, so
+ * one comparison after the operation is the whole check.
  *
  * ── The failure rule (spec §10.5), in one place ──
  *
@@ -46,7 +59,7 @@
 
 import type { CEntity, CExpr, Memory, NumType } from './compiled'
 import type { RuntimeErrorCode } from './runtime-errors'
-import { bool, float, int, isNum, ref, sameValue, str, type Value } from './value'
+import { bool, float, int, INT_MAX, isNum, ref, sameValue, str, type Value } from './value'
 
 /** A failure inside evaluation; caught by evalGate/evalValue and render.ts, never escapes the runtime. */
 export class EvalFailure {
@@ -104,6 +117,13 @@ export function evalValue(c: CExpr, env: EvalEnv, report: Report): Value | undef
 
 const fail = (code: RuntimeErrorCode, message: string): never => { throw new EvalFailure(code, message) }
 
+/** The value range (spec §10.6): an int within ±(2^53 − 1), a finite float; anything else fails. */
+export function checked(v: Value): Value {
+  if (v.t === 'int' && !(Math.abs(v.v) <= INT_MAX)) return fail('eval.out_of_range', `an int result is outside ±(2^53 − 1)`)
+  if (v.t === 'float' && !Number.isFinite(v.v)) return fail('eval.out_of_range', `a float result is not finite`)
+  return v
+}
+
 function truth(v: Value, op: string): boolean {
   return v.t === 'bool' ? v.v : fail('eval.type', `'${op}' needs bool, found ${v.t}`)
 }
@@ -111,8 +131,8 @@ function truth(v: Value, op: string): boolean {
 /** Evaluate, throwing EvalFailure on a runtime failure. */
 export function evaluate(e: CExpr, env: EvalEnv): Value {
   switch (e.k) {
-    case 'int': return int(e.v)
-    case 'float': return float(e.v)
+    case 'int': return checked(int(e.v))
+    case 'float': return checked(float(e.v))
     case 'bool': return bool(e.v)
     case 'str': return str(e.v)
     case 'enum': return { t: 'enum', e: e.enum, v: e.member }
@@ -130,7 +150,8 @@ export function evaluate(e: CExpr, env: EvalEnv): Value {
       const lo = intOf(evaluate(e.min, env), 'random')
       const hi = intOf(evaluate(e.max, env), 'random')
       if (hi < lo) return fail('eval.bad_range', `random(${lo}, ${hi}): max is below min`)
-      return int(lo + Math.floor(env.random() * (hi - lo + 1)))
+      const span = checked(int(hi - lo + 1)).v as number
+      return int(lo + Math.floor(env.random() * span))
     }
     case 'call': {
       const args = e.args.map(a => evaluate(a, env))
@@ -143,7 +164,7 @@ export function evaluate(e: CExpr, env: EvalEnv): Value {
     case 'not': return bool(!truth(evaluate(e.a, env), 'not'))
     case 'neg': {
       const v = evaluate(e.a, env)
-      return e.type === 'int' ? int(-intOf(v, '-')) : float(-numOf(v, '-'))
+      return checked(e.type === 'int' ? int(-intOf(v, '-')) : float(-numOf(v, '-')))
     }
     case 'add': case 'sub': case 'mul': case 'div': case 'mod':
       return arithmetic(e.k, e.type, evaluate(e.a, env), evaluate(e.b, env))
@@ -181,19 +202,19 @@ function intOf(v: Value, op: string): number {
   return v.t === 'int' ? v.v : fail('eval.type', `'${op}' needs ints, found ${v.t}`)
 }
 
-/** add sub mul div mod in a static numeric type. Throws EvalFailure. */
+/** add sub mul div mod in a static numeric type, the result range-checked. Throws EvalFailure. */
 function arithmetic(op: 'add' | 'sub' | 'mul' | 'div' | 'mod', type: NumType, a: Value, b: Value): Value {
   const ints = type === 'int'
   const x = ints ? intOf(a, op) : numOf(a, op)
   const y = ints ? intOf(b, op) : numOf(b, op)
   const make = ints ? int : float
   switch (op) {
-    case 'add': return make(x + y)
-    case 'sub': return make(x - y)
-    case 'mul': return make(x * y)
+    case 'add': return checked(make(x + y))
+    case 'sub': return checked(make(x - y))
+    case 'mul': return checked(make(x * y))
     default:
       if (y === 0) return fail('eval.division_by_zero', `${op} by zero`)
-      if (op === 'div') return make(ints ? Math.trunc(x / y) : x / y)
-      return make(x % y)
+      if (op === 'div') return checked(make(ints ? Math.trunc(x / y) : x / y))
+      return checked(make(x % y))
   }
 }

@@ -70,6 +70,7 @@ export const CATALOG = {
   'type.not_writable': { severity: 'error', description: 'A set target is read-only (game variable with read access, entity field, param, result).' },
   'type.bad_operator': { severity: 'error', description: 'A set operator is not valid for the target type.' },
   'type.arity': { severity: 'error', description: 'A function is called with the wrong number of arguments.' },
+  'literal.out_of_range': { severity: 'error', description: 'An int literal (in an expression, a JSON value or an integer member) is outside ±(2^53 − 1), or a number literal is not finite.' },
   'expr.syntax': { severity: 'error', description: 'An expression does not parse.' },
   'expr.assignment': { severity: 'error', description: 'An expression contains an assignment operator; assignments belong in set actions.' },
   'binding.missing': { severity: 'error', description: 'A required command argument, call parameter or role, or entity field is not given.' },

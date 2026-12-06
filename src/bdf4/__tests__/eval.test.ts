@@ -11,7 +11,7 @@ import { memoryFs } from '../fs'
 import { loadProject } from '../load'
 import { conversationScopes } from '../model'
 import { englishPlural, renderText, type PluralRule } from '../render'
-import { float, formatFloat, formatInt, formatValue, int, str, type Value } from '../value'
+import { float, formatFloat, formatInt, formatValue, fromJson, int, str, type Value } from '../value'
 import { end, testFiles, testProgram, type TestProject } from './helpers'
 
 const P: TestProject = {
@@ -119,6 +119,52 @@ const FLOAT_VECTORS: [string, number, string | null][] = [
 const INT_VECTORS: [number, string][] = [
   [0, '0'], [-7, '-7'], [20, '20'], [4294967296, '4294967296'], [9007199254740991, '9007199254740991'], [-9007199254740991, '-9007199254740991'],
 ]
+
+/**
+ * The value range's shared vectors (spec §10.6): compiled expressions at the int and float
+ * boundaries, evaluated with random() = 0.5. godot/tests/unit_checks.gd (INT_RANGE) embeds the
+ * same list; change both together.
+ */
+const RANGE_VECTORS: [string, string, string][] = [
+  ["int max literal", "{\"k\":\"int\",\"v\":9007199254740991}", "int:9007199254740991"],
+  ["int max + 0", "{\"k\":\"add\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":9007199254740991},\"b\":{\"k\":\"int\",\"v\":0}}", "int:9007199254740991"],
+  ["int max + 1", "{\"k\":\"add\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":9007199254740991},\"b\":{\"k\":\"int\",\"v\":1}}", "fail:eval.out_of_range"],
+  ["int -max - 1", "{\"k\":\"sub\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":-9007199254740991},\"b\":{\"k\":\"int\",\"v\":1}}", "fail:eval.out_of_range"],
+  ["int -max - 0", "{\"k\":\"sub\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":-9007199254740991},\"b\":{\"k\":\"int\",\"v\":0}}", "int:-9007199254740991"],
+  ["int 2^52 * 2", "{\"k\":\"mul\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":4503599627370496},\"b\":{\"k\":\"int\",\"v\":2}}", "fail:eval.out_of_range"],
+  ["int (2^52 - 1) * 2", "{\"k\":\"mul\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":4503599627370495},\"b\":{\"k\":\"int\",\"v\":2}}", "int:9007199254740990"],
+  ["int 94906265 * 94906265", "{\"k\":\"mul\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":94906265},\"b\":{\"k\":\"int\",\"v\":94906265}}", "int:9007199136250225"],
+  ["int 94906266 * 94906266", "{\"k\":\"mul\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":94906266},\"b\":{\"k\":\"int\",\"v\":94906266}}", "fail:eval.out_of_range"],
+  ["int max * max", "{\"k\":\"mul\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":9007199254740991},\"b\":{\"k\":\"int\",\"v\":9007199254740991}}", "fail:eval.out_of_range"],
+  ["int -max / -1", "{\"k\":\"div\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":-9007199254740991},\"b\":{\"k\":\"int\",\"v\":-1}}", "int:9007199254740991"],
+  ["int max / 2", "{\"k\":\"div\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":9007199254740991},\"b\":{\"k\":\"int\",\"v\":2}}", "int:4503599627370495"],
+  ["int -max % 10", "{\"k\":\"mod\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":-9007199254740991},\"b\":{\"k\":\"int\",\"v\":10}}", "int:-1"],
+  ["neg int -max", "{\"k\":\"neg\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":-9007199254740991}}", "int:9007199254740991"],
+  ["int literal 2^53", "{\"k\":\"int\",\"v\":9007199254740992}", "fail:eval.out_of_range"],
+  ["float 1e308 * 10", "{\"k\":\"mul\",\"type\":\"float\",\"a\":{\"k\":\"float\",\"v\":1e+308},\"b\":{\"k\":\"int\",\"v\":10}}", "fail:eval.out_of_range"],
+  ["float -1e308 - 1e308", "{\"k\":\"sub\",\"type\":\"float\",\"a\":{\"k\":\"float\",\"v\":-1e+308},\"b\":{\"k\":\"float\",\"v\":1e+308}}", "fail:eval.out_of_range"],
+  ["float 1e308 * 1", "{\"k\":\"mul\",\"type\":\"float\",\"a\":{\"k\":\"float\",\"v\":1e+308},\"b\":{\"k\":\"int\",\"v\":1}}", "float:?"],
+  ["float max int + 1.0", "{\"k\":\"add\",\"type\":\"float\",\"a\":{\"k\":\"int\",\"v\":9007199254740991},\"b\":{\"k\":\"float\",\"v\":1}}", "float:?"],
+  ["random_int full range", "{\"k\":\"random_int\",\"min\":{\"k\":\"int\",\"v\":-9007199254740991},\"max\":{\"k\":\"int\",\"v\":9007199254740991}}", "fail:eval.out_of_range"],
+  ["random_int span 2^53 - 1", "{\"k\":\"random_int\",\"min\":{\"k\":\"int\",\"v\":0},\"max\":{\"k\":\"int\",\"v\":9007199254740990}}", "int:4503599627370495"],
+]
+
+describe('the value range (§10.6)', () => {
+  it('fails an int result outside ±(2^53 − 1) and a float result that is not finite, and nothing else', () => {
+    const half = { ...env({}), random: () => 0.5 }
+    for (const [label, json, want] of RANGE_VECTORS) {
+      let got: string
+      try { const v = evaluate(JSON.parse(json) as CExpr, half); got = `${v.t}:${formatValue(v) ?? '?'}` } catch (e) { got = `fail:${(e as EvalFailure).code}` }
+      expect(got, label).toBe(want)
+    }
+  })
+
+  it('refuses an out-of-range int from the host, a save or a setup', () => {
+    expect(fromJson({ k: 'int' }, 9007199254740991, program.schema, program.entities)).toEqual(int(9007199254740991))
+    expect(fromJson({ k: 'int' }, 9007199254740992, program.schema, program.entities)).toBeNull()
+    expect(fromJson({ k: 'int' }, -9007199254740992, program.schema, program.entities)).toBeNull()
+  })
+})
 
 describe('the canonical printer (§10.6)', () => {
   it('prints floats in fixed point with at most four fractional digits, half away from zero, refusing what it cannot print exactly', () => {

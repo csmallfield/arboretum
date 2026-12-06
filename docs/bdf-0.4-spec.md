@@ -416,7 +416,9 @@ the runtime needs.
 ### 6.1 Types
 
 `bool`, `int`, `float`, `string`, named **enums**, and **refs** to
-entities (`ref:<EntityType>`).
+entities (`ref:<EntityType>`). An `int` is a signed integer in
+**±(2^53 − 1)** and a `float` an IEEE-754 double that is never NaN or
+infinite; anything that would leave that range is a failure (§10.6).
 
 ```jsonc
 "enums": {
@@ -1053,12 +1055,12 @@ no parser, no name resolution order and no type inference. Reference:
 | `local` | `name`: `roll`, `input`, `difficulty` | a check model's own names |
 | `seen` / `count` | `uid`, `memory` (`global` / `per_partner`) | count > 0 / the count, under the owning conversation's memory mode (§10.7) |
 | `random` | — | a float in [0, 1): one draw |
-| `random_int` | `min`, `max` | an int in [min, max]: one draw; fails if max < min |
+| `random_int` | `min`, `max` | an int in [min, max]: one draw; fails if max < min or the span max − min + 1 is outside the int range |
 | `call` | `fn`, `args` (a list, in declaration order) | the host's answer for that declared function |
 | `rule` | `name`, `args` (a list, in declaration order) | the rule's expression (index `rules`), evaluated by the runtime with its params bound to the args, no partner, no roles; its value converted to `returns` (int widens to float); a failure inside fails the calling expression |
 | `not` | `a` | logical not |
 | `neg` | `type`, `a` | negation in `type` |
-| `add` `sub` `mul` `div` `mod` | `type` (`int` / `float`), `a`, `b` | arithmetic in `type`: `int` needs two ints, truncates toward zero, `%` takes the dividend's sign; `float` converts both sides; `/` and `%` by zero fail |
+| `add` `sub` `mul` `div` `mod` | `type` (`int` / `float`), `a`, `b` | arithmetic in `type`: `int` needs two ints, truncates toward zero, `%` takes the dividend's sign; `float` converts both sides; `/` and `%` by zero fail, and so does a result outside the value range (§10.6) |
 | `concat` | `a`, `b` | two strings joined |
 | `eq` / `ne` | `a`, `b` | numbers numerically across int and float; other values by kind and value |
 | `lt` `le` `gt` `ge` | `type` (`number` / `enum`), `a`, `b` | two numbers, or two members of one enum by their declaration index |
@@ -1209,7 +1211,8 @@ pack, a misbehaving host and a stale save. Every failure is recorded as a
 and the runtime takes a defined fallback.
 
 A failure anywhere inside an expression — division or `%` by zero (int or
-float), `random(min, max)` with `max < min`, a host value missing or of the
+float), a result outside the value range (§10.6), `random(min, max)` with
+`max < min`, a host value missing or of the
 wrong type, an unbound role or partner, a ref with no entity, a name a stale
 pack cannot resolve — fails the **whole** expression, is reported once, and
 the site falls back:
@@ -1237,7 +1240,26 @@ check model is skipped or dead-ends likewise.
 
 The runtime keeps int and float apart exactly as declared types say (int /
 int truncates toward zero; `%` takes the sign of the dividend; int and float
-mix to float; int widens to float when stored). Enums are member names, refs
+mix to float; int widens to float when stored).
+
+**The value range (decided 2026-12-06, §14 #33).** An `int` is a signed
+integer in **±(2^53 − 1)** — the range every mainstream language represents
+exactly, JavaScript's doubles and GDScript's 64-bit ints included. Any
+operation whose exact int result falls outside it is a **failure**
+(`eval.out_of_range`, §10.5), never wraparound or silent precision loss:
+arithmetic (`+ - * /`, `%`, unary `-`), a value written by a `set` (it is
+an expression's result), a value from the host, a save or a setup (refused
+like any value that does not fit its type), the span `max − min + 1` of
+`random(min, max)`, and an int literal in a pack. A float result that is
+NaN or infinite is a failure in the same way. Integer division truncates
+toward zero, `%` takes the sign of the dividend, and division or `%` by
+zero fails, for ints and floats alike. In source, an int literal outside
+the range (in an expression, a JSON value such as a default, or an integer
+member such as a dispatch `priority`) and a number literal that is not
+finite are errors (`literal.out_of_range`). Each implementation checks the
+range in one place (reference: `eval.ts` `checked()`; values entering from
+outside: `value.ts` `fromJson`); shared boundary vectors are in
+`__tests__/eval.test.ts` and `godot/tests/unit_checks.gd`. Enums are member names, refs
 entity ids. Across the host boundary, in saves and in setups, values are JSON
 scalars checked against the declared type. A ref-typed variable with no
 default has no value until set, and reading it fails. In text, an entity
@@ -1661,6 +1683,7 @@ an editor is built on the format; sub-decisions §16 #85 onward):
 | # | Change | Decision |
 |---|---|---|
 | 30 | A simple canonical text form for floats | Fixed point, at most four fractional digits, half away from zero, specified as IEEE-754 double operations; exact below 2^53 / 10000, a runtime failure outside it; ints plain (§10.6). Replaces JavaScript's shortest round-trip printing. |
+| 33 | A defined integer range | `int` is a signed integer in ±(2^53 − 1); any result outside it (arithmetic, a host, save or setup value, a `random` span, a pack literal) is a runtime failure (`eval.out_of_range`), never wraparound; a float result that is NaN or infinite likewise; an out-of-range int literal or a non-finite number in source is `literal.out_of_range` (§6.1, §10.6). |
 
 Open questions with no recommendation yet:
 
@@ -2105,6 +2128,17 @@ sub-decision the rulings left open.
 87. **Wayside exercises the printer**: the haggle in `inn/room_for_night`
     divides the tab by 3 (it halved it) and one explored setup starts with
     a tab of 1, so `var inn.tab=0.3333` is in the reference transcripts.
+88. **Where the int range is checked.** The evaluator checks every int and
+    float it produces (literals included, so a hand-edited pack cannot
+    smuggle one in), in one helper per implementation; values entering
+    from outside — the host, a save, a setup, `start()` and `evaluate()`
+    arguments — are refused where they are converted against their type,
+    as any value that does not fit. JavaScript computes ints in doubles: a
+    double result inside the range is exact and an exact result outside
+    rounds outside, so one comparison after the operation suffices; a
+    64-bit port tests a product in doubles before multiplying, so it never
+    overflows. Integer members of source files (`priority`, a case
+    `weight`) are range-checked like literals.
 
 ---
 

@@ -61,13 +61,14 @@ static func is_num(v: Dictionary) -> bool:
 	return v["t"] == "int" or v["t"] == "float"
 
 
-## Is a JSON value a whole number (an int, or a float with no fraction)?
+## Is a JSON value an int of the int range (spec §10.6): an integer within ±(2^53 − 1), given
+## as an int or as a float with no fraction?
 static func is_integral(j: Variant) -> bool:
 	if typeof(j) == TYPE_INT:
-		return true
+		return absi(j) <= 9007199254740991
 	if typeof(j) == TYPE_FLOAT:
 		var x: float = j
-		return is_finite(x) and x == floor(x) and absf(x) < 9.2e18
+		return is_finite(x) and x == floor(x) and absf(x) <= 9007199254740991.0
 	return false
 
 
@@ -76,7 +77,7 @@ static func is_number(j: Variant) -> bool:
 
 
 ## A JSON literal as a value of the declared type, or null when it does not fit (wrong JSON
-## type, non-integer int, unknown enum member, unknown entity id or an entity of another type).
+## type, non-integer or out-of-range int, non-finite float, unknown enum member, unknown entity id or an entity of another type).
 ## `program` is a BdfProgram, `entities` a BdfEntities registry.
 static func from_json(ty: Dictionary, j: Variant, program: RefCounted, entities: RefCounted) -> Variant:
 	match ty["k"]:

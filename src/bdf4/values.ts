@@ -3,8 +3,8 @@
  *
  * Literal values appear wherever state is written down rather than computed:
  * variable defaults and mocks, param defaults, entity fields, scenario values.
- * They all follow one rule: bool → true/false, int → an integer, float → any
- * number, string → a string, an enum → the member name as a string
+ * They all follow one rule: bool → true/false, int → an integer within
+ * ±(2^53 − 1), float → any finite number, string → a string, an enum → the member name as a string
  * ("neutral"), ref:T → the id of an entity of type T.
  *
  * Bindings are name → value maps checked against a declaration: command
@@ -14,14 +14,20 @@
 import type { LocalDiag } from './diagnostics'
 import { tyName, type EntityView, type SchemaView, type Ty } from './scope'
 import type { JsonScalar } from './types'
+import { isIntInRange } from './value'
 
 export function checkValue(ty: Ty, v: JsonScalar, schema: SchemaView, entities: EntityView): LocalDiag | null {
   const mismatch = (): LocalDiag => ({ code: 'type.mismatch', message: `expected ${describeTy(ty)}, found ${JSON.stringify(v)}` })
+  const outOfRange = (): LocalDiag => ({ code: 'literal.out_of_range', message: `${String(v)} is outside the ${ty.k} range (§10.6)` })
   switch (ty.k) {
     case 'unknown': return null
     case 'bool': return typeof v === 'boolean' ? null : mismatch()
-    case 'int': return typeof v === 'number' && Number.isInteger(v) ? null : mismatch()
-    case 'float': return typeof v === 'number' ? null : mismatch()
+    case 'int':
+      if (typeof v !== 'number' || !Number.isInteger(v)) return mismatch()
+      return isIntInRange(v) ? null : outOfRange()
+    case 'float':
+      if (typeof v !== 'number') return mismatch()
+      return Number.isFinite(v) ? null : outOfRange()
     case 'string': return typeof v === 'string' ? null : mismatch()
     case 'enum': {
       if (typeof v !== 'string') return mismatch()

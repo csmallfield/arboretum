@@ -43,19 +43,28 @@ export const bool = (v: boolean): Value => ({ t: 'bool', v })
 export const str = (v: string): Value => ({ t: 'string', v })
 export const ref = (v: string): Value => ({ t: 'ref', v })
 
+/**
+ * The int range (spec §10.6): ±(2^53 − 1), what every mainstream language represents exactly
+ * (JavaScript doubles, 64-bit ints). A result outside it is a runtime failure, never wraparound.
+ */
+export const INT_MAX = 2 ** 53 - 1
+
+/** An int inside the range (an integer with |n| ≤ 2^53 − 1). */
+export const isIntInRange = (n: number): boolean => Number.isInteger(n) && Math.abs(n) <= INT_MAX
+
 export function isNum(v: Value): v is { t: 'int' | 'float'; v: number } {
   return v.t === 'int' || v.t === 'float'
 }
 
 /**
  * A JSON literal as a value of the declared type, or null when it does not
- * fit (wrong JSON type, non-integer int, unknown enum member, unknown entity id
- * or an entity id of another type).
+ * fit (wrong JSON type, non-integer or out-of-range int, non-finite float,
+ * unknown enum member, unknown entity id or an entity id of another type).
  */
 export function fromJson(ty: Ty, j: unknown, schema: TypeSchema, entities: EntityView): Value | null {
   switch (ty.k) {
     case 'bool': return typeof j === 'boolean' ? bool(j) : null
-    case 'int': return typeof j === 'number' && Number.isInteger(j) ? int(j) : null
+    case 'int': return typeof j === 'number' && isIntInRange(j) ? int(j) : null
     case 'float': return typeof j === 'number' && Number.isFinite(j) ? float(j) : null
     case 'string': return typeof j === 'string' ? str(j) : null
     case 'enum':

@@ -209,6 +209,8 @@ export const NEGATIVE_CASES: NegativeCase[] = [
     build: b => { b.line.do = [{ set: 'flag.a', op: '+=', to: 'true' }] } },
   { folder: 'type-arity', codes: ['type.arity'], description: 'A variant calls has_item() with no argument.',
     build: b => { b.variant.when = 'has_item()' } },
+  { folder: 'literal-out-of-range', codes: ['literal.out_of_range'], description: 'A variant compares coins with 9007199254740992, one past the int range ±(2^53 − 1).',
+    build: b => { b.variant.when = 'coins < 9007199254740992' } },
   { folder: 'expr-syntax', codes: ['expr.syntax'], description: 'A variant\'s when ends after "and".',
     build: b => { b.variant.when = 'flag.a and' } },
   { folder: 'expr-assignment', codes: ['expr.assignment'], description: 'A variant\'s when assigns with = instead of comparing.',

@@ -17,6 +17,16 @@
 # zero fail. and / or short-circuit; cond evaluates only the branch taken;
 # operands and arguments are evaluated left to right.
 #
+# ── The value range (spec §10.6), in one place: checked() ──
+#
+# Every int and float the evaluator produces (a literal, an arithmetic result,
+# a random_int span) passes through checked(): an int outside ±(2^53 − 1) or
+# a float that is NaN or infinite fails with eval.out_of_range — never
+# wraparound. int64 add / sub of in-range ints cannot overflow; a product is
+# tested in doubles first (exact when in range, and monotonic), so it never
+# overflows int64 either. Host, save and setup values are range-checked where
+# they enter (bdf_value.gd from_json).
+#
 # ── The failure rule (spec §10.5), without exceptions ──
 #
 # GDScript has no exceptions, so a failure is a flag on the environment:
@@ -39,6 +49,18 @@ class_name BdfEval
 extends RefCounted
 
 const V = preload("bdf_value.gd")
+
+## The int range (spec §10.6): ±(2^53 − 1).
+const INT_MAX: int = 9007199254740991
+
+
+## The value range: an int within ±(2^53 − 1), a finite float; anything else fails (null).
+static func checked(v: Dictionary, env: EvalEnv) -> Variant:
+	if v["t"] == "int" and absi(int(v["v"])) > INT_MAX:
+		return env.fail("eval.out_of_range", "an int result is outside ±(2^53 − 1)")
+	if v["t"] == "float" and not is_finite(float(v["v"])):
+		return env.fail("eval.out_of_range", "a float result is not finite")
+	return v
 
 
 ## Where state comes from. The runtime supplies one per evaluation (bdf_env.gd); each method
@@ -150,9 +172,9 @@ static func evaluate(e: Dictionary, env: EvalEnv) -> Variant:
 	var k: String = e.get("k", "")
 	match k:
 		"int":
-			return V.int_v(int(e["v"]))
+			return checked(V.int_v(int(e["v"])), env)
 		"float":
-			return V.float_v(float(e["v"]))
+			return checked(V.float_v(float(e["v"])), env)
 		"bool":
 			return V.bool_v(bool(e["v"]))
 		"str":
@@ -202,10 +224,13 @@ static func evaluate(e: Dictionary, env: EvalEnv) -> Variant:
 				return null
 			if hi < lo:
 				return env.fail("eval.bad_range", "random(%d, %d): max is below min" % [lo, hi])
+			var span: Variant = checked(V.int_v(hi - lo + 1), env)
+			if env.failed:
+				return null
 			var draw: Variant = env.random()
 			if env.failed:
 				return null
-			return V.int_v(lo + int(floor(float(draw) * float(hi - lo + 1))))
+			return V.int_v(lo + int(floor(float(draw) * float(span["v"]))))
 		"call", "rule":
 			var args: Array = []
 			for a in e["args"]:
@@ -228,9 +253,9 @@ static func evaluate(e: Dictionary, env: EvalEnv) -> Variant:
 				return null
 			if e["type"] == "int":
 				var n: Variant = _int_of(a, "-", env)
-				return null if env.failed else V.int_v(-n)
+				return null if env.failed else checked(V.int_v(-n), env)
 			var x: Variant = _num_of(a, "-", env)
-			return null if env.failed else V.float_v(-float(x))
+			return null if env.failed else checked(V.float_v(-float(x)), env)
 		"add", "sub", "mul", "div", "mod":
 			var a: Variant = evaluate(e["a"], env)
 			if env.failed:
@@ -314,7 +339,7 @@ static func evaluate(e: Dictionary, env: EvalEnv) -> Variant:
 	return env.fail("eval.unresolved", "unknown expression node \"%s\"" % k)
 
 
-## add sub mul div mod in a static numeric type ("int" or "float").
+## add sub mul div mod in a static numeric type ("int" or "float"), the result range-checked.
 static func _arithmetic(op: String, type: String, a: Dictionary, b: Dictionary, env: EvalEnv) -> Variant:
 	if type == "int":
 		var x: Variant = _int_of(a, op, env)
@@ -327,16 +352,19 @@ static func _arithmetic(op: String, type: String, a: Dictionary, b: Dictionary, 
 		var yi: int = y
 		match op:
 			"add":
-				return V.int_v(xi + yi)
+				return checked(V.int_v(xi + yi), env)
 			"sub":
-				return V.int_v(xi - yi)
+				return checked(V.int_v(xi - yi), env)
 			"mul":
-				return V.int_v(xi * yi)
+				# tested in doubles first, so an out-of-range product never overflows int64
+				if absf(float(xi) * float(yi)) > float(INT_MAX):
+					return env.fail("eval.out_of_range", "an int result is outside ±(2^53 − 1)")
+				return checked(V.int_v(xi * yi), env)
 		if yi == 0:
 			return env.fail("eval.division_by_zero", "%s by zero" % op)
 		if op == "div":
-			return V.int_v(xi / yi)      # GDScript int division truncates toward zero, as Math.trunc
-		return V.int_v(xi % yi)          # int % takes the dividend's sign, as JavaScript
+			return checked(V.int_v(xi / yi), env)   # GDScript int division truncates toward zero, as Math.trunc
+		return checked(V.int_v(xi % yi), env)       # int % takes the dividend's sign, as JavaScript
 	var xf_v: Variant = _num_of(a, op, env)
 	if env.failed:
 		return null
@@ -347,13 +375,13 @@ static func _arithmetic(op: String, type: String, a: Dictionary, b: Dictionary, 
 	var yf: float = float(yf_v)
 	match op:
 		"add":
-			return V.float_v(xf + yf)
+			return checked(V.float_v(xf + yf), env)
 		"sub":
-			return V.float_v(xf - yf)
+			return checked(V.float_v(xf - yf), env)
 		"mul":
-			return V.float_v(xf * yf)
+			return checked(V.float_v(xf * yf), env)
 	if yf == 0.0:
 		return env.fail("eval.division_by_zero", "%s by zero" % op)
 	if op == "div":
-		return V.float_v(xf / yf)
-	return V.float_v(fmod(xf, yf))      # float % is fmod (the dividend's sign), as JavaScript
+		return checked(V.float_v(xf / yf), env)
+	return checked(V.float_v(fmod(xf, yf)), env)   # float % is fmod (the dividend's sign), as JavaScript

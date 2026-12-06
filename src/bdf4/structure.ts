@@ -24,6 +24,7 @@ import { isJsonObject, type JsonValue } from './json'
 import { isDottedIdent, isIdent } from './names'
 import { SHAPES, nodeMembers, optionShape, type Field, type Member } from './shapes'
 import { isUid } from './uid'
+import { isIntInRange } from './value'
 
 export interface StructureContext {
   file: string
@@ -40,8 +41,14 @@ export function checkField(value: JsonValue, field: Field, path: string, ctx: St
   switch (field.k) {
     case 'string': return typeof value === 'string' ? value : wrong('a string')
     case 'bool': return typeof value === 'boolean' ? value : wrong('true or false')
-    case 'number': return typeof value === 'number' ? value : wrong('a number')
-    case 'int': return typeof value === 'number' && Number.isInteger(value) ? value : wrong('an integer')
+    case 'number':
+      if (typeof value !== 'number') return wrong('a number')
+      if (!Number.isFinite(value)) ctx.out.push(diag('literal.out_of_range', 'a number is not finite', { file: ctx.file, path }))
+      return value
+    case 'int':
+      if (typeof value !== 'number' || !Number.isInteger(value)) return wrong('an integer')
+      if (!isIntInRange(value)) ctx.out.push(diag('literal.out_of_range', `${value} is outside ±(2^53 − 1)`, { file: ctx.file, path }))
+      return value
     case 'scalar':
       return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? value : wrong('a string, number or boolean')
     case 'ident':

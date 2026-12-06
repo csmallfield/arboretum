@@ -314,6 +314,13 @@
     "description": "A variant calls has_item() with no argument."
   },
   {
+    "folder": "literal-out-of-range",
+    "codes": [
+      "literal.out_of_range"
+    ],
+    "description": "A variant compares coins with 9007199254740992, one past the int range ±(2^53 − 1)."
+  },
+  {
     "folder": "expr-syntax",
     "codes": [
       "expr.syntax"

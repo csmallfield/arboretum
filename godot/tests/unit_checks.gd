@@ -11,6 +11,8 @@
 #                 f = float 3, Rep = low < mid < high, one generator seeded 1
 #                 shared by the whole list, so draw accounting is checked too);
 #                 "<tag>:<printed value>" or "fail:<runtime error code>"
+#   INT_RANGE     the value range: int results beyond ±(2^53 − 1) and non-finite
+#                 float results fail (eval.out_of_range), boundaries pass
 #   NUMBERS       the canonical float printer (format_float, spec §10.6): the
 #                 shared vectors of src/bdf4/__tests__/eval.test.ts, each double
 #                 given by its IEEE-754 bit pattern (GDScript float literals are
@@ -60,6 +62,32 @@ const EXPRESSIONS: Array = [
 	["random seed1 (after one draw)", "{\"k\":\"random\"}", "float:0.3693"],
 	["unknown var", "{\"k\":\"var\",\"name\":\"nope\"}", "fail:eval.unresolved"],
 	["unknown node", "{\"k\":\"bogus\"}", "fail:eval.unresolved"],
+]
+
+## the value range (spec §10.6): the shared vectors of src/bdf4/__tests__/eval.test.ts
+## (RANGE_VECTORS), evaluated with random() = 0.5
+const INT_RANGE: Array = [
+	["int max literal", "{\"k\":\"int\",\"v\":9007199254740991}", "int:9007199254740991"],
+	["int max + 0", "{\"k\":\"add\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":9007199254740991},\"b\":{\"k\":\"int\",\"v\":0}}", "int:9007199254740991"],
+	["int max + 1", "{\"k\":\"add\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":9007199254740991},\"b\":{\"k\":\"int\",\"v\":1}}", "fail:eval.out_of_range"],
+	["int -max - 1", "{\"k\":\"sub\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":-9007199254740991},\"b\":{\"k\":\"int\",\"v\":1}}", "fail:eval.out_of_range"],
+	["int -max - 0", "{\"k\":\"sub\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":-9007199254740991},\"b\":{\"k\":\"int\",\"v\":0}}", "int:-9007199254740991"],
+	["int 2^52 * 2", "{\"k\":\"mul\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":4503599627370496},\"b\":{\"k\":\"int\",\"v\":2}}", "fail:eval.out_of_range"],
+	["int (2^52 - 1) * 2", "{\"k\":\"mul\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":4503599627370495},\"b\":{\"k\":\"int\",\"v\":2}}", "int:9007199254740990"],
+	["int 94906265 * 94906265", "{\"k\":\"mul\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":94906265},\"b\":{\"k\":\"int\",\"v\":94906265}}", "int:9007199136250225"],
+	["int 94906266 * 94906266", "{\"k\":\"mul\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":94906266},\"b\":{\"k\":\"int\",\"v\":94906266}}", "fail:eval.out_of_range"],
+	["int max * max", "{\"k\":\"mul\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":9007199254740991},\"b\":{\"k\":\"int\",\"v\":9007199254740991}}", "fail:eval.out_of_range"],
+	["int -max / -1", "{\"k\":\"div\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":-9007199254740991},\"b\":{\"k\":\"int\",\"v\":-1}}", "int:9007199254740991"],
+	["int max / 2", "{\"k\":\"div\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":9007199254740991},\"b\":{\"k\":\"int\",\"v\":2}}", "int:4503599627370495"],
+	["int -max % 10", "{\"k\":\"mod\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":-9007199254740991},\"b\":{\"k\":\"int\",\"v\":10}}", "int:-1"],
+	["neg int -max", "{\"k\":\"neg\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":-9007199254740991}}", "int:9007199254740991"],
+	["int literal 2^53", "{\"k\":\"int\",\"v\":9007199254740992}", "fail:eval.out_of_range"],
+	["float 1e308 * 10", "{\"k\":\"mul\",\"type\":\"float\",\"a\":{\"k\":\"float\",\"v\":1e+308},\"b\":{\"k\":\"int\",\"v\":10}}", "fail:eval.out_of_range"],
+	["float -1e308 - 1e308", "{\"k\":\"sub\",\"type\":\"float\",\"a\":{\"k\":\"float\",\"v\":-1e+308},\"b\":{\"k\":\"float\",\"v\":1e+308}}", "fail:eval.out_of_range"],
+	["float 1e308 * 1", "{\"k\":\"mul\",\"type\":\"float\",\"a\":{\"k\":\"float\",\"v\":1e+308},\"b\":{\"k\":\"int\",\"v\":1}}", "float:?"],
+	["float max int + 1.0", "{\"k\":\"add\",\"type\":\"float\",\"a\":{\"k\":\"int\",\"v\":9007199254740991},\"b\":{\"k\":\"float\",\"v\":1}}", "float:?"],
+	["random_int full range", "{\"k\":\"random_int\",\"min\":{\"k\":\"int\",\"v\":-9007199254740991},\"max\":{\"k\":\"int\",\"v\":9007199254740991}}", "fail:eval.out_of_range"],
+	["random_int span 2^53 - 1", "{\"k\":\"random_int\",\"min\":{\"k\":\"int\",\"v\":0},\"max\":{\"k\":\"int\",\"v\":9007199254740990}}", "int:4503599627370495"],
 ]
 
 const NUMBERS: Array = [
@@ -156,6 +184,16 @@ class UnitEnv:
 		return ["low", "mid", "high"].find(member)
 
 
+class HalfEnv:
+	extends UnitEnv
+
+	func _init(p_rng: RefCounted) -> void:
+		super(p_rng)
+
+	func random() -> Variant:
+		return 0.5
+
+
 static func run(program: RefCounted) -> Dictionary:
 	var u: RefCounted = new()
 	u._run(program)
@@ -177,6 +215,13 @@ func _run(program: RefCounted) -> void:
 		var v: Variant = Eval.evaluate(JSON.parse_string(item[1]), env)
 		var got: String = ("fail:" + env.fail_code) if env.failed else "%s:%s" % [v["t"], V.format_value(v)]
 		_check("expression " + item[0], got == item[2], "expected %s, got %s" % [item[2], got])
+	# the value range
+	for item in INT_RANGE:
+		var env: RefCounted = HalfEnv.new(rng)
+		var v: Variant = Eval.evaluate(JSON.parse_string(item[1]), env)
+		var printed: Variant = V.format_value(v) if v != null else null
+		var got: String = ("fail:" + env.fail_code) if env.failed else "%s:%s" % [v["t"], printed if printed != null else "?"]
+		_check("range " + item[0], got == item[2], "expected %s, got %s" % [item[2], got])
 	# the canonical printer
 	var bytes: PackedByteArray = PackedByteArray()
 	bytes.resize(8)

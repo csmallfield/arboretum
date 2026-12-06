@@ -29,6 +29,7 @@ import type { LocalDiag } from './diagnostics'
 import { COMPARISON_OPS, parseExpr, type Expr } from './expr'
 import { isNumeric, resolveName, resolutionType, sameTy, T, tyName, tyOf, assignable, type Resolution, type Scope, type Ty } from './scope'
 import { isUid } from './uid'
+import { INT_MAX } from './value'
 
 export interface CheckResult {
   /** absent when the expression does not parse */
@@ -74,7 +75,12 @@ class Checker {
 
   private typeOf(e: Expr): Ty {
     switch (e.k) {
-      case 'number': return e.int ? T.int : T.float
+      case 'number':
+        // the value range (§10.6): an int literal within ±(2^53 − 1), a finite float
+        if (e.int ? !(Math.abs(e.value) <= INT_MAX) : !Number.isFinite(e.value)) {
+          this.diags.push({ code: 'literal.out_of_range', message: `${e.int ? 'an int literal is outside ±(2^53 − 1)' : 'a number literal is not finite'}`, span: e.span })
+        }
+        return e.int ? T.int : T.float
       case 'string': return T.string
       case 'bool': return T.bool
       case 'name': {
