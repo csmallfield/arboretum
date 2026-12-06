@@ -10,6 +10,7 @@
  *   { find: { entity, tag }, inputs }     find(), then start the match with partner = entity
  *   { bark: { entity, tag } }             bark()
  *   { evaluate: { rule, args? } }         evaluate(rule, args)
+ *   { run: { conversation, entry?, partner?, roles?, args? } }   run() a logic graph
  *
  * Inputs answer decisions only; lines advance and blocking commands finish
  * by themselves. An input is an option index (options), an outcome name
@@ -26,6 +27,9 @@
  *   @ find <entity> <tag> -> <address>|none
  *   @ bark <entity> <tag> -> <address>|none
  *   @ evaluate <rule>[ <param>=<value>…]               then = VALUE <value> or = ERROR <code>
+ *   @ run <address>[ entry=<e>][ partner=<id>][ role.<r>=<id>…][ arg.<p>=<v>…]
+ *                                                     then its calls, auto checks and errors as they
+ *                                                     happen, the commands it returned (! / !>), = END
  *   @ reload | @ stop | @ leave                       those inputs
  *   > <speaker id or ?> <line uid>: <text>
  *   ? <index> <option uid>[ (locked)] <text>          one line per option shown
@@ -35,6 +39,7 @@
  *   !> <command>[ <arg>=<value>…]                     a deferred command, delivered at the close
  *   % check <node uid> <model> input=<n> difficulty=<n>[ roll=<n> dice=<d>,<d>…][ remembered] -> <outcome>
  *   % <outcome>                                       the outcome taken
+ *   % auto <node uid> <model> input=… … -> <outcome>  a check resolved without a step (bark, run)
  *   + call <address> <entry>
  *   + include <address>
  *   ~ jump <address> <entry>
@@ -59,7 +64,7 @@
  * order given.
  */
 
-import type { CommandCall, LineStep, Step, TraceEvent } from './host'
+import type { CheckStep, CommandCall, LineStep, Step, TraceEvent } from './host'
 import { MockHost, applySetup, type Setup } from './mock-host'
 import type { Program } from './program'
 import { Runtime, type StartOptions } from './runtime'
@@ -75,6 +80,7 @@ export type Run =
   | { find: { entity: string; tag: string }; inputs?: Input[] }
   | { bark: { entity: string; tag: string } }
   | { evaluate: { rule: string; args?: Record<string, JsonScalar> } }
+  | { run: Omit<StartSpec, 'node'> }
 
 export interface ConformanceCase {
   name: string
@@ -102,8 +108,18 @@ function traceLine(e: TraceEvent): string {
     case 'jump': return `~ jump ${e.conversation} ${e.entry}`
     case 'return': return `- return${e.result !== undefined ? ` ${e.result}` : ''}`
     case 'error': return `# ${e.error.code}${e.error.uid ? ` ${e.error.uid}` : ''}`
+    case 'check': return `% auto ${checkText(e.check)}`
   }
 }
+
+/** A check's proposal: `<node> <model> input=… difficulty=…[ roll=… dice=…][ remembered] -> <outcome>`. */
+const checkText = (s: CheckStep) => `${s.node} ${s.model} input=${formatNumber(s.input)} difficulty=${formatNumber(s.difficulty)}`
+  + `${s.roll !== undefined ? ` roll=${s.roll} dice=${(s.dice ?? []).join(',')}` : ''}${s.remembered ? ' remembered' : ''} -> ${s.outcome}`
+
+const startText = (s: Partial<StartSpec>) => `${s.conversation}${s.entry ? ` entry=${s.entry}` : ''}${s.node ? ` node=${s.node}` : ''}`
+  + `${s.partner ? ` partner=${s.partner}` : ''}`
+  + Object.entries(s.roles ?? {}).map(([k, v]) => ` role.${k}=${v}`).join('')
+  + Object.entries(s.args ?? {}).map(([k, v]) => ` arg.${k}=${scalar(v)}`).join('')
 
 const lineText = (s: LineStep) => `> ${s.speaker ?? '?'} ${s.uid}: ${s.text}`
 
@@ -196,14 +212,13 @@ export class Runner {
         return true
       }
       case 'check': {
-        this.out.push(`% check ${s.node} ${s.model} input=${formatNumber(s.input)} difficulty=${formatNumber(s.difficulty)}`
-          + `${s.roll !== undefined ? ` roll=${s.roll} dice=${(s.dice ?? []).join(',')}` : ''}${s.remembered ? ' remembered' : ''} -> ${s.outcome}`)
+        this.out.push(`% check ${checkText(s)}`)
         const how = this.decision(inputs, s.remembered ? ['roll'] : [...s.outcomes, 'roll'])
         if (how === undefined) return false
         if (how === 'reload' || how === 'stop' || how === 'leave') return true
-        const before = this.rt.step
+        // printed before the runtime moves on, so what the outcome leads to follows it; a refused one is not printed
+        if (how === 'roll' || s.outcomes.includes(String(how))) this.out.push(`% ${how === 'roll' ? s.outcome : how}`)
         this.step = how === 'roll' ? this.rt.checkDone() : this.rt.checkDone(String(how))
-        if (this.step !== before) this.out.push(`% ${how === 'roll' ? s.outcome : how}`)
         return true
       }
     }
@@ -251,6 +266,15 @@ export class Runner {
       this.nextRun()
       return
     }
+    if ('run' in run) {
+      const { conversation, ...opts } = run.run
+      this.out.push(`@ run ${startText(run.run)}`)
+      const r = this.rt.run(conversation, opts)
+      for (const c of r.commands) this.out.push(command(c))
+      this.out.push(`= END${r.result !== undefined ? ` ${r.result}` : ''}`)
+      this.nextRun()
+      return
+    }
     let start: StartSpec
     if ('find' in run) {
       const found = this.rt.find(run.find.entity, run.find.tag)
@@ -259,10 +283,7 @@ export class Runner {
       start = { conversation: found.conversation, partner: run.find.entity }
     } else {
       start = run.start
-      this.out.push(`@ start ${start.conversation}${start.entry ? ` entry=${start.entry}` : ''}${start.node ? ` node=${start.node}` : ''}`
-        + `${start.partner ? ` partner=${start.partner}` : ''}`
-        + Object.entries(start.roles ?? {}).map(([k, v]) => ` role.${k}=${v}`).join('')
-        + Object.entries(start.args ?? {}).map(([k, v]) => ` arg.${k}=${scalar(v)}`).join(''))
+      this.out.push(`@ start ${startText(start)}`)
     }
     const { conversation, ...opts } = start
     this.step = this.rt.start(conversation, opts)

@@ -222,7 +222,7 @@ export const SHAPES: Record<ShapeName, readonly Member[]> = {
   conversation: members<ConversationFile>()([
     FORMAT, VERSION, { name: 'uid', field: { k: 'uid', kind: 'c' }, required: true },
     { name: 'title', field: STRING },
-    { name: 'kind', field: { k: 'oneOf', values: ['scene', 'topic', 'bark'] } },
+    { name: 'kind', field: { k: 'oneOf', values: ['scene', 'topic', 'bark', 'logic'] } },
     { name: 'partner', field: STRING },
     { name: 'memory', field: { k: 'oneOf', values: ['global', 'per_partner'] } },
     { name: 'roles', field: TYPE_MAP },

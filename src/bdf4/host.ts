@@ -141,3 +141,5 @@ export type TraceEvent =
   | { kind: 'return'; result?: string }
   | { kind: 'jump'; conversation: string; entry: string }
   | { kind: 'error'; error: RuntimeError }
+  /** a Check resolved without yielding a step (in a bark or a run()): its proposal, which was taken */
+  | { kind: 'check'; check: CheckStep }

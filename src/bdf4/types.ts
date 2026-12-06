@@ -148,7 +148,7 @@ export interface EntityDecl {
 
 // ───────────────────────── dialogue/**/*.conv.json ─────────────────────────
 
-export type ConversationKind = 'scene' | 'topic' | 'bark'
+export type ConversationKind = 'scene' | 'topic' | 'bark' | 'logic'
 export type Memory = 'global' | 'per_partner'
 
 export interface ConversationFile extends FileHeader {

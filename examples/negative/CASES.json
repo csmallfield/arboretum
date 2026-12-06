@@ -412,11 +412,32 @@
     "description": "The conversation's partner is a Person, but its dispatch entity is the Item \"key\"."
   },
   {
-    "folder": "dispatch-topic",
+    "folder": "dispatch-kind",
     "codes": [
-      "dispatch.topic"
+      "dispatch.kind"
     ],
     "description": "A topic conversation has a dispatch block."
+  },
+  {
+    "folder": "logic-content",
+    "codes": [
+      "logic.content"
+    ],
+    "description": "A logic conversation contains a Line."
+  },
+  {
+    "folder": "logic-blocking",
+    "codes": [
+      "logic.blocking"
+    ],
+    "description": "A logic conversation runs wave, a blocking command, without wait: false."
+  },
+  {
+    "folder": "logic-target",
+    "codes": [
+      "logic.target"
+    ],
+    "description": "A logic conversation calls \"side\", a topic."
   },
   {
     "folder": "memory-needs-partner",

@@ -95,7 +95,14 @@ export function validateConversation(project: Project, conv: LoadedConversation)
   }
 
   // ── dispatch ──
-  if (c.dispatch && c.kind === 'topic') emit('dispatch.topic', 'a topic is called or included, never dispatched or started at top level', 'dispatch', c.uid)
+  if (c.dispatch && (c.kind === 'topic' || c.kind === 'logic')) emit('dispatch.kind', `a ${c.kind} is ${c.kind === 'topic' ? 'called or included' : 'called or run()'}, never dispatched or started at top level`, 'dispatch', c.uid)
+
+  // ── logic graphs: no content ──
+  if (c.kind === 'logic') {
+    for (const [ni, node] of c.nodes.entries()) {
+      if (node.type === 'line' || node.type === 'choice') emit('logic.content', `a logic graph has no content: a ${node.type === 'line' ? 'Line' : 'Choice'} cannot be part of one`, nodePath(ni), node.uid)
+    }
+  }
   if (c.dispatch?.entity !== undefined) {
     const t = dispatchActorType(project, c.dispatch.entity)
     if (t === undefined) emit('ref.unknown_entity', `dispatch entity "${c.dispatch.entity}" is neither an entity id nor an entity type`, 'dispatch.entity', c.uid)
@@ -139,6 +146,7 @@ export function validateConversation(project: Project, conv: LoadedConversation)
     const uid = ref.node.uid
     if (!target) { emit('ref.unknown_conversation', `no conversation "${ref.target}"`, ref.path, uid); continue }
     const t = target.file
+    if (c.kind === 'logic' && ref.kind !== 'include' && t.kind !== 'logic') emit('logic.target', `a logic graph can only ${ref.kind} other logic graphs; "${ref.target}" is a ${t.kind ?? 'scene'}`, ref.path, uid)
     // partner: handed over explicitly (Call, Jump), else passed on implicitly
     const handed = ref.node.type === 'call' || ref.node.type === 'jump' ? ref.node.partner : undefined
     const refPath = ref.kind === 'include' ? ref.path : nodePath(c.nodes.indexOf(ref.node))
@@ -237,6 +245,9 @@ function checkSite(project: Project, conv: LoadedConversation, site: Site, scope
       for (const n of b.unknown) out.push(diag('binding.unknown', `command ${site.name} has no argument "${n}"`, { file, uid, path: at(at(site.actionPath, 'args'), n) }))
       if (site.action.wait !== undefined && cmd.blocking !== true) {
         out.push(diag('action.wait_ignored', `${site.name} is not blocking, so "wait" has no effect`, { file, uid, path: at(site.actionPath, 'wait') }))
+      }
+      if (conv.file.kind === 'logic' && cmd.blocking === true && site.action.wait !== false && site.action.at !== 'end') {
+        out.push(diag('logic.blocking', `${site.name} blocks, and a logic graph has no one to wait for (add "wait": false)`, { file, uid, path: site.actionPath }))
       }
       if (conv.file.kind === 'bark' && cmd.blocking === true && site.action.wait !== false && site.action.at !== 'end') {
         out.push(diag('flow.blocking_in_bark', `${site.name} blocks, and a bark cannot wait: the bark would end here (add "wait": false)`, { file, uid, path: site.actionPath }))

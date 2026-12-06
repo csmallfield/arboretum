@@ -33,6 +33,8 @@ export const RUNTIME_ERRORS = {
   'check.bad_outcome': 'An outcome given by the host is not one of the model\'s outcomes.',
   'start.refused': 'start() was refused: the conversation is a topic, or it declares a partner and none (or one of another type) was given.',
   'rule.refused': 'evaluate() was refused: no such rule, or an argument is missing, unknown or does not fit its param.',
+  'run.refused': 'run() was refused: the conversation is not a logic graph, or it declares a partner and none (or one of another type) was given.',
+  'run.stopped': 'A logic run met a Line, a Choice or a blocking command, which it cannot present or wait for; it ended there.',
   'bark.stopped': 'A bark met a Choice or a blocking command, which a bark cannot present or wait for; it ended there.',
   // ── host input ──
   'input.invalid': 'The host called a method that does not fit the current step, or with a bad argument.',

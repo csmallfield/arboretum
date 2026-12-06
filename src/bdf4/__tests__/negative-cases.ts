@@ -255,8 +255,23 @@ export const NEGATIVE_CASES: NegativeCase[] = [
     build: b => { b.addConversation('side', { kind: 'topic', partner: 'ref:Person' }); b.insertAfterLine({ uid: b.uid('n'), type: 'call', target: 'side', next: b.end.uid }) } },
   { folder: 'partner-mismatch', codes: ['partner.mismatch'], description: 'The conversation\'s partner is a Person, but its dispatch entity is the Item "key".',
     build: b => { b.conv.partner = 'ref:Person'; b.conv.dispatch = { entity: 'key', tags: ['talk'] } } },
-  { folder: 'dispatch-topic', codes: ['dispatch.topic'], description: 'A topic conversation has a dispatch block.',
+  { folder: 'dispatch-kind', codes: ['dispatch.kind'], description: 'A topic conversation has a dispatch block.',
     build: b => { b.conv.kind = 'topic'; b.conv.dispatch = { entity: 'ann', tags: ['talk'] } } },
+
+  // ── logic graphs ──
+  { folder: 'logic-content', codes: ['logic.content'], description: 'A logic conversation contains a Line.',
+    build: b => { b.conv.kind = 'logic' } },
+  { folder: 'logic-blocking', codes: ['logic.blocking'], description: 'A logic conversation runs wave, a blocking command, without wait: false.',
+    build: b => {
+      b.conv.kind = 'logic'
+      b.conv.nodes.splice(0, 1, { uid: b.line.uid, type: 'do', do: [{ cmd: 'wave', args: { who: 'ann' } }], next: b.end.uid })
+    } },
+  { folder: 'logic-target', codes: ['logic.target'], description: 'A logic conversation calls "side", a topic.',
+    build: b => {
+      b.addConversation('side', { kind: 'topic' })
+      b.conv.kind = 'logic'
+      b.conv.nodes.splice(0, 1, { uid: b.line.uid, type: 'call', target: 'side', next: b.end.uid })
+    } },
 
   // ── memory ──
   { folder: 'memory-needs-partner', codes: ['memory.needs_partner'], description: 'The conversation remembers per partner but declares no partner type.',

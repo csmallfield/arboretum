@@ -561,6 +561,73 @@ describe('barks', () => {
     expect(choice.r?.lines.map(x => x.text)).toEqual(['One.'])
     expect(choice.rt.errors.map(e => e.code)).toEqual(['bark.stopped'])
   })
+
+  it('prints the checks it resolves as non-resting check lines, and reports its End\'s result', () => {
+    const p = bark([
+      { uid: n('c'), type: 'check', model: 'flip', input: '2', difficulty: '1', outcomes: { heads: n('h'), tails: n('t') } },
+      line('h', 'Heads.', { next: n('e') }), line('t', 'Tails.', { next: n('e') }), end('e', { result: 'flipped' }),
+    ])
+    expect(playRuns(p, [{ bark: { entity: 'ann', tag: 'bark' } }, { bark: { entity: 'ann', tag: 'bark' } }])).toEqual([
+      '@ bark ann bark -> b', `% auto ${n('c')} flip input=2 difficulty=1 -> heads`, `> ann ${l('h.0')}: Heads.`, '= END flipped',
+      '@ bark ann bark -> b', `% auto ${n('c')} flip input=2 difficulty=1 remembered -> heads`, `> ann ${l('h.0')}: Heads.`, '= END flipped',
+    ])
+  })
+})
+
+describe('logic graphs', () => {
+  const P = testProgram({
+    schema: { variables: { 'rv': { type: 'int', scope: 'run', default: 0 }, 'decided': { type: 'int', default: 0 } } },
+    convs: {
+      decide: { kind: 'logic', partner: 'ref:Person', params: { bar: { type: 'int', default: 1 } }, nodes: [
+        { uid: n('d.sel'), type: 'select', cases: [{ when: 'partner.rep >= Rep.high', next: n('d.yes') }, { next: n('d.chk') }] },
+        { uid: n('d.chk'), type: 'check', model: 'flip', input: 'stat', difficulty: 'bar', retry: 'always', outcomes: { heads: n('d.yes'), tails: n('d.no') } },
+        { uid: n('d.yes'), type: 'do', do: [{ set: 'rv', op: '+=', to: '1' }, { set: 'decided', op: '+=', to: '1' }, { cmd: 'ping', args: { n: 'rv' } }, { cmd: 'ping', args: { n: '99' }, at: 'end' }, { cmd: 'wave', args: { who: 'partner' }, wait: false }], next: n('d.y') },
+        end('d.y', { result: 'yes' }),
+        end('d.no', { result: 'no' }),
+      ] },
+      scene: { partner: 'ref:Person', nodes: [
+        { uid: n('s.call'), type: 'call', target: 'decide', args: { bar: '9' }, next: n('s.say') },
+        line('s.say', 'It was {result}; rv={rv}.', { next: n('s.e') }), end('s.e'),
+      ] },
+    },
+  })
+
+  it('run() plays one to its End synchronously: checks resolved, commands returned (deferred last) and not delivered, a private run scope', () => {
+    const { rt, host } = playtest(P)
+    rt.start('scene', { partner: 'ann' })
+    expect(rt.step.kind).toBe('check')
+    const r = rt.run('decide', { partner: 'bob' })
+    expect(r.result).toBe('yes')
+    expect(r.errors).toEqual([])
+    expect(r.commands.map(c => `${c.cmd}${c.deferred ? '>' : ''} ${JSON.stringify(c.args)}`)).toEqual(['ping {"n":1}', 'wave {"who":"bob"}', 'ping> {"n":99}'])
+    expect(host.commands).toEqual([])
+    // the dialogue it ran beside is undisturbed: still at its check, its run scope untouched
+    expect(rt.step.kind).toBe('check')
+    expect(rt.vars.values.get('rv')).toBeUndefined()
+    expect(rt.vars.values.get('decided')).toEqual({ t: 'int', v: 1 })
+    expect(rt.checks.get(n('d.chk'))?.outcome).toBe('heads')
+    rt.setVariable('bob.rep', 'high')
+    expect(rt.run('decide', { partner: 'bob' }).result).toBe('yes')
+    expect(rt.seen.get(n('d.sel'))).toBe(3)
+  })
+
+  it('a scene calls one and reads its result; inside a dialogue its Check is a step like any other', () => {
+    expect(play(P, 'scene', ['tails'], { partner: 'ann' })).toEqual([
+      '@ start scene partner=ann', '+ call decide start', `% check ${n('d.chk')} flip input=3 difficulty=9 -> tails`, '% tails', '- return no',
+      `> ann ${l('s.say.0')}: It was no; rv=0.`, '= END',
+    ])
+  })
+
+  it('start() refuses one; run() refuses anything else, and a missing partner; the transcript shows a run', () => {
+    const { rt } = playtest(P)
+    rt.start('decide', { partner: 'ann' })
+    rt.run('scene', { partner: 'ann' })
+    rt.run('decide')
+    expect(rt.errors.map(e => e.code)).toEqual(['start.refused', 'run.refused', 'run.refused'])
+    expect(playRuns(P, [{ run: { conversation: 'decide', partner: 'ann', args: { bar: 4 } } }])).toEqual([
+      '@ run decide partner=ann arg.bar=4', `% auto ${n('d.chk')} flip input=3 difficulty=4 -> tails`, '= END no',
+    ])
+  })
 })
 
 describe('dispatch', () => {

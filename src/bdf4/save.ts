@@ -151,7 +151,7 @@ export function restoreRuntime(rt: Runtime, blob: unknown): RestoreReport {
   }
   if (saved.length === 0) return report(true, contentChanged, rt.step = { kind: 'end' })
   const top = rt.stack[rt.stack.length - 1]
-  const step = top && rt.stack.length === saved.length && ['line', 'options', 'command', 'check'].includes(top.phase) ? rt.present(top) : rt.run()
+  const step = top && rt.stack.length === saved.length && ['line', 'options', 'command', 'check'].includes(top.phase) ? rt.present(top) : rt.pump()
   return report(true, contentChanged, step)
 }
 

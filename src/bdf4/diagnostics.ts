@@ -88,7 +88,12 @@ export const CATALOG = {
   // ── partner and dispatch ──
   'partner.missing': { severity: 'error', description: 'A Call, Jump or include enters a conversation that declares a partner from one that declares none to pass on.' },
   'partner.mismatch': { severity: 'error', description: 'A dispatch entity, or a partner passed on by a Call, Jump or include, is not of the declared partner type.' },
-  'dispatch.topic': { severity: 'error', description: 'A topic conversation has a dispatch block; topics are called or included, never started at top level.' },
+  'dispatch.kind': { severity: 'error', description: 'A topic or logic conversation has a dispatch block; only scenes and barks are dispatched.' },
+
+  // ── logic graphs ──
+  'logic.content': { severity: 'error', description: 'A logic conversation contains a Line or a Choice; a logic graph has no content.' },
+  'logic.blocking': { severity: 'error', description: 'A logic conversation runs a blocking command without wait: false; a logic graph has no one to wait for.' },
+  'logic.target': { severity: 'error', description: 'A logic conversation calls or jumps to a conversation that is not a logic graph.' },
 
   // ── memory ──
   'memory.needs_partner': { severity: 'error', description: 'Per-partner memory is used with no partner declared: a per_partner conversation without a partner, or seen()/count() of a per-partner uid where no partner is declared.' },

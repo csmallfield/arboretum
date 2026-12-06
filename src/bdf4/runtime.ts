@@ -130,6 +130,8 @@ export interface CheckRecord { outcome: string; input: number; difficulty: numbe
 export interface FindResult { conversation: string; uid: Uid }
 export type EvaluateResult = { ok: true; value: JsonScalar } | { ok: false; error: RuntimeError }
 export interface BarkResult { conversation: string; lines: LineStep[]; result?: string }
+/** What run() returns: the End's result (absent when it had none or the run did not reach an End), the commands in order, the errors it raised. */
+export interface RunResult { result?: string; commands: CommandCall[]; errors: RuntimeError[] }
 
 /** A context expressions are evaluated in: a frame (or a frame-like view) and its conversation. */
 interface Ctx {
@@ -157,7 +159,12 @@ export class Runtime {
   step: Step = END
   readonly errors: RuntimeError[] = []
   private readonly opts: RuntimeOptions
-  private barking = false
+  /** dialogue, or what aside() is playing: a bark or a logic run() */
+  private mode: 'dialogue' | 'bark' | 'run' = 'dialogue'
+  /** in a run(): where commands go instead of the host */
+  private collected: CommandCall[] | undefined
+  /** nesting depth of pump(): non-zero while the machine runs (so inside every host callback) */
+  private pumping = 0
   private ruleDepth = 0
 
   constructor(program: Program, opts: RuntimeOptions) {
@@ -194,6 +201,18 @@ export class Runtime {
       return this.setStep(END)
     }
     this.vars.reset('run')
+    const frame = this.topFrame(conv, opts)
+    if (!frame) return this.finish(undefined)
+    this.stack.push(frame)
+    return this.pump()
+  }
+
+  /**
+   * The bottom frame of a dialogue or a run(): partner, roles and args from the host (a role that is
+   * not the conversation's, an arg that does not fit, an unbound role are reported and skipped), at
+   * an entry (default start) or a node. undefined, reported, when that entry or node does not exist.
+   */
+  private topFrame(conv: LoadedChunk, opts: StartOptions): Frame | undefined {
     const frame = this.newFrame(conv, opts.partner)
     for (const [role, id] of Object.entries(opts.roles ?? {})) {
       if (!conv.roleNames.has(role)) this.error('input.invalid', `${conv.chunk.address} has no role "${role}"`)
@@ -210,17 +229,23 @@ export class Runtime {
     const node = opts.node ?? conv.chunk.entries[opts.entry ?? 'start']
     if (node === undefined || !conv.nodes.has(node)) {
       this.error('flow.missing_node', `${conv.chunk.address} has no ${opts.node ? `node ${opts.node}` : `entry "${opts.entry ?? 'start'}"`}`)
-      return this.finish(undefined)
+      return undefined
     }
     frame.node = node
-    this.stack.push(frame)
-    return this.run()
+    return frame
   }
 
-  /** Why start() refuses a conversation, or undefined (§7: topics are not started; a declared partner must be given, of its type). */
+  /** Why start() refuses a conversation, or undefined (§7: topics and logic graphs are not started; a declared partner must be given, of its type). */
   private refusal(conv: LoadedChunk, partner: string | undefined): string | undefined {
     const c = conv.chunk
     if (c.kind === 'topic') return `${c.address} is a topic; call or include it instead`
+    if (c.kind === 'logic') return `${c.address} is a logic graph; call it or run() it instead`
+    return this.partnerRefusal(conv, partner)
+  }
+
+  /** Why a declared partner type is not met by `partner`, or undefined. */
+  private partnerRefusal(conv: LoadedChunk, partner: string | undefined): string | undefined {
+    const c = conv.chunk
     if (c.partner === undefined) return undefined
     if (partner === undefined) return `${c.address} needs a ${c.partner} partner`
     const type = this.program.entities.entries.get(partner)?.decl.type
@@ -239,7 +264,7 @@ export class Runtime {
     if (!f) return this.step
     const node = this.node(f)
     this.goTo(f, node && 'next' in node ? node.next : undefined)
-    return this.run()
+    return this.pump()
   }
 
   choose(index: number): Step {
@@ -260,7 +285,7 @@ export class Runtime {
       this.trace({ kind: 'include', conversation: inc.chunk.address })
       this.stack.push({ ...this.newFrame(inc, f.partner), node: inc.chunk.entries.start, phase: 'actions', option: o.uid, action: 0 })
     }
-    return this.run()
+    return this.pump()
   }
 
   commandDone(): Step {
@@ -269,7 +294,7 @@ export class Runtime {
     f.phase = 'actions'
     f.action = (f.action ?? 0) + 1
     delete f.command
-    return this.run()
+    return this.pump()
   }
 
   /** Accept the proposed outcome, or impose one of the model's outcomes. */
@@ -286,9 +311,9 @@ export class Runtime {
     const c = f.check
     if (!c.remembered || chosen !== c.outcome) this.checks.set(this.keyIn(f.conversation, f.partner, f.node), { outcome: chosen, input: c.input, difficulty: c.difficulty })
     const target = node?.type === 'check' ? node.outcomes?.[chosen] : undefined
-    if (target === undefined) return this.deadEnd(f, `no route for outcome "${chosen}"`) ?? this.run()
+    if (target === undefined) return this.deadEnd(f, `no route for outcome "${chosen}"`) ?? this.pump()
     this.goTo(f, target)
-    return this.run()
+    return this.pump()
   }
 
   /** The best dispatch candidate for an entity and tag (§8), or null. Touches no conversation chunk. */
@@ -318,29 +343,86 @@ export class Runtime {
    * the bark are delivered when it ends; the host is not told it ended.
    */
   bark(entity: string, tag: string, onLine?: (line: LineStep) => void): BarkResult | null {
+    if (this.busy('bark')) return null
     const found = this.find(entity, tag)
     if (!found) return null
     const conv = this.program.conversation(found.uid)
     if (!conv) return null
-    const saved = { stack: this.stack, step: this.step, deferred: this.deferred }
-    const run = this.vars.takeRun()
-    this.stack = [{ ...this.newFrame(conv, entity), node: conv.chunk.entries.start }]
-    this.deferred = []
-    this.barking = true
     const lines: LineStep[] = []
-    let s = this.run()
+    const end = this.aside('bark', { ...this.newFrame(conv, entity), node: conv.chunk.entries.start }, s => {
+      if (s.kind !== 'line') return undefined
+      lines.push(s)
+      onLine?.(s)
+      return this.advance()
+    })
+    return { conversation: found.conversation, lines, ...(end.result !== undefined ? { result: end.result } : {}) }
+  }
+
+  /**
+   * Run a logic graph (§7.1) to its End, synchronously, and return its result and the commands it
+   * ran. Like a bark it uses a private run scope and a private stack, so a running or parked
+   * dialogue is not disturbed; unlike a bark it is started by address like start(), with an entry,
+   * args, roles and a partner (refused, `run.refused`, for a conversation that is not a logic graph
+   * or a partner that is missing or of the wrong type). Checks are resolved without yielding
+   * (remembered, the host's resolveCheck, or rolled — the proposal is taken). Commands are NOT
+   * delivered to the host: they are returned, in the order they ran, followed by the deferred ones
+   * (`at: "end"`), so the caller decides what to do with them. A Line, a Choice or a blocking
+   * command (which the validator rules out) ends the run there with `run.stopped`. seen/count,
+   * check memory, picks and the loop guard work as in a dialogue.
+   */
+  run(logic: string, opts: Omit<StartOptions, 'node'> = {}): RunResult {
+    const before = this.errors.length
+    const commands: CommandCall[] = []
+    const done = (result?: string): RunResult => ({ ...(result !== undefined ? { result } : {}), commands, errors: this.errors.slice(before) })
+    if (this.busy('run')) return done()
+    const uid = this.program.conversationUid(logic)
+    const conv = uid === undefined ? undefined : this.program.conversation(uid)
+    if (!conv) { this.error('flow.missing_conversation', `no conversation "${logic}"`); return done() }
+    const refused = conv.chunk.kind !== 'logic' ? `${conv.chunk.address} is a ${conv.chunk.kind}, not a logic graph` : this.partnerRefusal(conv, opts.partner)
+    if (refused) { this.error('run.refused', refused); return done() }
+    const frame = this.topFrame(conv, opts)
+    if (!frame) return done()
+    const end = this.aside('run', frame, () => undefined, commands)
+    return done(end.result)
+  }
+
+  /** Refuse bark() and run() from inside a host callback while the machine runs (they swap its state). */
+  private busy(what: string): boolean {
+    if (this.pumping === 0) return false
+    this.error('input.invalid', `${what}() cannot be called from inside a host callback while the runtime is running`)
+    return true
+  }
+
+  /**
+   * Play `frame` to its end beside whatever the host is running (a bark or a run()): with its own
+   * stack, deferred queue and a fresh run scope, all put back afterwards. `handle` takes the steps
+   * the mode can take (a bark's lines); a Check is resolved without yielding, its proposal taken and
+   * traced; anything else stops the play there (`bark.stopped` / `run.stopped`). In a run() the
+   * commands go to `collect` instead of the host.
+   */
+  private aside(mode: 'bark' | 'run', frame: Frame, handle: (s: Step) => Step | undefined, collect?: CommandCall[]): EndStep {
+    const saved = { stack: this.stack, step: this.step, deferred: this.deferred, mode: this.mode, collected: this.collected }
+    const run = this.vars.takeRun()
+    this.stack = [frame]
+    this.deferred = []
+    this.mode = mode
+    this.collected = collect
+    let s = this.pump()
     while (s.kind !== 'end') {
-      if (s.kind === 'line') { lines.push(s); onLine?.(s); s = this.advance() }
-      else if (s.kind === 'check') s = this.checkDone()
-      else {
-        this.error('bark.stopped', s.kind === 'options' ? 'a bark cannot present options; the bark ends' : 'a bark cannot wait; the bark ends', this.top()?.node)
-        s = this.finish(undefined)
+      const next = handle(s)
+      if (next) { s = next; continue }
+      if (s.kind === 'check') {
+        this.trace({ kind: 'check', check: s })
+        s = this.checkDone()
+        continue
       }
+      const what = s.kind === 'options' ? 'present options' : s.kind === 'line' ? 'present a line' : 'wait'
+      this.error(mode === 'bark' ? 'bark.stopped' : 'run.stopped', `a ${mode === 'bark' ? 'bark' : 'logic run'} cannot ${what}; it ends here`, this.top()?.node)
+      s = this.finish(undefined)
     }
-    this.barking = false
     this.vars.restoreRun(run)
     Object.assign(this, saved)
-    return { conversation: found.conversation, lines, ...(s.result !== undefined ? { result: s.result } : {}) }
+    return s
   }
 
   /**
@@ -397,7 +479,16 @@ export class Runtime {
   // ───────────────────────── the machine ─────────────────────────
 
   /** Continue until a step is reached. @internal (save.ts resumes through it) */
-  run(): Step {
+  pump(): Step {
+    this.pumping++
+    try {
+      return this.machine()
+    } finally {
+      this.pumping--
+    }
+  }
+
+  private machine(): Step {
     let budget = this.opts.loopLimit ?? 10000
     for (;;) {
       const f = this.top()
@@ -458,11 +549,11 @@ export class Runtime {
       if ('set' in a) { this.doSet({ frame: f, conv }, a.set, a.to, node.uid); continue }
       if (!('cmd' in a)) continue
       // a bark ends at a blocking command, which is not delivered (§10.1)
-      if (this.barking && a.wait === true && a.at !== 'end') return this.setStep({ kind: 'command', command: { cmd: a.cmd, args: {}, wait: true, deferred: false, node: node.uid } })
+      if (this.mode !== 'dialogue' && a.wait === true && a.at !== 'end') return this.setStep({ kind: 'command', command: { cmd: a.cmd, args: {}, wait: true, deferred: false, node: node.uid } })
       const call = this.command({ frame: f, conv }, a.cmd, a.args ?? {}, a.wait === true, a.at === 'end', node.uid)
       if (!call) continue
       if (call.deferred) { this.deferred.push(call); continue }
-      this.host.command(call)
+      this.deliver(call)
       if (call.wait) {
         Object.assign(f, { phase: 'command', action: i, command: call })
         return this.setStep({ kind: 'command', command: call })
@@ -646,12 +737,18 @@ export class Runtime {
     this.stack = []
     const deferred = this.deferred
     this.deferred = []
-    for (const d of deferred) this.host.command({ ...d, wait: false, deferred: true })
-    if (this.barking) return this.setStep(END)
+    for (const d of deferred) this.deliver({ ...d, wait: false, deferred: true })
+    if (this.mode !== 'dialogue') return this.setStep(how.result !== undefined ? { kind: 'end', result: how.result } : END)
     this.vars.reset('run')
     const step: EndStep = how.abandoned ? { kind: 'end', abandoned: true } : how.result !== undefined ? { kind: 'end', result: how.result } : END
     this.host.ended?.(step)
     return this.setStep(step)
+  }
+
+  /** Hand a command over: to the host, or in a run() to the caller's list. */
+  private deliver(call: CommandCall): void {
+    if (this.collected) this.collected.push(call)
+    else this.host.command(call)
   }
 
   private goTo(f: Frame, uid: Uid | undefined): void {
@@ -666,7 +763,7 @@ export class Runtime {
   present(f: Frame): Step {
     const conv = this.program.conversation(f.conversation)
     const node = conv?.nodes.get(f.node)
-    if (!conv || !node) return this.deadEnd(f, `no node ${f.node}`, 'flow.missing_node') ?? this.run()
+    if (!conv || !node) return this.deadEnd(f, `no node ${f.node}`, 'flow.missing_node') ?? this.pump()
     switch (f.phase) {
       case 'line': {
         if (node.type !== 'line') break
@@ -711,7 +808,7 @@ export class Runtime {
         return this.setStep(step)
       }
     }
-    return this.deadEnd(f, `cannot present ${f.phase} at ${f.node}`, 'flow.missing_node') ?? this.run()
+    return this.deadEnd(f, `cannot present ${f.phase} at ${f.node}`, 'flow.missing_node') ?? this.pump()
   }
 
   private text(ctx: Ctx, lineUid: Uid): string {
@@ -759,7 +856,7 @@ export class Runtime {
       if (!c) { this.error('eval.type', `argument "${name}" of ${cmd} does not fit its type`, at); return null }
       out[name] = c.v
     }
-    return { cmd, args: out, wait: wait && !deferred && !this.barking, deferred, node: at }
+    return { cmd, args: out, wait: wait && !deferred && this.mode === 'dialogue', deferred, node: at }
   }
 
   // ───────────────────────── checks ─────────────────────────
