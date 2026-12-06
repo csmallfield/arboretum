@@ -10,6 +10,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadProject, memoryFs, validateProject, type ConversationFile } from '@/bdf4'
 import { ProjectDoc } from '../doc/ProjectDoc'
+import { connect, copyNodes, createNode, deleteNodes, moveNodeRow, pasteNodes, setNodeMember } from '../doc/edits'
 import { layoutPathOf, setPositions } from '../doc/ops'
 import { syntheticProject } from './synthetic'
 
@@ -65,5 +66,28 @@ describe('scale', () => {
     expect(contentReport).toMatchObject({ scope: 'conversation', revalidated: [conv.address] })
     expect(layoutEdit).toBeLessThan(50)
     expect(contentEdit).toBeLessThan(50)
+
+    // the editing operations a writer uses, each one undo step, timed end to end (operation + refresh)
+    const a = conv.address
+    const timed: [string, number][] = []
+    const time = (name: string, f: () => unknown) => { const t = performance.now(); f(); timed.push([name, ms(t)]) }
+    const line = doc.value<ConversationFile>(conv.path)!.nodes.find(n => n.type === 'line')!
+    const hub = doc.value<ConversationFile>(conv.path)!.nodes.find(n => n.type === 'choice')!
+    for (let i = 0; i < 20; i++) time(`type a character (${i + 1}/20)`, () => setNodeMember(doc, a, line.uid, 'variants[0].text', `Typed ${'x'.repeat(i)}`, 'Edit text', `t:${line.uid}`))
+    time('create a Line wired from a port', () => createNode(doc, a, 'line', null, { from: hub.uid }))
+    const made = doc.value<ConversationFile>(conv.path)!.nodes.at(-1)!.uid
+    time('connect a port', () => connect(doc, a, made, 'next', hub.uid))
+    time('reorder an option', () => moveNodeRow(doc, a, hub.uid, 'options', 0, 1))
+    time('copy + paste two nodes', () => { const f = copyNodes(doc, a, [line.uid, hub.uid])!; pasteNodes(doc, a, f, { x: 5000, y: 5000 }) })
+    time('delete a node with inbound wires', () => deleteNodes(doc, a, [hub.uid]))
+    time('undo', () => doc.undo())
+    time('redo', () => doc.redo())
+    const typing = timed.filter(([n]) => n.startsWith('type'))
+    const worstTyping = Math.max(...typing.map(([, t]) => t))
+    console.log(['editing operations on the 2,000-conversation project (operation + incremental refresh):',
+      `  typing, 20 keystrokes: median ${typing.map(([, t]) => t).sort((x, y) => x - y)[10]} ms, worst ${worstTyping} ms`,
+      ...timed.filter(([n]) => !n.startsWith('type')).map(([n, t]) => `  ${n}: ${t} ms`)].join('\n'))
+    for (const [n, t] of timed) expect(t, n).toBeLessThan(50)
+    expect(doc.diagnostics).toEqual(validateProject(loadProject(memoryFs(Object.fromEntries(doc.paths().map(p => [p, doc.textOf(p)!]))))))
   }, 120000)
 })

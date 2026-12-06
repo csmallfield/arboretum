@@ -18,7 +18,7 @@
 import {
   copyNodes as libCopy, deleteConversation, deleteNodes as libDelete, duplicateConversation, firstOpenPort, getAt, isIdent,
   moveRow as libMoveRow, newConversation, newNode, pasteNodes as libPaste, portsOf, QUICK_FIX_CODES, quickFixes, renameConversation, renameEntry,
-  renameParam, renameRole, setAt, setPort, uidGenerator,
+  newUid, renameParam, renameRole, setAt, setPort,
   type ConversationFile, type ConversationKind, type Diagnostic, type Fragment, type LayoutFile, type Node, type NodeType, type Position,
   type RefactorResult, type Scenario, type UidKind,
 } from '@/bdf4'
@@ -39,13 +39,17 @@ export interface EditResult {
 const GAP_X = 90
 const STEP_Y = 40
 
-/** A uid generator that skips every uid the open project uses. */
+/** A uid generator that skips every uid the open project uses (looked up in the index, not copied: O(1) per uid). */
 export function uidsFor(doc: ProjectDoc): (k: UidKind) => string {
   const ix = doc.project.index
-  const taken = new Set<string>([
-    ...ix.conversationByUid.keys(), ...ix.nodeByUid.keys(), ...ix.lineByUid.keys(), ...ix.scenarioByUid.keys(), ...ix.rowByUid.keys(),
-  ])
-  return uidGenerator(undefined, taken)
+  const mine = new Set<string>()
+  const taken = (u: string) => mine.has(u) || ix.nodeByUid.has(u) || ix.lineByUid.has(u) || ix.rowByUid.has(u) || ix.scenarioByUid.has(u) || ix.conversationByUid.has(u)
+  return kind => {
+    for (;;) {
+      const u = newUid(kind)
+      if (!taken(u)) { mine.add(u); return u }
+    }
+  }
 }
 
 /** The conversation's path, its current file value and its layout value. */
