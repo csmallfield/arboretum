@@ -1685,3 +1685,177 @@ decisions depth-first (open option indexes ascending; for a check each
 outcome in model order and then `roll`, or only `roll` when the result is
 remembered), bounded by a number of decisions
 per path (a path that reaches it ends `= END cut`) and a number of paths.
+
+---
+
+## 18. Game integration — proposed, not implemented
+
+**Status: proposal for ruling.** These came from designing the systems a
+Fallout-style game puts around dialogue — generated NPCs, an event system, an
+economy. Each is stated as a problem, a proposed rule and what it costs.
+
+### 18.1 Entities, not just cast
+
+**Problem.** `cast/` holds speakers and items. A game also has events,
+factions, quests, shops and locations that dialogue needs to ask about, and
+the two obvious ways to expose their state both hurt: one variable per thing
+(autocomplete, but twenty thousand declarations) or one function
+(`event_stage('raid')` — scales, but untyped strings and no autocomplete).
+
+**Proposal.** Rename *cast* to **entities** and let any declared type carry
+per-entity variables, exactly as `Character` carries `rep` today:
+
+```jsonc
+"types": {
+  "Character": { "speaks": true, "fields": { "name": "string" },
+                 "variables": { "rep": { "type": "Rep", "default": "neutral" } } },
+  "Event":     { "variables": { "stage": { "type": "EventStage", "owner": "game" },
+                                "started_day": { "type": "int", "owner": "game" } } },
+  "Faction":   { "variables": { "standing": { "type": "int", "default": 0 } } }
+}
+```
+
+`raid_on_inn.stage`, `minutemen.standing` and `piper.rep` are then the same
+mechanism: typed, autocompleted, one declaration per *type*. Per-entity
+variables may be game-owned, so the event system keeps its own state and
+dialogue reads it through the host.
+
+**Cost.** A rename (`cast/` → `entities/`, "cast id" → "entity id") and
+allowing `owner: game` on per-entity variables. No new concepts.
+
+### 18.2 Entities registered at runtime
+
+**Problem.** A generated vendor has no hand-authored entry, so it cannot be
+a `partner`, fill a role, or be an argument. Baking generated NPCs into files
+works for tracked characters and not for minor ones regenerated on arrival.
+
+**Proposal.** The host may register entities while the game runs:
+
+```
+register(id, type, fields, variables?, { ephemeral? }) → ok | error
+unregister(id)
+```
+
+- A registered entity is indistinguishable from an authored one to every
+  conversation: generic conversations already address NPCs by *type* through
+  `partner` and roles, never by id.
+- Ids are the host's to choose and must not collide with authored ids; the
+  authored namespace is reserved by a prefix rule (authored ids never contain
+  `:`; runtime ids must, e.g. `gen:vendor_4821`).
+- **Persistent** runtime entities are written to save state (id, type,
+  fields) so their per-partner memory and per-entity variables survive.
+- **Ephemeral** ones are not: on `unregister`, or on load, everything keyed
+  to them is dropped. This is what keeps save files from growing with every
+  settler ever generated.
+- An authored conversation can still name authored entities literally; it
+  can never name a runtime one, which is correct.
+
+**Cost.** Two host-facing calls, a registry in the runtime, a section of save
+state, and one validator rule for the id namespace.
+
+### 18.3 Interruptions
+
+**Problem.** A raid arrives mid-conversation. Abandonment is defined (§10);
+whether a conversation may be interrupted, and whether it comes back, is not.
+
+**Proposal.** A conversation-level policy, default `abandon`:
+
+| `interrupt` | When the game calls `interrupt()` |
+|---|---|
+| `abandon` | The dialogue closes as abandoned; deferred commands run. |
+| `suspend` | The dialogue is parked: its stack is kept (it is already saveable), run scope is preserved, deferred commands do **not** run. `resume()` re-presents the step it was resting on. A parked dialogue can be abandoned later. |
+| `never` | `interrupt()` is refused; the host must wait for the end. For scenes that must not be cut. |
+
+A resumed conversation may want to acknowledge the interruption. Each
+conversation may name an entry, `"on_resume": "after_interruption"`, played
+as a call before the parked step is re-presented ("Where were we?").
+
+**Cost.** One member, two runtime calls, one more thing in save state. The
+policy of the *outermost* conversation governs nested calls.
+
+### 18.4 Expressions outside conversations
+
+**Problem.** The event system gates its own decisions on the same state and
+wants the same expression language, evaluated with no dialogue running — in
+the TypeScript runtime and in engine ports.
+
+**Proposal.** A new source file kind, `rules/**/*.rules.json`: named,
+typed expressions with optional parameters.
+
+```jsonc
+{ "format": "bdf", "version": "0.4",
+  "rules": {
+    "raid.can_start":   { "returns": "bool",
+                          "expr": "raid_on_inn.stage == EventStage.pending and world.day - raid_on_inn.started_day >= 3" },
+    "vendor.price":     { "params": { "item": "ref:Item", "seller": "ref:Character" }, "returns": "int",
+                          "expr": "price_of(item) * (seller.rep >= Rep.friend ? 90 : 100) / 100" }
+  } }
+```
+
+- Rules are type-checked like any expression, compiled into the pack, and
+  evaluated through one runtime call: `evaluate(rule, args) → value`.
+- Conversations may call rules as functions (`vendor.price(lantern, partner)`),
+  so a condition is written once and shared by dialogue and events.
+- Rules must be authored in the project. The runtime deliberately contains no
+  parser (§10.3.1), so an engine cannot evaluate a string it invents at run
+  time; that is the price of ports that only evaluate.
+
+**Cost.** One file kind, one runtime call, one compiled node kind (`rule`).
+
+### 18.5 Logic graphs
+
+**Problem.** The event system's decision trees are condition-gated graphs —
+Select, Check and Do with no speech. Building a second tool for them
+duplicates the editor, the validator and the player.
+
+**Proposal.** A fourth conversation kind, `logic`: Select, Check, Do, Call,
+Jump and End only — no Line, no Choice. It runs to its End without yielding
+content steps and returns the End's `result`:
+
+```
+run(logic, entry?, args?) → { result, commands }
+```
+
+Blocking commands are not allowed in a `logic` graph (it has no one to wait
+for); non-blocking and deferred ones are returned to the caller in order. A
+conversation may Call a logic graph and branch on its `result`.
+
+**Cost.** One kind and its validation rules; the runtime already executes
+these nodes. The editor work — a palette without Line and Choice, and a
+Playtest that shows the path taken — waits until the editor is rebuilt on 0.4.
+
+### 18.6 Tags
+
+**Problem.** Conversation `tags` (dispatch: `greeting`, `bark`) and world
+tags (`raining`, `settlement_under_attack`) will collide if both are free text.
+
+**Proposal.** Declare tags in the schema, in namespaces:
+`"tags": { "dispatch": ["talk", "bark", "greeting"], "tone": ["kind", "sarcastic"] }`.
+Dispatch reads only `dispatch` tags; a namespaced tag is written
+`tone:sarcastic`. World state is not tags at all: it is game-owned variables
+or entity variables, so it is typed and usable in `when`.
+
+**Cost.** A schema section and a validator check; removes a class of typos.
+
+### 18.7 Game time
+
+**Problem.** With two scopes there is no state that lasts "for tonight" or
+"until the caravan leaves". Run scope ends with the dialogue; save scope
+never ends.
+
+**Proposal.** None in the format. Game time belongs to the game: expose it as
+a game-owned variable (`world.day`) and compare against a stored value
+(`world.day > marta.last_served_day`). A dedicated scope would need the
+format to know what a day is.
+
+### 18.8 Decisions needed
+
+| # | Question | Recommendation |
+|---|---|---|
+| 23 | Generalise cast to typed entities with per-entity variables (18.1)? | Yes |
+| 24 | Runtime-registered entities, persistent or ephemeral (18.2)? | Yes |
+| 25 | Interrupt policy `abandon` / `suspend` / `never` with `on_resume` (18.3)? | Yes |
+| 26 | Rules files, callable from dialogue and from the game (18.4)? | Yes |
+| 27 | `logic` kind for decision graphs (18.5)? | Yes, runtime now, editor later |
+| 28 | Declared, namespaced tags (18.6)? | Yes |
+| 29 | Leave game time to the game (18.7)? | Yes |
