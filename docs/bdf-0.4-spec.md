@@ -5,8 +5,11 @@ so this is a clean break: no migration, no compatibility shims.
 
 The five shaping decisions were ruled on 2026-12-05, five further rulings
 and the remaining recommendations on 2026-12-06, and seven format changes
-that running the format exposed were accepted the same day; all are
-recorded in [§14](#14-decisions).
+that running the format exposed were accepted the same day, as were the
+seven game-integration recommendations (entities, runtime registration,
+interruptions, rules, logic graphs, tags, game time); all are recorded in
+[§14](#14-decisions). [§19](#19-what-a-port-must-implement) lists what an
+engine port must implement.
 
 ---
 
@@ -41,7 +44,9 @@ recorded in [§14](#14-decisions).
 - Rendering, camera, animation, audio, UI layout. BDF names them through
   commands; the engine does them.
 - Quest logic and world simulation. BDF reads and writes game state through
-  declared variables and functions; it does not own a quest system.
+  declared variables and functions; it does not own a quest system. It does
+  let the game's systems share its conditions and decision graphs (rules,
+  §9.3; logic graphs, §7.1), evaluated by the same runtime.
 - A general scripting language. Expressions are side-effect-free; effects are
   assignments and commands, nothing more.
 
@@ -100,8 +105,10 @@ my_game.bdf/
   schema/                    declarations (§6) — any number of files, merged
     core.schema.json
     quests.schema.json
-  cast/                      speakers and other referenced assets
-    commonwealth.cast.json
+  entities/                  speakers, items, events, factions… (§6.6)
+    commonwealth.entities.json
+  rules/                     named, typed expressions shared with the game (§9.3)
+    world.rules.json
   dialogue/                  one file per conversation, any folder depth
     diamond_city/
       piper_intro.conv.json
@@ -176,7 +183,7 @@ Common to every node:
   "type": "line",
   "when": "quest.ledger.stage >= Stage.active",   // optional gate
   "do":   [ /* actions run when the node is entered and passes its gate */ ],
-  "tags": ["greeting"],                            // free-form, for engine and search
+  "tags": ["beat:greeting"],                       // declared <namespace>:<tag> (§6.7), for engine and search
   "note": "Writer's note; never shipped."
 }
 ```
@@ -197,7 +204,7 @@ There is exactly one gate: `when`.
 ```jsonc
 {
   "uid": "n_3f8w0p5d2a", "type": "line",
-  "speaker": "piper",                 // a cast id, a role, partner or pc (§7)
+  "speaker": "piper",                 // an entity id, a role, partner or pc (§7)
   "pick": "first",                    // first | sequence | cycle | shuffle | random
   "variants": [
     { "uid": "l_9b4t6y1r8e", "when": "not seen(l_9b4t6y1r8e)",
@@ -300,12 +307,16 @@ in one menu.
   before the next action unless `wait: false`.
 - **Deferred commands.** `"at": "end"` queues a command to run when the
   dialogue closes, whichever way it closes (§10.1 — its final End, or
-  abandonment by a new `start()` or by `stop()`):
+  abandonment by a new `start()`, by `stop()` or by `interrupt()`):
   `{ "cmd": "start_combat", "args": { "with": "partner" }, "at": "end" }`.
   Insult an NPC mid-conversation and they attack when it is over, even if
   the game cuts the conversation short. Deferred commands run in the order
-  they were queued and are part of save state. Assignments are never deferred: state changes apply as
-  nodes run and stick even if the player walks away.
+  they were queued and are part of save state. A **blocking** deferred
+  command (a `fade` to black) is awaited when the dialogue reaches its End,
+  before the dialogue's `end` step; an abandonment never waits (§10.1). A
+  suspended dialogue's queue waits with it (§10.11). Assignments are never
+  deferred: state changes apply as nodes run and stick even if the player
+  walks away.
 - Every node type accepts a `do` list, run on entry. The Do node exists for
   actions that stand alone.
 
@@ -376,7 +387,7 @@ in one menu.
   them with expressions. Inside, they read like local variables and can fill
   speaker roles.
 - **Partner.** The callee's `partner` is the caller's, unless the Call (or a
-  Jump to a conversation) hands over another actor with `"partner": "<actor
+  Jump to a conversation) hands over another entity with `"partner": "<entity
   expression>"`, type-checked against the callee's declared partner type
   (§7). An include always passes its own partner on and takes no `partner`
   member.
@@ -404,8 +415,8 @@ the runtime needs.
 
 ### 6.1 Types
 
-`bool`, `int`, `float`, `string`, named **enums**, and **refs** to cast
-entries.
+`bool`, `int`, `float`, `string`, named **enums**, and **refs** to
+entities (`ref:<EntityType>`).
 
 ```jsonc
 "enums": {
@@ -440,24 +451,44 @@ An enum is declared once and shared by any number of variables. Only an
   when `start()` starts a conversation at top level and lasts until that
   dialogue closes (§10.1) — through every Call, Jump and include it makes,
   so one run spans them all. Run-scope variables are reset to their starting
-  values when a run begins and again when it closes. A `bark()` gets a
-  fresh, private run scope of its own, discarded when the bark ends, and
-  leaves a running dialogue's run variables untouched. (There is no
+  values when a run begins and again when it closes. A `bark()` and a
+  `run()` of a logic graph (§10.12) get a fresh, private run scope of their
+  own, discarded when they end, and leave a running or suspended dialogue's
+  run variables untouched; a suspended dialogue keeps its run scope until it
+  resumes (§10.11). (There is no
   per-conversation scope: state that must outlive a call belongs to the run,
   state that must survive the dialogue is `save`.)
 - **`access`** for game-owned variables: `read` (the default) or
   `read_write`. A game-owned variable is read-only to dialogue unless it says
   otherwise.
-- **Per-actor variables.** Declared on a cast type and addressed through an
-  actor: `rep` on `Character` is read as `piper.rep`, or `partner.rep`, or
-  through a role, `merchant.rep`. Without this, ten thousand variables named
-  `rep.<npc>` are needed and generic conversations cannot be written. Each
-  actor starts at the declared `default` unless its cast entry overrides it
-  (§6.6).
-- **`partner`** is the reserved name for the actor the conversation is with
+- **Per-entity variables.** Declared on an entity type and addressed
+  through an entity: `rep` on `Character` is read as `piper.rep`, or
+  `partner.rep`, or through a role, `merchant.rep`, or a ref-typed param,
+  `seller.rep`. Without this, ten thousand variables named `rep.<npc>` are
+  needed and generic conversations cannot be written. Any entity type may
+  declare them (§6.6), dialogue-owned or game-owned like any variable: a
+  game-owned one (`raid.stage` on an `Event`) is read and written through
+  the host by entity id and name (§10). Each entity starts a dialogue-owned
+  one at the declared `default` unless the entity overrides it (§6.6).
+- **`partner`** is the reserved name for the entity the conversation is with
   (supplied at start, by dispatch, and passed on by Call, Jump and include).
-  It reads like any actor: `partner.rep`, `partner.name` — in a conversation
+  It reads like any entity: `partner.rep`, `partner.name` — in a conversation
   that declares its type (§7); elsewhere it is an unknown name.
+
+**Game time belongs to the game (decided, §14 #29).** There is no scope
+that lasts "for tonight" or "until the caravan leaves", because the format
+would have to know what a day is. Expose time as a game-owned variable and
+compare it with a value dialogue stores:
+
+```jsonc
+"world.day":       { "type": "int", "owner": "game" },                       // the game advances it
+"Character": { "variables": { "last_served_day": { "type": "int", "default": 0 } } }
+```
+
+```jsonc
+{ "set": "marta.last_served_day", "to": "world.day" }                       // when she serves you
+{ "when": "marta.last_served_day == world.day", "text": "Back already?" }  // later the same day
+```
 
 ### 6.3 Functions
 
@@ -512,30 +543,66 @@ An outcome is found by trying `auto` in outcome order, then `compare`: true
 takes `pass`, false takes `fail`. With two outcomes they default to the first
 and the last; a model with more outcomes must name them.
 
-### 6.6 Cast
+### 6.6 Entities
+
+Everything dialogue names that is not a value — speakers, items, events,
+factions, shops, locations — is an **entity**: an id, a type and field
+values. Types are declared in the schema; any type may carry **per-entity
+variables** (§6.2), dialogue-owned or game-owned, so `piper.rep`,
+`raid.stage` and `minutemen.standing` are one mechanism: typed,
+autocompleted, one declaration per *type* rather than per thing.
 
 ```jsonc
 "types": {
-  "Character": { "fields": { "name": "string", "voice": "string" },
+  "Character": { "speaks": true, "fields": { "name": "string", "voice": "string" },
                  "variables": { "rep": { "type": "Rep", "default": "neutral" } } },
-  "Item":      { "fields": { "name": "string" } }
+  "Item":      { "fields": { "name": "string" } },
+  "Event":     { "variables": { "stage": { "type": "EventStage", "owner": "game", "mock": "quiet" } } },
+  "Faction":   { "variables": { "standing": { "type": "int", "default": 0 } } }
 }
 ```
 
-Cast entries (`cast/*.cast.json`) give each speaker and item an id, a type and
-field values. One entry is flagged as the player. An entry may give its own
-starting values for the per-actor variables of its type:
+- `"speaks": true` marks a type whose entities may be Line speakers.
+- A game-owned per-entity variable is the game's state about that entity
+  (an event system keeps its own stages); dialogue reads it, and writes it
+  when `access` is `read_write`, through the host by entity id and name
+  (§10).
+
+Authored entities live in `entities/**/*.entities.json`. Each gives every
+declared field of its type; exactly one is flagged as the player (`pc`).
+Authored ids are identifiers and never contain `:` (`entity.bad_id`): that
+namespace belongs to entities the game registers while it runs (§10.10),
+such as a generated vendor `gen:vendor_4821`, which dialogue reaches only
+through `partner`, roles and ref-typed params, never by name. An entity may
+give its own starting values for the per-entity variables of its type:
 
 ```jsonc
 "dov": { "type": "Character", "fields": { "name": "Old Dov", "voice": "dov" },
          "variables": { "rep": "wary" } }
 ```
 
-Each name must be a dialogue-owned per-actor variable of the entry's type
-(`cast.unknown_variable` otherwise; a game-owned one is
+Each name must be a dialogue-owned per-entity variable of the entity's type
+(`entity.unknown_variable` otherwise; a game-owned one is
 `struct.misplaced_member`, since the game supplies it) and each value a
 literal of its type. The override replaces the declared `default` for that
-actor only.
+entity only.
+
+### 6.7 Tags
+
+Tags are declared, in namespaces, so that dispatch tags and engine tags
+cannot collide and a typo is an error:
+
+```jsonc
+"tags": { "dispatch": ["talk", "bark", "greeting"], "tone": ["kind", "sarcastic"], "beat": ["greeting"] }
+```
+
+**The rule:** a conversation's `dispatch.tags` hold bare tags of the
+`dispatch` namespace — the only place dispatch reads tags, and what
+`find(entity, tag)` takes. Every other tag (a node's, a variant's, an
+option's) is written `<namespace>:<tag>`. An undeclared namespace or tag,
+a bare tag outside `dispatch.tags`, or a namespaced one inside it is
+`tag.unknown`. World state is never a tag: it is a game-owned variable or a
+per-entity variable, so it is typed and usable in `when`.
 
 ---
 
@@ -546,13 +613,15 @@ actor only.
   "format": "bdf", "version": "0.4",
   "uid": "c_7h2k9m4q1x",
   "title": "Piper — first meeting at the gate",
-  "kind": "scene",                          // scene | topic | bark
+  "kind": "scene",                          // scene | topic | bark | logic
   "partner": "ref:Character",               // who `partner` is; required to use it
   "memory": "global",                       // global | per_partner (§10.7)
+  "interrupt": "suspend",                   // abandon (default) | suspend | never (§10.11)
+  "on_resume": "after_interruption",        // an entry played when a suspended dialogue resumes
   "roles": { "guard": "ref:Character" },    // filled by the engine or a caller
   "params": { "discount": { "type": "int", "default": 0 } },
   "dispatch": {                             // optional, see §8
-    "actor": "piper", "tags": ["greeting"],
+    "entity": "piper", "tags": ["greeting"],
     "when": "not flag.met_piper", "priority": 50
   },
   "entries": { "start": "n_3f8w0p5d2a", "after_fight": "n_..." },
@@ -562,26 +631,28 @@ actor only.
 
 - **Entries.** Named starting nodes. The engine starts a conversation at an
   entry (`start` by default); calls may name one.
-- **Roles.** Named speaker slots. A Line's `speaker` may be a cast id, a
-  role, `partner` or `pc`. Roles are what let one conversation serve many NPCs — every settler,
+- **Roles.** Named speaker slots. A Line's `speaker` may be an entity id, a
+  role, a ref-typed param, `partner` or `pc`. Roles are what let one conversation serve many NPCs — every settler,
   every merchant, every guard — which at this scale is most of the game.
-- **Params.** Typed values a caller passes in.
+- **Params.** Typed values a caller passes in. A param of a `ref:<EntityType>`
+  type is an entity head like a role (`seller.rep`, `seller.name`).
 - **Kind.** `scene` (a normal conversation), `topic` (called or included,
   never started at top level), `bark` (one-shot ambient lines; the engine
-  does not enter dialogue mode).
-  - A **topic** cannot have a `dispatch` block (`dispatch.topic`) and
+  does not enter dialogue mode), `logic` (a decision graph with no content,
+  §7.1).
+  - A **topic** cannot have a `dispatch` block (`dispatch.kind`) and
     `start()` refuses it (runtime error `start.refused`). It is reached by a
     Call, a Jump or an include. When the Choice at a topic's `start` entry
     is entered (on a Call, or looped back to) and has no open option and no
     `otherwise`, the topic ends as at an End with no result: the caller
     continues with `result` `''`, and no error is reported — a topic set
     that has run dry simply returns.
-- **Partner.** `"partner": "ref:<CastType>"` declares the type of the actor
+- **Partner.** `"partner": "ref:<EntityType>"` declares the type of the entity
   the conversation is with. A conversation that uses `partner` anywhere — an
   expression, a text, a Line's `speaker`, a command argument — or has
   `memory: per_partner` must declare it; without the declaration `partner`
   is an unknown name there. There is no inference.
-  - A `dispatch.actor` must be of the declared type (a cast id of that type,
+  - A `dispatch.entity` must be of the declared type (an entity id of that type,
     or the type itself) — `partner.mismatch`.
   - `start()` of a conversation that declares a partner requires a partner
     of that type; otherwise it is refused (`start.refused`) and nothing
@@ -589,7 +660,7 @@ actor only.
   - A Call, Jump or include from A into B, where B declares a partner,
     passes A's partner on: A must declare a partner (`partner.missing`) of
     B's type (`partner.mismatch`) — unless the Call or Jump hands over
-    another actor with its own `partner` member (§5.7). A conversation with
+    another entity with its own `partner` member (§5.7). A conversation with
     no declaration can still be called from one with a partner; the partner
     then simply passes through it unused.
 - **Memory.** `"memory": "per_partner"` makes the conversation remember
@@ -598,6 +669,45 @@ actor only.
   shared topic asked of one NPC is still offered by the next. The default,
   `global`, remembers once for everyone. A `per_partner` conversation must
   declare `partner` (`memory.needs_partner`). Defined in §10.7.
+- **Interruptions.** `interrupt` says what `interrupt()` does while this is
+  the *outermost* conversation of the running dialogue: `abandon` (default),
+  `suspend` or `never`; `on_resume` names an entry played as a call when a
+  suspended dialogue resumes ("Where were we?"). It must name an entry
+  (`ref.unknown_entry`); without `interrupt: suspend` it is never played
+  (`interrupt.resume_ignored`, a warning). Defined in §10.11.
+
+### 7.1 Logic graphs
+
+An event system's decisions are condition-gated graphs too — Select, Check
+and Do with no speech — so they are conversations of `kind: "logic"`, made
+in the same editor, validated by the same validator, run by the same
+runtime:
+
+```jsonc
+{ "uid": "c_…", "title": "How the innkeeper takes the raid news", "kind": "logic", "partner": "ref:Character",
+  "entries": { "start": "n_…" },
+  "nodes": [
+    { "uid": "n_sel", "type": "select", "cases": [
+      { "when": "raid.stage == EventStage.at_gates", "next": "n_bar" },
+      { "when": "partner.rep >= Rep.friend", "next": "n_steady" },
+      { "next": "n_chk" } ] },
+    { "uid": "n_bar", "type": "do", "do": [ { "cmd": "play_sound", "args": { "cue": "'alarm_bell'" } } ], "next": "n_end_bar" },
+    { "uid": "n_chk", "type": "check", "model": "threshold", "input": "stats.grit", "difficulty": "3",
+      "outcomes": { "success": "n_steady", "failure": "n_worried" } },
+    { "uid": "n_end_bar", "type": "end", "result": "bar_the_door" }, … ] }
+```
+
+- Only Select, Check, Do, Call, Jump and End: a Line or Choice is
+  `logic.content`. A blocking command needs `wait: false` (`logic.blocking`;
+  a deferred one is allowed — it is awaited only if the graph was called
+  from a dialogue that reaches its End).
+- It may declare params, roles and a partner, like any conversation. It is
+  never dispatched (`dispatch.kind`) or started (`start.refused`). Its
+  calls and jumps may only enter other logic graphs (`logic.target`).
+- A conversation may **Call** a logic graph and branch on its `result`;
+  inside a dialogue it runs like any callee (its Checks rest on check
+  steps). The host runs one directly with `run()` (§10.12), which resolves
+  its Checks itself and returns its result and commands.
 
 ---
 
@@ -611,20 +721,22 @@ by the format, not hand-coded per NPC.
 A conversation with a `dispatch` block registers itself as a candidate:
 
 ```jsonc
-"dispatch": { "actor": "piper", "tags": ["greeting"], "when": "not flag.met_piper", "priority": 50 }
+"dispatch": { "entity": "piper", "tags": ["greeting"], "when": "not flag.met_piper", "priority": 50 }
 ```
 
 The runtime offers one query:
 
 ```
-find(actor, tag) → the candidate with the highest priority whose `when` passes
+find(entity, tag) → the candidate with the highest priority whose `when` passes
 ```
 
-`actor` may be a specific cast id, a cast type, or omitted (any actor), so a
+`entity` may be a specific entity id, an entity type, or omitted (any entity) —
+registered entities (§10.10) match by type like authored ones — so a
 generic "settler greeting" and a specific "Piper after the trial" coexist and
 the specific one wins on priority. A conversation that declares a partner
-type (§7) may only name an actor of that type; the matched actor becomes its
-partner. Topics are never dispatched. Ties break on the more specific actor, then
+type (§7) may only name an entity of that type; the matched entity becomes its
+partner. Topics and logic graphs are never dispatched. `tag` and
+`dispatch.tags` are bare tags of the `dispatch` namespace (§6.7). Ties break on the more specific entity, then
 on path order. The build emits a dispatch index so the query touches no
 conversation files.
 
@@ -684,6 +796,51 @@ only, would push every plural into variants: simpler to implement and worse
 for translators (languages with several plural forms would need variants the
 source language does not have).
 
+### 9.3 Rules
+
+A game's own systems — events, an economy — gate their decisions on the same
+state dialogue does. **Rules** let a condition be written once, in the
+expression language, and used by both: `rules/**/*.rules.json` holds named,
+typed expressions with optional typed params.
+
+```jsonc
+{ "format": "bdf", "version": "0.4",
+  "rules": {
+    "raid_news":    { "returns": "bool", "expr": "raid.stage >= EventStage.rumoured" },
+    "haggle_bonus": { "params": { "seller": "ref:Character" }, "returns": "int",
+                      "expr": "seller.rep >= Rep.friend ? 2 : 0" },
+    "vendor.price": { "params": { "item": "ref:Item", "seller": "ref:Character" }, "returns": "int",
+                      "expr": "price_of(item) - haggle_bonus(seller)" }
+  } }
+```
+
+- **Names** are dotted identifiers in the **function namespace**: a rule is
+  called from any expression like a function, `vendor.price(lantern,
+  partner)`, args positional in declaration order. A rule named like a
+  declared function is `decl.duplicate`; like a builtin (`seen`, `count`,
+  `random`) or a reserved word (`pc`, `partner`, `result`), `name.reserved`.
+- **Scope.** A rule's expression sees schema variables, entities (`pc`
+  included) and its own params — a ref-typed param is an entity head
+  (`seller.rep`) — and nothing of a conversation: no `partner`, no roles, no
+  `result`. `seen()`/`count()` may only name uids of `memory: global`
+  conversations (`memory.needs_partner` otherwise), because per-partner
+  memory is read with the current partner and a rule has none.
+- **Types.** The expression is type-checked like any other and must fit
+  `returns` (`type.mismatch`); calls to a rule are checked against its
+  params like a function call.
+- **No recursion.** A rule that calls itself, directly or through other
+  rules, is `rule.recursive`, so evaluating a rule always ends.
+- **Compiled** into the pack index (§10.3), each expression in the rule
+  scope; a call compiles to the node kind `rule` (§10.3.1).
+- **At run time** a rule is evaluated by the runtime with its params bound
+  to the arguments. A failure inside a rule fails the expression that
+  called it, with that site's fallback (§10.5): a failing rule in a `when`
+  makes the gate false. The host evaluates rules directly with
+  `evaluate()` (§10.12).
+- Rules are authored in the project. The runtime contains no parser
+  (§10.3.1), so an engine cannot evaluate a condition it invents at run
+  time; that is the price of ports that only evaluate.
+
 ---
 
 ## 10. The engine contract
@@ -696,15 +853,18 @@ in BDF requires engine code.
 | 1 | **present a line** — uid, speaker, rendered text, tags, direction | when it has finished (text shown, audio played, player advanced) |
 | 2 | **present options** — each with uid, rendered text, locked flag, tags | which option was picked |
 | 3 | **run a command** — name, evaluated arguments | for a blocking command, when it has finished |
-| 4 | **read or write a game-owned variable; call a function** | the value |
+| 4 | **read or write a game-owned variable** — a global one by name, a per-entity one by entity id and name; **call a function** | the value |
 | 5 | **resolve a check** (optional) — model, input, difficulty | an outcome name; if not implemented the runtime rolls |
 
 The reference implementation is `src/bdf4/runtime.ts`, with the contract as
 types in `src/bdf4/host.ts`.
 
-Plus three the host calls: **save** and **restore** (§10.4), and **stop**
-(abandon the running dialogue, §10.1). A host may also implement the
-optional **ended**, told of every close of a dialogue (§10.1).
+Plus what the host calls: **start**, **stop** and **find** (§10.1),
+**save** and **restore** (§10.4), **register** and **unregister** (entities
+created while the game runs, §10.10), **interrupt** and **resume**
+(§10.11), and **evaluate** (a rule) and **run** (a logic graph) (§10.12). A
+host may also implement the optional **ended**, told of every close of a
+dialogue (§10.1).
 
 ### 10.1 Shape
 
@@ -712,18 +872,19 @@ The runtime is a pull state machine, as in 0.3. After each call it rests on
 one **step**; the host handles it and calls back:
 
 ```
-line     → advance()
-options  → choose(index)                (a locked option cannot be chosen)
-command  → command_done()               (only blocking commands become steps)
-check    → check_done()                 accept the proposed outcome
-           check_done(outcome)          impose one of the model's outcomes
-end      → closed (result, or abandoned)
+line      → advance()
+options   → choose(index)                (a locked option cannot be chosen)
+command   → command_done()               (only blocking commands become steps)
+check     → check_done()                 accept the proposed outcome
+            check_done(outcome)          impose one of the model's outcomes
+end       → closed (result, or abandoned)
+suspended → parked by interrupt() (§10.11); nothing runs until start() or resume()
 ```
 
 A pull machine suits every engine: Godot awaits a signal between steps, Unity
 runs it from a coroutine, a test harness loops over it.
 
-- Every Check (outside a bark) rests on a `check` step carrying model, input, difficulty, the
+- Every Check (outside a bark or a `run()`) rests on a `check` step carrying model, input, difficulty, the
   proposed outcome, and — when the runtime rolled — `roll` and each die. A
   host that does not care calls `check_done()` at once; a UI can show the
   dice; Playtest can impose any outcome. If the host implements
@@ -734,25 +895,38 @@ runs it from a coroutine, a test harness loops over it.
   runtime error and the runtime stays on the same step.
 - `start(conversation, entry | node, partner, roles, args)` begins a dialogue
   at top level. A dialogue already running is **closed first, as
-  abandoned** (below), then the new one starts. `start()` refuses (runtime
-  error `start.refused`, resting on `end`) a topic, and a conversation that
-  declares a partner type when no partner of that type is given.
-  `find(actor, tag)` answers dispatch (§8).
+  abandoned** (below), then the new one starts — unless the running
+  dialogue's outermost conversation is `interrupt: never`: then `start()`
+  is refused and the running dialogue goes on (§10.11). A dialogue already
+  past its End, awaiting deferred commands, has that wait cut short
+  instead (below). A parked dialogue is not touched. `start()` refuses
+  (runtime error `start.refused`, resting on `end`) a topic, a logic graph,
+  and a conversation that declares a partner type when no partner of that
+  type is given. `find(entity, tag)` answers dispatch (§8).
 - **Closing.** A dialogue *closes* when it reaches its final End (or a dead
   end with no caller, §10.5) — a normal close — or when it is
-  **abandoned**: by `start()` while it runs, or by `stop()`, which abandons
+  **abandoned**: by `start()` while it runs, by `stop()`, which abandons
   the running dialogue and rests on an `end` step marked `abandoned` (with
-  nothing running, `stop()` does nothing). On every close, by any route and
-  in this order: the deferred queue is delivered in queue order (§10.2); the
-  run scope is reset (§6.2); the host is told the dialogue ended
-  (`ended`, optional in the host contract: the End's `result` on a normal
-  close, `abandoned` otherwise); the runtime rests on `end`. Deferred
-  commands are never waited for, at any close: a blocking one delivered by
-  an abandonment is handed over with `wait` false and the runtime does not
-  wait — the host may still run it to completion on its own. `restore()`
-  does not close the dialogue it replaces (loading a save is not playing
-  one: nothing is delivered).
-- `bark(actor, tag)` plays a bark conversation without entering dialogue
+  nothing running, `stop()` does nothing), or by `interrupt()` under
+  `interrupt: abandon` (§10.11). On every close, by any route and in this
+  order: the deferred queue is delivered in queue order (§10.2); the run
+  scope is reset (§6.2); the host is told the dialogue ended (`ended`,
+  optional in the host contract: the End's `result` on a normal close,
+  `abandoned` otherwise); the runtime rests on `end`.
+  - On a **normal close**, each **blocking** deferred command is delivered
+    with `wait` true and yielded as a `command` step; `command_done()`
+    continues with the rest of the queue, and the dialogue's `end` step
+    comes after the last one. Meanwhile the dialogue is *closing*: still
+    running (the host has not been told it ended), its stack empty. `stop()`,
+    `start()` or `interrupt()` while it is closing cut the wait short: the
+    rest of the queue is delivered with `wait` false and the dialogue closes
+    with its End's `result` (it did reach its End; only the waiting is cut).
+  - On an **abandonment** nothing is waited for: a blocking deferred command
+    is handed over with `wait` false and the host may still run it to
+    completion on its own.
+  - `restore()` does not close the dialogue it replaces (loading a save is
+    not playing one: nothing is delivered).
+- `bark(entity, tag)` plays a bark conversation without entering dialogue
   mode and returns its lines. It leaves a running dialogue untouched,
   including its run-scope variables: the bark runs in a fresh, private run
   scope, discarded when it ends (`find()`, and so the bark's dispatch
@@ -765,7 +939,12 @@ runs it from a coroutine, a test harness loops over it.
   delivered. The validator warns about both (`flow.choice_in_bark`,
   `flow.blocking_in_bark`); a Check in a bark is not warned about, since it
   is well defined. Deferred commands a bark queues are delivered when it
-  ends; the host is not told a bark ended (it is not a dialogue).
+  ends, never waited for; the host is not told a bark ended (it is not a
+  dialogue). Each Check a bark resolves is traced (a `% auto` line in a
+  transcript, §17). A bark reports its End's `result`. `bark()` and `run()`
+  swap the runtime's state while they play, so they are refused
+  (`input.invalid`) when called from inside a host callback while the
+  runtime is running; `evaluate()` may be called from anywhere.
 
 ### 10.2 Commands
 
@@ -778,9 +957,11 @@ runs it from a coroutine, a test harness loops over it.
   commands never become steps, so flow continues in the same pull — a host
   that needs to sequence them drains its own queue.
 - Deferred commands (`at: "end"`) are evaluated when queued (so a role still
-  names its actor) and handed to `command` with `deferred` set, in queue
+  names its entity) and handed to `command` with `deferred` set, in queue
   order, when the dialogue closes — at its End or when it is abandoned
-  (§10.1); they never wait.
+  (§10.1). A blocking one keeps `wait` true and is awaited as a `command`
+  step at a normal End; at an abandonment, in a bark and in a `run()` it is
+  delivered with `wait` false.
 - The runtime checks the name and argument types against the schema before
   delivering; an unknown command or an argument that fails is skipped with a
   runtime error (it can only come from a stale build).
@@ -799,25 +980,28 @@ compile step in memory, so what is tested is what ships. Two targets:
 
 ```
 game.bdfpack/
-  index.json            schema (runtime subset), cast, address → uid,
-                        dispatch index, node/line uid → conversation uid
+  index.json            schema (runtime subset), entities, address → uid,
+                        dispatch index, node/line uid → conversation uid, rules
   chunks/c_7h2k9m4q1x.json     one compiled conversation each
   strings/en/c_7h2k9m4q1x.json
 ```
 
-  The index (`"format": "bdf-pack"`, `"version": 2`) keeps the schema minus
-  docs (variable and function `mock`s stay, so Playtest runs from the very
-  pack a game ships), the cast minus notes, and dispatch candidates
-  pre-sorted per tag (priority, specificity, address). A chunk is the
-  conversation's nodes as in the source minus notes, text and translator
-  context, plus its address, kind, roles, params, entries, the declared
-  cast type of `partner` and its memory mode. **Every expression is
+  The index (`"format": "bdf-pack"`, `"version": 3`) keeps the schema minus
+  docs and tags (variable and function `mock`s stay, so Playtest runs from
+  the very pack a game ships), the authored entities minus notes, dispatch
+  candidates pre-sorted per tag (priority, specificity, address) and the
+  rules (params, `returns`, the expression compiled in the rule scope). A
+  chunk is the conversation's nodes as in the source minus notes, text and
+  translator context, plus its address, kind, roles, params, entries, the
+  declared entity type of `partner`, its memory mode and its `interrupt`
+  policy and `on_resume` entry (each present only when not the default). **Every expression is
   compiled** (§10.3.1): each `when`, `to`, argument, Check input and
   difficulty, dispatch `when`, check-model condition and function mock is a
-  compiled node; a Line's `speaker` and a set target are compiled actor and
+  compiled node; a Line's `speaker` and a set target are compiled entity and
   target nodes; a compound assignment (`+=` …) is spelled out as a plain one
   (`x = x + e`), so a pack has no `op`; a command's `wait` is present
-  (`true`) exactly when it blocks. Line text, compiled, is in the string
+  (`true`) exactly when it blocks (blocking in the schema, not `wait:
+  false` — a deferred one included, §10.2). Line text, compiled, is in the string
   table of each built locale (the source locale for now): line uid →
   `{ "parts": [ … ] }`. Every file is JSON built in a fixed order, so the
   same project gives byte-identical files; a project with error
@@ -853,22 +1037,24 @@ no parser, no name resolution order and no type inference. Reference:
 | `int` / `float` | `v` (a JSON number) | an int / a float value — `{"k":"float","v":5}` is 5.0 |
 | `bool` / `str` | `v` | a bool / a string |
 | `enum` | `enum`, `member`, `index` | the member; `index` is its position in the declaration |
-| `actor` | `id` | a ref to that cast id (a cast-id literal) |
-| `role` | `name` | a ref to the actor bound to that role of the current conversation |
+| `entity` | `id` | a ref to that entity id (an entity-id literal) |
+| `role` | `name` | a ref to the entity bound to that role of the current conversation |
 | `partner` | — | a ref to the current partner |
-| `pc` | — | a ref to the cast entry flagged as the player |
+| `pc` | — | a ref to the entity flagged as the player |
+| `param` (as an entity head) | `name` | a ref-typed param of the current conversation or rule: the entity it is bound to |
 | `var` | `name` | a dialogue-owned global variable |
 | `game` | `name` | a game-owned global variable, through the host |
-| `actor_var` | `of` (an actor node), `name` | a dialogue-owned per-actor variable of that actor |
-| `actor_game` | `of`, `name` | a game-owned per-actor variable, through the host as `<cast id>.<name>` |
-| `field` | `of`, `name` | that actor's cast field |
-| `param` | `name` | a param of the current conversation (its default when unbound) |
+| `entity_var` | `of` (an entity node), `name` | a dialogue-owned per-entity variable of that entity |
+| `entity_game` | `of`, `name` | a game-owned per-entity variable, through the host (`getEntityVariable(entity id, name)`) |
+| `field` | `of`, `name` | that entity's field |
+| `param` | `name` | a param of the current conversation (its default when unbound) or rule |
 | `result` | — | `result` after a Call (§5.7) |
 | `local` | `name`: `roll`, `input`, `difficulty` | a check model's own names |
 | `seen` / `count` | `uid`, `memory` (`global` / `per_partner`) | count > 0 / the count, under the owning conversation's memory mode (§10.7) |
 | `random` | — | a float in [0, 1): one draw |
 | `random_int` | `min`, `max` | an int in [min, max]: one draw; fails if max < min |
 | `call` | `fn`, `args` (a list, in declaration order) | the host's answer for that declared function |
+| `rule` | `name`, `args` (a list, in declaration order) | the rule's expression (index `rules`), evaluated by the runtime with its params bound to the args, no partner, no roles; its value converted to `returns` (int widens to float); a failure inside fails the calling expression |
 | `not` | `a` | logical not |
 | `neg` | `type`, `a` | negation in `type` |
 | `add` `sub` `mul` `div` `mod` | `type` (`int` / `float`), `a`, `b` | arithmetic in `type`: `int` needs two ints, truncates toward zero, `%` takes the dividend's sign; `float` converts both sides; `/` and `%` by zero fail |
@@ -883,8 +1069,13 @@ no parser, no name resolution order and no type inference. Reference:
   (`concat`), number or enum ordering (`type`). A `float` variable holding
   3 still divides as float, and `(c ? 1 : 2.5) / 2` is `0.5` either way.
 - Every name is resolved to its kind: there is no lookup order at run time.
-  An actor head is `role`, `actor`, `pc` or `partner`, tried at build time in
-  that order (§16 #6).
+  An entity head is `role`, `entity`, `pc`, `partner` or a ref-typed
+  `param`, tried at build time in that order (§16 #6).
+- **The kind is the routing.** `var` / `entity_var` read and write
+  dialogue-owned storage, `game` / `entity_game` go through the host; a
+  runtime routes by `k`, never by looking the name up in the schema. A node
+  whose kind disagrees with the declaration (a stale pack) fails
+  (`eval.unresolved`). Conformance can tell (§17: the host interaction log).
 - A **root** — the value of an expression member — may carry `src`, the
   source it was compiled from, in debug packs only. Ports ignore it.
 - Failures (§10.5) are unchanged: a failure anywhere in a tree fails the
@@ -897,19 +1088,19 @@ no parser, no name resolution order and no type inference. Reference:
   enum member or a string, and always `other`) to a list of parts. A
   plural tries `=` + the printed number, then the locale rule's category,
   then `other`; a select tries the member name or string, then `other`.
-- **Actions** are `{ "set": <var | game | actor_var | actor_game>, "to":
+- **Actions** are `{ "set": <var | game | entity_var | entity_game>, "to":
   <root> }` (always a plain assignment) or `{ "cmd", "args"?, "wait"?: true,
   "at"?: "end" }`.
 
 Worked example — Wayside's barter option `"when": "coins >= price_of(lantern) - discount"`,
 where `coins` is a game-owned int, `price_of` returns an int, `lantern` is a
-cast id and `discount` an int param:
+entity id and `discount` an int param:
 
 ```json
 { "k": "ge", "type": "number",
   "a": { "k": "game", "name": "coins" },
   "b": { "k": "sub", "type": "int",
-         "a": { "k": "call", "fn": "price_of", "args": [ { "k": "actor", "id": "lantern" } ] },
+         "a": { "k": "call", "fn": "price_of", "args": [ { "k": "entity", "id": "lantern" } ] },
          "b": { "k": "param", "name": "discount" } } }
 ```
 
@@ -918,7 +1109,7 @@ and its text `"The lantern, {price_of(lantern) - discount, plural, one {# coin} 
 ```json
 { "parts": [
   { "k": "lit", "v": "The lantern, " },
-  { "k": "plural", "e": { "k": "sub", "type": "int", "a": { "k": "call", "fn": "price_of", "args": [ { "k": "actor", "id": "lantern" } ] }, "b": { "k": "param", "name": "discount" } },
+  { "k": "plural", "e": { "k": "sub", "type": "int", "a": { "k": "call", "fn": "price_of", "args": [ { "k": "entity", "id": "lantern" } ] }, "b": { "k": "param", "name": "discount" } },
     "cases": { "one": [ { "k": "hash" }, { "k": "lit", "v": " coin" } ], "other": [ { "k": "hash" }, { "k": "lit", "v": " coins" } ] } },
   { "k": "lit", "v": "." } ] }
 ```
@@ -927,28 +1118,44 @@ and its text `"The lantern, {price_of(lantern) - discount, plural, one {# coin} 
 
 ```jsonc
 {
-  "format": "bdf-save", "version": 1,
+  "format": "bdf-save", "version": 2,
   "content": "sha256 of the pack index",
-  "variables": { "flag.met_piper": true, "piper.rep": "friend" },
+  "entities": [ { "id": "gen:vendor_4821", "type": "Character", "fields": { "name": "Ansel" },
+                  "variables": { "sells": true } } ],
+  "variables": { "flag.met_piper": true, "piper.rep": "friend", "gen:vendor_4821.rep": "friend" },
   "seen":   { "l_9b4t6y1r8e": 1, "n_5d2a3f8w0p": 3, "l_4z7h6m1x8q@piper": 1 },
   "checks": { "n_gg55hh66jj": { "outcome": "failure", "input": 3, "difficulty": 12 } },
   "picks":  { "n_3f8w0p5d2a": { "cursor": 2, "order": [1, 0, 2] } },
   "random": 1015568748,
-  "deferred": [ { "cmd": "start_combat", "args": { "with": "piper" }, "node": "n_aa11bb22cc" } ],
+  "deferred": [ { "cmd": "start_combat", "args": { "with": "piper" }, "node": "n_aa11bb22cc" },
+                { "cmd": "fade", "args": { "seconds": 2.5 }, "wait": true, "node": "n_aa11bb22cc" } ],
   "stack":  [ { "conversation": "c_7h2k9m4q1x", "node": "n_5d2a3f8w0p", "phase": "options",
                 "partner": "piper", "roles": {}, "params": {},
-                "options": [ { "uid": "l_4z7h6m1x8q", "locked": false, "conversation": "c_7h2k9m4q1x" } ] } ]
+                "options": [ { "uid": "l_4z7h6m1x8q", "locked": false, "conversation": "c_7h2k9m4q1x" } ] } ],
+  "parked":  { "stack": [ … ], "deferred": [ … ], "variables": { "talk.turns": 2 } },   // a suspended dialogue (§10.11)
+  "closing": { "result": "left", "waiting": { "cmd": "fade", "args": { "seconds": 2.5 }, "node": "n_…" } }
 }
 ```
 
 - Only dialogue-owned state is here; game-owned variables are the game's to
-  save.
+  save. `parked` is present while a dialogue is suspended; `closing` while
+  a dialogue that reached its End waits on a blocking deferred command
+  (`waiting`; `deferred` then holds what is left of its queue).
+- **Registered entities** (§10.10): `entities` holds the persistent ones
+  (id, type, fields, variable overrides), sorted by id. Ephemeral ones are
+  the host's, like game-owned variables: they are not saved, and neither is
+  anything **keyed** to them — their per-entity variables, memory keys
+  `uid@<their id>`. A value that merely **names** one (a ref-typed variable,
+  a frame's partner, role or param, a command argument) is saved and, on
+  restore, kept only if that entity exists then — so a host that registers
+  its ephemeral entities again before restoring keeps a conversation with
+  one alive.
 - Everything is keyed by uid, so editing or moving content does not
   invalidate a save. A uid that no longer exists is dropped on restore.
 - `seen`, `checks` and `picks` are keyed by **memory key** (§10.7): the uid
-  itself, or `uid@<cast id>` for a uid of a `per_partner` conversation —
+  itself, or `uid@<entity id>` for a uid of a `per_partner` conversation —
   one flat map, so a per-partner entry is visible at a glance and sorts next
-  to its siblings. On restore a key whose cast id is no longer in the cast,
+  to its siblings. On restore a key whose entity id is no longer an entity,
   or that no longer fits its conversation's memory mode (a `@` key for a now
   global conversation, a bare key for a now per-partner one), is dropped and
   reported (`save.bad_key`); an unknown uid is `save.unknown_uid`.
@@ -966,17 +1173,27 @@ and its text `"The lantern, {price_of(lantern) - discount, plural, one {# coin} 
   picked variant, the menu as offered, the waited command, the pending check
   with its roll). Restoring therefore re-presents exactly the step the save
   was made at.
+- **Restore order.** Persistent registered entities are restored first,
+  replacing the runtime's persistent registrations (ephemeral registrations
+  stay: they are the host's), so everything else can name them; a saved
+  entity whose type is gone, whose fields or overrides no longer fit, or
+  whose id is already registered is dropped (`save.bad_entity`).
 - **Restore tolerates stale content.** A different `content` hash is
   reported, not refused. Unknown uids, undeclared or no longer
-  dialogue-owned variables, values that no longer fit their type, and
-  deferred commands no longer declared are dropped and reported. The lowest
-  frame that points at content that no longer exists (conversation, node,
-  variant, option, role, command, check model) is dropped with everything
-  above it; the frame below continues as if its callee had ended with no
-  result, and if none remains the dialogue ends as at an End. A blob that is
-  not `bdf-save` version 1 restores nothing.
+  dialogue-owned variables, values that no longer fit their type (a ref to
+  an entity that does not exist included), and deferred commands no longer
+  declared or whose arguments no longer fit are dropped and reported. The
+  lowest frame that points at content that no longer exists (conversation,
+  node, variant, option, role, command, check model, entity) is dropped
+  with everything above it; the frame below continues as if its callee had
+  ended with no result, and if none remains the dialogue ends as at an End.
+  The parked dialogue's frames are unwound the same way; if none remains it
+  is closed as abandoned. A dialogue that was waiting on a deferred command
+  waits on it again (it is not delivered again). A blob that is not
+  `bdf-save` version 2 restores nothing.
 - A save made after the dialogue ended restores to an `end` step without the
-  result: the host has already had it.
+  result: the host has already had it — or to `suspended` if a dialogue is
+  parked.
 
 **Decided — saving mid-conversation is supported.** It costs little, since
 Call needs the same stack. A game that prefers to disable saving during
@@ -992,7 +1209,7 @@ and the runtime takes a defined fallback.
 
 A failure anywhere inside an expression — division or `%` by zero (int or
 float), `random(min, max)` with `max < min`, a host value missing or of the
-wrong type, an unbound role or partner, a ref with no actor, a name a stale
+wrong type, an unbound role or partner, a ref with no entity, a name a stale
 pack cannot resolve — fails the **whole** expression, is reported once, and
 the site falls back:
 
@@ -1007,6 +1224,7 @@ the site falls back:
 | a Call / Jump `partner` | the callee's partner stays unbound |
 | a text placeholder | the placeholder renders as the empty string |
 | a Line's speaker | the line is presented with no speaker (`null`) |
+| inside a rule (§9.3) | the rule fails, and so does the expression that called it: that site's fallback applies |
 
 Flow failures: a route, entry or start that names a missing node or
 conversation, a Select with no passing case, or a Choice with no open option
@@ -1019,12 +1237,12 @@ check model is skipped or dead-ends likewise.
 The runtime keeps int and float apart exactly as declared types say (int /
 int truncates toward zero; `%` takes the sign of the dividend; int and float
 mix to float; int widens to float when stored). Enums are member names, refs
-cast ids. Across the host boundary, in saves and in setups, values are JSON
+entity ids. Across the host boundary, in saves and in setups, values are JSON
 scalars checked against the declared type. A ref-typed variable with no
 default has no value until set, and reading it fails. Numbers print, in text
 and transcripts, as the shortest decimal that round-trips, as JavaScript's
 `Number#toString` writes it: `20`, `2.5`, a float `2.0` as `2`, never `-0`.
-In text, an actor prints as its cast entry's `name` field when its type
+In text, an entity prints as its entity's `name` field when its type
 declares a string field `name`, else as its id; ints are exact up to 2^53.
 
 ### 10.7 Order of evaluation, counts and picks
@@ -1052,7 +1270,7 @@ picks; a Check evaluates input, then difficulty, then resolves.
   owns the uid: a node's count, a line's count (and so `once`), a Check's
   remembered result, a Line's or Select's pick state. All of it is read and
   written through one **memory key**: the uid if the owning conversation's
-  `memory` is `global`, `uid@<partner cast id>` if it is `per_partner`,
+  `memory` is `global`, `uid@<partner entity id>` if it is `per_partner`,
   where the partner is the one current in the frame doing the reading or
   writing — for an included option, the including frame's partner, which
   the included conversation inherits. `seen(uid)` and `count(uid)`,
@@ -1080,9 +1298,15 @@ picks; a Check evaluates input, then difficulty, then resolves.
   the current frame, so an End there returns to the original caller.
 - **Scopes**: `start()` resets `run`-scope variables before the first node;
   closing the dialogue (§10.1) resets them again after delivering deferred
-  commands. `bark()` swaps in an empty, private run scope for the bark and
-  restores the dialogue's run values afterwards; `find()` (and so a bark's
+  commands. `bark()` and `run()` swap in an empty, private run scope and
+  restore the dialogue's run values afterwards; `find()` (and so a bark's
   dispatch `when`) evaluates in the current state, before that swap.
+  `interrupt()` under `suspend` takes the dialogue's run values with it and
+  `resume()` puts them back. A rule (§9.3) reads run-scope variables as the
+  current state has them.
+- **Host reads.** Every evaluation of a `game` or `entity_game` node is one
+  host read and every evaluation of a `call` one host call, in evaluation
+  order; nothing is cached (§17 counts them).
 
 ### 10.8 Randomness
 
@@ -1107,6 +1331,136 @@ Draws happen in evaluation order (§10.7): a check's input and difficulty
 At most 10,000 nodes may be entered without presenting a step; past that the
 dialogue ends with `flow.loop_guard`. Calls nest at most 64 deep; a deeper
 Call is skipped (`flow.stack_overflow`) as if it returned with no result.
+The same limits hold in a bark and in a `run()`. Rules nest at most 64 deep
+(only a stale pack can recurse; the validator forbids it): a deeper rule
+call fails with `flow.stack_overflow`.
+
+### 10.10 Entities registered at runtime
+
+A generated vendor has no hand-authored entry, yet generic conversations
+address NPCs by type — through `partner`, roles and ref-typed params — so
+it needs only to *exist* as an entity. The host registers it:
+
+```
+register(id, type, fields, variables?, { ephemeral? }) → ok | error
+unregister(id)                                         → ok | error
+```
+
+- **Ids.** A runtime id is identifiers joined by `:` — `gen:vendor_4821` —
+  and must contain one; authored ids never do (`entity.bad_id`), so the two
+  namespaces cannot collide and an authored conversation can never name a
+  runtime entity (which is correct: it cannot know it).
+- **Registration** checks the id (shape, not already an entity), the type
+  (declared), the fields (every declared field given, none unknown, each of
+  its type — a ref may name any entity, registered ones included) and the
+  variable overrides (dialogue-owned per-entity variables of the type, each
+  of its type). A bad registration is refused whole (`register.refused`)
+  and changes nothing.
+- A registered entity is an entity like an authored one wherever an entity
+  is used: a partner (`start()`, `find()` dispatches it by its type), a
+  role, a Call or Jump `partner`, a Line speaker, a ref argument the host
+  passes to `start()`, `run()` or `evaluate()`; text prints its `name`
+  field; per-partner memory is keyed `uid@<its id>`; its dialogue-owned
+  per-entity variables are stored as `<its id>.<name>` and its game-owned
+  ones are asked of the host by its id.
+- **Persistent** (the default) entities are save state (§10.4): id, type,
+  fields, overrides, and so their per-entity variables and per-partner
+  memory survive a reload. **Ephemeral** ones are the host's: never saved,
+  nor anything keyed to them. A host that regenerates minor NPCs on arrival
+  registers them ephemeral and save files do not grow with every settler
+  ever generated.
+- **Unregistering** drops everything keyed to the entity (its per-entity
+  variables, its memory keys) and every stored variable (save or run scope,
+  the parked dialogue's included) whose value names it. It is refused
+  (`unregister.refused`), changing nothing, for an id that is not
+  registered (an authored id, an unknown one) and while the entity is **in
+  use** by the dialogue in play — running, closing or parked: the partner,
+  a role or a param of any frame, an argument of a queued or waited-for
+  command. End or abandon that dialogue first.
+
+### 10.11 Interruptions
+
+A raid arrives mid-conversation. Whether the game may cut in, and whether
+the conversation comes back, is the conversation's to say (`interrupt`,
+§7). The host calls:
+
+```
+interrupt()          → the policy of the running dialogue's OUTERMOST conversation decides
+resume()             → the parked dialogue continues
+stop('parked')       → the parked dialogue is abandoned
+```
+
+| `interrupt` | `interrupt()` |
+|---|---|
+| `abandon` (default) | The dialogue closes as abandoned (§10.1), as by `stop()`. |
+| `suspend` | The dialogue is **parked**: its stack (and so every frame's pending check, menu, waited command and pick state), its run scope and its deferred queue are kept; nothing is delivered and the host is not told it ended. The runtime rests on a `suspended` step. |
+| `never` | Refused (`interrupt.refused`); the dialogue goes on. For scenes that must not be cut. |
+
+- **Outermost.** The policy is read from the bottom frame's conversation
+  at the moment of the call; nested Calls do not change it, a top-level
+  Jump does (it replaces the bottom frame).
+- **One parked dialogue.** While one is parked, `interrupt()` of a
+  `suspend` dialogue is refused (`interrupt.refused`); `abandon` and
+  `never` behave as always. (Nested parking does not fall out of the save
+  format or the host story for free; one level covers "a raid interrupts a
+  conversation".)
+- **While parked,** any other dialogue may be started and run to its end,
+  barks play, `run()` and `evaluate()` work; the parked dialogue is not
+  touched. `start()` does not abandon it.
+- **`resume()`** is refused (`resume.refused`) when nothing is parked or a
+  dialogue is running. It puts back the stack, the deferred queue and the
+  run scope; then, if the outermost conversation declares `on_resume`, that
+  entry plays **as a call** (a frame on top of the parked stack, with the
+  outermost frame's partner, roles and params; its End returns to the
+  parked step, its `result` is discarded); then the step the dialogue was
+  resting on is presented again:
+  - a **line** is presented again (its text rendered now);
+  - **options** are evaluated again, as on re-entering the Choice but
+    without its gate, actions or count: the menu is rebuilt from the
+    current state, and with nothing open the Choice takes `otherwise` (or a
+    topic set returns, or it is a dead end);
+  - a **blocking command** it was waiting for is waited for again and is
+    **not** delivered again (the host still has it);
+  - a **check** proposes the same outcome again (rolled once, before the
+    interruption).
+- **`stop('parked')`** abandons the parked dialogue: its deferred queue is
+  delivered (never waited for), its run scope dropped, the host told it was
+  abandoned (`ended`). Whatever is running is not touched.
+- `stop()` always abandons the *running* dialogue, whatever its policy: it
+  is the host's own decision (the player quit, the NPC died). `interrupt()`
+  is the game's event asking. A dialogue past its End (closing, §10.1)
+  cannot be suspended; `interrupt()` cuts its wait short like `stop()`.
+- The parked dialogue is save state (§10.4).
+
+### 10.12 Rules and logic graphs from the host
+
+```
+evaluate(rule, args)                          → { ok: true, value } | { ok: false, error }
+run(logic, { entry?, args?, roles?, partner? }) → { result?, commands, errors }
+```
+
+- **`evaluate()`** evaluates a rule (§9.3) with no dialogue running or while
+  one runs or is parked, without touching dialogue state (a rule that calls
+  `random()` draws from the generator). `args` bind the params by name,
+  as JSON scalars checked against the param types (refs must name an
+  entity, registered ones included); an unknown rule, or a missing, unknown
+  or ill-typed argument, refuses the call (`rule.refused`). A failure while
+  evaluating is reported like any expression failure and returned as
+  `error`.
+- **`run()`** plays a logic graph (§7.1) to its End synchronously and
+  returns its `result` (absent if its End has none or it did not reach
+  one), the commands it ran and the errors it raised. It is started like
+  `start()` (entry, args, roles, partner; `run.refused` for a conversation
+  that is not a logic graph or a missing or mistyped partner) and played
+  like a bark: a private stack, deferred queue and run scope, so a running
+  or parked dialogue is not disturbed; Checks are resolved without yielding
+  (remembered, the host's `resolve_check`, or rolled — the proposal is
+  taken), each traced. **Commands are returned, not delivered**: in the
+  order they ran, the deferred ones (`at: "end"`) after the others, none
+  waited for; the host decides what to do with them. A Line, a Choice or a
+  blocking command — ruled out by the validator — ends the run there
+  (`run.stopped`). `seen`/`count`, check memory, picks and the loop guard
+  work as in a dialogue.
 
 ---
 
@@ -1225,9 +1579,9 @@ Ruled by the owner 2026-12-06:
 | # | Question | Ruling |
 |---|---|---|
 | 11 | `include` semantics | As proposed: picking an included option runs the included conversation from that option's `next`, like a Call; when it ends, control returns to the including Choice, which is presented again. Includes do not nest; no roles or required params on the target. Included options are evaluated in the included conversation's scope, `partner` inherited (§5.3). |
-| 12 | The reserved name for "the actor this conversation is with" | `partner` (was `speaker`). A Line's `speaker` member keeps its name; `speaker` is no longer reserved. |
+| 12 | The reserved name for "the entity this conversation is with" | `partner` (was `speaker`). A Line's `speaker` member keeps its name; `speaker` is no longer reserved. |
 | 13 | Command return values | Dropped. Commands return nothing; `result` exists only after a Call (§10.2). |
-| 14 | Per-actor variable defaults per actor | A cast entry may override them with `variables` (§6.6). |
+| 14 | Per-entity variable defaults per entity | An entity may override them with `variables` (§6.6). |
 | 15 | Default `access` of game-owned variables | `read` (§6.2). |
 
 Decided — proceeding on recommendation, 2026-12-06:
@@ -1236,7 +1590,7 @@ Decided — proceeding on recommendation, 2026-12-06:
 |---|---|---|
 | 2 | Shared option sets via `include`? | Yes (semantics: ruling 11) |
 | 4 | ICU plural/select inside text? | Yes |
-| 6 | Per-actor variables (`piper.rep`)? | Yes — generic conversations depend on it |
+| 6 | Per-entity variables (`piper.rep`)? | Yes — generic conversations depend on it |
 | 8 | Check as its own node with named outcomes? | Yes |
 | 10 | Layout in a sibling file rather than inside the conversation? | Yes |
 | — | Check models gain `pass`/`fail` rules (§6.5, §16 #19) | Yes |
@@ -1248,24 +1602,34 @@ built on it):
 
 | # | Change | Decision |
 |---|---|---|
-| 16 | Per-partner memory | A conversation may declare `"memory": "per_partner"`; every count, `once`, check result and pick state of its uids is then kept per partner under one memory key, `uid@<cast id>` (§7, §10.4, §10.7). |
+| 16 | Per-partner memory | A conversation may declare `"memory": "per_partner"`; every count, `once`, check result and pick state of its uids is then kept per partner under one memory key, `uid@<entity id>` (§7, §10.4, §10.7). |
 | 17 | Compiled expressions in the pack | The build emits resolved, typed expression trees (§10.3.1); runtimes evaluate only those and never parse. Pack version 2; sources only in debug packs. |
 | 18 | Two variable scopes | `save` and `run`; `conversation` is gone. A run spans one dialogue with all its calls, jumps and includes; a bark has a private run scope (§6.2). |
-| 19 | Declared partner type | `"partner": "ref:<CastType>"` is required to use `partner`; no inference. Dispatch, `start()`, Call, Jump and include are checked against it; Call and Jump may hand over another partner (§5.7, §7). |
+| 19 | Declared partner type | `"partner": "ref:<EntityType>"` is required to use `partner`; no inference. Dispatch, `start()`, Call, Jump and include are checked against it; Call and Jump may hand over another partner (§5.7, §7). |
 | 20 | Includes target topic sets | An include targets a `topic` whose start is a Choice; the soft-lock rule is waived there; topics are never dispatched or started; a called topic that has run dry returns `''` (§5.3, §7). |
 | 21 | Expressions in text placeholders | `{…}` holds a full expression, split from its plural/select form at the first top-level comma (§9.2). |
 | 22 | Deferred commands always run at close | A dialogue closes at its End or when abandoned by `start()` or `stop()`; every close delivers the deferred queue, resets run scope and tells the host (§10.1). |
 
+Decided 2026-12-06 — game integration, accepted on recommendation (proposed
+as §18 and moved into the body):
+
+| # | Question | Decision |
+|---|---|---|
+| 23 | Generalise the cast to typed entities with per-entity variables | Yes: `entities/`, any type may declare per-entity variables, game-owned ones through the host by entity id (§6.2, §6.6). |
+| 24 | Entities registered at runtime, persistent or ephemeral | Yes: `register()` / `unregister()`; runtime ids contain `:`, authored ids never do (§10.10). |
+| 25 | Interrupt policy with `on_resume` | Yes: `abandon` / `suspend` / `never`, the outermost conversation's governing; one parked dialogue (§7, §10.11). |
+| 26 | Rules, callable from dialogue and from the game | Yes: `rules/` files, the function namespace, no recursion, `evaluate()` (§9.3, §10.12). |
+| 27 | A `logic` kind for decision graphs | Yes, runtime now (`run()`), editor later (§7.1, §10.12). |
+| 28 | Declared, namespaced tags | Yes: bare dispatch tags in `dispatch.tags`, `<namespace>:<tag>` elsewhere (§6.7). |
+| 29 | Leave game time to the game | Yes: a game-owned variable compared with a stored one (§6.2). |
+
 Open questions with no recommendation yet:
 
-- **Interruptions.** *Partly decided 2026-12-06:* **abandoning** a running
-  dialogue is defined (§10.1): `start()` over it or `stop()` closes it — its
-  deferred commands are delivered, run scope resets, the host is told it was
-  abandoned. Still open: **suspend and resume** — a game event (combat
-  starts, a companion interjects) pausing a conversation and picking it up
-  where it left off. The save `stack` makes it possible; the rules (what
-  counts as a close, whether deferred commands wait for the resume, how
-  barks and nested dialogues interact) are not designed.
+- **Interruptions — closed by decision 25** (§10.11). What remains open:
+  whether more than one dialogue may be parked at once (refused for now;
+  nothing in the format prevents a stack of parked dialogues later), and
+  whether a bark should be able to interrupt (barks never enter dialogue
+  mode, so they play beside a dialogue instead).
 - **Simultaneous speech and timed choices.** Both can be expressed as tags
   the engine interprets; whether either deserves a first-class field is
   unclear until a real scene needs it.
@@ -1303,10 +1667,10 @@ mark places where the text above was wrong and has been fixed in place.
 
 ### Files and identity
 
-1. **File headers.** Every source file — `project.json`, schema, cast,
+1. **File headers.** Every source file — `project.json`, schema, entities, rules,
    conversation and layout files — starts with `"format": "bdf", "version":
    "0.4"`. `project.json` holds `name`, `source_locale`, optional `locales`
-   and `note`. Cast files hold their entries under `cast`.
+   and `note`. Entities files hold their entries under `entities`.
 2. **Uid alphabet.** Crockford-style lowercase base32: digits and letters
    without `i l o u`. Scenarios use the prefix `s_`. **Correction:** the
    Check example in §5.6 and the save example in §10.4 used `n_gg55hh66ii`,
@@ -1321,32 +1685,32 @@ mark places where the text above was wrong and has been fixed in place.
 ### Names and expressions
 
 6. **Name resolution.** A dotted name resolves in this order: `Enum.member`;
-   an exactly declared variable (`quest.ledger.stage`); an actor reference —
-   a cast id, a role, `partner` or `pc` — alone (a ref value), or followed by
-   a per-actor variable (writable) or a cast field (read-only); a param;
+   an exactly declared variable (`quest.ledger.stage`); an entity reference —
+   an entity id, a role, `partner` or `pc` — alone (a ref value), or followed by
+   a per-entity variable (writable) or an entity field (read-only); a param;
    `result`. Check models also see `roll`, `input`, `difficulty`. A
    declaration that makes a name readable two ways is an error
-   (`name.ambiguous`): a variable that also reads as an actor, per-actor
-   variable, field, enum member or param; a role or param named like a cast
-   id or enum; a cast type named like a cast id; a field and per-actor
+   (`name.ambiguous`): a variable that also reads as an entity, per-entity
+   variable, field, enum member or param; a role or param named like an entity
+   id or enum; an entity type named like an entity id; a field and per-entity
    variable of one type with the same name.
-7. **Reserved names.** `pc`, `partner` and `result` cannot be cast ids,
-   roles, params, enums, cast types or variable heads; `seen`, `count` and
+7. **Reserved names.** `pc`, `partner` and `result` cannot be entity ids,
+   roles, params, enums, entity types or variable heads; `seen`, `count` and
    `random` cannot be declared functions. Names are identifiers
    (`[A-Za-z_][A-Za-z0-9_]*`, not `and or not true false`); variable names
    are dotted identifiers.
-8. **`pc`** is the cast entry flagged as the player.
-9. **`partner`** (renamed from `speaker` by ruling 12) is the actor the
+8. **`pc`** is the entity flagged as the player.
+9. **`partner`** (renamed from `speaker` by ruling 12) is the entity the
    conversation is with: supplied by the engine at start, by dispatch for
-   the matched actor, and passed on by a Call, a Jump and an include.
+   the matched entity, and passed on by a Call, a Jump and an include.
    *Superseded 2026-12-06:* its static type is the conversation's own
-   `"partner": "ref:<CastType>"` declaration (§7) — the old inference from
-   the dispatch actor or the project's only speaking cast type is gone, so a
-   writer can always see what `partner` is. A Line's `speaker` may be a cast
+   `"partner": "ref:<EntityType>"` declaration (§7) — the old inference from
+   the dispatch entity or the project's only speaking entity type is gone, so a
+   writer can always see what `partner` is. A Line's `speaker` may be an entity
    id, a role, `partner` or `pc`.
-10. **Refs are values.** A bare actor reference is an expression of type
-    `ref:<CastType>`; `==`/`!=` compare refs of the same cast type. As a
-    JSON literal (default, field, scenario), a ref is the cast id string.
+10. **Refs are values.** A bare entity reference is an expression of type
+    `ref:<EntityType>`; `==`/`!=` compare refs of the same entity type. As a
+    JSON literal (default, field, scenario), a ref is the entity id string.
 11. **Operators.** int and float mix (float if either side is); int widens
     to float on assignment; int `/` int and int `%` int stay int, truncating
     toward zero. `<` `<=` `>` `>=` take numbers or members of one ordered
@@ -1370,13 +1734,13 @@ mark places where the text above was wrong and has been fixed in place.
 
 ### Declarations
 
-15. **Literal values** (defaults, mocks of variables, param defaults, cast
+15. **Literal values** (defaults, mocks of variables, param defaults, entity
     fields, scenario values) are JSON: bool, integer, number, string, enum
-    member name as a string, cast id for a ref.
+    member name as a string, entity id for a ref.
 16. **Variables.** `owner` defaults to `dialogue`. `access` (default `read`,
     now stated in §6.2) is only for game-owned variables, `scope` (default `save`) and `default`
     only for dialogue-owned ones, `mock` only for game-owned ones; anything
-    else is an error. Per-actor variables use the same declaration.
+    else is an error. Per-entity variables use the same declaration.
 17. **Function `mock`** is a constant expression (as in §6.3's `"5.0"`);
     variable `mock` is a JSON literal. Function args are positional in
     declaration order — so maps keep the author's key order everywhere.
@@ -1388,13 +1752,13 @@ mark places where the text above was wrong and has been fixed in place.
     (see §6.5, now amended); required with more than two outcomes. `roll` is
     dice notation `NdM` or `NdM±K`. In the model, `input` and `difficulty`
     are floats and `roll` an int. A Check's `retry` defaults to `never`.
-20. **Cast types.** `"speaks": true` marks a type whose entries may speak.
+20. **Entity types.** `"speaks": true` marks a type whose entries may speak.
     Every declared field must be given on each entry. Exactly one entry is
-    the player. An entry's `variables` overrides per-actor defaults (§6.6).
+    the player. An entry's `variables` overrides per-entity defaults (§6.6).
 
 ### Conversations and flow
 
-21. **Roles** have type `ref:<CastType>`. A Call's `args` bind params and
+21. **Roles** have type `ref:<EntityType>`. A Call's `args` bind params and
     roles by name; every role and every param without a default must be
     bound. A Jump to a conversation takes the same `entry` and `args` (it is
     a call that does not return); a `#uid` jump takes neither.
@@ -1413,7 +1777,7 @@ mark places where the text above was wrong and has been fixed in place.
 24. **Content-free cycles.** A cycle must pass through a Line, a Choice or a
     Call (a Call runs another conversation, so it counts as content).
 25. **Dispatch.** `tags` is required and non-empty; `priority` is an integer,
-    default 0; specificity is cast id, then cast type, then any actor; the
+    default 0; specificity is entity id, then entity type, then any entity; the
     `when` sees no roles or params.
 26. **`kind`** defaults to `scene`. A Choice inside a `bark` is a warning; a
     weight on a case of a non-random Select is a warning; a `once` option
@@ -1424,11 +1788,11 @@ mark places where the text above was wrong and has been fixed in place.
 ### Scenarios
 
 28. Scenario values are literals as in 15. A scenario may name its
-    `partner` (a cast id of the conversation's declared partner type), so a
+    `partner` (an entity id of the conversation's declared partner type), so a
     partnered conversation can be played from it. `variables` may set any variable,
-    global or per-actor, including read-only game variables — that is what
+    global or per-entity, including read-only game variables — that is what
     mocking is. `functions` are keyed by a call written as source, whose
-    arguments are checked like any expression. `roles` bind cast ids.
+    arguments are checked like any expression. `roles` bind entity ids.
 
 ### Canonical form and loading
 
@@ -1457,7 +1821,7 @@ mark places where the text above was wrong and has been fixed in place.
     not `context`. Call, Jump and include targets stay addresses and are
     resolved through the index at run time, while everything saved uses
     conversation uids, so renaming a file does not break saves. The chunk
-    stores the declared cast type of `partner`, which `start()` and a Call's
+    stores the declared entity type of `partner`, which `start()` and a Call's
     handed partner are checked against.
 33. **Determinism without key sorting.** Pack objects are built in a fixed
     order (author order for user-keyed maps, sorted order for sets of
@@ -1514,7 +1878,7 @@ mark places where the text above was wrong and has been fixed in place.
 45. **`bark()`** exists in the reference runtime (§10.1); it touches no
     running dialogue, which is why it can be called while one runs.
 46. **`start()` does not default `partner`** from a conversation's dispatch
-    actor; the engine passes it (or uses `find`, which does). Since
+    entity; the engine passes it (or uses `find`, which does). Since
     2026-12-06 it refuses a conversation that declares a partner type when
     none (or one of another type) is given, and refuses topics.
 47. **A ref-typed variable with no default has no value** until set (refs
@@ -1537,15 +1901,15 @@ mark places where the text above was wrong and has been fixed in place.
 Recorded while applying decisions 16–22. Each is a sub-decision the
 rulings left open.
 
-53. **Memory keys are flat strings**, `uid@<cast id>`, in `seen`, `checks`
+53. **Memory keys are flat strings**, `uid@<entity id>`, in `seen`, `checks`
     and `picks` alike (not a nested map): one shape for save state,
     setups, scenarios and transcript dumps, and `@` cannot occur in a uid
-    or a cast id. A setup or scenario `seen` entry is a memory key too; a
+    or an entity id. A setup or scenario `seen` entry is a memory key too; a
     bare uid of a per-partner conversation is an error there
     (`memory.bad_key`), never silently global.
 54. **Where per-partner memory is read, a partner must be declared.**
     `seen()`/`count()` of a per-partner uid in a conversation without a
-    partner is `memory.needs_partner`, and with a partner of another cast
+    partner is `memory.needs_partner`, and with a partner of another entity
     type `partner.mismatch` — the same rule that makes a per_partner
     conversation declare one. Check-model conditions and function mocks
     (global scope) are not checked; at run time they read with the
@@ -1587,17 +1951,117 @@ rulings left open.
 62. **Scenarios may name a `partner`** (§16 #28), needed now that a
     partnered conversation refuses to start without one.
 
+
+### Applying the game-integration rulings (23–29)
+
+Recorded while implementing decisions 23–29 (2026-12-06). Each is a
+sub-decision the rulings left open.
+
+63. **Entities everywhere.** `cast/` is `entities/` (`*.entities.json`, its
+    entries under `entities`); "cast id" is "entity id", per-actor is
+    per-entity, `dispatch.actor` is `dispatch.entity`, `find(actor, tag)` is
+    `find(entity, tag)`. Compiled kinds `actor`, `actor_var`, `actor_game`
+    are `entity`, `entity_var`, `entity_game`. Diagnostics renamed:
+    `cast.player_count` → `entity.player_count`, `cast.unknown_variable` →
+    `entity.unknown_variable`, `ref.unknown_actor` → `ref.unknown_entity`,
+    `dispatch.topic` → `dispatch.kind`; runtime error `state.unknown_actor`
+    → `state.unknown_entity`.
+64. **The host contract gains `getEntityVariable(entity, name)` and
+    `setEntityVariable(entity, name, value)`**; `getVariable` /
+    `setVariable` are for globals only. A port never builds or parses an
+    `<id>.<name>` key to talk to its host.
+65. **A ref-typed param is an entity head** (`seller.rep`), in rules and in
+    conversations alike — rules have no roles, so without it a rule could
+    not read anything about the entity it is given. It compiles to
+    `{ "k": "param" }` as the `of` of `entity_var` / `entity_game` /
+    `field`, and may be a Line speaker. Roles and params with the same name
+    stay ambiguous.
+66. **Runtime ids** are `[A-Za-z_][A-Za-z0-9_]*(:[A-Za-z0-9_]+)+`: identifier
+    segments joined by `:`, so a runtime id never contains `.` (variable
+    keys) or `@` (memory keys). Authored ids with a `:` are `entity.bad_id`
+    (other bad characters stay `decl.bad_name`).
+67. **Registration is per runtime.** The pack (a `Program`) stays shared
+    and stateless; each runtime holds an entity registry, authored plus
+    registered, that every entity lookup goes through.
+68. **Keyed vs. named (save).** Nothing *keyed* to an ephemeral entity is
+    saved (per-entity variables, memory keys); a value that *names* one is
+    saved and kept on restore only if the entity exists then. Restore
+    keeps ephemeral registrations (host state, like game-owned variables)
+    and replaces persistent ones with the save's. This is what lets a host
+    register its ephemeral entities, then restore, and keep a conversation
+    with one alive — the conformance runner does exactly that on `reload`.
+69. **Unregister refuses while in use** by the running, closing or parked
+    dialogue (a frame's partner, role or param; a queued or waited-for
+    command argument), rather than tearing the dialogue down: the host
+    ends or abandons it first. Stored variables naming the entity are
+    reset, not left dangling.
+70. **Interrupt policy is read from the bottom frame** when `interrupt()`
+    is called, so a top-level Jump into another conversation changes it.
+71. **One parked dialogue.** A second suspension is refused. A refused
+    `resume()` changes nothing.
+72. **`on_resume` plays as a call** with the outermost frame's partner,
+    roles and params, on top of the whole parked stack; its End returns to
+    the parked step (its `result` is discarded) and a Jump inside it keeps
+    that role. A missing entry (stale pack) is reported and the step is
+    presented without it.
+73. **Re-presenting after a resume** rebuilds a menu from the current state
+    (gate, actions and count are not run again; with nothing open the
+    Choice takes `otherwise`); a line's text is rendered again; a waited
+    command is not delivered again; a check keeps its proposal. A restore
+    by contrast presents the saved menu as it was offered (§10.4).
+74. **`stop()` always works**; `interrupt: never` refuses `interrupt()` and
+    `start()` over the dialogue, not the host's explicit `stop()`.
+75. **A new `suspended` step** is what `interrupt()` returns under
+    `suspend`, so a pull loop can tell "parked" from "ended"; the host is
+    not told anything else (`ended` is for closes only).
+76. **Blocking deferred commands are awaited at a normal End only**: the
+    dialogue is *closing* (running, stack empty) while it waits. `stop()`,
+    `start()` and `interrupt()` while closing cut the wait short and the
+    dialogue closes with its End's result (not `abandoned`: it did reach its
+    End). A save can rest there (`closing`); restore waits again without
+    delivering again.
+77. **Rule scope and memory.** Rules read only global memory, statically
+    (`memory.needs_partner`), since per-partner memory needs a partner. A
+    rule name may be dotted; it shares the function namespace (a clash with
+    a declared function is `decl.duplicate`).
+78. **`evaluate()` takes args by name** (like `start()`'s args), checked
+    against the param types; an expression calls a rule with positional
+    args (like a function).
+79. **`run()` returns commands instead of delivering them**, deferred ones
+    last, none waited for: the caller (an event system) decides what a
+    command means outside a conversation. Inside a dialogue a called logic
+    graph's commands are delivered as usual and its Checks are steps — one
+    rule for everything in a dialogue.
+80. **`bark()` and `run()` are refused from inside a host callback** while
+    the runtime runs (they swap its state); `evaluate()` is not.
+81. **Barks report their End's `result`** (it was silently dropped).
+82. **Tags: one rule.** Dispatch reads bare tags of the `dispatch`
+    namespace in `dispatch.tags`; everything else is `<namespace>:<tag>`;
+    the pack keeps tags as written and drops the schema's tag declarations
+    (a runtime never checks them).
+83. **The compiled kind is the routing** (§10.3.1): the reference runtime
+    routes every variable read and write by `k`, and fails a node whose
+    kind disagrees with the declaration, so a port that routes by name is
+    not "equivalent" — the conformance host log (§17) shows the difference.
+84. **A check's `% <outcome>` line is printed before** what the outcome
+    leads to (it was printed after the runtime had moved on, so a `- return`
+    could precede it).
+
 ---
 
 ## 17. Conformance transcript format
 
 A conformance case is a starting state, one or more runs on that state, and
 the transcript the reference runtime prints. Reference: `src/bdf4/conformance.ts`;
-cases: `examples/wayside.expected.json` (`format: "bdf-conformance", version: 3`,
+cases: `examples/wayside.expected.json` (`format: "bdf-conformance", version: 4`,
 with the SHA-256 of the pack index it was made with). Version 3 (2026-12-06)
-adds the `stop` and `leave` inputs, the `@ stop`, `@ leave` and
-`= ABANDONED` lines, and memory keys (`uid@<cast id>`) in `seen` and the
-final dump.
+added the `stop` and `leave` inputs, the `@ stop`, `@ leave` and
+`= ABANDONED` lines, and memory keys (`uid@<entity id>`) in `seen` and the
+final dump. Version 4 (2026-12-06, game integration) adds the `evaluate`,
+`run`, `register`, `unregister`, `resume` and `stop: "parked"` runs, the
+`interrupt` input, the lines for them, `% auto` and `!!>` lines, `entity`
+for `actor` in `find` / `bark`, and the **host interaction log** (`read`,
+`call`, `write`) in place of the final `game` lines.
 
 ```jsonc
 {
@@ -1605,8 +2069,15 @@ final dump.
   "setup": { "seed": 1, "variables": { "coins": 5 }, "functions": { "has_item(rope)": true }, "seen": ["l_…"] },
   "runs": [
     { "start": { "conversation": "inn/marta_greeting", "partner": "marta" }, "inputs": [4, 1, 7] },
-    { "find": { "actor": "bryn", "tag": "talk" }, "inputs": [0, 0, 4] },
-    { "bark": { "actor": "dov", "tag": "bark" } }
+    { "find": { "entity": "bryn", "tag": "talk" }, "inputs": [0, 0, 4] },
+    { "bark": { "entity": "dov", "tag": "bark" } },
+    { "register": { "id": "gen:pedlar_wren", "type": "Character", "fields": { "name": "Wren", "voice": "f1" },
+                    "variables": { "sells": true }, "ephemeral": true } },
+    { "unregister": "gen:pedlar_wren" },
+    { "run": { "conversation": "inn/raid_reaction", "partner": "marta" } },
+    { "evaluate": { "rule": "haggle_bonus", "args": { "seller": "marta" } } },
+    { "resume": {}, "inputs": [7] },
+    { "stop": "parked" }
   ],
   "transcript": [ "…" ]
 }
@@ -1614,48 +2085,64 @@ final dump.
 
 **Setup.** `seed` (default 1) is the generator's initial state.
 `variables` may set dialogue-owned variables (stored as if set) and
-game-owned ones (the mock host's values); per-actor ones are
-`<cast id>.<name>`. `functions` mock exact calls written as source. `seen`
-marks memory keys (a uid, or `uid@<cast id>` for a per-partner uid) as
+game-owned ones (the mock host's values); per-entity ones are
+`<entity id>.<name>`. `functions` mock exact calls written as source. `seen`
+marks memory keys (a uid, or `uid@<entity id>` for a per-partner uid) as
 seen once; scenario `seen` lists take the same keys (`memory.bad_key` when
 one does not fit). Game-owned values otherwise come from the
 declaration's `mock`, then the type's zero value; function results from the
 setup, then the declaration's `mock` expression, then the return type's zero
 value. Calls are matched by a canonical key: `name(arg, …)`, each argument
-as a literal of its declared type (`'text'`, `Enum.member`, cast id, number).
+as a literal of its declared type (`'text'`, `Enum.member`, entity id, number).
 Every key in the reference cases is already canonical, so a port stores
 the keys as written and formats its own calls the same way — it never
 parses them.
 
 **Runs.** `start` calls `start()` with the given entry or node, partner,
-roles and args. `find` calls `find(actor, tag)` and, if it matches, starts
-that conversation with `partner = actor`. `bark` calls `bark(actor, tag)`.
-Lines advance and blocking commands finish by themselves. **Inputs** answer
-decisions in order: at options, an index (into the list as shown, locked
-ones included); at a check, an outcome name (imposed) or `roll` (accept the
-proposal); at either, `reload` saves, restores into a fresh runtime over the
-same game state, and the decision is presented again; `stop` calls `stop()`
-(the dialogue is abandoned and the run ends); `leave` ends the run with the
+roles and args. `find` calls `find(entity, tag)` and, if it matches, starts
+that conversation with `partner = entity`. `bark` calls `bark(entity, tag)`.
+`evaluate` calls `evaluate(rule, args)`. `run` calls `run()` on a logic
+graph and prints the commands it returned. `register` and `unregister` call
+those; the runner keeps the ephemeral registrations as host state, and on
+`reload` registers them again into the fresh runtime before restoring (as a
+game regenerating its minor NPCs would). `resume` calls `resume()` and, if
+it was not refused, plays on with its inputs. `stop: "parked"` calls
+`stop('parked')`. Lines advance and blocking commands (deferred ones at an
+End included) finish by themselves. **Inputs** answer decisions in order:
+at options, an index (into the list as shown, locked ones included); at a
+check, an outcome name (imposed) or `roll` (accept the proposal); at
+either, `reload` saves, restores into a fresh runtime over the same game
+state, and the decision is presented again; `stop` calls `stop()` (the
+dialogue is abandoned and the run ends); `leave` ends the run with the
 dialogue still running, so the next run's `start()` abandons it (or a
-`bark` run plays beside it). A refused input is printed, reported, and the
-next input answers the same decision.
+`bark` run plays beside it); `interrupt` calls `interrupt()` — suspended,
+the run ends with `= SUSPENDED`; abandoned, it ends with `= ABANDONED`;
+refused, the decision is presented again. A refused input is printed,
+reported, and the next input answers the same decision.
 
 **Lines**, one per event, in the order they happen:
 
 | Line | When |
 |---|---|
 | `@ start <address>[ entry=<e>][ node=<uid>][ partner=<id>][ role.<r>=<id>…][ arg.<p>=<v>…]` | a start run begins |
-| `@ find <actor> <tag> -> <address>` or `-> none` | a find run begins (no match ends the run) |
-| `@ bark <actor> <tag> -> <address>` or `-> none` | a bark run begins |
-| `@ reload`, `@ stop`, `@ leave` | those inputs |
+| `@ find <entity> <tag> -> <address>` or `-> none` | a find run begins (no match ends the run) |
+| `@ bark <entity> <tag> -> <address>` or `-> none` | a bark run begins |
+| `@ evaluate <rule>[ <param>=<value>…]`, then `= VALUE <value>` or `= ERROR <code>` | an evaluate run |
+| `@ run <address>[ entry=<e>][ partner=<id>][ role.<r>=<id>…][ arg.<p>=<v>…]` | a run run begins; then its trace lines as they happen, the commands it returned (`!` / `!>`) and `= END[ <result>]` |
+| `@ register <id> <type>[ ephemeral]`, `@ unregister <id>` | those runs (a refusal follows as a `#` line) |
+| `@ resume`, `@ stop parked` | those runs |
+| `@ reload`, `@ stop`, `@ leave`, `@ interrupt` | those inputs |
+| `= SUSPENDED` | `interrupt()` parked the dialogue |
 | `> <speaker id or ?> <line uid>: <text>` | a line step |
 | `? <index> <option uid>[ (locked)] <text>` | each option of an options step |
 | `* <index> <option uid>` (`?` if there is no such option) | the input given |
 | `! <cmd>[ <arg>=<value>…]` | a non-blocking command is delivered |
 | `!! <cmd>[ <arg>=<value>…]` | a blocking command is delivered (then waited for) |
-| `!> <cmd>[ <arg>=<value>…]` | a deferred command is delivered when the dialogue closes |
+| `!> <cmd>[ <arg>=<value>…]` | a deferred command is delivered when the dialogue closes (not waited for) |
+| `!!> <cmd>[ <arg>=<value>…]` | a blocking deferred command is delivered at a normal End (then waited for) |
 | `% check <node uid> <model> input=<n> difficulty=<n>[ roll=<n> dice=<d>,…][ remembered] -> <outcome>` | a check step (the proposal) |
-| `% <outcome>` | the outcome taken (not printed when refused) |
+| `% <outcome>` | the outcome taken, before what it leads to (not printed when refused) |
+| `% auto <node uid> <model> input=<n> difficulty=<n>[ roll=…][ remembered] -> <outcome>` | a check resolved without a step (in a bark or a `run()`); its proposal is taken |
 | `+ call <address> <entry>` / `+ include <address>` | a frame is pushed |
 | `~ jump <address> <entry>` | a frame is replaced |
 | `- return[ <result>]` | a callee ended and its caller continues |
@@ -1668,15 +2155,34 @@ After the last run (or a cut):
 
 ```
 errors=<number of # lines>
-var <name>=<value>        every dialogue-owned variable, global and per actor, sorted; "-" for no value
-seen <key>=<count>        every non-zero count, by memory key (uid, or uid@<cast id> for
+var <name>=<value>        every dialogue-owned variable, global and per entity, sorted; "-" for no value
+seen <key>=<count>        every non-zero count, by memory key (uid, or uid@<entity id> for
                           per-partner memory, so each partner's entries are distinct), sorted
 check <key>=<outcome>     every remembered check, by memory key, sorted
-game <name>=<value>       every game-owned variable dialogue wrote, its last value, sorted
+read <name>=<count>       every variable read through the host (per-entity: <entity id>.<name>),
+                          with the number of reads, sorted
+call <key>=<count>        every function call through the host, by canonical key, with the
+                          number of calls, sorted
+write <name>=<value>      every variable write through the host, in the order written
 ```
 
+**The host interaction log** (`read`, `call`, `write`) is what makes
+conformance see *where* state lives. The reference mock host is strict: it
+serves only game-owned variables of the shape asked (`getVariable`: a
+global; `getEntityVariable`: a per-entity one of a known entity) and writes
+only game-owned `read_write` ones, answering anything else with no value. A
+port that routes a variable by name instead of by compiled kind, reads a
+game variable from its own store, caches host reads or calls a function a
+different number of times prints a different transcript. Counts rather than
+an ordered log of every read keep transcripts readable (a menu reads the
+same variable many times); writes are rare and their order matters, so
+they are listed in order. Every evaluation of a `game` / `entity_game` /
+`call` node is one host interaction (§10.7). A `reload` renders its resting
+step again, so it may add reads and calls (the save/restore property test
+ignores only `read` and `call` lines for that reason).
+
 Values print as §10.6 says (numbers without decimal noise, `true`/`false`,
-enum member names, cast ids, strings as they are). Sorting is by code
+enum member names, entity ids, strings as they are). Sorting is by code
 point. Command arguments print in the order the action wrote them, roles
 and args in the order given.
 
@@ -1688,174 +2194,52 @@ per path (a path that reaches it ends `= END cut`) and a number of paths.
 
 ---
 
-## 18. Game integration — proposed, not implemented
 
-**Status: proposal for ruling.** These came from designing the systems a
-Fallout-style game puts around dialogue — generated NPCs, an event system, an
-economy. Each is stated as a problem, a proposed rule and what it costs.
+---
 
-### 18.1 Entities, not just cast
+## 18. Game integration — accepted 2026-12-06
 
-**Problem.** `cast/` holds speakers and items. A game also has events,
-factions, quests, shops and locations that dialogue needs to ask about, and
-the two obvious ways to expose their state both hurt: one variable per thing
-(autocomplete, but twenty thousand declarations) or one function
-(`event_stage('raid')` — scales, but untyped strings and no autocomplete).
+Proposed on 2026-12-06 and accepted the same day (decisions 23–29, §14);
+the text now lives in the body:
 
-**Proposal.** Rename *cast* to **entities** and let any declared type carry
-per-entity variables, exactly as `Character` carries `rep` today:
+- **Entities, not just cast** (23) — §4, §6.2, §6.6; host calls §10.
+- **Entities registered at runtime** (24) — §10.10; save §10.4.
+- **Interruptions** (25) — §7, §10.1, §10.11; save §10.4.
+- **Rules** (26) — §9.3; `evaluate()` §10.12; compiled `rule` §10.3.1.
+- **Logic graphs** (27) — §7.1; `run()` §10.12.
+- **Tags** (28) — §6.7.
+- **Game time** (29) — §6.2.
+- Sub-decisions made while implementing them: §16 #63–#84.
 
-```jsonc
-"types": {
-  "Character": { "speaks": true, "fields": { "name": "string" },
-                 "variables": { "rep": { "type": "Rep", "default": "neutral" } } },
-  "Event":     { "variables": { "stage": { "type": "EventStage", "owner": "game" },
-                                "started_day": { "type": "int", "owner": "game" } } },
-  "Faction":   { "variables": { "standing": { "type": "int", "default": 0 } } }
-}
-```
+---
 
-`raid_on_inn.stage`, `minutemen.standing` and `piper.rep` are then the same
-mechanism: typed, autocompleted, one declaration per *type*. Per-entity
-variables may be game-owned, so the event system keeps its own state and
-dialogue reads it through the host.
+## 19. What a port must implement
 
-**Cost.** A rename (`cast/` → `entities/`, "cast id" → "entity id") and
-allowing `owner: game` on per-entity variables. No new concepts.
+A port (the Godot runtime is next) is correct when it reproduces every
+transcript in `examples/wayside.expected.json` from `examples/wayside.bdfpack/`
+byte for byte (§17). It implements the runtime side only: it never parses
+an expression, resolves a name or infers a type (§10.3.1). Sizes are the
+reference TypeScript, as a rough guide.
 
-### 18.2 Entities registered at runtime
+| # | Part | Spec | Reference | Size |
+|---|---|---|---|---|
+| 1 | **Pack loading**: `index.json` (schema subset, entities, conversations, dispatch, uids, rules), chunks and string tables on first use; SHA-256 of `index.json` for saves | §10.3 | `pack.ts`, `program.ts`, `sha256.ts` (an engine has SHA-256) | ~200 |
+| 2 | **Values**: int / float / bool / string / enum / ref, kept apart as declared; JSON conversion against a declared type; number printing | §10.6 | `value.ts` | ~120 |
+| 3 | **Evaluator** for every compiled kind, with the one failure rule and site fallbacks; `rule` evaluated in its own scope with a depth limit | §10.3.1, §10.5, §9.3 | `eval.ts` + the `env()` / `callRule()` part of `runtime.ts` | ~300 |
+| 4 | **Text rendering**: literal, value, `#`, plural (exact, category, other), select | §9.2, §10.3.1 | `render.ts` | ~100 |
+| 5 | **Randomness**: the LCG, draw accounting, Fisher–Yates; **pick modes** | §10.7, §10.8 | `rng.ts`, `pick.ts` | ~150 |
+| 6 | **Check models**: dice, auto, compare, pass/fail; retry rules; host `resolve_check` | §5.6, §6.5, §10.1 | `check.ts` + runtime | ~120 |
+| 7 | **Variable storage** routed by compiled kind; run scope reset, swap (bark, run, parked) | §6.2, §10.7 | `vars.ts` | ~160 |
+| 8 | **Entity registry**: authored + registered, runtime id rule, register / unregister with refusal and cleanup | §6.6, §10.10 | `entities.ts` + runtime | ~180 |
+| 9 | **State machine**: frames and phases, entering nodes in order, menus and includes, Call / Jump / End, results, dead ends, loop guard, per-partner memory keys | §5, §7, §10.1, §10.7, §10.9 | `runtime.ts` | ~700 |
+| 10 | **Closing**: deferred queue, blocking deferred awaited at a normal End (`closing`), abandonment, `ended` | §10.1, §10.2 | `runtime.ts` | ~80 |
+| 11 | **Interruptions**: policy of the bottom frame, park, `suspended` step, resume with `on_resume` and re-presentation, `stop('parked')`, `start()` vs `never` | §10.11 | `runtime.ts` | ~150 |
+| 12 | **Asides**: `bark()` and `run()` with private stack / deferred / run scope, auto-resolved checks, `run()` returning commands; `find()`; `evaluate()` | §8, §10.1, §10.12 | `runtime.ts` | ~180 |
+| 13 | **Save / restore**: blob v2 (entities, variables, memory, picks, random, deferred, stack, parked, closing), ephemeral exclusion, tolerant restore in the stated order | §10.4 | `save.ts` | ~350 |
+| 14 | **Host contract**: line, options, command, check steps; variables (global and per-entity), functions, commands, `resolve_check`, `ended` | §10, §10.2 | `host.ts` | ~150 (types) |
+| 15 | **Conformance runner + strict mock host**: setup, runs and inputs, every transcript line, the host interaction log | §17 | `conformance.ts`, `mock-host.ts` | ~600 (test-side) |
 
-**Problem.** A generated vendor has no hand-authored entry, so it cannot be
-a `partner`, fill a role, or be an argument. Baking generated NPCs into files
-works for tracked characters and not for minor ones regenerated on arrival.
-
-**Proposal.** The host may register entities while the game runs:
-
-```
-register(id, type, fields, variables?, { ephemeral? }) → ok | error
-unregister(id)
-```
-
-- A registered entity is indistinguishable from an authored one to every
-  conversation: generic conversations already address NPCs by *type* through
-  `partner` and roles, never by id.
-- Ids are the host's to choose and must not collide with authored ids; the
-  authored namespace is reserved by a prefix rule (authored ids never contain
-  `:`; runtime ids must, e.g. `gen:vendor_4821`).
-- **Persistent** runtime entities are written to save state (id, type,
-  fields) so their per-partner memory and per-entity variables survive.
-- **Ephemeral** ones are not: on `unregister`, or on load, everything keyed
-  to them is dropped. This is what keeps save files from growing with every
-  settler ever generated.
-- An authored conversation can still name authored entities literally; it
-  can never name a runtime one, which is correct.
-
-**Cost.** Two host-facing calls, a registry in the runtime, a section of save
-state, and one validator rule for the id namespace.
-
-### 18.3 Interruptions
-
-**Problem.** A raid arrives mid-conversation. Abandonment is defined (§10);
-whether a conversation may be interrupted, and whether it comes back, is not.
-
-**Proposal.** A conversation-level policy, default `abandon`:
-
-| `interrupt` | When the game calls `interrupt()` |
-|---|---|
-| `abandon` | The dialogue closes as abandoned; deferred commands run. |
-| `suspend` | The dialogue is parked: its stack is kept (it is already saveable), run scope is preserved, deferred commands do **not** run. `resume()` re-presents the step it was resting on. A parked dialogue can be abandoned later. |
-| `never` | `interrupt()` is refused; the host must wait for the end. For scenes that must not be cut. |
-
-A resumed conversation may want to acknowledge the interruption. Each
-conversation may name an entry, `"on_resume": "after_interruption"`, played
-as a call before the parked step is re-presented ("Where were we?").
-
-**Cost.** One member, two runtime calls, one more thing in save state. The
-policy of the *outermost* conversation governs nested calls.
-
-### 18.4 Expressions outside conversations
-
-**Problem.** The event system gates its own decisions on the same state and
-wants the same expression language, evaluated with no dialogue running — in
-the TypeScript runtime and in engine ports.
-
-**Proposal.** A new source file kind, `rules/**/*.rules.json`: named,
-typed expressions with optional parameters.
-
-```jsonc
-{ "format": "bdf", "version": "0.4",
-  "rules": {
-    "raid.can_start":   { "returns": "bool",
-                          "expr": "raid_on_inn.stage == EventStage.pending and world.day - raid_on_inn.started_day >= 3" },
-    "vendor.price":     { "params": { "item": "ref:Item", "seller": "ref:Character" }, "returns": "int",
-                          "expr": "price_of(item) * (seller.rep >= Rep.friend ? 90 : 100) / 100" }
-  } }
-```
-
-- Rules are type-checked like any expression, compiled into the pack, and
-  evaluated through one runtime call: `evaluate(rule, args) → value`.
-- Conversations may call rules as functions (`vendor.price(lantern, partner)`),
-  so a condition is written once and shared by dialogue and events.
-- Rules must be authored in the project. The runtime deliberately contains no
-  parser (§10.3.1), so an engine cannot evaluate a string it invents at run
-  time; that is the price of ports that only evaluate.
-
-**Cost.** One file kind, one runtime call, one compiled node kind (`rule`).
-
-### 18.5 Logic graphs
-
-**Problem.** The event system's decision trees are condition-gated graphs —
-Select, Check and Do with no speech. Building a second tool for them
-duplicates the editor, the validator and the player.
-
-**Proposal.** A fourth conversation kind, `logic`: Select, Check, Do, Call,
-Jump and End only — no Line, no Choice. It runs to its End without yielding
-content steps and returns the End's `result`:
-
-```
-run(logic, entry?, args?) → { result, commands }
-```
-
-Blocking commands are not allowed in a `logic` graph (it has no one to wait
-for); non-blocking and deferred ones are returned to the caller in order. A
-conversation may Call a logic graph and branch on its `result`.
-
-**Cost.** One kind and its validation rules; the runtime already executes
-these nodes. The editor work — a palette without Line and Choice, and a
-Playtest that shows the path taken — waits until the editor is rebuilt on 0.4.
-
-### 18.6 Tags
-
-**Problem.** Conversation `tags` (dispatch: `greeting`, `bark`) and world
-tags (`raining`, `settlement_under_attack`) will collide if both are free text.
-
-**Proposal.** Declare tags in the schema, in namespaces:
-`"tags": { "dispatch": ["talk", "bark", "greeting"], "tone": ["kind", "sarcastic"] }`.
-Dispatch reads only `dispatch` tags; a namespaced tag is written
-`tone:sarcastic`. World state is not tags at all: it is game-owned variables
-or entity variables, so it is typed and usable in `when`.
-
-**Cost.** A schema section and a validator check; removes a class of typos.
-
-### 18.7 Game time
-
-**Problem.** With two scopes there is no state that lasts "for tonight" or
-"until the caravan leaves". Run scope ends with the dialogue; save scope
-never ends.
-
-**Proposal.** None in the format. Game time belongs to the game: expose it as
-a game-owned variable (`world.day`) and compare against a stored value
-(`world.day > marta.last_served_day`). A dedicated scope would need the
-format to know what a day is.
-
-### 18.8 Decisions needed
-
-| # | Question | Recommendation |
-|---|---|---|
-| 23 | Generalise cast to typed entities with per-entity variables (18.1)? | Yes |
-| 24 | Runtime-registered entities, persistent or ephemeral (18.2)? | Yes |
-| 25 | Interrupt policy `abandon` / `suspend` / `never` with `on_resume` (18.3)? | Yes |
-| 26 | Rules files, callable from dialogue and from the game (18.4)? | Yes |
-| 27 | `logic` kind for decision graphs (18.5)? | Yes, runtime now, editor later |
-| 28 | Declared, namespaced tags (18.6)? | Yes |
-| 29 | Leave game time to the game (18.7)? | Yes |
+Order that works: 1–5, then 9 with 6–7 (enough for the first Wayside
+cases), then 10, 13, 12, 8, 11, and 15 alongside from the start (it is how
+progress is measured). The runtime errors a port reports are the catalog in
+`src/bdf4/runtime-errors.ts`; codes appear in transcripts, messages do not.

@@ -35,10 +35,19 @@
  * conversation's frame for an included option) and goes to its `next`.
  *
  * When the dialogue closes — its final End, or abandonment (start() over a
- * running dialogue, or stop()) — deferred commands are handed to the host
- * in the order queued, run-scope variables reset, the host is told
- * (provider.ended: the result, or `abandoned`), and the runtime rests on
- * `end`. A bark is not a dialogue: it ends without telling the host.
+ * running dialogue, stop(), interrupt() under abandon) — deferred commands
+ * are handed to the host in the order queued (at a normal End a blocking
+ * one is awaited as a `command` step: the dialogue is `closing`), run-scope
+ * variables reset, the host is told (provider.ended: the result, or
+ * `abandoned`), and the runtime rests on `end`.
+ *
+ * interrupt() parks a `suspend` dialogue (`parked`: stack, deferred queue,
+ * run scope) and rests on `suspended`; resume() brings it back, plays its
+ * on_resume entry as a call and presents its resting step again (§10.11).
+ * bark() and run() play a conversation aside — a private stack, deferred
+ * queue and run scope — without touching the dialogue (§10.1, §10.12);
+ * evaluate() evaluates a rule. Entities the host registers live in
+ * `entities` (entities.ts) with the authored ones.
  *
  * Safety: a bounded number of nodes may be entered without presenting
  * anything (loop guard) and calls nest to a bounded depth; nothing throws —

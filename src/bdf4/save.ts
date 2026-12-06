@@ -4,8 +4,9 @@
  * The blob holds only dialogue-owned state; game-owned variables are the
  * game's to save.
  *
- *   format, version   "bdf-save", 1
+ *   format, version   "bdf-save", 2
  *   content           SHA-256 of the pack's index.json the save was made with
+ *   entities          persistent registered entities (id, type, fields, overrides), by id
  *   variables         dialogue-owned values that were set ("flag.met": true, "marta.rep": "friend")
  *   seen              memory key → count
  *   checks            memory key of a check node → { outcome, input, difficulty }
@@ -13,14 +14,22 @@
  *                     (a memory key is the uid, or uid@<entity id> for a uid of a
  *                     per_partner conversation, §10.4)
  *   random            the generator state
- *   deferred          commands queued with at: "end", with evaluated args
+ *   deferred          commands queued with at: "end", with evaluated args (wait: awaited at the End)
  *   stack             the call stack, bottom first: each frame as runtime.ts keeps it
  *                     (conversation, node, phase, partner, roles, params as JSON, result,
  *                     and the resting phase's data: variant, options, check, command, action)
+ *   parked            a suspended dialogue: its stack, deferred queue and run-scope values
+ *   closing           a dialogue past its End waiting on a blocking deferred command
+ *
+ * Nothing keyed to an ephemeral registered entity is written (its per-entity
+ * variables, its memory keys); values naming one are, and survive restore
+ * only if the entity is registered by then.
  *
  * Maps are written with sorted keys, so equal states give equal blobs.
  *
  * Restore never throws and tolerates stale content (a newer pack):
+ *   - registered entities first: the save's persistent ones replace the
+ *     runtime's persistent registrations; ephemeral registrations stay;
  *   - a different `content` hash is reported (contentChanged), not refused;
  *   - unknown uids, memory keys whose entity id is unknown or that no longer
  *     fit their conversation's memory mode, undeclared or
@@ -32,7 +41,9 @@
  *     everything above it; the frame below resumes as if its callee had
  *     ended without a result; if no frame remains the dialogue ends as at
  *     an End (deferred commands are delivered).
- * A blob that is not a bdf-save version 1 restores nothing.
+ *   - the parked dialogue's frames are unwound the same way (none left: it is
+ *     abandoned); a waited-for deferred command is waited for again.
+ * A blob that is not a bdf-save version 2 restores nothing.
  */
 
 import type { CommandCall, Step } from './host'

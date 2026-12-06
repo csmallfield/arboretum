@@ -48,9 +48,9 @@ const blob = rt.save()                                    // JSON; rt.restore(bl
 
 | | |
 |---|---|
-| `loadProject(fs)` | Read a project through a `BdfFs` (`list()`, `read(path)`) into a `Project`: merged schema and entities, conversations with their layouts, indexes, load diagnostics. |
+| `loadProject(fs)` | Read a project through a `BdfFs` (`list()`, `read(path)`) into a `Project`: merged schema (with tags and the rules of `rules/` files) and entities, conversations with their layouts, indexes, load diagnostics. |
 | `validateProject(project)` | Every diagnostic: load problems plus semantic checks. |
-| `formatFile(shape, value)` | Canonical JSON for a whole file (`'project'`, `'schema'`, `'entities'`, `'conversation'`, `'layout'`). |
+| `formatFile(shape, value)` | Canonical JSON for a whole file (`'project'`, `'schema'`, `'entities'`, `'rules'`, `'conversation'`, `'layout'`). |
 | `memoryFs(files)` / `nodeFs(dir)` | File-system adapters. |
 | `parseExpr`, `checkExpr(src, scope)` | Expression AST with spans; type, diagnostics and name resolutions. |
 | `parseText`, `checkText(src, scope)` | Line text: literals, `{expression}`, ICU plural/select. |
@@ -61,9 +61,9 @@ const blob = rt.save()                                    // JSON; rt.restore(bl
 | `project.index` | Conversations by address/uid, nodes and lines by uid, callers, uses of variables/functions/commands/speakers, dispatch candidates. |
 | `buildPack(project, { debug? })`, `writePack(pack)` | Compile to the JSON pack (refused with diagnostics on errors), every expression and text compiled (spec §10.3.1); `debug: true` keeps each one's source as `src` for Playtest. The pack as path → text. |
 | `Program(source)`, `memorySource`, `filesSource` | A loaded pack, shared by runtimes; chunks load on first use. Nothing is parsed at run time. |
-| `Runtime(program, { host, seed, locale, plural, trace })` | `start` (closes a running dialogue first, as abandoned), `stop` (abandons it), `advance`, `choose`, `commandDone`, `checkDone`, `find`, `bark`, `save`, `restore`; `errors` collects runtime errors. |
-| `HostProvider`, `Step` (`host.ts`) | The engine contract, including the optional `ended(end)` told of every close (result, or `abandoned`). `MockHost`, `playtest(program, setup)` stand in for a game. |
-| `runScript`, `explore`, `Runner` | Conformance transcripts (spec §17). |
+| `Runtime(program, { host, seed, locale, plural, trace })` | The state machine. Steps: `advance`, `choose`, `commandDone`, `checkDone`. Dialogue: `start` (closes a running dialogue first, as abandoned — refused over an `interrupt: never` one), `stop()` / `stop('parked')`, `interrupt`, `resume`, `find`. Beside a dialogue: `bark`, `run(logic, { entry, args, roles, partner })` → `{ result, commands, errors }`, `evaluate(rule, args)` → `{ ok, value }` / `{ ok: false, error }`. Entities: `register(id, type, fields, variables?, { ephemeral? })`, `unregister(id)` → `{ ok }` / `{ ok: false, error }`; `entities` is the registry. `save`, `restore`; `running`, `parked`, `errors`. |
+| `HostProvider`, `Step` (`host.ts`) | The engine contract: game-owned globals (`getVariable` / `setVariable`) and per-entity variables (`getEntityVariable(entity, name)` / `setEntityVariable`), `callFunction`, `command`, optional `resolveCheck` and `ended(end)` told of every close (result, or `abandoned`). Steps: line, options, command, check, end, suspended. `MockHost` (strict, with the host interaction log), `playtest(program, setup)` stand in for a game. |
+| `runScript`, `explore`, `Runner` | Conformance transcripts (spec §17, format version 4). |
 
 ## Where things are
 
@@ -71,8 +71,9 @@ const blob = rt.save()                                    // JSON; rt.restore(bl
 place) · `structure.ts` shape checks · `json.ts` strict parser · `format.ts`
 writer · `expr.ts` / `typecheck.ts` / `scope.ts` expressions and names ·
 `ty.ts` value types (shared with the runtime) · `text.ts` text ·
-`routing.ts` node outputs · `sites.ts` every expression site · `load.ts`,
-`indexes.ts`, `model.ts` the project · `validate*.ts` checks ·
+`routing.ts` node outputs · `sites.ts` every expression site and tag list ·
+`load.ts`, `indexes.ts`, `model.ts` the project (and the conversation and
+rule scopes) · `validate*.ts` checks (`validate-rules.ts` for rules) ·
 `diagnostics.ts` codes · `compile.ts` expressions and texts into the
 compiled form · `build.ts` the pack.
 
@@ -81,7 +82,9 @@ enforces it): `compiled.ts` the compiled expression and text form, the
 porting contract · `pack.ts` / `program.ts` the pack · `value.ts` values ·
 `eval.ts` expressions and the failure rule · `render.ts` text · `rng.ts`
 randomness and draw accounting · `pick.ts` pick modes · `check.ts` check
-models · `vars.ts` variable storage · `runtime.ts` the state machine ·
+models · `vars.ts` variable storage, routed by compiled kind ·
+`entities.ts` the entity registry (authored + registered) · `runtime.ts` the
+state machine (dialogues, interruptions, barks, `run()`, `evaluate()`) ·
 `host.ts` the contract · `runtime-errors.ts` error codes · `save.ts` save and
 restore · `mock-host.ts` mocks and setups · `conformance.ts` transcripts ·
 `sha256.ts`.
@@ -91,4 +94,5 @@ Fixtures: `examples/wayside.bdf/` (clean, uses every feature) and
 generated from `__tests__/negative-cases.ts` with `BDF4_WRITE_FIXTURES=1`).
 `examples/wayside.bdfpack/` and `examples/wayside.expected.json` are the
 built pack and its conformance cases (`__tests__/wayside-cases.ts`),
-regenerated by `npm run examples:bdf4`.
+regenerated by `npm run examples:bdf4`. What an engine port must implement,
+with sizes: spec §19.

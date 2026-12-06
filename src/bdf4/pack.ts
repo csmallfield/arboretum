@@ -4,9 +4,10 @@
  * A pack is what `buildPack` (build.ts) compiles a project into and what the
  * runtime runs from. It is plain JSON, written as files:
  *
- *   index.json                      PackIndex: the schema's runtime subset, the entities,
- *                                   address → conversation uid, the dispatch index
- *                                   (candidates pre-sorted), node/line uid → conversation uid
+ *   index.json                      PackIndex: the schema's runtime subset, the authored
+ *                                   entities, address → conversation uid, the dispatch index
+ *                                   (candidates pre-sorted), node/line uid → conversation uid,
+ *                                   the rules (expressions compiled)
  *   chunks/<conversation uid>.json  PackChunk: one conversation, its nodes with every
  *                                   expression compiled, minus text, notes and context
  *   strings/<locale>/<conv uid>.json  line uid → compiled text, for each built locale

@@ -20,11 +20,17 @@
  *
  * Commands. Every command the runtime runs is handed to provider.command()
  * at the moment it runs, in order: non-blocking ones, blocking ones, and the
- * deferred ones (`at: "end"`) when the dialogue ends. A blocking command
+ * deferred ones (`at: "end"`) when the dialogue closes. A blocking command
  * (blocking in the schema, and not `wait: false`) additionally makes the
  * runtime rest on a `command` step until commandDone(): the provider starts
- * it, the step is where the dialogue waits for it. Non-blocking commands
- * never become steps, so flow continues in the same pull.
+ * it, the step is where the dialogue waits for it — for a deferred one, at
+ * a normal End only. Non-blocking commands never become steps, so flow
+ * continues in the same pull. (A run() of a logic graph returns its
+ * commands instead of delivering them.)
+ *
+ * Game-owned variables are asked for by name (globals) or by entity id and
+ * name (per-entity), never by a composed key. interrupt() can leave the
+ * runtime on a `suspended` step (a parked dialogue).
  */
 
 import type { RuntimeError } from './runtime-errors'
