@@ -1,0 +1,14 @@
+{
+  "width": 367,
+  "height": 160,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The variable to **set**."
+    },
+    {
+      "n": 2,
+      "label": "The value: an expression, here `true`."
+    }
+  ]
+}

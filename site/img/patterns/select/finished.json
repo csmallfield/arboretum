@@ -1,0 +1,14 @@
+{
+  "width": 1072,
+  "height": 333,
+  "legend": [
+    {
+      "n": 1,
+      "label": "A **Select** on the weather: one output per case."
+    },
+    {
+      "n": 2,
+      "label": "A **random** Select: which omen is seen."
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "width": 660,
+  "height": 569,
+  "legend": [
+    {
+      "n": 1,
+      "label": "Four outcomes, in order."
+    },
+    {
+      "n": 2,
+      "label": "**pass** and **fail**: where **compare** leads when it is true or false. Required with more than two outcomes."
+    },
+    {
+      "n": 3,
+      "label": "**auto**: tried first, in outcome order — a natural 20 is critical whatever the numbers…"
+    },
+    {
+      "n": 4,
+      "label": "…and a natural 1 is a fumble."
+    }
+  ]
+}

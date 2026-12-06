@@ -1,0 +1,22 @@
+{
+  "width": 367,
+  "height": 369,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**pick: first** — the first case whose **when** passes: if / else if / else."
+    },
+    {
+      "n": 2,
+      "label": "Case 1: a storm."
+    },
+    {
+      "n": 3,
+      "label": "Case 2: fog."
+    },
+    {
+      "n": 4,
+      "label": "Case 3 has no **when**: the default, the *else*."
+    }
+  ]
+}

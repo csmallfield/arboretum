@@ -1,0 +1,14 @@
+{
+  "width": 367,
+  "height": 330,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**pick: random** — any passing case, at random."
+    },
+    {
+      "n": 2,
+      "label": "**weight 3**: this case is three times as likely as a case of weight 1."
+    }
+  ]
+}

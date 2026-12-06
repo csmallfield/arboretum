@@ -1,0 +1,10 @@
+{
+  "width": 407,
+  "height": 122,
+  "legend": [
+    {
+      "n": 1,
+      "label": "No coins: the paid option is shown **locked**. The token option is hidden."
+    }
+  ]
+}

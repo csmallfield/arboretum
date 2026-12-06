@@ -1,0 +1,10 @@
+{
+  "width": 531,
+  "height": 233,
+  "legend": [
+    {
+      "n": 1,
+      "label": "Drag from the second branch’s **next** port (the dot on its right edge) and drop on the Line where the branches meet."
+    }
+  ]
+}

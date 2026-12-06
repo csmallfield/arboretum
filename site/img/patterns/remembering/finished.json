@@ -1,0 +1,14 @@
+{
+  "width": 1074,
+  "height": 159,
+  "legend": [
+    {
+      "n": 1,
+      "label": "A **Do** node: it sets `ferry.knows_name` to true."
+    },
+    {
+      "n": 2,
+      "label": "A Line with two variants: which one is said depends on the variable."
+    }
+  ]
+}

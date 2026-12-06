@@ -1,0 +1,10 @@
+{
+  "width": 380,
+  "height": 212,
+  "legend": [
+    {
+      "n": 1,
+      "label": "A new conversation starts with one empty **Line**, spoken by **pc** until you change it."
+    }
+  ]
+}

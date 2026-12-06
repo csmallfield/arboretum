@@ -1,0 +1,22 @@
+{
+  "width": 380,
+  "height": 158,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**model**: how the check is resolved — here the starter’s **skill**: a d20 roll plus the input against the difficulty."
+    },
+    {
+      "n": 2,
+      "label": "**input**: the skill, an expression."
+    },
+    {
+      "n": 3,
+      "label": "**difficulty**: what the roll plus input must reach."
+    },
+    {
+      "n": 4,
+      "label": "**retry**: may it be rolled again later?"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "width": 1074,
+  "height": 178,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The **fork**: one Choice, one output per option."
+    },
+    {
+      "n": 2,
+      "label": "The **rejoin**: both branches lead here."
+    },
+    {
+      "n": 3,
+      "label": "A Line with a **when**: said only if the song was chosen, skipped otherwise."
+    }
+  ]
+}

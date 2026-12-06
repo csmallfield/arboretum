@@ -1,0 +1,10 @@
+{
+  "width": 114,
+  "height": 263,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**Line** in the palette. With a node selected, the new Line is wired after it."
+    }
+  ]
+}

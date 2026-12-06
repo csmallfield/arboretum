@@ -1,0 +1,18 @@
+{
+  "width": 1072,
+  "height": 204,
+  "legend": [
+    {
+      "n": 1,
+      "label": "A **Call**: runs *ferry/haggle* with `asking = 3`, then continues here."
+    },
+    {
+      "n": 2,
+      "label": "Right after the Call, `result` holds the End’s result."
+    },
+    {
+      "n": 3,
+      "label": "A **Jump**: goes on in *ferry/departure* and never comes back."
+    }
+  ]
+}

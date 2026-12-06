@@ -1,0 +1,14 @@
+{
+  "width": 380,
+  "height": 126,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**target**: the conversation to run."
+    },
+    {
+      "n": 2,
+      "label": "The argument for its param *asking*: an expression, here `3`."
+    }
+  ]
+}

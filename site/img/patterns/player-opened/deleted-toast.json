@@ -1,0 +1,10 @@
+{
+  "width": 219,
+  "height": 52,
+  "legend": [
+    {
+      "n": 1,
+      "label": "Every delete can be undone from the toast (or <kbd>Ctrl</kbd>+<kbd>Z</kbd>)."
+    }
+  ]
+}

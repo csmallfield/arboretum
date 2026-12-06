@@ -1,0 +1,14 @@
+{
+  "width": 367,
+  "height": 426,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**once**: the option disappears after it has been picked."
+    },
+    {
+      "n": 2,
+      "label": "The second topic is **once** too."
+    }
+  ]
+}

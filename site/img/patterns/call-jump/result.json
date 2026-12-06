@@ -1,0 +1,10 @@
+{
+  "width": 380,
+  "height": 56,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The End’s **result**: what the caller reads as `result`."
+    }
+  ]
+}

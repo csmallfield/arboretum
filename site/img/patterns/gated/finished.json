@@ -1,0 +1,18 @@
+{
+  "width": 1074,
+  "height": 457,
+  "legend": [
+    {
+      "n": 1,
+      "label": "Gated and **locked**: the canvas shows **when** and **lock** on the row."
+    },
+    {
+      "n": 2,
+      "label": "Gated and hidden."
+    },
+    {
+      "n": 3,
+      "label": "**otherwise**: taken when no option is open."
+    }
+  ]
+}

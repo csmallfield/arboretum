@@ -1,0 +1,22 @@
+{
+  "width": 1078,
+  "height": 376,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The **hub**: a Choice the topics lead back to."
+    },
+    {
+      "n": 2,
+      "label": "**returns: 2** — two wires come back to this menu."
+    },
+    {
+      "n": 3,
+      "label": "A **return stub**: the wire back to the hub, drawn short so the graph stays readable."
+    },
+    {
+      "n": 4,
+      "label": "The way out, always open, so the menu never traps the player."
+    }
+  ]
+}

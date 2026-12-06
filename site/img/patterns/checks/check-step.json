@@ -1,0 +1,14 @@
+{
+  "width": 407,
+  "height": 97,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**Accept** the outcome the roll proposes."
+    },
+    {
+      "n": 2,
+      "label": "**Force** the other outcome, to test that branch."
+    }
+  ]
+}

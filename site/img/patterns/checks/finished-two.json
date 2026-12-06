@@ -1,0 +1,10 @@
+{
+  "width": 1072,
+  "height": 289,
+  "legend": [
+    {
+      "n": 1,
+      "label": "A **Check** with one output per outcome of its model: **success** and **failure**."
+    }
+  ]
+}

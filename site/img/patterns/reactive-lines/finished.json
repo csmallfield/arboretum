@@ -1,0 +1,18 @@
+{
+  "width": 1076,
+  "height": 169,
+  "legend": [
+    {
+      "n": 1,
+      "label": "Three variants, **cycle**: the canvas shows the first and how many more."
+    },
+    {
+      "n": 2,
+      "label": "A `{…}` placeholder with a plural, and a **do** that counts the crossing."
+    },
+    {
+      "n": 3,
+      "label": "A **select** on the weather enum."
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "width": 291,
+  "height": 90,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**pick: cycle** — each run says the next variant, then starts over."
+    }
+  ]
+}

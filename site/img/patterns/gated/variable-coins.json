@@ -1,0 +1,14 @@
+{
+  "width": 750,
+  "height": 276,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**owner: game** — the game keeps the value; dialogue asks for it."
+    },
+    {
+      "n": 2,
+      "label": "**access: read_write** — dialogue may change it (spend coins)."
+    }
+  ]
+}

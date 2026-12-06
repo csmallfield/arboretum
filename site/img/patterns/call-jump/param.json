@@ -1,0 +1,10 @@
+{
+  "width": 380,
+  "height": 125,
+  "legend": [
+    {
+      "n": 1,
+      "label": "A **param** named *asking*: an **int** with the default **2**."
+    }
+  ]
+}

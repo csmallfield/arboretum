@@ -1,0 +1,18 @@
+{
+  "width": 820,
+  "height": 136,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The **start** entry: where the conversation begins."
+    },
+    {
+      "n": 2,
+      "label": "Each Line has one output, its **next**."
+    },
+    {
+      "n": 3,
+      "label": "The **End**: every path must reach one."
+    }
+  ]
+}

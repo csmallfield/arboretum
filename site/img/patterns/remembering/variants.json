@@ -1,0 +1,14 @@
+{
+  "width": 363,
+  "height": 434,
+  "legend": [
+    {
+      "n": 1,
+      "label": "Variant 1 is said only when she has told you her name."
+    },
+    {
+      "n": 2,
+      "label": "Variant 2 has no condition: it is said otherwise."
+    }
+  ]
+}

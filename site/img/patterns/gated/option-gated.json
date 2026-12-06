@@ -1,0 +1,18 @@
+{
+  "width": 363,
+  "height": 454,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**when**: offered only while this is true."
+    },
+    {
+      "n": 2,
+      "label": "**show locked**: offered but not selectable while the condition is false. The default leaves the option out."
+    },
+    {
+      "n": 3,
+      "label": "The option’s **do**: picking it takes two coins."
+    }
+  ]
+}

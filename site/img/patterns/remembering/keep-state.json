@@ -1,0 +1,10 @@
+{
+  "width": 403,
+  "height": 71,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**Keep state between runs**: the next run starts with the variables as the last run left them."
+    }
+  ]
+}

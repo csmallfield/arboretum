@@ -1,0 +1,10 @@
+{
+  "width": 349,
+  "height": 119,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**Plural**: inserts `{n, plural, one {# thing} other {# things}}` with `n` selected."
+    }
+  ]
+}

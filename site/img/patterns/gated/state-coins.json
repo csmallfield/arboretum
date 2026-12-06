@@ -1,0 +1,10 @@
+{
+  "width": 391,
+  "height": 70,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The **coins** the game would supply, set to 5 for this run."
+    }
+  ]
+}

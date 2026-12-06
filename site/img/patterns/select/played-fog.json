@@ -1,0 +1,10 @@
+{
+  "width": 391,
+  "height": 275,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The **seed** of the random generator: the same seed gives the same omen every run."
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "width": 380,
+  "height": 66,
+  "legend": [
+    {
+      "n": 1,
+      "label": "A new Call asks for its target first: type to filter, **Enter** to pick."
+    }
+  ]
+}
