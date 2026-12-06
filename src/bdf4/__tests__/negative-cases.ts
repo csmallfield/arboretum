@@ -300,6 +300,8 @@ export const NEGATIVE_CASES: NegativeCase[] = [
       sel.cases[0].next = d.uid as string
       b.conv.nodes.splice(2, 0, sel)
     } },
+  { folder: 'flow-empty-do', codes: ['flow.empty_do'], description: 'A Do node with an empty action list (as an editor creates one).',
+    build: b => { b.insertAfterLine({ uid: b.uid('n'), type: 'do', do: [], next: b.end.uid }) } },
   { folder: 'flow-weight-ignored', codes: ['flow.weight_ignored'], description: 'A case has a weight, but its Select picks first.',
     build: b => { b.insertAfterLine({ uid: b.uid('n'), type: 'select', cases: [{ uid: b.uid('k'), weight: 2, next: b.end.uid }] }) } },
   { folder: 'flow-choice-in-bark', codes: ['flow.choice_in_bark'], description: 'A bark conversation contains a Choice.',

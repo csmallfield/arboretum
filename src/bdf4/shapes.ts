@@ -138,7 +138,7 @@ const NODE_SHAPES = {
   ]),
   do: members<DoNode>()([
     NODE_UID, nodeType('do'), WHEN,
-    { name: 'do', field: { k: 'array', of: { k: 'shape', shape: 'action' }, nonEmpty: true }, required: true },
+    { name: 'do', field: ACTIONS, required: true },
     NEXT, TAGS, NOTE,
   ]),
   select: members<SelectNode>()([

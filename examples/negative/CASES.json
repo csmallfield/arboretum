@@ -510,6 +510,13 @@
     "description": "A Do and a Select route to each other with no Line or Choice between."
   },
   {
+    "folder": "flow-empty-do",
+    "codes": [
+      "flow.empty_do"
+    ],
+    "description": "A Do node with an empty action list (as an editor creates one)."
+  },
+  {
     "folder": "flow-weight-ignored",
     "codes": [
       "flow.weight_ignored"

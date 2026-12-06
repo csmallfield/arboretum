@@ -38,7 +38,7 @@ import { parseExpr, type Expr } from './expr'
 import type { CheckRequest, CommandCall, EndStep, HostProvider } from './host'
 import type { Program } from './program'
 import { Runtime, type RuntimeOptions, type StartOptions } from './runtime'
-import type { EntityView } from './ty'
+import { parseTypeName, T, type EntityView, type TypeSchema } from './ty'
 import type { JsonScalar, Scenario, Uid } from './types'
 import type { TypeName } from './types'
 import { formatValue, fromJson, toJson, zeroValue, type Value } from './value'
@@ -196,16 +196,7 @@ export class MockHost implements HostProvider {
 
   /** The canonical key of a call (see the header); undefined if an argument does not fit its declared type. */
   callKey(name: string, args: JsonScalar[]): string | undefined {
-    const params = this.program.schema.functions.get(name)?.decl.args ?? []
-    const parts: string[] = []
-    for (const [i, j] of args.entries()) {
-      const ty = this.program.type(params[i]?.type ?? '?')
-      const v = fromJson(ty, j, this.program.schema, this.entities)
-      const lit = v ? literal(v) : undefined
-      if (lit === undefined) return undefined
-      parts.push(lit)
-    }
-    return `${name}(${parts.join(', ')})`
+    return functionCallKey(this.program.schema, this.entities, name, args)
   }
 
   /** An independent copy (for save/restore tests: the game's state is the game's to save). */
@@ -226,6 +217,30 @@ export class MockHost implements HostProvider {
 }
 
 /** A value as a literal in a call key; undefined for a float the printer refuses. */
+/** What a canonical call key needs to know: the declared functions' argument types, enums and entity types. */
+export interface CallKeySchema extends TypeSchema {
+  functions: ReadonlyMap<string, { decl: { args?: readonly { name: string; type: string }[] } }>
+}
+
+/**
+ * The canonical key of a call of declared function `name` with JSON-scalar arguments (each a literal of
+ * its declared type: 'text', Enum.member, an entity id, a number as the value printer prints it), or
+ * undefined when an argument does not fit. The one definition: the mock host keys calls with it, and
+ * an editor keys a scenario's function mocks with it (from the project's schema, no pack needed).
+ */
+export function functionCallKey(schema: CallKeySchema, entities: EntityView, name: string, args: readonly JsonScalar[]): string | undefined {
+  const params = schema.functions.get(name)?.decl.args ?? []
+  const parts: string[] = []
+  for (const [i, j] of args.entries()) {
+    const ty = parseTypeName(params[i]?.type ?? '?', schema) ?? T.unknown
+    const v = fromJson(ty, j, schema, entities)
+    const lit = v ? literal(v) : undefined
+    if (lit === undefined) return undefined
+    parts.push(lit)
+  }
+  return `${name}(${parts.join(', ')})`
+}
+
 function literal(v: Value): string | undefined {
   switch (v.t) {
     case 'string': return `'${v.v.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
