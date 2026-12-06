@@ -1,0 +1,14 @@
+{
+  "width": 508,
+  "height": 243,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The **target** conversation (click to open it)."
+    },
+    {
+      "n": 2,
+      "label": "**next**: where the conversation continues after the call returns."
+    }
+  ]
+}

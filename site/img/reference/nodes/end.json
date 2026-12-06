@@ -1,0 +1,10 @@
+{
+  "width": 412,
+  "height": 207,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The **result** (optional): reported to the game, or to the caller as `result`."
+    }
+  ]
+}

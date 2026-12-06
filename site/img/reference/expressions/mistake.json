@@ -1,0 +1,10 @@
+{
+  "width": 363,
+  "height": 277,
+  "legend": [
+    {
+      "n": 1,
+      "label": "A string compared with an enum: **type.mismatch**, shown under the field as you type."
+    }
+  ]
+}

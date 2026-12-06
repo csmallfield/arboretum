@@ -1,0 +1,14 @@
+{
+  "width": 524,
+  "height": 199,
+  "legend": [
+    {
+      "n": 1,
+      "label": "An action: a **set** (or a command)."
+    },
+    {
+      "n": 2,
+      "label": "The **next** port."
+    }
+  ]
+}

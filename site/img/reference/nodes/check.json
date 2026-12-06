@@ -1,0 +1,14 @@
+{
+  "width": 524,
+  "height": 297,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The **model**, **input** and **difficulty**, and the **retry** mode."
+    },
+    {
+      "n": 2,
+      "label": "One port per **outcome** of the model."
+    }
+  ]
+}

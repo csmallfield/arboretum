@@ -1,0 +1,14 @@
+{
+  "width": 572,
+  "height": 258,
+  "legend": [
+    {
+      "n": 1,
+      "label": "An **option** row; its port on the right is its output."
+    },
+    {
+      "n": 2,
+      "label": "The **otherwise** port: taken when no option is open."
+    }
+  ]
+}

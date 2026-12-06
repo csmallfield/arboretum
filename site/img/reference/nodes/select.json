@@ -1,0 +1,14 @@
+{
+  "width": 540,
+  "height": 220,
+  "legend": [
+    {
+      "n": 1,
+      "label": "A **case** with its **when**, and its port."
+    },
+    {
+      "n": 2,
+      "label": "The default case (**else**)."
+    }
+  ]
+}

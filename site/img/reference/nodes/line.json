@@ -1,0 +1,22 @@
+{
+  "width": 540,
+  "height": 308,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The header: type, pick mode, problem count."
+    },
+    {
+      "n": 2,
+      "label": "The **speaker**."
+    },
+    {
+      "n": 3,
+      "label": "The first **variant**, with its **when**."
+    },
+    {
+      "n": 4,
+      "label": "The **next** port."
+    }
+  ]
+}

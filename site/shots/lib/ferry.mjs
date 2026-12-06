@@ -128,3 +128,17 @@ export async function addCommand(ed, name, args = [], blocking = false) {
 
 /** The labelled row (label + field) a document field sits in, so crops keep the label. */
 export const rowOf = (page, sel) => page.locator(sel).locator('xpath=ancestor::div[contains(@class,"row")][1]')
+
+/** Functions document: + Function (name, returns), its arguments ([name, type]…), a mock expression. */
+export async function addFunction(ed, name, returns, args = [], mock) {
+  const page = ed.page
+  await ed.openDoc('tree-doc-functions')
+  await page.click('[data-testid="add-function"]')
+  await ed.dialog({ name, returns })
+  if (args.length) {
+    for (let i = 0; i < args.length; i++) await page.click('[data-testid="function-args-add"]')
+    for (const [i, [n, t]] of args.entries()) { await page.fill(`[data-testid="function-args-${i}-name"]`, n); await page.selectOption(`[data-testid="function-args-${i}-type"]`, t) }
+    await page.click('[data-testid="function-args-apply"]'); await ed.wait(300)
+  }
+  if (mock) await ed.typeField('[data-testid="function-mock"]', mock)
+}
