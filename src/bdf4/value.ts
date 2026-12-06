@@ -21,7 +21,7 @@
  * 2.0 → "2"), as JavaScript's Number#toString writes it; -0 prints "0".
  */
 
-import type { CastView, SchemaView, Ty } from './scope'
+import type { CastView, Ty, TypeSchema } from './ty'
 import type { JsonScalar } from './types'
 
 export type Value =
@@ -48,7 +48,7 @@ export function isNum(v: Value): v is { t: 'int' | 'float'; v: number } {
  * fit (wrong JSON type, non-integer int, unknown enum member, unknown cast id
  * or a cast id of another type).
  */
-export function fromJson(ty: Ty, j: unknown, schema: SchemaView, cast: CastView): Value | null {
+export function fromJson(ty: Ty, j: unknown, schema: TypeSchema, cast: CastView): Value | null {
   switch (ty.k) {
     case 'bool': return typeof j === 'boolean' ? bool(j) : null
     case 'int': return typeof j === 'number' && Number.isInteger(j) ? int(j) : null
@@ -67,7 +67,7 @@ export function toJson(v: Value): JsonScalar {
 }
 
 /** The zero value of a type (§16 #16); refs have none ("no actor"). */
-export function zeroValue(ty: Ty, schema: SchemaView): Value | null {
+export function zeroValue(ty: Ty, schema: TypeSchema): Value | null {
   switch (ty.k) {
     case 'bool': return bool(false)
     case 'int': return int(0)

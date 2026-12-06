@@ -1,87 +1,119 @@
 /*
  * bdf4/build.ts — compile a loaded project into a JSON pack (spec §10.3).
  *
- *   buildPack(project) → { ok: true, pack } | { ok: false, diagnostics }
+ *   buildPack(project)                  → { ok: true, pack } | { ok: false, diagnostics }
+ *   buildPack(project, { debug: true }) → the same pack, with every compiled
+ *                                         expression and text keeping its source as `src`
  *
  * A project with any error-severity diagnostic is refused (its errors are
  * returned): the runtime may assume a pack is well-typed and well-routed,
  * and only has to survive packs that are stale or hand-edited.
  *
- * What is kept: the schema minus docs (variable and function mocks stay, so
- * Playtest runs from the very pack a game ships), the cast minus notes, and
- * every conversation as a chunk whose nodes are the source nodes minus
- * notes, text and translator context. Text goes to the source-locale string
- * table. Layout files, scenarios and tests are not built. The index adds
- * address → uid, the dispatch index (the order indexes.ts sorts candidates
- * in) and node/line uid → conversation uid.
+ * Every expression and text is compiled (compile.ts → compiled.ts) in the
+ * scope the validator checked it in, so a runtime evaluates resolved,
+ * typed nodes and never parses (spec §10.3.1). What is kept: the schema
+ * minus docs (variable and function mocks stay, so Playtest runs from the
+ * very pack a game ships; function mocks and check-model conditions are
+ * compiled), the cast minus notes, and every conversation as a chunk whose
+ * nodes are the source nodes minus notes, text and translator context.
+ * Text goes to the source-locale string table, compiled. Layout files,
+ * scenarios and tests are not built. The index adds address → uid, the
+ * dispatch index (the order indexes.ts sorts candidates in, `when`
+ * compiled) and node/line uid → conversation uid.
  *
- * Members are copied in the canonical order of shapes.ts — the same single
- * description the formatter uses — so the pack is deterministic.
+ * Objects are built member by member in canonical order (shapes.ts for
+ * declarations; the order below for nodes), so the pack is deterministic.
  */
 
+import type { CRoot, CText, Memory } from './compiled'
+import { compileActor, compileAssignment, compileExpression, compileText, type CompileEnv } from './compile'
 import { hasErrors, type Diagnostic } from './diagnostics'
 import { isJsonObject, type JsonValue } from './json'
-import { partnerType, type Project } from './model'
-import { PACK_FORMAT, PACK_VERSION, type Pack, type PackChunk, type PackDispatch, type PackIndex, type PackSchema } from './pack'
-import { SHAPES, nodeMembers, optionShape, type Field, type ShapeName } from './shapes'
-import { linesOf } from './sites'
+import { conversationScopes, globalScope, memoryOf, type Project } from './model'
+import {
+  PACK_FORMAT, PACK_VERSION, type Pack, type PackAction, type PackCheckModel, type PackChunk, type PackDispatch, type PackFunction,
+  type PackIndex, type PackNode, type PackOption, type PackInclude, type PackSchema,
+} from './pack'
+import type { Scope, Ty } from './scope'
+import { SHAPES, type Field, type ShapeName } from './shapes'
 import { isEmptyCollection } from './structure'
+import { T } from './ty'
+import type { Action, Node, Uid } from './types'
 import { validateProject } from './validate'
-import type { Uid } from './types'
 
-/** Members a build never carries. */
-const NOT_BUILT: ReadonlySet<string> = new Set(['note', 'doc', 'text', 'context'])
+export interface BuildOptions {
+  /** keep each compiled expression's and text's source as `src` (Playtest); runtimes ignore it */
+  debug?: boolean
+}
 
 export type BuildResult = { ok: true; pack: Pack } | { ok: false; diagnostics: Diagnostic[] }
 
-export function buildPack(project: Project): BuildResult {
+export function buildPack(project: Project, opts: BuildOptions = {}): BuildResult {
   const diagnostics = validateProject(project)
   if (hasErrors(diagnostics)) return { ok: false, diagnostics: diagnostics.filter(d => d.severity === 'error') }
+  const debug = opts.debug === true
+  const memory = (uid: string): Memory => memoryOf(project, uid)
+  const envFor = (scope: Scope): CompileEnv => ({ scope, memoryOf: memory, debug })
 
-  const decls = <T>(m: ReadonlyMap<string, { decl: T }>, shape: ShapeName): Record<string, T> =>
-    Object.fromEntries([...m].map(([name, d]) => [name, compact(d.decl as JsonValue, { k: 'shape', shape }) as T]))
+  const decls = <T>(m: ReadonlyMap<string, { decl: unknown }>, shape: ShapeName, over: (name: string, d: Record<string, JsonValue>) => T = (_, d) => d as T): Record<string, T> =>
+    Object.fromEntries([...m].map(([name, d]) => [name, over(name, compact(d.decl as JsonValue, { k: 'shape', shape }) as Record<string, JsonValue>)]))
+  const constEnv = envFor(globalScope(project))
   const schema: PackSchema = {
     enums: decls(project.schema.enums, 'enum'),
     variables: decls(project.schema.variables, 'variable'),
-    functions: decls(project.schema.functions, 'function'),
+    functions: decls(project.schema.functions, 'function', (_, d): PackFunction => ({
+      ...(d as unknown as PackFunction), ...(typeof d.mock === 'string' ? { mock: compileExpression(d.mock, constEnv) } : {}),
+    })),
     commands: decls(project.schema.commands, 'command'),
-    check_models: decls(project.schema.checkModels, 'check_model'),
+    check_models: decls(project.schema.checkModels, 'check_model', (_, d): PackCheckModel => {
+      const locals = new Map<string, Ty>([['input', T.float], ['difficulty', T.float]])
+      if (typeof d.roll === 'string') locals.set('roll', T.int)
+      const env = envFor(globalScope(project, locals))
+      const auto = d.auto as Record<string, string> | undefined
+      return {
+        ...(d as unknown as PackCheckModel),
+        compare: compileExpression(d.compare as string, env),
+        ...(auto ? { auto: Object.fromEntries(Object.entries(auto).map(([o, src]) => [o, compileExpression(src, env)])) } : {}),
+      }
+    }),
     types: decls(project.schema.types, 'cast_type'),
   }
 
   const chunks: Record<Uid, PackChunk> = {}
-  const strings: Record<Uid, Record<Uid, string>> = {}
+  const strings: Record<Uid, Record<Uid, CText>> = {}
   const conversations: Record<string, Uid> = {}
+  const dispatchWhen = new Map<Uid, CRoot>()
   for (const conv of project.conversations) {
     const f = conv.file
     conversations[conv.address] = f.uid
-    const partner = partnerType(project, f)
+    const scopes = conversationScopes(project, f)
     const hasParams = f.params && Object.keys(f.params).length > 0
+    const table: Record<Uid, CText> = {}
+    const nodes = f.nodes.map(n => compileNode(n, envFor(scopes.node(n)), project, table))
     chunks[f.uid] = {
       uid: f.uid,
       address: conv.address,
       kind: f.kind ?? 'scene',
-      ...(partner !== null ? { partner } : {}),
+      ...(scopes.base.partner !== null ? { partner: scopes.base.partner } : {}),
       ...(f.roles && Object.keys(f.roles).length ? { roles: { ...f.roles } } : {}),
       ...(hasParams ? { params: compact(f.params as unknown as JsonValue, { k: 'map', of: { k: 'shape', shape: 'param' }, keys: 'ident' }) as PackChunk['params'] } : {}),
       entries: { ...f.entries },
-      nodes: f.nodes.map(n => compact(n as unknown as JsonValue, { k: 'node' }) as unknown as PackChunk['nodes'][number]),
+      nodes,
     }
-    const table: Record<Uid, string> = {}
-    for (const { line } of linesOf(f)) table[line.uid] = line.text
     strings[f.uid] = table
+    if (f.dispatch?.when !== undefined) dispatchWhen.set(f.uid, compileExpression(f.dispatch.when, envFor(scopes.dispatch)))
   }
 
   const dispatch: Record<string, PackDispatch[]> = {}
   for (const tag of [...project.index.dispatch.keys()].sort()) {
     dispatch[tag] = project.index.dispatch.get(tag)!.map(c => {
+      const when = dispatchWhen.get(c.conversation.file.uid)
       const d: PackDispatch = {
         conversation: c.conversation.file.uid,
         ...(c.actor !== undefined ? { actor: c.actor } : {}),
         specificity: c.specificity,
         priority: c.priority,
-        ...(c.when !== undefined ? { when: c.when } : {}),
-        ...(partnerType(project, c.conversation.file) !== null ? { partner: partnerType(project, c.conversation.file)! } : {}),
+        ...(when !== undefined ? { when } : {}),
       }
       return d
     })
@@ -108,11 +140,75 @@ export function buildPack(project: Project): BuildResult {
   return { ok: true, pack: { index, chunks, strings: { [locale]: strings } } }
 }
 
-/** Copy a value through its field description, in canonical order, without NOT_BUILT members or empty optional collections. */
+/** One node, every expression compiled in `env`; its lines' texts go to `table`. Members in canonical order. */
+function compileNode(n: Node, env: CompileEnv, project: Project, table: Record<Uid, CText>): PackNode {
+  const expr = (src: string | undefined) => (src === undefined ? undefined : compileExpression(src, env))
+  const opt = <K extends string, V>(k: K, v: V | undefined): { [P in K]?: V } => (v === undefined || isEmptyCollection(v as JsonValue) ? {} : { [k]: v } as { [P in K]?: V })
+  const actions = (list: Action[] | undefined) => list?.map(a => compileAction(a, env, project))
+  const head = { uid: n.uid, type: n.type, ...opt('when', expr(n.when)) }
+  const tail = (o: { tags?: string[] }) => opt('tags', o.tags)
+  const args = (m: Record<string, string> | undefined) => (m ? Object.fromEntries(Object.entries(m).map(([k, v]) => [k, compileExpression(v, env)])) : undefined)
+  switch (n.type) {
+    case 'line':
+      for (const v of n.variants) table[v.uid] = compileText(v.text, env)
+      return {
+        ...head, type: 'line', speaker: compileActor(n.speaker, env.scope), ...opt('pick', n.pick),
+        variants: n.variants.map(v => ({ uid: v.uid, ...opt('when', expr(v.when)), ...opt('direction', v.direction), ...tail(v) })),
+        ...opt('do', actions(n.do)), ...opt('next', n.next), ...tail(n),
+      }
+    case 'choice':
+      return {
+        ...head, type: 'choice',
+        options: n.options.map((row): PackOption | PackInclude => {
+          if ('include' in row) return { include: row.include, ...opt('when', expr(row.when)) }
+          table[row.uid] = compileText(row.text, env)
+          return {
+            uid: row.uid, ...opt('when', expr(row.when)), ...opt('once', row.once), ...opt('if_unavailable', row.if_unavailable),
+            ...opt('direction', row.direction), ...opt('do', actions(row.do)), ...opt('next', row.next), ...tail(row),
+          }
+        }),
+        ...opt('do', actions(n.do)), ...opt('otherwise', n.otherwise), ...tail(n),
+      }
+    case 'do':
+      return { ...head, type: 'do', do: actions(n.do) ?? [], ...opt('next', n.next), ...tail(n) }
+    case 'select':
+      return {
+        ...head, type: 'select', ...opt('do', actions(n.do)), ...opt('pick', n.pick),
+        cases: n.cases.map(c => ({ ...opt('when', expr(c.when)), ...opt('weight', c.weight), ...opt('next', c.next) })), ...tail(n),
+      }
+    case 'check':
+      return {
+        ...head, type: 'check', model: n.model, input: compileExpression(n.input, env), difficulty: compileExpression(n.difficulty, env),
+        ...opt('retry', n.retry), ...opt('do', actions(n.do)), ...opt('outcomes', n.outcomes ? { ...n.outcomes } : undefined), ...tail(n),
+      }
+    case 'call':
+      return {
+        ...head, type: 'call', target: n.target, ...opt('entry', n.entry), ...opt('args', args(n.args)), ...opt('partner', expr(n.partner)),
+        ...opt('do', actions(n.do)), ...opt('next', n.next), ...tail(n),
+      }
+    case 'jump':
+      return {
+        ...head, type: 'jump', ...opt('do', actions(n.do)), target: n.target, ...opt('entry', n.entry), ...opt('args', args(n.args)),
+        ...opt('partner', expr(n.partner)), ...tail(n),
+      }
+    case 'end':
+      return { ...head, type: 'end', ...opt('result', n.result), ...opt('do', actions(n.do)), ...tail(n) }
+  }
+}
+
+function compileAction(a: Action, env: CompileEnv, project: Project): PackAction {
+  if (a.set !== undefined) return compileAssignment(a.set, a.op ?? '=', a.to ?? '', env)
+  const cmd = a.cmd ?? ''
+  const blocking = project.schema.commands.get(cmd)?.decl.blocking === true && a.wait !== false && a.at !== 'end'
+  const args = a.args && Object.keys(a.args).length > 0 ? Object.fromEntries(Object.entries(a.args).map(([k, v]) => [k, compileExpression(v, env)])) : undefined
+  return { cmd, ...(args ? { args } : {}), ...(blocking ? { wait: true as const } : {}), ...(a.at ? { at: a.at } : {}) }
+}
+
+/** Copy a value through its field description, in canonical order, without docs, notes or empty optional collections. */
 function compact(v: JsonValue, f: Field | null): JsonValue {
   if (Array.isArray(v)) return v.map(el => compact(el, f?.k === 'array' ? f.of : null))
   if (!isJsonObject(v)) return v
-  const members = f?.k === 'shape' ? SHAPES[f.shape] : f?.k === 'option' ? SHAPES[optionShape(v)] : f?.k === 'node' ? nodeMembers(v.type) ?? [] : null
+  const members = f?.k === 'shape' ? SHAPES[f.shape] : null
   const out: { [k: string]: JsonValue } = {}
   if (!members) {
     for (const [k, el] of Object.entries(v)) if (el !== undefined) out[k] = compact(el, f?.k === 'map' ? f.of : null)
@@ -120,7 +216,7 @@ function compact(v: JsonValue, f: Field | null): JsonValue {
   }
   for (const m of members) {
     const el = v[m.name]
-    if (el === undefined || NOT_BUILT.has(m.name) || (!m.required && isEmptyCollection(el))) continue
+    if (el === undefined || m.name === 'note' || m.name === 'doc' || (!m.required && isEmptyCollection(el))) continue
     out[m.name] = compact(el, m.field)
   }
   return out

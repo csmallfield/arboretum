@@ -15,7 +15,10 @@
     {
       "uid": "n_ht8pqkq8vt",
       "type": "line",
-      "speaker": "marta",
+      "speaker": {
+        "k": "actor",
+        "id": "marta"
+      },
       "variants": [
         {
           "uid": "l_rjvaw2cyyf"
@@ -29,7 +32,26 @@
       "options": [
         {
           "uid": "l_2h5wze68ws",
-          "when": "coins >= nights * 6",
+          "when": {
+            "k": "ge",
+            "type": "number",
+            "a": {
+              "k": "game",
+              "name": "coins"
+            },
+            "b": {
+              "k": "mul",
+              "type": "int",
+              "a": {
+                "k": "param",
+                "name": "nights"
+              },
+              "b": {
+                "k": "int",
+                "v": 6
+              }
+            }
+          },
           "if_unavailable": "lock",
           "next": "n_r29wm2sew4"
         },
@@ -52,19 +74,52 @@
       "type": "do",
       "do": [
         {
-          "set": "coins",
-          "op": "-=",
-          "to": "nights * 6"
+          "set": {
+            "k": "game",
+            "name": "coins"
+          },
+          "to": {
+            "k": "sub",
+            "type": "int",
+            "a": {
+              "k": "game",
+              "name": "coins"
+            },
+            "b": {
+              "k": "mul",
+              "type": "int",
+              "a": {
+                "k": "param",
+                "name": "nights"
+              },
+              "b": {
+                "k": "int",
+                "v": 6
+              }
+            }
+          }
         },
         {
-          "set": "inn.room_paid",
-          "to": "true"
+          "set": {
+            "k": "var",
+            "name": "inn.room_paid"
+          },
+          "to": {
+            "k": "bool",
+            "v": true
+          }
         },
         {
           "cmd": "give_item",
           "args": {
-            "item": "room_key",
-            "count": "1"
+            "item": {
+              "k": "actor",
+              "id": "room_key"
+            },
+            "count": {
+              "k": "int",
+              "v": 1
+            }
           }
         }
       ],
@@ -74,8 +129,14 @@
       "uid": "n_zx5v2ks7za",
       "type": "check",
       "model": "d20",
-      "input": "stats.grit",
-      "difficulty": "15",
+      "input": {
+        "k": "game",
+        "name": "stats.grit"
+      },
+      "difficulty": {
+        "k": "int",
+        "v": 15
+      },
       "retry": "never",
       "outcomes": {
         "success": "n_z7ab31hfwf",
@@ -85,7 +146,10 @@
     {
       "uid": "n_z7ab31hfwf",
       "type": "line",
-      "speaker": "marta",
+      "speaker": {
+        "k": "actor",
+        "id": "marta"
+      },
       "variants": [
         {
           "uid": "l_t9hq4bv62t"
@@ -93,9 +157,22 @@
       ],
       "do": [
         {
-          "set": "inn.tab",
-          "op": "/=",
-          "to": "2"
+          "set": {
+            "k": "var",
+            "name": "inn.tab"
+          },
+          "to": {
+            "k": "div",
+            "type": "float",
+            "a": {
+              "k": "var",
+              "name": "inn.tab"
+            },
+            "b": {
+              "k": "int",
+              "v": 2
+            }
+          }
         }
       ],
       "next": "n_r50vgx9yv0"
@@ -103,7 +180,10 @@
     {
       "uid": "n_7255qh53kb",
       "type": "line",
-      "speaker": "marta",
+      "speaker": {
+        "k": "actor",
+        "id": "marta"
+      },
       "variants": [
         {
           "uid": "l_75ma5tek4v"

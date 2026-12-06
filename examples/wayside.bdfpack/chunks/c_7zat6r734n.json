@@ -10,7 +10,10 @@
     {
       "uid": "n_7npyft92g5",
       "type": "line",
-      "speaker": "bryn",
+      "speaker": {
+        "k": "actor",
+        "id": "bryn"
+      },
       "pick": "sequence",
       "variants": [
         {
@@ -29,21 +32,33 @@
         {
           "cmd": "play_anim",
           "args": {
-            "actor": "bryn",
-            "clip": "'wave'"
-          }
+            "actor": {
+              "k": "actor",
+              "id": "bryn"
+            },
+            "clip": {
+              "k": "str",
+              "v": "wave"
+            }
+          },
+          "wait": true
         },
         {
           "cmd": "fade",
           "args": {
-            "seconds": "1.5"
-          },
-          "wait": false
+            "seconds": {
+              "k": "float",
+              "v": 1.5
+            }
+          }
         },
         {
           "cmd": "camera",
           "args": {
-            "shot": "'wide_road'"
+            "shot": {
+              "k": "str",
+              "v": "wide_road"
+            }
           }
         }
       ],
@@ -52,7 +67,10 @@
     {
       "uid": "n_2dd2c9yw2x",
       "type": "line",
-      "speaker": "bryn",
+      "speaker": {
+        "k": "actor",
+        "id": "bryn"
+      },
       "variants": [
         {
           "uid": "l_n6rbfrvh3n"

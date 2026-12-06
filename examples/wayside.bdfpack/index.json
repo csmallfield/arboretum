@@ -1,6 +1,6 @@
 {
   "format": "bdf-pack",
-  "version": 1,
+  "version": 2,
   "name": "Wayside Inn",
   "source_locale": "en",
   "locales": [
@@ -111,7 +111,10 @@
           "item": "ref:Item"
         },
         "returns": "bool",
-        "mock": "false"
+        "mock": {
+          "k": "bool",
+          "v": false
+        }
       },
       "item_count": {
         "args": {
@@ -124,14 +127,20 @@
           "item": "ref:Item"
         },
         "returns": "int",
-        "mock": "4"
+        "mock": {
+          "k": "int",
+          "v": 4
+        }
       },
       "distance": {
         "args": {
           "to": "ref:Character"
         },
         "returns": "float",
-        "mock": "5.0"
+        "mock": {
+          "k": "float",
+          "v": 5
+        }
       }
     },
     "commands": {
@@ -183,7 +192,18 @@
     },
     "check_models": {
       "threshold": {
-        "compare": "input >= difficulty",
+        "compare": {
+          "k": "ge",
+          "type": "number",
+          "a": {
+            "k": "local",
+            "name": "input"
+          },
+          "b": {
+            "k": "local",
+            "name": "difficulty"
+          }
+        },
         "outcomes": [
           "success",
           "failure"
@@ -191,19 +211,77 @@
       },
       "d20": {
         "roll": "1d20",
-        "compare": "roll + input >= difficulty",
+        "compare": {
+          "k": "ge",
+          "type": "number",
+          "a": {
+            "k": "add",
+            "type": "float",
+            "a": {
+              "k": "local",
+              "name": "roll"
+            },
+            "b": {
+              "k": "local",
+              "name": "input"
+            }
+          },
+          "b": {
+            "k": "local",
+            "name": "difficulty"
+          }
+        },
         "outcomes": [
           "success",
           "failure"
         ],
         "auto": {
-          "success": "roll == 20",
-          "failure": "roll == 1"
+          "success": {
+            "k": "eq",
+            "a": {
+              "k": "local",
+              "name": "roll"
+            },
+            "b": {
+              "k": "int",
+              "v": 20
+            }
+          },
+          "failure": {
+            "k": "eq",
+            "a": {
+              "k": "local",
+              "name": "roll"
+            },
+            "b": {
+              "k": "int",
+              "v": 1
+            }
+          }
         }
       },
       "d20_crit": {
         "roll": "1d20",
-        "compare": "roll + input >= difficulty",
+        "compare": {
+          "k": "ge",
+          "type": "number",
+          "a": {
+            "k": "add",
+            "type": "float",
+            "a": {
+              "k": "local",
+              "name": "roll"
+            },
+            "b": {
+              "k": "local",
+              "name": "input"
+            }
+          },
+          "b": {
+            "k": "local",
+            "name": "difficulty"
+          }
+        },
         "outcomes": [
           "critical",
           "success",
@@ -213,8 +291,28 @@
         "pass": "success",
         "fail": "failure",
         "auto": {
-          "critical": "roll == 20",
-          "fumble": "roll == 1"
+          "critical": {
+            "k": "eq",
+            "a": {
+              "k": "local",
+              "name": "roll"
+            },
+            "b": {
+              "k": "int",
+              "v": 20
+            }
+          },
+          "fumble": {
+            "k": "eq",
+            "a": {
+              "k": "local",
+              "name": "roll"
+            },
+            "b": {
+              "k": "int",
+              "v": 1
+            }
+          }
         }
       }
     },
@@ -340,15 +438,41 @@
         "actor": "marta",
         "specificity": "cast",
         "priority": 5,
-        "when": "inn.rounds > 0"
+        "when": {
+          "k": "gt",
+          "type": "number",
+          "a": {
+            "k": "var",
+            "name": "inn.rounds"
+          },
+          "b": {
+            "k": "int",
+            "v": 0
+          }
+        }
       },
       {
         "conversation": "c_2p4v7tgdgq",
         "actor": "Character",
         "specificity": "type",
         "priority": 0,
-        "when": "distance(pc) < 8.0",
-        "partner": "Character"
+        "when": {
+          "k": "lt",
+          "type": "number",
+          "a": {
+            "k": "call",
+            "fn": "distance",
+            "args": [
+              {
+                "k": "pc"
+              }
+            ]
+          },
+          "b": {
+            "k": "float",
+            "v": 8
+          }
+        }
       }
     ],
     "talk": [
@@ -356,22 +480,19 @@
         "conversation": "c_qbrgxhm3fq",
         "actor": "marta",
         "specificity": "cast",
-        "priority": 10,
-        "partner": "Character"
+        "priority": 10
       },
       {
         "conversation": "c_zm8sdpyza5",
         "actor": "bryn",
         "specificity": "cast",
-        "priority": 10,
-        "partner": "Character"
+        "priority": 10
       },
       {
         "conversation": "c_5m9pezretd",
         "actor": "Character",
         "specificity": "type",
-        "priority": 0,
-        "partner": "Character"
+        "priority": 0
       }
     ]
   },

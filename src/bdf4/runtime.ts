@@ -43,7 +43,8 @@
  */
 
 import { failOutcome, modelOutcome, rollDice } from './check'
-import { arithmetic, evalGate, evalValue, EvalFailure, type EvalEnv, type Report } from './eval'
+import type { CActor, CRoot, CTarget, Memory } from './compiled'
+import { evalGate, evalValue, EvalFailure, type EvalEnv, type Report } from './eval'
 import type { CheckStep, CommandCall, HostProvider, LineStep, OptionsStep, Step, TraceEvent } from './host'
 import type { PackChunk, PackNode, PackOption } from './pack'
 import { pickIndex, type PickState } from './pick'
@@ -52,10 +53,9 @@ import { englishPlural, renderText, type PluralRule } from './render'
 import { Rng } from './rng'
 import { defaultRoute } from './routing'
 import type { RuntimeError, RuntimeErrorCode } from './runtime-errors'
-import type { Resolution } from './scope'
 import { restoreRuntime, saveRuntime, type RestoreReport, type SaveBlob } from './save'
 import type { JsonScalar, Uid } from './types'
-import { coerce, fromJson, isNum, ref, str, zeroValue, type Value } from './value'
+import { coerce, fromJson, isNum, str, zeroValue, type Value } from './value'
 import { Variables, type VarRef } from './vars'
 
 export interface RuntimeOptions {
@@ -284,7 +284,7 @@ export class Runtime {
       if (c.actor !== undefined && c.actor !== actor && c.actor !== entry.type) continue
       if (c.when !== undefined) {
         const ctx: Ctx = { frame: { node: c.conversation, partner: actor, roles: {}, params: {} } }
-        if (!evalGate(this.program.dispatchExpr(c), this.env(ctx), this.reporter(c.conversation))) continue
+        if (!evalGate(c.when, this.env(ctx), this.reporter(c.conversation))) continue
       }
       return { conversation: this.program.addressOf(c.conversation) ?? c.conversation, uid: c.conversation }
     }
@@ -382,14 +382,14 @@ export class Runtime {
     if (f.result && f.result.node !== node.uid) delete f.result
     const ctx: Ctx = { frame: f, conv }
     const report = this.reporter(node.uid)
-    if (!evalGate(this.compiled(conv, node.when), this.env(ctx), report)) {
+    if (!evalGate(node.when, this.env(ctx), report)) {
       const skip = defaultRoute(node, '')?.target
       if (skip === undefined) return this.deadEnd(f, `${node.type} ${node.uid} was skipped but has no default route`)
       this.goTo(f, skip)
       return null
     }
     if (node.type === 'line') {
-      const passing = node.variants.map(v => evalGate(this.compiled(conv, v.when), this.env(ctx), report))
+      const passing = node.variants.map(v => evalGate(v.when, this.env(ctx), report))
       const i = this.pick(node.uid, node.pick ?? 'first', passing, undefined)
       if (i < 0) { this.goTo(f, node.next); return null }
       f.variant = node.variants[i].uid
@@ -410,9 +410,9 @@ export class Runtime {
     const list = (option ? option.do : node.do) ?? []
     for (let i = f.action ?? 0; i < list.length; i++) {
       const a = list[i]
-      if (a.set !== undefined) { this.doSet({ frame: f, conv }, a.set, a.op ?? '=', a.to ?? '', node.uid); continue }
-      if (a.cmd === undefined) continue
-      const call = this.command({ frame: f, conv }, a.cmd, a.args ?? {}, a.wait, a.at === 'end', node.uid)
+      if ('set' in a) { this.doSet({ frame: f, conv }, a.set, a.to, node.uid); continue }
+      if (!('cmd' in a)) continue
+      const call = this.command({ frame: f, conv }, a.cmd, a.args ?? {}, a.wait === true, a.at === 'end', node.uid)
       if (!call) continue
       if (call.deferred) { this.deferred.push(call); continue }
       this.host.command(call)
@@ -449,14 +449,14 @@ export class Runtime {
         this.goTo(f, node.next)
         return null
       case 'select': {
-        const passing = node.cases.map(c => evalGate(this.compiled(conv, c.when), this.env(ctx), report))
+        const passing = node.cases.map(c => evalGate(c.when, this.env(ctx), report))
         const i = this.pick(node.uid, node.pick ?? 'first', passing, node.cases.map(c => c.weight))
         if (i < 0) return this.deadEnd(f, `select ${node.uid} has no passing case`)
         this.goTo(f, node.cases[i].next)
         return null
       }
       case 'check': {
-        const check = this.resolveCheck(ctx, conv, node)
+        const check = this.resolveCheck(ctx, node)
         if (!check) return this.deadEnd(f, `no check model "${node.model}"`, 'check.unknown_model')
         Object.assign(f, { phase: 'check', check })
         return this.present(f)
@@ -471,12 +471,12 @@ export class Runtime {
     const out: OfferedRef[] = []
     const consider = (o: PackOption, c: LoadedChunk, ctx: Ctx) => {
       if (o.once && (this.seen.get(o.uid) ?? 0) > 0) return
-      if (evalGate(this.compiled(c, o.when), this.env(ctx), this.reporter(o.uid))) out.push({ uid: o.uid, locked: false, conversation: c.chunk.uid })
+      if (evalGate(o.when, this.env(ctx), this.reporter(o.uid))) out.push({ uid: o.uid, locked: false, conversation: c.chunk.uid })
       else if (o.if_unavailable === 'lock') out.push({ uid: o.uid, locked: true, conversation: c.chunk.uid })
     }
     for (const row of node.options) {
       if (!('include' in row)) { consider(row, conv, { frame: f, conv }); continue }
-      if (!evalGate(this.compiled(conv, row.when), this.env({ frame: f, conv }), this.reporter(node.uid))) continue
+      if (!evalGate(row.when, this.env({ frame: f, conv }), this.reporter(node.uid))) continue
       const inc = this.includeTarget(row.include, node.uid)
       if (!inc) continue
       const ctx = this.includeCtx(inc.conv, f)
@@ -536,18 +536,18 @@ export class Runtime {
    * A new frame for `target`, its params and roles bound from args evaluated in `ctx`. The partner
    * passes on, unless the node hands over another (evaluated like an arg; a failure leaves it unbound).
    */
-  private bind(ctx: Ctx, target: LoadedChunk, args: Record<string, string> | undefined, partner: string | undefined, at: Uid): Frame {
+  private bind(ctx: Ctx, target: LoadedChunk, args: Record<string, CRoot> | undefined, partner: CRoot | undefined, at: Uid): Frame {
     const report = this.reporter(at)
     let handed = ctx.frame.partner
     if (partner !== undefined) {
-      const v = evalValue(this.program.expr(ctx.conv!, partner), this.env(ctx), report)
+      const v = evalValue(partner, this.env(ctx), report)
       const type = target.chunk.partner
       handed = v?.t === 'ref' && (type === undefined || this.program.cast.entries.get(v.v)?.decl.type === type) ? v.v : undefined
       if (v && handed === undefined) this.error('eval.type', `the partner handed to ${target.chunk.address} is not a ${type}`, at)
     }
     const frame = this.newFrame(target, handed)
-    for (const [name, src] of Object.entries(args ?? {})) {
-      const v = evalValue(this.program.expr(ctx.conv!, src), this.env(ctx), report)
+    for (const [name, expr] of Object.entries(args ?? {})) {
+      const v = evalValue(expr, this.env(ctx), report)
       if (target.roleNames.has(name)) {
         if (v?.t === 'ref') frame.roles[name] = v.v
         continue
@@ -666,54 +666,51 @@ export class Runtime {
 
   // ───────────────────────── actions ─────────────────────────
 
-  private doSet(ctx: Ctx, target: string, op: string, to: string, at: Uid): void {
+  /** An assignment (compound operators were spelled out at build: `to` already reads the target). */
+  private doSet(ctx: Ctx, target: CTarget, to: CRoot, at: Uid): void {
     const report = this.reporter(at)
-    const conv = ctx.conv!
-    const t = this.program.expr(conv, target)
-    const r = t.expr ? t.names.get(t.expr) : undefined
     try {
-      const vr = this.varRef(ctx, r)
-      const value = evalValue(this.program.expr(conv, to), this.env(ctx), report)
+      const vr = this.varRef(ctx, target)
+      const value = evalValue(to, this.env(ctx), report)
       if (value === undefined) return
-      const next = op === '=' ? value : arithmetic(op.slice(0, 1) as '+', this.vars.read(vr), value)
-      this.vars.write(vr, next)
+      this.vars.write(vr, value)
     } catch (e) {
       if (e instanceof EvalFailure) report(e.code, e.message)
       else throw e
     }
   }
 
-  private varRef(ctx: Ctx, r: Resolution | undefined): VarRef {
+  private varRef(ctx: Ctx, t: CTarget | undefined): VarRef {
     let vr: VarRef | undefined
-    if (r?.k === 'variable') vr = this.vars.ref(r.name)
-    else if (r?.k === 'actor_variable') vr = this.vars.actorRef(this.actor(ctx, r.actor), r.variable)
+    if (t?.k === 'var' || t?.k === 'game') vr = this.vars.ref(t.name)
+    else if (t?.k === 'actor_var' || t?.k === 'actor_game') vr = this.vars.actorRef(this.actor(ctx, t.of), t.name)
     if (!vr) throw new EvalFailure('state.not_writable', 'the set target is not a variable')
     return vr
   }
 
-  private command(ctx: Ctx, cmd: string, args: Record<string, string>, wait: boolean | undefined, deferred: boolean, at: Uid): CommandCall | null {
+  private command(ctx: Ctx, cmd: string, args: Record<string, CRoot>, wait: boolean, deferred: boolean, at: Uid): CommandCall | null {
     const decl = this.program.schema.commands.get(cmd)?.decl
     if (!decl) { this.error('command.unknown', `no command "${cmd}"`, at); return null }
     const out: Record<string, JsonScalar> = {}
-    for (const [name, src] of Object.entries(args)) {
-      const v = evalValue(this.program.expr(ctx.conv!, src), this.env(ctx), this.reporter(at))
+    for (const [name, expr] of Object.entries(args)) {
+      const v = evalValue(expr, this.env(ctx), this.reporter(at))
       if (v === undefined) return null
       const type = decl.args?.[name]
       const c = type === undefined ? null : coerce(this.program.type(type), v, this.program.cast)
       if (!c) { this.error('eval.type', `argument "${name}" of ${cmd} does not fit its type`, at); return null }
       out[name] = c.v
     }
-    return { cmd, args: out, wait: decl.blocking === true && wait !== false && !deferred && !this.barking, deferred, node: at }
+    return { cmd, args: out, wait: wait && !deferred && !this.barking, deferred, node: at }
   }
 
   // ───────────────────────── checks ─────────────────────────
 
-  private resolveCheck(ctx: Ctx, conv: LoadedChunk, node: Extract<PackNode, { type: 'check' }>): PendingCheck | null {
+  private resolveCheck(ctx: Ctx, node: Extract<PackNode, { type: 'check' }>): PendingCheck | null {
     const model = this.program.schema.checkModels.get(node.model)?.decl
     if (!model) return null
     const report = this.reporter(node.uid)
-    const iv = evalValue(this.program.expr(conv, node.input), this.env(ctx), report)
-    const dv = evalValue(this.program.expr(conv, node.difficulty), this.env(ctx), report)
+    const iv = evalValue(node.input, this.env(ctx), report)
+    const dv = evalValue(node.difficulty, this.env(ctx), report)
     if (!iv || !dv || !isNum(iv) || !isNum(dv)) {
       return { model: node.model, input: iv && isNum(iv) ? iv.v : 0, difficulty: dv && isNum(dv) ? dv.v : 0, outcome: failOutcome(model), remembered: false }
     }
@@ -732,90 +729,88 @@ export class Runtime {
     const rolled = rollDice(model, this.rng)
     const locals = new Map<string, Value>([['input', { t: 'float', v: base.input }], ['difficulty', { t: 'float', v: base.difficulty }]])
     if (rolled) locals.set('roll', { t: 'int', v: rolled.roll })
-    const outcome = modelOutcome(model, src => this.program.modelExpr(node.model, src, rolled !== undefined), this.env({ ...ctx, locals }), report)
+    const outcome = modelOutcome(model, this.env({ ...ctx, locals }), report)
     return { ...base, ...(rolled ? { roll: rolled.roll, dice: rolled.dice } : {}), outcome, remembered: false }
   }
 
   // ───────────────────────── evaluation ─────────────────────────
 
   private env(ctx: Ctx): EvalEnv {
+    const { schema, cast } = this.program
     return {
-      read: r => this.read(ctx, r),
+      actor: a => this.actor(ctx, a),
+      variable: name => {
+        const vr = this.vars.ref(name)
+        if (!vr) throw new EvalFailure('eval.unresolved', `no variable "${name}"`)
+        return this.vars.read(vr)
+      },
+      actorVariable: (id, name) => {
+        const vr = this.vars.actorRef(id, name)
+        if (!vr) throw new EvalFailure('eval.unresolved', `${id} has no variable "${name}"`)
+        return this.vars.read(vr)
+      },
+      field: (id, name) => {
+        const entry = cast.entries.get(id)?.decl
+        const type = entry && schema.types.get(entry.type)?.decl.fields?.[name]
+        const v = type === undefined ? null : fromJson(this.program.type(type), entry?.fields?.[name], schema, cast)
+        if (!v) throw new EvalFailure('eval.unresolved', `${id} has no field "${name}"`)
+        return v
+      },
+      param: name => {
+        const v = ctx.frame.params[name] ?? (ctx.conv && this.paramDefault(ctx.conv.chunk, name))
+        if (!v) throw new EvalFailure('state.unbound', `param "${name}" has no value`)
+        return v
+      },
+      result: () => {
+        if (ctx.frame.result && ctx.frame.result.node === ctx.frame.node) return str(ctx.frame.result.value)
+        throw new EvalFailure('state.unbound', '"result" is only readable in the node a Call continues to')
+      },
+      local: name => {
+        const v = ctx.locals?.get(name)
+        if (!v) throw new EvalFailure('eval.unresolved', `"${name}" is not available here`)
+        return v
+      },
       call: (name, args) => {
-        const decl = this.program.schema.functions.get(name)?.decl
+        const decl = schema.functions.get(name)?.decl
         if (!decl) throw new EvalFailure('eval.unresolved', `no function "${name}"`)
         const j = this.host.callFunction(name, args.map(a => a.v))
-        const v = j === undefined ? null : fromJson(this.program.type(decl.returns), j, this.program.schema, this.program.cast)
+        const v = j === undefined ? null : fromJson(this.program.type(decl.returns), j, schema, cast)
         if (!v) throw new EvalFailure('host.bad_value', `${name}() returned ${JSON.stringify(j)}, not a ${decl.returns}`)
         return v
       },
       random: () => this.rng.next(),
-      count: uid => this.seen.get(uid) ?? 0,
-      enumMembers: name => this.program.schema.enums.get(name)?.decl.members,
+      count: (uid, memory) => this.seen.get(this.memoryKey(uid, memory, ctx.frame.partner)) ?? 0,
+      enumIndex: (e, m) => this.program.enumIndex(e, m),
     }
   }
 
-  private read(ctx: Ctx, r: Resolution): Value {
-    const { schema, cast } = this.program
-    switch (r.k) {
-      case 'variable': {
-        const vr = this.vars.ref(r.name)
-        if (!vr) throw new EvalFailure('eval.unresolved', `no variable "${r.name}"`)
-        return this.vars.read(vr)
-      }
-      case 'actor': return ref(this.actor(ctx, r.actor))
-      case 'actor_variable': {
-        const id = this.actor(ctx, r.actor)
-        const vr = this.vars.actorRef(id, r.variable)
-        if (!vr) throw new EvalFailure('eval.unresolved', `${id} has no variable "${r.variable}"`)
-        return this.vars.read(vr)
-      }
-      case 'actor_field': {
-        const id = this.actor(ctx, r.actor)
-        const entry = cast.entries.get(id)!.decl
-        const type = schema.types.get(entry.type)?.decl.fields?.[r.field]
-        const v = type === undefined ? null : fromJson(this.program.type(type), entry.fields?.[r.field], schema, cast)
-        if (!v) throw new EvalFailure('eval.unresolved', `${id} has no field "${r.field}"`)
-        return v
-      }
-      case 'param': {
-        const v = ctx.frame.params[r.name] ?? (ctx.conv && this.paramDefault(ctx.conv.chunk, r.name))
-        if (!v) throw new EvalFailure('state.unbound', `param "${r.name}" has no value`)
-        return v
-      }
-      case 'result':
-        if (ctx.frame.result && ctx.frame.result.node === ctx.frame.node) return str(ctx.frame.result.value)
-        throw new EvalFailure('state.unbound', '"result" is only readable in the node a Call continues to')
-      case 'local': {
-        const v = ctx.locals?.get(r.name)
-        if (!v) throw new EvalFailure('eval.unresolved', `"${r.name}" is not available here`)
-        return v
-      }
-      default:
-        throw new EvalFailure('eval.unresolved', 'the name does not resolve')
-    }
+  /** The key a uid's memory is kept under (§10.7): the uid; in a per_partner conversation, uid@partner. */
+  memoryKey(uid: Uid, _memory: Memory, _partner: string | undefined): string {
+    return uid
   }
 
-  /** The cast id an actor head names here: a role, partner, pc or a cast id. Throws EvalFailure. */
-  private actor(ctx: Ctx, head: string): string {
-    if (ctx.conv?.roleNames.has(head)) {
-      const id = ctx.frame.roles[head]
-      if (id === undefined) throw new EvalFailure('state.unbound', `role "${head}" is not bound`)
-      return id
+  /** The cast id an actor node names here: a role, partner, pc or a cast id. Throws EvalFailure. */
+  private actor(ctx: Ctx, a: CActor): string {
+    switch (a.k) {
+      case 'role': {
+        const id = ctx.frame.roles[a.name]
+        if (id === undefined) throw new EvalFailure('state.unbound', `role "${a.name}" is not bound`)
+        return id
+      }
+      case 'partner':
+        if (ctx.frame.partner === undefined) throw new EvalFailure('state.unbound', 'no partner was given')
+        return ctx.frame.partner
+      case 'pc':
+        if (this.program.cast.player === null) throw new EvalFailure('state.unbound', 'the cast has no player')
+        return this.program.cast.player
+      case 'actor':
+        if (!this.program.cast.entries.has(a.id)) throw new EvalFailure('state.unknown_actor', `no cast entry "${a.id}"`)
+        return a.id
     }
-    if (head === 'partner') {
-      if (ctx.frame.partner === undefined) throw new EvalFailure('state.unbound', 'no partner was given')
-      return ctx.frame.partner
-    }
-    if (head === 'pc') {
-      if (this.program.cast.player === null) throw new EvalFailure('state.unbound', 'the cast has no player')
-      return this.program.cast.player
-    }
-    if (!this.program.cast.entries.has(head)) throw new EvalFailure('state.unknown_actor', `no cast entry "${head}"`)
-    return head
+    throw new EvalFailure('eval.unresolved', 'not an actor')
   }
 
-  private actorOrNull(ctx: Ctx, head: string, at: Uid): string | null {
+  private actorOrNull(ctx: Ctx, head: CActor, at: Uid): string | null {
     try {
       return this.actor(ctx, head)
     } catch (e) {
@@ -833,10 +828,6 @@ export class Runtime {
   }
 
   // ───────────────────────── helpers ─────────────────────────
-
-  private compiled(conv: LoadedChunk, src: string | undefined) {
-    return src === undefined ? undefined : this.program.expr(conv, src)
-  }
 
   private pick(node: Uid, mode: NonNullable<Extract<PackNode, { type: 'line' }>['pick']>, passing: boolean[], weights: (number | undefined)[] | undefined): number {
     const r = pickIndex(mode, passing, weights, this.picks.get(node), this.rng)

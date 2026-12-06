@@ -15,6 +15,7 @@ import { buildPack } from '../build'
 import { runScript, type ConformanceCase } from '../conformance'
 import { nodeFs } from '../fs-node'
 import { loadProject } from '../load'
+import { canonicalCall, MockHost } from '../mock-host'
 import { filesSource, writePack, type PackSource } from '../pack'
 import { Program } from '../program'
 import { isErrorPath, waysideCases } from './wayside-cases'
@@ -119,6 +120,13 @@ describe('Wayside pack and conformance transcripts', () => {
   it('replaying every case reproduces its transcript', () => {
     const fresh = new Program(filesSource(packFiles) as PackSource)
     for (const c of cases) expect(runScript(fresh, c).transcript, c.name).toEqual(c.transcript)
+  })
+
+  it('every setup function key is already canonical, so a port stores keys as written and never parses', () => {
+    const host = new MockHost(program)
+    for (const c of cases) {
+      for (const key of Object.keys(c.setup?.functions ?? {})) expect(canonicalCall(host, key), `${c.name}: ${key}`).toBe(key)
+    }
   })
 
   it('the expected file parses back into cases', () => {

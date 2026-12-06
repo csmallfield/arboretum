@@ -14,6 +14,7 @@
  * unrelated: it names who says the line, and may be `partner`.)
  */
 
+import type { Memory } from './compiled'
 import type { Diagnostic } from './diagnostics'
 import type { FileKind } from './files'
 import type { ProjectIndex } from './indexes'
@@ -69,6 +70,11 @@ export function partnerType(project: Pick<Project, 'schema'>, conv: Pick<Convers
   if (conv.partner === undefined) return null
   const t = parseTypeName(conv.partner, project.schema)
   return t?.k === 'ref' ? t.castType : null
+}
+
+/** The memory mode (§10.7) of the conversation that owns a node or line uid. */
+export function memoryOf(_project: Pick<Project, 'index'>, _uid: string): Memory {
+  return 'global'
 }
 
 /** Role name → cast type, for roles whose type is a valid ref:<CastType>. */

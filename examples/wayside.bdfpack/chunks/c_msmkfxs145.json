@@ -9,7 +9,10 @@
     {
       "uid": "n_qrky7vqe63",
       "type": "line",
-      "speaker": "marta",
+      "speaker": {
+        "k": "actor",
+        "id": "marta"
+      },
       "pick": "cycle",
       "variants": [
         {

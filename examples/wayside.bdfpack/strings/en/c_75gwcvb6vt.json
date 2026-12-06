@@ -1,5 +1,26 @@
 {
-  "l_61rs5nqce4": "Ledger? Only one I know is mine, and it balances. Mostly.",
-  "l_2xzeqxqx2j": "That's my old ledger! Where on earth... no, don't tell me.",
-  "l_1w0sjm67gk": "You've done enough. Drink's on me, once."
+  "l_61rs5nqce4": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Ledger? Only one I know is mine, and it balances. Mostly."
+      }
+    ]
+  },
+  "l_2xzeqxqx2j": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "That's my old ledger! Where on earth... no, don't tell me."
+      }
+    ]
+  },
+  "l_1w0sjm67gk": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "You've done enough. Drink's on me, once."
+      }
+    ]
+  }
 }

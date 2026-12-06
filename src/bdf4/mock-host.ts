@@ -17,7 +17,10 @@
  * argument written as a literal of its declared type: strings quoted
  * ('text'), enum members as Enum.member, actors as cast ids, numbers as
  * formatNumber prints them. A setup key written as source ("has_item(ledger)",
- * "greet(Rep.friend, 'hi')") is brought to the same form.
+ * "greet(Rep.friend, 'hi')") is brought to the same form by canonicalCall()
+ * — the only place a parser is used here (this is tooling: a port's
+ * conformance runner can store keys that are already canonical, as every
+ * case in examples/wayside.expected.json is, and never parse).
  *
  * A Setup is a scenario's starting state (layout files, §12.1) without its
  * start: variables (dialogue- or game-owned, global or per-actor), function
@@ -26,11 +29,12 @@
  */
 
 import { EvalFailure, evaluate, type EvalEnv } from './eval'
+import { parseExpr, type Expr } from './expr'
 import type { CheckRequest, CommandCall, HostProvider } from './host'
 import type { Program } from './program'
 import { Runtime, type RuntimeOptions, type StartOptions } from './runtime'
 import type { JsonScalar, Scenario, Uid } from './types'
-import { formatNumber, fromJson, ref, toJson, zeroValue, type Value } from './value'
+import { formatNumber, fromJson, toJson, zeroValue, type Value } from './value'
 import { varRef } from './vars'
 
 export interface Setup {
@@ -80,7 +84,7 @@ export class MockHost implements HostProvider {
     if (key !== undefined && this.functions.has(key)) return this.functions.get(key)
     if (decl.mock !== undefined) {
       try {
-        return toJson(evaluate(this.program.constExpr(decl.mock), constEnv(this.program)))
+        return toJson(evaluate(decl.mock, constEnv(this.program)))
       } catch (e) {
         if (!(e instanceof EvalFailure)) throw e
         return undefined
@@ -99,21 +103,12 @@ export class MockHost implements HostProvider {
     return this.checks.get(req.node)
   }
 
-  /** Mock a function result for a call written as source; false if the key is not a call of a declared function. */
+  /** Mock a function result for a call written as source; false if the key is not a call of a declared function with literal arguments. */
   mockFunction(source: string, value: JsonScalar): boolean {
-    const c = this.program.constExpr(source)
-    if (c.expr?.k !== 'call' || !this.program.schema.functions.has(c.expr.callee)) return false
-    try {
-      const env = constEnv(this.program)
-      const args = c.expr.args.map(a => toJson(evaluate({ expr: a, names: c.names }, env)))
-      const key = this.callKey(c.expr.callee, args)
-      if (key === undefined) return false
-      this.functions.set(key, value)
-      return true
-    } catch (e) {
-      if (!(e instanceof EvalFailure)) throw e
-      return false
-    }
+    const key = canonicalCall(this, source)
+    if (key === undefined) return false
+    this.functions.set(key, value)
+    return true
   }
 
   /** The canonical key of a call (see the header); undefined if an argument does not fit its declared type. */
@@ -151,18 +146,48 @@ function literal(v: Value): string {
   }
 }
 
-/** An environment for constant expressions: literals, enum members and actors only. */
+/**
+ * The canonical key of a call written as source, like "greet(Rep.friend, 'hi')", or undefined when it
+ * is not a call of a declared function whose arguments are literals (numbers, strings, bools,
+ * Enum.member, cast ids, pc) of the declared types.
+ */
+export function canonicalCall(host: MockHost, source: string): string | undefined {
+  const { program } = host
+  const p = parseExpr(source)
+  if (!p.ok || p.expr.k !== 'call' || !program.schema.functions.has(p.expr.callee)) return undefined
+  const literalOf = (a: Expr): JsonScalar | undefined => {
+    switch (a.k) {
+      case 'number': return a.value
+      case 'string': return a.value
+      case 'bool': return a.value
+      case 'unary': return a.op === 'neg' && a.operand.k === 'number' ? -a.operand.value : undefined
+      case 'name': {
+        if (a.name === 'pc') return program.cast.player ?? undefined
+        if (program.cast.entries.has(a.name)) return a.name
+        const [e, m, more] = a.name.split('.')
+        return more === undefined && m !== undefined && program.enumIndex(e, m) >= 0 ? m : undefined
+      }
+      default: return undefined
+    }
+  }
+  const args = p.expr.args.map(literalOf)
+  if (args.some(a => a === undefined)) return undefined
+  return host.callKey(p.expr.callee, args as JsonScalar[])
+}
+
+/** An environment for constant expressions (function mocks): literals, enum members and actors only. */
 function constEnv(program: Program): EvalEnv {
+  const none = (what: string) => (): never => { throw new EvalFailure('eval.unresolved', `a constant expression cannot read ${what}`) }
   return {
-    read: r => {
-      if (r.k === 'actor' && r.actor === 'pc' && program.cast.player) return ref(program.cast.player)
-      if (r.k === 'actor' && program.cast.entries.has(r.actor)) return ref(r.actor)
-      throw new EvalFailure('eval.unresolved', 'a constant expression cannot read state')
+    actor: a => {
+      if (a.k === 'pc' && program.cast.player) return program.cast.player
+      if (a.k === 'actor' && program.cast.entries.has(a.id)) return a.id
+      throw new EvalFailure('eval.unresolved', 'a constant expression names no such actor')
     },
-    call: () => { throw new EvalFailure('eval.unresolved', 'a constant expression cannot call functions') },
-    random: () => { throw new EvalFailure('eval.unresolved', 'a constant expression cannot draw') },
+    variable: none('variables'), actorVariable: none('variables'), field: none('fields'), param: none('params'),
+    result: none('result'), local: none('locals'), call: none('functions'), random: none('random'),
     count: () => 0,
-    enumMembers: name => program.schema.enums.get(name)?.decl.members,
+    enumIndex: (e, m) => program.enumIndex(e, m),
   }
 }
 

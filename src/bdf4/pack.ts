@@ -7,9 +7,9 @@
  *   index.json                      PackIndex: the schema's runtime subset, the cast,
  *                                   address → conversation uid, the dispatch index
  *                                   (candidates pre-sorted), node/line uid → conversation uid
- *   chunks/<conversation uid>.json  PackChunk: one conversation, nodes as in the source
- *                                   minus text, notes and translator context
- *   strings/<locale>/<conv uid>.json  line uid → text, for each built locale
+ *   chunks/<conversation uid>.json  PackChunk: one conversation, its nodes with every
+ *                                   expression compiled, minus text, notes and context
+ *   strings/<locale>/<conv uid>.json  line uid → compiled text, for each built locale
  *
  * Every object is built in a fixed order (author order for user-keyed maps,
  * sorted order for sets of uids and addresses), so the same project always
@@ -17,24 +17,43 @@
  * indent and a trailing newline. Keys are never numeric strings, so every
  * JSON reader (Godot's Dictionary included) keeps that order.
  *
- * Expressions and texts stay as source strings; the runtime parses each
- * once, lazily, and caches it (spec §16).
+ * Every expression and text is compiled (compiled.ts, spec §10.3.1): names
+ * resolved, operators typed. A runtime evaluates that form only; with
+ * buildPack(project, { debug: true }) each root also keeps its source as
+ * `src`, which runtimes ignore.
  */
 
+import type { CActor, CRoot, CTarget, CText, Memory } from './compiled'
 import type {
-  Action, CastTypeDecl, CheckModelDecl, CommandDecl, ConversationKind, EnumDecl, FunctionDecl, JsonScalar,
-  Pick, Retry, TypeName, Uid, VariableDecl,
+  CastTypeDecl, CommandDecl, ConversationKind, EnumDecl, JsonScalar, Pick, Retry, TypeName, Uid, VariableDecl,
 } from './types'
 
 export const PACK_FORMAT = 'bdf-pack'
-export const PACK_VERSION = 1
+export const PACK_VERSION = 2
+
+/** A declared function: its mock (a constant expression) compiled. */
+export interface PackFunction {
+  args?: Record<string, TypeName>
+  returns: TypeName
+  mock?: CRoot
+}
+
+/** A check model: its conditions compiled (they see the locals roll, input, difficulty). */
+export interface PackCheckModel {
+  roll?: string
+  compare: CRoot
+  outcomes: string[]
+  pass?: string
+  fail?: string
+  auto?: Record<string, CRoot>
+}
 
 export interface PackSchema {
   enums: Record<string, EnumDecl>
   variables: Record<string, VariableDecl>
-  functions: Record<string, FunctionDecl>
+  functions: Record<string, PackFunction>
   commands: Record<string, CommandDecl>
-  check_models: Record<string, CheckModelDecl>
+  check_models: Record<string, PackCheckModel>
   types: Record<string, CastTypeDecl>
 }
 
@@ -51,9 +70,8 @@ export interface PackDispatch {
   actor?: string
   specificity: 'cast' | 'type' | 'any'
   priority: number
-  when?: string
-  /** the conversation's declared partner type (the `when` sees partner as this type) */
-  partner?: string
+  /** compiled; partner is the queried actor */
+  when?: CRoot
 }
 
 export interface PackIndex {
@@ -73,26 +91,35 @@ export interface PackIndex {
   uids: Record<Uid, Uid>
 }
 
-// ── compiled conversations: source nodes minus text, notes and context ──
+// ── compiled conversations: source nodes with expressions compiled, minus text, notes and context ──
 
-interface PackNodeBase { uid: Uid; when?: string; do?: Action[]; tags?: string[] }
+/**
+ * An action: an assignment (compound operators already spelled out, so always `=`), or a
+ * command. `wait` is present (true) exactly when the command blocks: blocking in the schema,
+ * not `wait: false`, not deferred.
+ */
+export type PackAction =
+  | { set: CTarget; to: CRoot }
+  | { cmd: string; args?: Record<string, CRoot>; wait?: true; at?: 'end' }
 
-export interface PackVariant { uid: Uid; when?: string; direction?: string; tags?: string[] }
+interface PackNodeBase { uid: Uid; when?: CRoot; do?: PackAction[]; tags?: string[] }
+
+export interface PackVariant { uid: Uid; when?: CRoot; direction?: string; tags?: string[] }
 export interface PackOption {
-  uid: Uid; when?: string; once?: boolean; if_unavailable?: 'hide' | 'lock'
-  direction?: string; do?: Action[]; next?: Uid; tags?: string[]
+  uid: Uid; when?: CRoot; once?: boolean; if_unavailable?: 'hide' | 'lock'
+  direction?: string; do?: PackAction[]; next?: Uid; tags?: string[]
 }
-export interface PackInclude { include: string; when?: string }
-export interface PackCase { when?: string; weight?: number; next?: Uid }
+export interface PackInclude { include: string; when?: CRoot }
+export interface PackCase { when?: CRoot; weight?: number; next?: Uid }
 
 export type PackNode =
-  | PackNodeBase & { type: 'line'; speaker: string; pick?: Pick; variants: PackVariant[]; next?: Uid }
+  | PackNodeBase & { type: 'line'; speaker: CActor; pick?: Pick; variants: PackVariant[]; next?: Uid }
   | PackNodeBase & { type: 'choice'; options: (PackOption | PackInclude)[]; otherwise?: Uid }
   | PackNodeBase & { type: 'do'; next?: Uid }
   | PackNodeBase & { type: 'select'; pick?: Pick; cases: PackCase[] }
-  | PackNodeBase & { type: 'check'; model: string; input: string; difficulty: string; retry?: Retry; outcomes?: Record<string, Uid> }
-  | PackNodeBase & { type: 'call'; target: string; entry?: string; args?: Record<string, string>; partner?: string; next?: Uid }
-  | PackNodeBase & { type: 'jump'; target: string; entry?: string; args?: Record<string, string>; partner?: string }
+  | PackNodeBase & { type: 'check'; model: string; input: CRoot; difficulty: CRoot; retry?: Retry; outcomes?: Record<string, Uid> }
+  | PackNodeBase & { type: 'call'; target: string; entry?: string; args?: Record<string, CRoot>; partner?: CRoot; next?: Uid }
+  | PackNodeBase & { type: 'jump'; target: string; entry?: string; args?: Record<string, CRoot>; partner?: CRoot }
   | PackNodeBase & { type: 'end'; result?: string }
 
 export interface PackChunk {
@@ -101,6 +128,8 @@ export interface PackChunk {
   kind: ConversationKind
   /** the declared cast type of `partner` (§7), when the conversation declares one */
   partner?: string
+  /** present (per_partner) only when not global */
+  memory?: Exclude<Memory, 'global'>
   roles?: Record<string, TypeName>
   params?: Record<string, { type: TypeName; default?: JsonScalar }>
   entries: Record<string, Uid>
@@ -111,8 +140,8 @@ export interface Pack {
   index: PackIndex
   /** conversation uid → chunk */
   chunks: Record<Uid, PackChunk>
-  /** locale → conversation uid → line uid → text */
-  strings: Record<string, Record<Uid, Record<Uid, string>>>
+  /** locale → conversation uid → line uid → compiled text */
+  strings: Record<string, Record<Uid, Record<Uid, CText>>>
 }
 
 /** What the runtime reads a pack through: the index up front, chunks and strings on demand. */
@@ -121,7 +150,7 @@ export interface PackSource {
   /** the exact text of index.json (its SHA-256 is the save blob's `content`) */
   indexText: string
   chunk(uid: Uid): PackChunk | undefined
-  strings(locale: string, conversation: Uid): Record<Uid, string> | undefined
+  strings(locale: string, conversation: Uid): Record<Uid, CText> | undefined
 }
 
 export function packJson(value: unknown): string {
@@ -154,7 +183,7 @@ export function filesSource(files: Readonly<Record<string, string>>): PackSource
     index,
     indexText,
     chunk: uid => parse<PackChunk>(`chunks/${uid}.json`),
-    strings: (locale, uid) => parse<Record<Uid, string>>(`strings/${locale}/${uid}.json`),
+    strings: (locale, uid) => parse<Record<Uid, CText>>(`strings/${locale}/${uid}.json`),
   }
 }
 

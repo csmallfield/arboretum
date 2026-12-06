@@ -641,7 +641,9 @@ Unchanged in shape from 0.3, tightened in meaning.
   mixed is an error.
 - **No side effects.** Assignments exist only in `set` actions.
 - Because types are known, the editor can type-check every `when`, every
-  argument and every `to`, and an engine port can compile expressions once.
+  argument and every `to`, and the build compiles each expression once into
+  a resolved, typed form (§10.3.1), so an engine port evaluates that and
+  never parses.
 
 ### 9.2 Text
 
@@ -764,15 +766,25 @@ game.bdfpack/
   strings/en/c_7h2k9m4q1x.json
 ```
 
-  The index keeps the schema minus docs (variable and function `mock`s stay,
-  so Playtest runs from the very pack a game ships), the cast minus notes,
-  and dispatch candidates pre-sorted per tag (priority, specificity,
-  address). A chunk is the conversation's nodes as in the source minus
-  notes, text and translator context, plus its address, kind, roles,
-  params, entries and the declared cast type of `partner`. Line text is in the
-  string table of each built locale (the source locale for now). Every file
-  is JSON built in a fixed order, so the same project gives byte-identical
-  files; a project with error diagnostics is refused. Reference:
+  The index (`"format": "bdf-pack"`, `"version": 2`) keeps the schema minus
+  docs (variable and function `mock`s stay, so Playtest runs from the very
+  pack a game ships), the cast minus notes, and dispatch candidates
+  pre-sorted per tag (priority, specificity, address). A chunk is the
+  conversation's nodes as in the source minus notes, text and translator
+  context, plus its address, kind, roles, params, entries, the declared
+  cast type of `partner` and its memory mode. **Every expression is
+  compiled** (§10.3.1): each `when`, `to`, argument, Check input and
+  difficulty, dispatch `when`, check-model condition and function mock is a
+  compiled node; a Line's `speaker` and a set target are compiled actor and
+  target nodes; a compound assignment (`+=` …) is spelled out as a plain one
+  (`x = x + e`), so a pack has no `op`; a command's `wait` is present
+  (`true`) exactly when it blocks. Line text, compiled, is in the string
+  table of each built locale (the source locale for now): line uid →
+  `{ "parts": [ … ] }`. Every file is JSON built in a fixed order, so the
+  same project gives byte-identical files; a project with error
+  diagnostics is refused. `buildPack(project, { debug: true })` adds each
+  root expression's and text's source as `src` (Playtest shows it);
+  shipped packs leave it out and **ports must ignore it**. Reference:
   `src/bdf4/build.ts`, `src/bdf4/pack.ts`; `examples/wayside.bdfpack/` is a
   built example.
 
@@ -785,9 +797,92 @@ game.bdfpack/
 
 Either way the runtime loads the index at start and a conversation when it is
 first entered, so memory follows what is in play, not the size of the game.
-Expressions and texts stay as source strings in the pack; the runtime parses
-and resolves each once per conversation, lazily, and caches it (§16 #34).
 Layout, notes and tests are not built.
+
+#### 10.3.1 Compiled expressions (the porting contract)
+
+A pack never holds expression source a runtime must read. The build parses,
+resolves and type-checks every expression and text (with the rules of §9
+and §16 #6) and writes the result as a tree of JSON objects, one per node,
+each tagged by `k`. A runtime evaluates these trees and nothing else: it has
+no parser, no name resolution order and no type inference. Reference:
+`src/bdf4/compiled.ts` (the types), `src/bdf4/compile.ts` (the compiler),
+`src/bdf4/eval.ts` (the evaluator).
+
+| `k` | Members | Evaluates to |
+|---|---|---|
+| `int` / `float` | `v` (a JSON number) | an int / a float value — `{"k":"float","v":5}` is 5.0 |
+| `bool` / `str` | `v` | a bool / a string |
+| `enum` | `enum`, `member`, `index` | the member; `index` is its position in the declaration |
+| `actor` | `id` | a ref to that cast id (a cast-id literal) |
+| `role` | `name` | a ref to the actor bound to that role of the current conversation |
+| `partner` | — | a ref to the current partner |
+| `pc` | — | a ref to the cast entry flagged as the player |
+| `var` | `name` | a dialogue-owned global variable |
+| `game` | `name` | a game-owned global variable, through the host |
+| `actor_var` | `of` (an actor node), `name` | a dialogue-owned per-actor variable of that actor |
+| `actor_game` | `of`, `name` | a game-owned per-actor variable, through the host as `<cast id>.<name>` |
+| `field` | `of`, `name` | that actor's cast field |
+| `param` | `name` | a param of the current conversation (its default when unbound) |
+| `result` | — | `result` after a Call (§5.7) |
+| `local` | `name`: `roll`, `input`, `difficulty` | a check model's own names |
+| `seen` / `count` | `uid`, `memory` (`global` / `per_partner`) | count > 0 / the count, under the owning conversation's memory mode (§10.7) |
+| `random` | — | a float in [0, 1): one draw |
+| `random_int` | `min`, `max` | an int in [min, max]: one draw; fails if max < min |
+| `call` | `fn`, `args` (a list, in declaration order) | the host's answer for that declared function |
+| `not` | `a` | logical not |
+| `neg` | `type`, `a` | negation in `type` |
+| `add` `sub` `mul` `div` `mod` | `type` (`int` / `float`), `a`, `b` | arithmetic in `type`: `int` needs two ints, truncates toward zero, `%` takes the dividend's sign; `float` converts both sides; `/` and `%` by zero fail |
+| `concat` | `a`, `b` | two strings joined |
+| `eq` / `ne` | `a`, `b` | numbers numerically across int and float; other values by kind and value |
+| `lt` `le` `gt` `ge` | `type` (`number` / `enum`), `a`, `b` | two numbers, or two members of one enum by their declaration index |
+| `and` / `or` | `a`, `b` | short-circuit |
+| `cond` | `test`, `then`, `else` | only the branch taken is evaluated |
+
+- Every decision that depends on static types is made at build time and
+  written into the node: int or float arithmetic (`type`), string `+`
+  (`concat`), number or enum ordering (`type`). A `float` variable holding
+  3 still divides as float, and `(c ? 1 : 2.5) / 2` is `0.5` either way.
+- Every name is resolved to its kind: there is no lookup order at run time.
+  An actor head is `role`, `actor`, `pc` or `partner`, tried at build time in
+  that order (§16 #6).
+- A **root** — the value of an expression member — may carry `src`, the
+  source it was compiled from, in debug packs only. Ports ignore it.
+- Failures (§10.5) are unchanged: a failure anywhere in a tree fails the
+  whole expression and the site takes its fallback.
+- **Texts** compile to `{ "parts": [ … ] }` with parts `{ "k": "lit", "v" }`
+  (a literal run), `{ "k": "value", "e" }` (an expression, printed per
+  §10.6), `{ "k": "hash" }` (`#`, the innermost plural's number) and
+  `{ "k": "plural" | "select", "e", "cases" }`, where `cases` maps each key
+  (`=N` normalised to `=` plus the printed integer, a plural category, an
+  enum member or a string, and always `other`) to a list of parts. A
+  plural tries `=` + the printed number, then the locale rule's category,
+  then `other`; a select tries the member name or string, then `other`.
+- **Actions** are `{ "set": <var | game | actor_var | actor_game>, "to":
+  <root> }` (always a plain assignment) or `{ "cmd", "args"?, "wait"?: true,
+  "at"?: "end" }`.
+
+Worked example — Wayside's barter option `"when": "coins >= price_of(lantern) - discount"`,
+where `coins` is a game-owned int, `price_of` returns an int, `lantern` is a
+cast id and `discount` an int param:
+
+```json
+{ "k": "ge", "type": "number",
+  "a": { "k": "game", "name": "coins" },
+  "b": { "k": "sub", "type": "int",
+         "a": { "k": "call", "fn": "price_of", "args": [ { "k": "actor", "id": "lantern" } ] },
+         "b": { "k": "param", "name": "discount" } } }
+```
+
+and its text `"The lantern, {price_of(lantern) - discount, plural, one {# coin} other {# coins}}."`:
+
+```json
+{ "parts": [
+  { "k": "lit", "v": "The lantern, " },
+  { "k": "plural", "e": { "k": "sub", "type": "int", "a": { "k": "call", "fn": "price_of", "args": [ { "k": "actor", "id": "lantern" } ] }, "b": { "k": "param", "name": "discount" } },
+    "cases": { "one": [ { "k": "hash" }, { "k": "lit", "v": " coin" } ], "other": [ { "k": "hash" }, { "k": "lit", "v": " coins" } ] } },
+  { "k": "lit", "v": "." } ] }
+```
 
 ### 10.4 Save state
 
@@ -1282,20 +1377,19 @@ mark places where the text above was wrong and has been fixed in place.
     not `context`. Call, Jump and include targets stay addresses and are
     resolved through the index at run time, while everything saved uses
     conversation uids, so renaming a file does not break saves. The chunk
-    stores the static cast type of `partner` so the runtime resolves names
-    exactly as the type checker did.
+    stores the declared cast type of `partner`, which `start()` and a Call's
+    handed partner are checked against.
 33. **Determinism without key sorting.** Pack objects are built in a fixed
     order (author order for user-keyed maps, sorted order for sets of
     addresses and uids). Keys are never numeric strings, so every JSON
     reader, Godot's ordered Dictionary included, keeps the order — which
     also makes "args are evaluated in the order written" portable.
-34. **Expressions stay as source in the pack.** The AST carries spans and its
-    name resolutions live beside it, so there is no clean serializable form
-    yet; a port parses with its own parser (the grammar is small, §9.1) and
-    the reference runtime parses and resolves each expression and text once
-    per conversation, lazily, cached in the Program shared by all runtimes.
-    Revisit for the SQLite pack. *Correction:* §10.3 said expressions are
-    parsed at build time; the build only proves they parse.
+34. **Expressions are compiled in the pack** (*since 2026-12-06*, pack
+    version 2; before, they stayed as source and every runtime re-implemented
+    the parser and the name-resolution order). The compiled form is §10.3.1;
+    the reference runtime's modules cannot import the parser, the resolver
+    or the type checker — a test follows the import graph from the runtime's
+    entry points and fails on any authoring module.
 35. **Runtime values are tagged** int / float / bool / string / enum / ref
     (§10.6), because int / int must truncate whatever value a float-typed
     variable happens to hold.

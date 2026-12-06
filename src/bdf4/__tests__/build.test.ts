@@ -6,6 +6,8 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildPack } from '../build'
+import type { CText } from '../compiled'
+import { runScript } from '../conformance'
 import { memoryFs } from '../fs'
 import { nodeFs } from '../fs-node'
 import { loadProject } from '../load'
@@ -40,12 +42,37 @@ describe('buildPack', () => {
     for (const key of ['"note"', '"text"', '"context"', '"doc"', '"positions"', '"scenarios"', '"title"']) expect(chunks).not.toContain(key)
     expect(files['index.json']).not.toContain('"doc"')
     expect(files['index.json']).toContain('"mock"')
-    const strings = JSON.parse(files['strings/en/c_qbrgxhm3fq.json']) as Record<string, string>
-    expect(strings.l_pcg5trpnv1).toBe("Rain's coming off you in sheets. Sit before you flood my floor.")
+    const strings = JSON.parse(files['strings/en/c_qbrgxhm3fq.json']) as Record<string, CText>
+    expect(strings.l_pcg5trpnv1).toEqual({ parts: [{ k: 'lit', v: "Rain's coming off you in sheets. Sit before you flood my floor." }] })
+    // a shipped pack carries no expression or text source at all
+    expect(Object.values(files).join('')).not.toContain('"src"')
     expect(r.pack.index.conversations['inn/marta_greeting']).toBe('c_qbrgxhm3fq')
     expect(r.pack.index.uids.n_j5scyvzeqb).toBe('c_qbrgxhm3fq')
     expect(r.pack.index.dispatch.talk.map(d => d.conversation)).toEqual(['c_qbrgxhm3fq', 'c_zm8sdpyza5', 'c_5m9pezretd'])
     expect(r.pack.chunks.c_qbrgxhm3fq.partner).toBe('Character')
+  })
+
+  it('compiles every expression: names resolved, operators typed; a debug pack keeps the sources and plays the same', () => {
+    const r = buildPack(loadProject(nodeFs(WAYSIDE)))
+    const d = buildPack(loadProject(nodeFs(WAYSIDE)), { debug: true })
+    if (!r.ok || !d.ok) throw new Error('Wayside must build')
+    const marta = r.pack.chunks.c_qbrgxhm3fq
+    const greet = marta.nodes[0]
+    expect(greet.type === 'line' && greet.speaker).toEqual({ k: 'actor', id: 'marta' })
+    expect(greet.type === 'line' && greet.variants[1].when).toEqual({
+      k: 'ge', type: 'enum', a: { k: 'actor_var', of: { k: 'actor', id: 'marta' }, name: 'rep' }, b: { k: 'enum', enum: 'Rep', member: 'friend', index: 3 },
+    })
+    const debugGreet = d.pack.chunks.c_qbrgxhm3fq.nodes[0]
+    expect(debugGreet.type === 'line' && debugGreet.variants[1].when?.src).toBe('marta.rep >= Rep.friend')
+    expect(d.pack.strings.en.c_qbrgxhm3fq.l_pcg5trpnv1.src).toBe("Rain's coming off you in sheets. Sit before you flood my floor.")
+    // a compound assignment is spelled out as a plain one
+    const pour = marta.nodes.find(n => n.uid === 'n_ftmgxk5mny')!
+    expect(pour.do?.[0]).toEqual({ set: { k: 'game', name: 'coins' }, to: { k: 'sub', type: 'int', a: { k: 'game', name: 'coins' }, b: { k: 'call', fn: 'price_of', args: [{ k: 'actor', id: 'ale' }] } } })
+    // the debug pack differs only by its sources: same cases, same transcripts
+    const a = new Program(memorySource(r.pack))
+    const b = new Program(memorySource(d.pack))
+    const run = (p: Program) => runScript(p, { runs: [{ start: { conversation: 'inn/marta_greeting', partner: 'marta' }, inputs: [1, 4, 0, 6] }] }).transcript
+    expect(run(b)).toEqual(run(a))
   })
 
   it('reads back from its files, and the content hash is SHA-256 of index.json', () => {

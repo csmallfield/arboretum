@@ -10,7 +10,9 @@
     {
       "uid": "n_8xv02g82wn",
       "type": "line",
-      "speaker": "partner",
+      "speaker": {
+        "k": "partner"
+      },
       "pick": "random",
       "variants": [
         {
@@ -21,7 +23,23 @@
         },
         {
           "uid": "l_d3sd15njx7",
-          "when": "partner.rep >= Rep.friend"
+          "when": {
+            "k": "ge",
+            "type": "enum",
+            "a": {
+              "k": "actor_var",
+              "of": {
+                "k": "partner"
+              },
+              "name": "rep"
+            },
+            "b": {
+              "k": "enum",
+              "enum": "Rep",
+              "member": "friend",
+              "index": 3
+            }
+          }
         }
       ],
       "next": "n_2pgnghbvdq"
@@ -42,7 +60,9 @@
     {
       "uid": "n_gfy4nv6qdj",
       "type": "line",
-      "speaker": "partner",
+      "speaker": {
+        "k": "partner"
+      },
       "variants": [
         {
           "uid": "l_5q2xmar5kr"

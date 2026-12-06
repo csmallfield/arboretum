@@ -13,12 +13,37 @@
       "options": [
         {
           "uid": "l_nt6bg6e2q8",
-          "when": "world.weather != Weather.clear",
+          "when": {
+            "k": "ne",
+            "a": {
+              "k": "game",
+              "name": "world.weather"
+            },
+            "b": {
+              "k": "enum",
+              "enum": "Weather",
+              "member": "clear",
+              "index": 0
+            }
+          },
           "do": [
             {
-              "set": "talk.asked",
-              "op": "+=",
-              "to": "1"
+              "set": {
+                "k": "var",
+                "name": "talk.asked"
+              },
+              "to": {
+                "k": "add",
+                "type": "int",
+                "a": {
+                  "k": "var",
+                  "name": "talk.asked"
+                },
+                "b": {
+                  "k": "int",
+                  "v": 1
+                }
+              }
             }
           ],
           "next": "n_ngqrq44hb4"
@@ -33,7 +58,9 @@
     {
       "uid": "n_ngqrq44hb4",
       "type": "line",
-      "speaker": "partner",
+      "speaker": {
+        "k": "partner"
+      },
       "variants": [
         {
           "uid": "l_s6p7jz3fzk"
@@ -44,7 +71,9 @@
     {
       "uid": "n_vt5vjhhtgf",
       "type": "line",
-      "speaker": "partner",
+      "speaker": {
+        "k": "partner"
+      },
       "variants": [
         {
           "uid": "l_3v89yxe976"

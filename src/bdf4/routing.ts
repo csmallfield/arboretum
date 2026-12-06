@@ -27,7 +27,7 @@ import type { Node } from './types'
 export type RoutableNode =
   | { type: 'line' | 'do' | 'call'; next?: string }
   | { type: 'choice'; options: readonly ({ uid: string; next?: string } | { include: string })[]; otherwise?: string }
-  | { type: 'select'; cases: readonly { when?: string; next?: string }[] }
+  | { type: 'select'; cases: readonly { when?: unknown; next?: string }[] }
   | { type: 'check'; outcomes?: Record<string, string> }
   | { type: 'jump'; target: string }
   | { type: 'end' }

@@ -10,7 +10,9 @@
     {
       "uid": "n_r5yc1y2he1",
       "type": "line",
-      "speaker": "partner",
+      "speaker": {
+        "k": "partner"
+      },
       "pick": "shuffle",
       "variants": [
         {
@@ -18,15 +20,88 @@
         },
         {
           "uid": "l_hjt2pgepha",
-          "when": "partner.rep <= Rep.wary"
+          "when": {
+            "k": "le",
+            "type": "enum",
+            "a": {
+              "k": "actor_var",
+              "of": {
+                "k": "partner"
+              },
+              "name": "rep"
+            },
+            "b": {
+              "k": "enum",
+              "enum": "Rep",
+              "member": "wary",
+              "index": 1
+            }
+          }
         },
         {
           "uid": "l_va4hcj3wgy",
-          "when": "world.hour >= 23 and random() < 0.5"
+          "when": {
+            "k": "and",
+            "a": {
+              "k": "ge",
+              "type": "number",
+              "a": {
+                "k": "game",
+                "name": "world.hour"
+              },
+              "b": {
+                "k": "int",
+                "v": 23
+              }
+            },
+            "b": {
+              "k": "lt",
+              "type": "number",
+              "a": {
+                "k": "random"
+              },
+              "b": {
+                "k": "float",
+                "v": 0.5
+              }
+            }
+          }
         },
         {
           "uid": "l_dqd5jex7z8",
-          "when": "item_count(ale) > 0 or inn.rounds > 2"
+          "when": {
+            "k": "or",
+            "a": {
+              "k": "gt",
+              "type": "number",
+              "a": {
+                "k": "call",
+                "fn": "item_count",
+                "args": [
+                  {
+                    "k": "actor",
+                    "id": "ale"
+                  }
+                ]
+              },
+              "b": {
+                "k": "int",
+                "v": 0
+              }
+            },
+            "b": {
+              "k": "gt",
+              "type": "number",
+              "a": {
+                "k": "var",
+                "name": "inn.rounds"
+              },
+              "b": {
+                "k": "int",
+                "v": 2
+              }
+            }
+          }
         }
       ],
       "next": "n_7bwmdhmyz9"

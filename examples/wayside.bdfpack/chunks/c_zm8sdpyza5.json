@@ -10,7 +10,10 @@
     {
       "uid": "n_50zywb4wjc",
       "type": "line",
-      "speaker": "bryn",
+      "speaker": {
+        "k": "actor",
+        "id": "bryn"
+      },
       "pick": "shuffle",
       "variants": [
         {
@@ -35,7 +38,14 @@
         },
         {
           "uid": "l_y7ejdyb6nq",
-          "when": "not seen(n_dh0vsrr2xw)",
+          "when": {
+            "k": "not",
+            "a": {
+              "k": "seen",
+              "uid": "n_dh0vsrr2xw",
+              "memory": "global"
+            }
+          },
           "next": "n_a5nd9afge6"
         },
         {
@@ -53,8 +63,40 @@
       "target": "shared/barter",
       "entry": "open",
       "args": {
-        "merchant": "bryn",
-        "discount": "bryn.rep >= Rep.friend ? 3 : count(n_dh0vsrr2xw)"
+        "merchant": {
+          "k": "actor",
+          "id": "bryn"
+        },
+        "discount": {
+          "k": "cond",
+          "test": {
+            "k": "ge",
+            "type": "enum",
+            "a": {
+              "k": "actor_var",
+              "of": {
+                "k": "actor",
+                "id": "bryn"
+              },
+              "name": "rep"
+            },
+            "b": {
+              "k": "enum",
+              "enum": "Rep",
+              "member": "friend",
+              "index": 3
+            }
+          },
+          "then": {
+            "k": "int",
+            "v": 3
+          },
+          "else": {
+            "k": "count",
+            "uid": "n_dh0vsrr2xw",
+            "memory": "global"
+          }
+        }
       },
       "next": "n_k96vqxbrm1"
     },
@@ -62,8 +104,42 @@
       "uid": "n_a5nd9afge6",
       "type": "check",
       "model": "d20_crit",
-      "input": "stats.wits + (last.tone == Tone.sharp ? 1 : 0)",
-      "difficulty": "14",
+      "input": {
+        "k": "add",
+        "type": "int",
+        "a": {
+          "k": "game",
+          "name": "stats.wits"
+        },
+        "b": {
+          "k": "cond",
+          "test": {
+            "k": "eq",
+            "a": {
+              "k": "var",
+              "name": "last.tone"
+            },
+            "b": {
+              "k": "enum",
+              "enum": "Tone",
+              "member": "sharp",
+              "index": 2
+            }
+          },
+          "then": {
+            "k": "int",
+            "v": 1
+          },
+          "else": {
+            "k": "int",
+            "v": 0
+          }
+        }
+      },
+      "difficulty": {
+        "k": "int",
+        "v": 14
+      },
       "retry": "after_change",
       "outcomes": {
         "critical": "n_9kxnzcvext",
@@ -75,7 +151,10 @@
     {
       "uid": "n_9kxnzcvext",
       "type": "line",
-      "speaker": "bryn",
+      "speaker": {
+        "k": "actor",
+        "id": "bryn"
+      },
       "variants": [
         {
           "uid": "l_retyqwkk2w"
@@ -83,8 +162,20 @@
       ],
       "do": [
         {
-          "set": "bryn.rep",
-          "to": "Rep.ally"
+          "set": {
+            "k": "actor_var",
+            "of": {
+              "k": "actor",
+              "id": "bryn"
+            },
+            "name": "rep"
+          },
+          "to": {
+            "k": "enum",
+            "enum": "Rep",
+            "member": "ally",
+            "index": 4
+          }
         }
       ],
       "next": "n_k96vqxbrm1"
@@ -92,7 +183,10 @@
     {
       "uid": "n_dh0vsrr2xw",
       "type": "line",
-      "speaker": "bryn",
+      "speaker": {
+        "k": "actor",
+        "id": "bryn"
+      },
       "variants": [
         {
           "uid": "l_2t99gqqxeg"
@@ -100,8 +194,20 @@
       ],
       "do": [
         {
-          "set": "bryn.rep",
-          "to": "Rep.friend"
+          "set": {
+            "k": "actor_var",
+            "of": {
+              "k": "actor",
+              "id": "bryn"
+            },
+            "name": "rep"
+          },
+          "to": {
+            "k": "enum",
+            "enum": "Rep",
+            "member": "friend",
+            "index": 3
+          }
         }
       ],
       "next": "n_k96vqxbrm1"
@@ -109,7 +215,10 @@
     {
       "uid": "n_fd61n5kt09",
       "type": "line",
-      "speaker": "bryn",
+      "speaker": {
+        "k": "actor",
+        "id": "bryn"
+      },
       "variants": [
         {
           "uid": "l_sjfnys7m1h"
@@ -117,8 +226,16 @@
       ],
       "do": [
         {
-          "set": "last.tone",
-          "to": "Tone.sharp"
+          "set": {
+            "k": "var",
+            "name": "last.tone"
+          },
+          "to": {
+            "k": "enum",
+            "enum": "Tone",
+            "member": "sharp",
+            "index": 2
+          }
         }
       ],
       "next": "n_k96vqxbrm1"
@@ -126,7 +243,10 @@
     {
       "uid": "n_mh9znkq67n",
       "type": "line",
-      "speaker": "bryn",
+      "speaker": {
+        "k": "actor",
+        "id": "bryn"
+      },
       "variants": [
         {
           "uid": "l_n0wap9x110"
@@ -134,8 +254,20 @@
       ],
       "do": [
         {
-          "set": "bryn.rep",
-          "to": "Rep.wary"
+          "set": {
+            "k": "actor_var",
+            "of": {
+              "k": "actor",
+              "id": "bryn"
+            },
+            "name": "rep"
+          },
+          "to": {
+            "k": "enum",
+            "enum": "Rep",
+            "member": "wary",
+            "index": 1
+          }
         }
       ],
       "next": "n_5t0k3t39m5"

@@ -59,8 +59,8 @@ const blob = rt.save()                                    // JSON; rt.restore(bl
 | `CATALOG`, `DIAGNOSTIC_CODES` | Every diagnostic code with severity and description. |
 | `newUid`, `uidGenerator`, `seededRandom`, `isUid` | Uids, with an injectable random source. |
 | `project.index` | Conversations by address/uid, nodes and lines by uid, callers, uses of variables/functions/commands/speakers, dispatch candidates. |
-| `buildPack(project)`, `writePack(pack)` | Compile to the JSON pack (refused with diagnostics on errors); the pack as path → text. |
-| `Program(source)`, `memorySource`, `filesSource` | A loaded pack, shared by runtimes; chunks load and expressions compile on first use. |
+| `buildPack(project, { debug? })`, `writePack(pack)` | Compile to the JSON pack (refused with diagnostics on errors), every expression and text compiled (spec §10.3.1); `debug: true` keeps each one's source as `src` for Playtest. The pack as path → text. |
+| `Program(source)`, `memorySource`, `filesSource` | A loaded pack, shared by runtimes; chunks load on first use. Nothing is parsed at run time. |
 | `Runtime(program, { host, seed, locale, plural, trace })` | `start`, `advance`, `choose`, `commandDone`, `checkDone`, `find`, `bark`, `save`, `restore`; `errors` collects runtime errors. |
 | `HostProvider`, `Step` (`host.ts`) | The engine contract. `MockHost`, `playtest(program, setup)` stand in for a game. |
 | `runScript`, `explore`, `Runner` | Conformance transcripts (spec §17). |
@@ -70,11 +70,15 @@ const blob = rt.save()                                    // JSON; rt.restore(bl
 `types.ts` file shapes · `shapes.ts` member lists and canonical order (one
 place) · `structure.ts` shape checks · `json.ts` strict parser · `format.ts`
 writer · `expr.ts` / `typecheck.ts` / `scope.ts` expressions and names ·
-`text.ts` text · `routing.ts` node outputs · `sites.ts` every expression site
-· `load.ts`, `indexes.ts`, `model.ts` the project · `validate*.ts` checks ·
-`diagnostics.ts` codes.
+`ty.ts` value types (shared with the runtime) · `text.ts` text ·
+`routing.ts` node outputs · `sites.ts` every expression site · `load.ts`,
+`indexes.ts`, `model.ts` the project · `validate*.ts` checks ·
+`diagnostics.ts` codes · `compile.ts` expressions and texts into the
+compiled form · `build.ts` the pack.
 
-Runtime: `build.ts` / `pack.ts` / `program.ts` the pack · `value.ts` values ·
+Runtime (it never imports the authoring modules above; `__tests__/boundary.test.ts`
+enforces it): `compiled.ts` the compiled expression and text form, the
+porting contract · `pack.ts` / `program.ts` the pack · `value.ts` values ·
 `eval.ts` expressions and the failure rule · `render.ts` text · `rng.ts`
 randomness and draw accounting · `pick.ts` pick modes · `check.ts` check
 models · `vars.ts` variable storage · `runtime.ts` the state machine ·

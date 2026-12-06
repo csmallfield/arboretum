@@ -1,40 +1,46 @@
 /*
- * eval.test.ts — expression evaluation and text rendering at run time.
+ * eval.test.ts — evaluating the compiled form (compile.ts → eval.ts) and
+ * rendering compiled text at run time.
  */
 
 import { describe, expect, it } from 'vitest'
+import type { CExpr } from '../compiled'
+import { compileExpression, compileText, type CompileEnv } from '../compile'
 import { EvalFailure, evaluate, type EvalEnv } from '../eval'
-import { compileText, englishPlural, renderText, type PluralRule } from '../render'
-import type { Resolution } from '../scope'
+import { memoryFs } from '../fs'
+import { loadProject } from '../load'
+import { conversationScopes } from '../model'
+import { englishPlural, renderText, type PluralRule } from '../render'
 import { float, formatValue, int, str, type Value } from '../value'
-import { c, end, testProgram } from './helpers'
+import { end, testFiles, testProgram, type TestProject } from './helpers'
 
-const program = testProgram({
+const P: TestProject = {
   schema: {
     variables: { i: { type: 'int', default: 0 }, f: { type: 'float', default: 0 }, s: { type: 'string', default: '' }, r: { type: 'Rep', default: 'low' }, m: { type: 'Mood', default: 'calm' } },
     types: { Thing: { fields: { size: 'int' } } },
   },
   cast: { rock: { type: 'Thing', fields: { size: 3 } } },
   convs: { main: { nodes: [end('e')] } },
-})
-const conv = program.conversation(c('main'))!
+}
+const program = testProgram(P)
+const project = loadProject(memoryFs(testFiles(P)))
+const cenv: CompileEnv = { scope: conversationScopes(project, project.conversations[0].file).base, memoryOf: () => 'global', debug: false }
+const compile = (src: string): CExpr => compileExpression(src, cenv)
 
 function env(vals: Record<string, Value>, draws: number[] = []): EvalEnv {
+  const none = (): never => { throw new EvalFailure('eval.unresolved', 'not in this test') }
   return {
-    read: (r: Resolution) => {
-      if (r.k === 'variable' && vals[r.name]) return vals[r.name]
-      if (r.k === 'actor') return { t: 'ref', v: r.actor === 'pc' ? 'hero' : r.actor }
-      throw new EvalFailure('eval.unresolved', 'not in this test')
-    },
-    call: () => { throw new EvalFailure('eval.unresolved', 'no functions') },
+    actor: a => (a.k === 'pc' ? 'hero' : a.k === 'actor' ? a.id : none()),
+    variable: name => vals[name] ?? none(),
+    actorVariable: none, field: none, param: none, result: none, local: none, call: none,
     random: () => draws.shift() ?? 0.5,
     count: () => 0,
-    enumMembers: name => program.schema.enums.get(name)?.decl.members,
+    enumIndex: (e, m) => program.enumIndex(e, m),
   }
 }
-const ev = (src: string, vals: Record<string, Value> = {}, draws?: number[]) => evaluate(program.expr(conv, src), env(vals, draws))
+const ev = (src: string, vals: Record<string, Value> = {}, draws?: number[]) => evaluate(compile(src), env(vals, draws))
 const shown = (src: string, vals: Record<string, Value> = {}) => { const v = ev(src, vals); return `${v.t}:${formatValue(v)}` }
-const failure = (src: string) => { try { ev(src); return 'ok' } catch (e) { return (e as EvalFailure).code } }
+const failure = (src: string, vals: Record<string, Value> = {}) => { try { ev(src, vals); return 'ok' } catch (e) { return (e as EvalFailure).code } }
 
 describe('evaluation', () => {
   it('keeps int and float apart: int / int truncates toward zero, % takes the dividend\'s sign', () => {
@@ -46,6 +52,20 @@ describe('evaluation', () => {
     expect(shown('f / 2', { f: float(3) })).toBe('float:1.5')
     expect(shown('i * 2', { i: int(-4) })).toBe('int:-8')
     expect(shown('-(0 * 1)')).toBe('int:0')
+  })
+
+  it('takes the operator\'s behaviour from the static types baked in at build, never from the values', () => {
+    // a float variable that happens to hold a whole number still divides as float
+    expect(shown('f / 2', { f: int(3) })).toBe('float:1.5')
+    // ?: of int and float is float, so the division is float even when the int branch is taken
+    expect(shown('(true ? 1 : 2.5) / 2')).toBe('float:0.5')
+    expect(compile('(true ? 1 : 2.5) / 2')).toMatchObject({ k: 'div', type: 'float' })
+    expect(compile('7 / 2')).toMatchObject({ k: 'div', type: 'int' })
+    expect(compile("s + '!'")).toMatchObject({ k: 'concat' })
+    expect(compile('r >= Rep.mid')).toEqual({ k: 'ge', type: 'enum', a: { k: 'var', name: 'r' }, b: { k: 'enum', enum: 'Rep', member: 'mid', index: 1 } })
+    expect(compile('coins + rock.size')).toEqual({ k: 'add', type: 'int', a: { k: 'game', name: 'coins' }, b: { k: 'field', of: { k: 'actor', id: 'rock' }, name: 'size' } })
+    // an int operation on a value that is not an int (a stale pack) fails instead of guessing
+    expect(() => ev('i * 2', { i: float(1.5) })).toThrow(EvalFailure)
   })
 
   it('concatenates strings and compares numbers across int and float', () => {
@@ -76,14 +96,14 @@ describe('evaluation', () => {
     expect(failure('1 / 0')).toBe('eval.division_by_zero')
     expect(failure('1.5 % 0')).toBe('eval.division_by_zero')
     expect(failure('random(3, 1)')).toBe('eval.bad_range')
-    expect(failure('nobody.rep')).toBe('eval.unresolved')
+    expect(failure('pc.rep')).toBe('eval.unresolved')
   })
 })
 
 describe('text rendering', () => {
   const render = (src: string, vals: Record<string, Value>, plural: PluralRule = englishPlural) => {
     const errors: string[] = []
-    const out = renderText(compileText(src, conv.scope), {
+    const out = renderText(compileText(src, cenv), {
       env: env(vals), report: code => errors.push(code), plural, schema: program.schema, cast: program.cast,
     })
     return errors.length ? `${out} [${errors.join(',')}]` : out

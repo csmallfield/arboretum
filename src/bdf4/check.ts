@@ -14,9 +14,11 @@
  * runtime's (runtime.ts); this module only computes an outcome.
  */
 
-import { evalGate, type Compiled, type EvalEnv, type Report } from './eval'
+import { evalGate, type EvalEnv, type Report } from './eval'
+import type { PackCheckModel } from './pack'
 import type { Rng } from './rng'
-import type { CheckModelDecl } from './types'
+
+type Model = Pick<PackCheckModel, 'roll' | 'outcomes' | 'pass' | 'fail' | 'auto' | 'compare'>
 
 const DICE_RE = /^([1-9]\d*)d([1-9]\d*)(?:([+-])(\d+))?$/
 
@@ -28,24 +30,24 @@ export function parseDice(s: string): Dice | null {
   return { count: Number(m[1]), sides: Number(m[2]), modifier: m[3] ? (m[3] === '-' ? -1 : 1) * Number(m[4]) : 0 }
 }
 
-export const passOutcome = (m: CheckModelDecl): string => m.pass ?? m.outcomes[0]
-export const failOutcome = (m: CheckModelDecl): string => m.fail ?? m.outcomes[m.outcomes.length - 1]
+export const passOutcome = (m: Model): string => m.pass ?? m.outcomes[0]
+export const failOutcome = (m: Model): string => m.fail ?? m.outcomes[m.outcomes.length - 1]
 
 export interface Rolled { roll: number; dice: number[] }
 
 /** Roll the model's dice, or undefined when it has none. */
-export function rollDice(m: CheckModelDecl, rng: Rng): Rolled | undefined {
+export function rollDice(m: Model, rng: Rng): Rolled | undefined {
   const d = m.roll === undefined ? null : parseDice(m.roll)
   if (!d) return undefined
   const dice = Array.from({ length: d.count }, () => rng.die(d.sides))
   return { roll: dice.reduce((a, b) => a + b, 0) + d.modifier, dice }
 }
 
-/** The outcome steps 2 and 3 arrive at; `compiled` compiles a model condition, `env` sees roll/input/difficulty. */
-export function modelOutcome(m: CheckModelDecl, compiled: (src: string) => Compiled, env: EvalEnv, report: Report): string {
+/** The outcome steps 2 and 3 arrive at; `env` answers the locals roll, input and difficulty. */
+export function modelOutcome(m: Model, env: EvalEnv, report: Report): string {
   for (const o of m.outcomes) {
-    const src = m.auto?.[o]
-    if (src !== undefined && evalGate(compiled(src), env, report)) return o
+    const c = m.auto?.[o]
+    if (c !== undefined && evalGate(c, env, report)) return o
   }
-  return evalGate(compiled(m.compare), env, report) ? passOutcome(m) : failOutcome(m)
+  return evalGate(m.compare, env, report) ? passOutcome(m) : failOutcome(m)
 }
