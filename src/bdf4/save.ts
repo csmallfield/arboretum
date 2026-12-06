@@ -71,6 +71,8 @@ export interface SaveBlob {
   /** wait: awaited when the dialogue reaches its End (a blocking deferred command) */
   deferred: { cmd: string; args: Record<string, JsonScalar>; wait?: true; node: Uid }[]
   stack: SavedFrame[]
+  /** present when the dialogue reached its End and is delivering its deferred queue: the End's result, and the blocking deferred command it waits for */
+  closing?: { result?: string; waiting?: { cmd: string; args: Record<string, JsonScalar>; node: Uid } }
 }
 
 export interface RestoreReport {
@@ -105,6 +107,10 @@ export function saveRuntime(rt: Runtime): SaveBlob {
     random: rt.rng.state,
     deferred: rt.deferred.map(d => ({ cmd: d.cmd, args: { ...d.args }, ...(d.wait ? { wait: true as const } : {}), node: d.node })),
     stack: rt.stack.map(f => ({ ...clone({ ...f, params: {} }), params: sorted(Object.entries(f.params).map(([k, v]) => [k, toJson(v)])) })),
+    ...(rt.closing ? { closing: {
+      ...(rt.closing.result !== undefined ? { result: rt.closing.result } : {}),
+      ...(rt.closing.waiting ? { waiting: { cmd: rt.closing.waiting.cmd, args: { ...rt.closing.waiting.args }, node: rt.closing.waiting.node } } : {}),
+    } } : {}),
   }
 }
 
@@ -129,7 +135,7 @@ export function restoreRuntime(rt: Runtime, blob: unknown): RestoreReport {
   }
 
   rt.vars.values.clear(); rt.seen.clear(); rt.checks.clear(); rt.picks.clear()
-  rt.deferred = []; rt.stack = []
+  rt.deferred = []; rt.stack = []; rt.closing = undefined
   const contentChanged = blob.content !== program.contentHash
 
   // registered entities first, so everything else can name them: the save's persistent ones replace
@@ -184,6 +190,20 @@ export function restoreRuntime(rt: Runtime, blob: unknown): RestoreReport {
     if (!args) { rt.error('save.bad_value', `deferred: the arguments of ${d.cmd} no longer fit it`); continue }
     const call: CommandCall = { cmd: d.cmd, args, wait: d.wait === true, deferred: true, node: typeof d.node === 'string' ? d.node : '' }
     rt.deferred.push(call)
+  }
+
+  // a dialogue that had reached its End, waiting for a blocking deferred command: it waits again (not re-delivered)
+  if (isObj(blob.closing)) {
+    const c = blob.closing
+    rt.closing = typeof c.result === 'string' ? { result: c.result } : {}
+    const w = c.waiting
+    const args = isObj(w) && typeof w.cmd === 'string' && program.schema.commands.has(w.cmd) ? commandArgs(rt, w.cmd, w.args) : null
+    if (isObj(w) && args) {
+      rt.closing.waiting = { cmd: w.cmd as string, args, wait: true, deferred: true, node: typeof w.node === 'string' ? w.node : '' }
+      return report(true, contentChanged, rt.step = { kind: 'command', command: rt.closing.waiting })
+    }
+    if (w !== undefined) rt.error('save.unknown_command', 'the deferred command the dialogue was waiting for is no longer declared, or its arguments no longer fit')
+    return report(true, contentChanged, rt.resumeClosing())
   }
 
   const saved = Array.isArray(blob.stack) ? blob.stack : []

@@ -209,7 +209,8 @@ function compileNode(n: Node, env: CompileEnv, project: Project, table: Record<U
 function compileAction(a: Action, env: CompileEnv, project: Project): PackAction {
   if (a.set !== undefined) return compileAssignment(a.set, a.op ?? '=', a.to ?? '', env)
   const cmd = a.cmd ?? ''
-  const blocking = project.schema.commands.get(cmd)?.decl.blocking === true && a.wait !== false && a.at !== 'end'
+  // a deferred blocking command keeps wait: it is awaited when the dialogue reaches its End (§10.2)
+  const blocking = project.schema.commands.get(cmd)?.decl.blocking === true && a.wait !== false
   const args = a.args && Object.keys(a.args).length > 0 ? Object.fromEntries(Object.entries(a.args).map(([k, v]) => [k, compileExpression(v, env)])) : undefined
   return { cmd, ...(args ? { args } : {}), ...(blocking ? { wait: true as const } : {}), ...(a.at ? { at: a.at } : {}) }
 }

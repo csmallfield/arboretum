@@ -40,6 +40,8 @@
  *   ! <command>[ <arg>=<value>…]                      a non-blocking command
  *   !! <command>[ <arg>=<value>…]                     a blocking command (waited for)
  *   !> <command>[ <arg>=<value>…]                     a deferred command, delivered at the close
+ *   !!> <command>[ <arg>=<value>…]                    a blocking deferred command, delivered and waited
+ *                                                     for after the End (an abandonment never waits: !>)
  *   % check <node uid> <model> input=<n> difficulty=<n>[ roll=<n> dice=<d>,<d>…][ remembered] -> <outcome>
  *   % <outcome>                                       the outcome taken
  *   % auto <node uid> <model> input=… … -> <outcome>  a check resolved without a step (bark, run)
@@ -104,7 +106,7 @@ const MAX_STEPS = 400
 
 const scalar = (v: JsonScalar): string => (typeof v === 'number' ? formatNumber(v) : String(v))
 const command = (c: CommandCall): string =>
-  `${c.deferred ? '!>' : c.wait ? '!!' : '!'} ${c.cmd}${Object.entries(c.args).map(([k, v]) => ` ${k}=${scalar(v)}`).join('')}`
+  `${c.deferred ? (c.wait ? '!!>' : '!>') : c.wait ? '!!' : '!'} ${c.cmd}${Object.entries(c.args).map(([k, v]) => ` ${k}=${scalar(v)}`).join('')}`
 
 function traceLine(e: TraceEvent): string {
   switch (e.kind) {

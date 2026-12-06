@@ -104,8 +104,9 @@ export interface PackIndex {
 
 /**
  * An action: an assignment (compound operators already spelled out, so always `=`), or a
- * command. `wait` is present (true) exactly when the command blocks: blocking in the schema,
- * not `wait: false`, not deferred.
+ * command. `wait` is present (true) exactly when the command blocks: blocking in the schema and
+ * not `wait: false`. A deferred (`at: "end"`) blocking command is awaited when the dialogue
+ * reaches its End, never when it is abandoned.
  */
 export type PackAction =
   | { set: CTarget; to: CRoot }

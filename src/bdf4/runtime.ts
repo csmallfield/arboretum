@@ -157,6 +157,8 @@ export class Runtime {
   readonly checks = new Map<string, CheckRecord>()
   readonly picks = new Map<string, PickState>()
   deferred: CommandCall[] = []
+  /** after the final End, while the deferred queue is delivered: the End's result, and the blocking deferred command awaited */
+  closing: { result?: string; waiting?: CommandCall } | undefined
   readonly rng: Rng
   stack: Frame[] = []
   // ── not saved ──
@@ -181,8 +183,9 @@ export class Runtime {
     this.rng = new Rng(opts.seed ?? 1)
   }
 
+  /** A dialogue is running: on its stack, or closing (awaiting a blocking deferred command after its End). */
   get running(): boolean {
-    return this.stack.length > 0
+    return this.stack.length > 0 || this.closing !== undefined
   }
 
   // ───────────────────────── the host's API ─────────────────────────
@@ -193,7 +196,7 @@ export class Runtime {
    * one starts (or is refused).
    */
   start(conversation: string, opts: StartOptions = {}): Step {
-    if (this.running) this.close({ abandoned: true })
+    this.leave()
     const uid = this.program.conversationUid(conversation)
     const conv = uid === undefined ? undefined : this.program.conversation(uid)
     if (!conv) {
@@ -261,7 +264,21 @@ export class Runtime {
   /** Abandon the running dialogue: it closes (deferred commands, run-scope reset, the host told) and rests on an `abandoned` end. */
   stop(): Step {
     if (!this.running) return this.step
-    return this.close({ abandoned: true })
+    return this.leave()
+  }
+
+  /**
+   * The host leaves the running dialogue (start() over it, stop()): it is abandoned — unless it has
+   * already reached its End and is only awaiting deferred commands, in which case the wait is cut
+   * short: the rest of the queue is delivered without waiting and it closes with its End's result.
+   */
+  private leave(): Step {
+    if (this.closing) {
+      const { result } = this.closing
+      this.closing = undefined
+      return this.close(result !== undefined ? { result } : {})
+    }
+    return this.running ? this.close({ abandoned: true }) : this.step
   }
 
   advance(): Step {
@@ -294,6 +311,10 @@ export class Runtime {
   }
 
   commandDone(): Step {
+    if (this.closing?.waiting && this.stack.length === 0) {
+      delete this.closing.waiting
+      return this.drain()
+    }
     const f = this.resting('command')
     if (!f) return this.step
     f.phase = 'actions'
@@ -406,10 +427,11 @@ export class Runtime {
    * commands go to `collect` instead of the host.
    */
   private aside(mode: 'bark' | 'run', frame: Frame, handle: (s: Step) => Step | undefined, collect?: CommandCall[]): EndStep {
-    const saved = { stack: this.stack, step: this.step, deferred: this.deferred, mode: this.mode, collected: this.collected }
+    const saved = { stack: this.stack, step: this.step, deferred: this.deferred, closing: this.closing, mode: this.mode, collected: this.collected }
     const run = this.vars.takeRun()
     this.stack = [frame]
     this.deferred = []
+    this.closing = undefined
     this.mode = mode
     this.collected = collect
     let s = this.pump()
@@ -512,6 +534,7 @@ export class Runtime {
       if (f.partner === id || Object.values(f.roles).includes(id) || Object.values(f.params).some(refers)) return true
       if (f.command && Object.values(f.command.args).some(refers)) return true
     }
+    if (this.closing?.waiting && Object.values(this.closing.waiting.args).some(refers)) return true
     return this.deferred.some(d => Object.values(d.args).some(refers))
   }
 
@@ -792,15 +815,43 @@ export class Runtime {
     return this.endConversation(undefined)
   }
 
-  /** The dialogue reached its final End (or a dead end with no caller): it closes normally. */
+  /**
+   * The dialogue reached its final End (or a dead end with no caller): it closes normally. First its
+   * deferred queue is delivered in order, and each blocking deferred command is awaited as a
+   * `command` step (the dialogue is `closing` meanwhile); then it closes. A bark or a run() never waits.
+   */
   private finish(result: string | undefined): Step {
-    return this.close(result !== undefined ? { result } : {})
+    this.stack = []
+    if (this.mode !== 'dialogue') return this.close(result !== undefined ? { result } : {})
+    this.closing = result !== undefined ? { result } : {}
+    return this.drain()
+  }
+
+  /** Continue a closing dialogue restored without a valid waited-for command. @internal (save.ts) */
+  resumeClosing(): Step {
+    return this.drain()
+  }
+
+  /** Deliver the closing dialogue's deferred queue up to the next blocking command (a step), else close it. */
+  private drain(): Step {
+    const closing = this.closing!
+    while (this.deferred.length > 0) {
+      const call: CommandCall = { ...this.deferred.shift()!, deferred: true }
+      this.host.command(call)
+      if (call.wait) {
+        closing.waiting = call
+        return this.setStep({ kind: 'command', command: call })
+      }
+    }
+    this.closing = undefined
+    return this.close(closing.result !== undefined ? { result: closing.result } : {})
   }
 
   /**
-   * Close the dialogue, by any route (§10.1): deliver the deferred queue in order (never waited
-   * for — after an abandonment the host may still run a blocking one to completion on its own),
-   * reset run scope, tell the host, rest on `end`. A bark keeps its (private) scope and tells no one.
+   * Close the dialogue (§10.1): deliver what is left of the deferred queue in order without waiting
+   * (after a normal End, finish() has already delivered and awaited it; after an abandonment the
+   * host may still run a blocking one to completion on its own), reset run scope, tell the host,
+   * rest on `end`. A bark or a run() keeps its (private) scope and tells no one.
    */
   private close(how: { result?: string; abandoned?: true }): Step {
     this.stack = []
@@ -925,7 +976,8 @@ export class Runtime {
       if (!c) { this.error('eval.type', `argument "${name}" of ${cmd} does not fit its type`, at); return null }
       out[name] = c.v
     }
-    return { cmd, args: out, wait: wait && !deferred && this.mode === 'dialogue', deferred, node: at }
+    // a deferred blocking command keeps wait: it is awaited when the dialogue reaches its End
+    return { cmd, args: out, wait: wait && this.mode === 'dialogue', deferred, node: at }
   }
 
   // ───────────────────────── checks ─────────────────────────

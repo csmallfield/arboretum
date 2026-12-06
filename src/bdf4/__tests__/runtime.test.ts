@@ -486,12 +486,38 @@ describe('closing a dialogue', () => {
     return { rt, host }
   }
 
-  it('on its End: deferred commands in order (never waited for), run scope reset, the host told the result', () => {
+  it('on its End: deferred commands in order, a blocking one awaited as a command step; then run scope reset, the host told the result', () => {
     const { rt, host } = run()
-    expect(rt.choose(0)).toEqual({ kind: 'end', result: 'done' })
-    expect(host.commands.map(c => `${c.cmd} deferred=${c.deferred} wait=${c.wait}`)).toEqual(['ping deferred=true wait=false', 'wave deferred=true wait=false'])
+    const s = rt.choose(0)
+    expect(s).toEqual({ kind: 'command', command: { cmd: 'wave', args: { who: 'ann' }, wait: true, deferred: true, node: n('d') } })
+    expect(rt.running).toBe(true)
+    expect(host.closes).toEqual([])
+    expect(rt.vars.values.get('rv')?.v).toBe(5)
+    expect(rt.commandDone()).toEqual({ kind: 'end', result: 'done' })
+    expect(host.commands.map(c => `${c.cmd} deferred=${c.deferred} wait=${c.wait}`)).toEqual(['ping deferred=true wait=false', 'wave deferred=true wait=true'])
     expect(host.closes).toEqual([{ kind: 'end', result: 'done' }])
     expect(rt.vars.values.has('rv')).toBe(false)
+  })
+
+  it('a save can rest on the awaited deferred command; stop() or start() there cuts the wait short and closes with the result', () => {
+    const { rt } = run()
+    rt.choose(0)
+    const blob = JSON.parse(JSON.stringify(rt.save()))
+    expect(blob.closing).toEqual({ result: 'done', waiting: { cmd: 'wave', args: { who: 'ann' }, node: n('d') } })
+    const b = playtest(p)
+    expect(b.rt.restore(blob).step).toEqual(rt.step)
+    expect(b.host.commands).toEqual([])
+    expect(b.rt.commandDone()).toEqual({ kind: 'end', result: 'done' })
+    expect(b.host.closes).toEqual([{ kind: 'end', result: 'done' }])
+    // a later queue entry is delivered without waiting when the host leaves
+    const c = playtest(p)
+    blob.deferred = [{ cmd: 'wave', args: { who: 'bob' }, wait: true, node: n('d') }]
+    c.rt.restore(blob)
+    expect(c.rt.stop()).toEqual({ kind: 'end', result: 'done' })
+    expect(c.host.commands.map(x => `${x.cmd} ${x.args.who} ${x.wait}`)).toEqual(['wave bob false'])
+    expect(playRuns(p, [{ start: { conversation: 'main' }, inputs: [0] }])).toEqual([
+      '@ start main', `? 0 ${l('end')} End.`, `* 0 ${l('end')}`, '!> ping n=1', '!!> wave who=ann', '= END done',
+    ])
   })
 
   it('stop() abandons it the same way, with the abandoned marker; stop() with nothing running does nothing', () => {
@@ -834,7 +860,7 @@ describe('runtime entities', () => {
     const { rt } = playtest(P)
     rt.register('gen:keep', 'Person', { name: 'Keep' })
     rt.register('gen:temp', 'Person', { name: 'Temp' }, {}, { ephemeral: true })
-    for (const who of ['gen:keep', 'gen:temp']) { rt.start('talk', { partner: who }); rt.advance(); rt.advance() }
+    for (const who of ['gen:keep', 'gen:temp']) { rt.start('talk', { partner: who }); rt.advance(); rt.advance(); rt.commandDone() }
     const blob = JSON.parse(JSON.stringify(rt.save()))
     expect(blob.entities).toEqual([{ id: 'gen:keep', type: 'Person', fields: { name: 'Keep' } }])
     expect(Object.keys(blob.variables)).toEqual(['gen:keep.rep', 'last.met'])
@@ -862,10 +888,12 @@ describe('runtime entities', () => {
     expect(rt.unregister('ann').ok).toBe(false)
     expect(rt.unregister('gen:nobody').ok).toBe(false)
     rt.advance(); rt.advance()
+    expect(rt.unregister('gen:x').ok).toBe(false)
+    rt.commandDone()
     expect(rt.unregister('gen:x')).toEqual({ ok: true })
     expect([...rt.seen.keys()].some(k => k.endsWith('@gen:x'))).toBe(false)
     expect([...rt.vars.values.keys()]).toEqual([])
-    expect(rt.errors.map(e => e.code)).toEqual(['unregister.refused', 'unregister.refused', 'unregister.refused'])
+    expect(rt.errors.map(e => e.code)).toEqual(['unregister.refused', 'unregister.refused', 'unregister.refused', 'unregister.refused'])
     expect(rt.start('talk', { partner: 'gen:x' }).kind).toBe('end')
   })
 })
