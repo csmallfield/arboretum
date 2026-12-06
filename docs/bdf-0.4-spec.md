@@ -4,8 +4,9 @@
 so this is a clean break: no migration, no compatibility shims.
 
 The five shaping decisions were ruled on 2026-12-05, five further rulings
-and the remaining recommendations on 2026-12-06; all are recorded in
-[§14](#14-decisions).
+and the remaining recommendations on 2026-12-06, and seven format changes
+that running the format exposed were accepted the same day; all are
+recorded in [§14](#14-decisions).
 
 ---
 
@@ -701,7 +702,9 @@ in BDF requires engine code.
 The reference implementation is `src/bdf4/runtime.ts`, with the contract as
 types in `src/bdf4/host.ts`.
 
-Plus two the host calls: **save** and **restore** (§10.4).
+Plus three the host calls: **save** and **restore** (§10.4), and **stop**
+(abandon the running dialogue, §10.1). A host may also implement the
+optional **ended**, told of every close of a dialogue (§10.1).
 
 ### 10.1 Shape
 
@@ -720,7 +723,7 @@ end      → closed (result, or abandoned)
 A pull machine suits every engine: Godot awaits a signal between steps, Unity
 runs it from a coroutine, a test harness loops over it.
 
-- Every Check rests on a `check` step carrying model, input, difficulty, the
+- Every Check (outside a bark) rests on a `check` step carrying model, input, difficulty, the
   proposed outcome, and — when the runtime rolled — `roll` and each die. A
   host that does not care calls `check_done()` at once; a UI can show the
   dice; Playtest can impose any outcome. If the host implements
@@ -1001,6 +1004,7 @@ the site falls back:
 | `set … to` (or reading the target for `+=` etc.) | the action is skipped |
 | a command argument | the command is skipped |
 | a Call / Jump argument | the param's default, else its type's zero value; a role stays unbound |
+| a Call / Jump `partner` | the callee's partner stays unbound |
 | a text placeholder | the placeholder renders as the empty string |
 | a Line's speaker | the line is presented with no speaker (`null`) |
 
@@ -1237,6 +1241,20 @@ Decided — proceeding on recommendation, 2026-12-06:
 | 10 | Layout in a sibling file rather than inside the conversation? | Yes |
 | — | Check models gain `pass`/`fail` rules (§6.5, §16 #19) | Yes |
 | — | Jump accepts `entry`/`args` like a Call (§16 #21) | Yes |
+
+Decided 2026-12-06 — seven format changes accepted after running the format
+(the porting contract is now fixed before the editor and the Godot port are
+built on it):
+
+| # | Change | Decision |
+|---|---|---|
+| 16 | Per-partner memory | A conversation may declare `"memory": "per_partner"`; every count, `once`, check result and pick state of its uids is then kept per partner under one memory key, `uid@<cast id>` (§7, §10.4, §10.7). |
+| 17 | Compiled expressions in the pack | The build emits resolved, typed expression trees (§10.3.1); runtimes evaluate only those and never parse. Pack version 2; sources only in debug packs. |
+| 18 | Two variable scopes | `save` and `run`; `conversation` is gone. A run spans one dialogue with all its calls, jumps and includes; a bark has a private run scope (§6.2). |
+| 19 | Declared partner type | `"partner": "ref:<CastType>"` is required to use `partner`; no inference. Dispatch, `start()`, Call, Jump and include are checked against it; Call and Jump may hand over another partner (§5.7, §7). |
+| 20 | Includes target topic sets | An include targets a `topic` whose start is a Choice; the soft-lock rule is waived there; topics are never dispatched or started; a called topic that has run dry returns `''` (§5.3, §7). |
+| 21 | Expressions in text placeholders | `{…}` holds a full expression, split from its plural/select form at the first top-level comma (§9.2). |
+| 22 | Deferred commands always run at close | A dialogue closes at its End or when abandoned by `start()` or `stop()`; every close delivers the deferred queue, resets run scope and tells the host (§10.1). |
 
 Open questions with no recommendation yet:
 
@@ -1513,6 +1531,61 @@ mark places where the text above was wrong and has been fixed in place.
     2026-12-06:* an include targets a topic, a topic cannot be started, and
     the soft-lock rule is waived for a topic's start Choice (§5.3, §7), so
     a shared topic set no longer carries an `otherwise` it never uses.
+
+### Applying the 2026-12-06 format changes
+
+Recorded while applying decisions 16–22. Each is a sub-decision the
+rulings left open.
+
+53. **Memory keys are flat strings**, `uid@<cast id>`, in `seen`, `checks`
+    and `picks` alike (not a nested map): one shape for save state,
+    setups, scenarios and transcript dumps, and `@` cannot occur in a uid
+    or a cast id. A setup or scenario `seen` entry is a memory key too; a
+    bare uid of a per-partner conversation is an error there
+    (`memory.bad_key`), never silently global.
+54. **Where per-partner memory is read, a partner must be declared.**
+    `seen()`/`count()` of a per-partner uid in a conversation without a
+    partner is `memory.needs_partner`, and with a partner of another cast
+    type `partner.mismatch` — the same rule that makes a per_partner
+    conversation declare one. Check-model conditions and function mocks
+    (global scope) are not checked; at run time they read with the
+    partner of the frame they run in.
+55. **A handed partner that fails to evaluate leaves the callee's partner
+    unbound** (like a role), rather than falling back to the caller's —
+    which might not even be of the callee's type.
+56. **`start()` closes a running dialogue before anything else**, even when
+    the new start is then refused or names no conversation: the host has
+    decided to leave the old dialogue, so its deferred commands are
+    delivered either way.
+57. **A topic's start Choice that has run dry returns** whenever it is
+    entered — on the Call, or when the topic loops back to it — not only on
+    the first entry, so a topic set used as its own hub ends naturally.
+58. **Compiled forms.** Compound assignments are spelled out at build time
+    (`x -= e` → `x = x - e`, typed), so a pack has only `=`; a command's
+    effective blocking is precomputed into `wait`; exact plural keys are
+    normalised (`=01` → `=1`). `src` is kept only on roots (a member's whole
+    expression, a text), never on sub-nodes. Function arguments are handed
+    to the host as their values (an int literal passed to a float parameter
+    arrives as a JSON number either way).
+59. **The runtime / authoring boundary is enforced by a test**, not by
+    folders: `__tests__/boundary.test.ts` follows the import statements from
+    the runtime's entry points (`runtime`, `program`, `save`, `pack`,
+    `eval`, `render`) and fails if any authoring module — parser, resolver,
+    type checker, compiler, loader, validator, build, tooling — is reachable,
+    type-only imports included. Value types moved to `ty.ts` for this.
+60. **Run scope and setups.** A run-scope variable set by a setup or
+    scenario before the dialogue starts is reset by that start; a setup
+    value is meaningful for a run variable only when read before any start
+    (by `find()`, for instance). `find()` and a bark's dispatch `when`
+    evaluate in the current state — a running dialogue's run scope
+    included — before the bark's private scope begins, which is how a bark
+    can react to a dialogue in progress.
+61. **A Check in a bark is not warned about**: it is resolved like any
+    other (remembered, host, roll) without a step, so nothing is lost. A
+    blocking command with `at: "end"` in a bark is not warned about either:
+    deferred commands never wait.
+62. **Scenarios may name a `partner`** (§16 #28), needed now that a
+    partnered conversation refuses to start without one.
 
 ---
 
