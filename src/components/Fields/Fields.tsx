@@ -7,8 +7,9 @@
  * searchable picker. Each commits through a callback; the caller turns that
  * into one edit (store/editActions.ts → editor/doc/edits.ts).
  *
- * Typing is committed as it goes and coalesced into one undo step per field
- * (the caller passes a coalescing key); leaving the field ends the burst.
+ * Typing is committed when it pauses (and on blur, undo, save, playtest:
+ * lib/pendingEdits) and coalesced into one undo step per field (the caller
+ * passes a coalescing key); leaving the field ends the burst.
  */
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
@@ -17,6 +18,7 @@ import { expectedAt, fieldScope, previewText, type Diagnostic, type EntityView, 
 import { useDiagnosticIndex, useDoc } from '@/hooks/useProject'
 import { usePlayStore } from '@/store/playStore'
 import { useProjectStore } from '@/store/projectStore'
+import { registerPendingEdit } from '@/lib/pendingEdits'
 import { CodeField } from './CodeField'
 import styles from './Fields.module.css'
 
@@ -25,6 +27,9 @@ function useDiagnosticsAt(file: string | undefined, path: string): Diagnostic[] 
   const diag = useDiagnosticIndex()
   return useMemo(() => (file ? (diag?.index.byFile.get(file) ?? []).filter(d => d.path === path) : []), [diag, file, path])
 }
+
+/** Leaving a field ends its typing burst: the next edit to it is a new undo step. */
+const endBurst = () => useProjectStore.getState().doc?.breakCoalescing()
 
 interface BoundProps {
   address: string
@@ -53,7 +58,7 @@ export const ExprField = memo(function ExprField(p: BoundProps & { mode?: 'live'
       kind="expr" value={p.value ?? ''} scope={scope} expected={expected} optional={p.optional} mode={p.mode} onCancel={p.onCancel}
       onCommit={src => p.onCommit(src.trim() === '' && p.optional ? undefined : src)}
       project={doc?.project} home={p.address} label={p.label} placeholder={p.placeholder} autoFocus={p.autoFocus}
-      external={external.map(d => ({ code: d.code, message: d.message }))} testId={p.testId}
+      external={external.map(d => ({ code: d.code, message: d.message }))} testId={p.testId} onBlur={endBurst}
     />
   )
 })
@@ -79,28 +84,51 @@ export const TextField = memo(function TextField(p: BoundProps & { mode?: 'live'
     <CodeField
       kind="text" value={value} scope={scope} onCommit={src => p.onCommit(src)} mode={p.mode} onCancel={p.onCancel} onTab={p.onTab}
       project={doc?.project} home={p.address} label={p.label} placeholder={p.placeholder} autoFocus={p.autoFocus} selectOnFocus={p.selectOnFocus}
-      external={external.map(d => ({ code: d.code, message: d.message }))} preview={preview} testId={p.testId}
+      external={external.map(d => ({ code: d.code, message: d.message }))} preview={preview} testId={p.testId} onBlur={endBurst}
     />
   )
 })
 
-/** A plain text input committed as you type (coalesced by the caller), or on blur when `onBlurOnly`. */
+/** A plain text input committed when typing pauses (coalesced by the caller) and on blur. */
 export function TextInput({ value, onCommit, placeholder, mono, label, autoFocus, onEnter, testId, validate }: {
   value: string | undefined; onCommit: (v: string) => void; placeholder?: string; mono?: boolean; label?: string; autoFocus?: boolean
   onEnter?: () => void; testId?: string; validate?: (v: string) => string | null
 }) {
   const [draft, setDraft] = useState(value ?? '')
   const last = useRef(value ?? '')
-  useEffect(() => { if ((value ?? '') !== last.current) { last.current = value ?? ''; setDraft(value ?? '') } }, [value])
+  const pending = useRef<{ v: string; timer: ReturnType<typeof setTimeout>; unregister: () => void } | null>(null)
+  const commitRef = useRef(onCommit)
+  commitRef.current = onCommit
+  const flushRef = useRef(() => {
+    const q = pending.current
+    if (!q) return
+    pending.current = null; clearTimeout(q.timer); q.unregister()
+    last.current = q.v
+    commitRef.current(q.v)
+  })
+  const flush = flushRef.current
+  useEffect(() => flush, [flush])
+  const schedule = (v: string) => {
+    const q = pending.current
+    if (q) { clearTimeout(q.timer); q.v = v; q.timer = setTimeout(flush, 250); return }
+    pending.current = { v, timer: setTimeout(flush, 250), unregister: registerPendingEdit(flush) }
+  }
+  useEffect(() => {
+    if ((value ?? '') !== last.current) {
+      const q = pending.current
+      if (q) { pending.current = null; clearTimeout(q.timer); q.unregister() }
+      last.current = value ?? ''; setDraft(value ?? '')
+    }
+  }, [value])
   const problem = validate?.(draft) ?? null
   return (
     <span className={styles.inputWrap}>
       <input
         className={`${styles.input} ${mono ? styles.mono : ''}`} value={draft} placeholder={placeholder} aria-label={label} autoFocus={autoFocus}
         data-testid={testId} aria-invalid={!!problem} data-error={problem ? '' : undefined}
-        onChange={e => { setDraft(e.target.value); if (!validate?.(e.target.value)) { last.current = e.target.value; onCommit(e.target.value) } }}
-        onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') onEnter?.(); if (e.key === 'Escape') e.currentTarget.blur() }}
-        onBlur={() => useProjectStore.getState().doc?.breakCoalescing()}
+        onChange={e => { setDraft(e.target.value); if (!validate?.(e.target.value)) schedule(e.target.value) }}
+        onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') { flush(); onEnter?.() } if (e.key === 'Escape') e.currentTarget.blur() }}
+        onBlur={() => { flush(); useProjectStore.getState().doc?.breakCoalescing() }}
       />
       {problem && <span className={styles.problem}>{problem}</span>}
     </span>

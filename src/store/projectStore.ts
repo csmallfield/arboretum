@@ -22,6 +22,7 @@
  *   browser   a working copy only (browsers without the API)
  */
 
+import { flushPendingEdits } from '@/lib/pendingEdits'
 import { create } from 'zustand'
 import type { Diagnostic } from '@/bdf4'
 import { ProjectDoc, type FileChange } from '@/editor/doc/ProjectDoc'
@@ -66,6 +67,7 @@ interface ProjectState {
 
 /** Save the working copy now (pagehide, tab hidden): a reload right after an edit loses nothing. */
 export function flushWorkingCopy(): void {
+  flushPendingEdits()
   const { doc, source } = useProjectStore.getState()
   if (autosaveTimer) { clearTimeout(autosaveTimer); autosaveTimer = null }
   if (doc && source) void workingCopies.save(doc, source)
@@ -122,10 +124,12 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       get().doc?.apply(changes, label)
     },
     undo() {
+      flushPendingEdits()
       const step = get().doc?.undo()
       if (step) toast.info(`Undid: ${step.label}`)
     },
     redo() {
+      flushPendingEdits()
       const step = get().doc?.redo()
       if (step) toast.info(`Redid: ${step.label}`)
     },
@@ -166,6 +170,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     },
 
     async save(all = false) {
+      flushPendingEdits()
       const { doc, source } = get()
       let { directory } = get()
       if (!doc || !source) return

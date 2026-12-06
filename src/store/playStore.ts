@@ -12,6 +12,7 @@
  * to each.
  */
 
+import { flushPendingEdits } from '@/lib/pendingEdits'
 import { create } from 'zustand'
 import type { Diagnostic } from '@/bdf4'
 import { fitOptions } from '@/editor/play/defaults'
@@ -60,6 +61,7 @@ export const usePlayStore = create<PlayState>((set, get) => ({
   setSavedBlob: text => set({ savedBlob: text }),
 
   play(point, options, fresh = false) {
+    flushPendingEdits()
     const doc = useProjectStore.getState().doc
     if (!doc) return
     const merged = { ...get().options, ...options }

@@ -17,10 +17,13 @@
  * (preview.ts). This component only renders and edits.
  *
  * Committing:
- *   live       (inspector) every change that parses is committed at once —
- *              the store coalesces the burst into one undo step; a change
- *              that does not parse stays in the field, shown as an error,
- *              until it does
+ *   live       (inspector) a change that parses is committed when typing
+ *              pauses (COMMIT_PAUSE_MS), on blur, and before undo, save or
+ *              playtest (lib/pendingEdits) — a commit re-validates and
+ *              re-renders the canvas, too much to do on every keystroke in a
+ *              big conversation; the store coalesces the burst into one undo
+ *              step; a change that does not parse stays in the field, shown
+ *              as an error, until it does
  *   explicit   (in place on the canvas) Enter commits, Escape cancels, Tab
  *              commits and asks for the next row
  *
@@ -43,6 +46,7 @@ import {
   type Completion, type CompletionResult, type Expected, type FieldCheck, type Project, type Scope,
 } from '@/bdf4'
 import { exprTokens, textTokens, type Token } from '@/lib/exprTokens'
+import { registerPendingEdit } from '@/lib/pendingEdits'
 import styles from './CodeField.module.css'
 
 export interface CodeFieldProps {
@@ -74,7 +78,12 @@ export interface CodeFieldProps {
   testId?: string
   /** select the whole value on focus */
   selectOnFocus?: boolean
+  /** after leaving the field (and committing) */
+  onBlur?: () => void
 }
+
+/** How long typing must pause before a live field commits its draft. */
+const COMMIT_PAUSE_MS = 250
 
 interface Segment { t: string; k: Token['k']; err: boolean }
 
@@ -121,9 +130,27 @@ export const CodeField = memo(function CodeField(p: CodeFieldProps) {
     requestAnimationFrame(() => { const t = taRef.current; if (t) { t.focus(); t.setSelectionRange(at + sk.select[0], at + sk.select[1]) } })
   }
 
+  // a parseable draft waiting for typing to pause (live mode)
+  const pending = useRef<{ src: string; timer: ReturnType<typeof setTimeout>; unregister: () => void } | null>(null)
+  const onBlurRef = useRef(p.onBlur)
+  onBlurRef.current = p.onBlur
+  const onCommitRef = useRef(onCommit)
+  onCommitRef.current = onCommit
+  const flush = useCallback(() => {
+    const q = pending.current
+    if (!q) return
+    pending.current = null
+    clearTimeout(q.timer)
+    q.unregister()
+    committed.current = q.src
+    onCommitRef.current(q.src)
+  }, [])
+  const cancelPending = () => { const q = pending.current; if (q) { pending.current = null; clearTimeout(q.timer); q.unregister() } }
+  useEffect(() => flush, [flush])                      // unmounting (selection moved on) commits what was typed
+
   // a change from outside (undo, another view) replaces the draft unless the author is mid-edit with an unparsed draft
   useEffect(() => {
-    if (value !== committed.current) { committed.current = value; setDraft(value) }
+    if (value !== committed.current) { cancelPending(); committed.current = value; setDraft(value) }
   }, [value])
 
   const check: FieldCheck = useMemo(() => {
@@ -133,16 +160,24 @@ export const CodeField = memo(function CodeField(p: CodeFieldProps) {
   }, [draft, scope, expected, kind, optional])
 
   const commit = useCallback((src: string) => {
+    cancelPending()
     committed.current = src
     onCommit(src)
   }, [onCommit])
+
+  const schedule = (src: string) => {
+    const q = pending.current
+    if (q) { clearTimeout(q.timer); q.src = src; q.timer = setTimeout(flush, COMMIT_PAUSE_MS); return }
+    pending.current = { src, timer: setTimeout(flush, COMMIT_PAUSE_MS), unregister: registerPendingEdit(flush) }
+  }
 
   const change = (src: string, cursor: number) => {
     setDraft(src)
     setCaret(cursor)
     if (mode === 'live') {
       const ok = !scope || src.trim() === '' ? (optional || kind === 'text' || src.trim() !== '') : (kind === 'expr' ? checkExprField(src, scope, expected) : checkTextField(src, scope)).parses
-      if (ok) commit(src)
+      if (ok) schedule(src)
+      else cancelPending()
     }
     refreshCompletion(src, cursor, false)
   }
@@ -247,6 +282,8 @@ export const CodeField = memo(function CodeField(p: CodeFieldProps) {
             setFocused(false)
             setCompletion(null)
             if (mode === 'explicit' && check.parses && draft !== committed.current) commit(draft)
+            flush()
+            onBlurRef.current?.()
           }}
           onPointerDown={e => e.stopPropagation()}
           onDoubleClick={e => e.stopPropagation()}
