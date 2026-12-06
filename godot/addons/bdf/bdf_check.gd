@@ -12,7 +12,14 @@
 #
 # resolve_check() is a Check node's work: input, then difficulty, then the
 # outcome — remembered (`retry`), the host's resolve_check, or rolled and
-# computed. checkDone (bdf_steps.gd) remembers the outcome taken.
+# computed. checkDone (bdf_steps.gd) remembers the outcome taken, with the
+# input and difficulty as printed text.
+#
+# retry: after_change compares those values through the value printer
+# (§10.6): unchanged means "prints identically", so a float that comes back
+# from a save's JSON round trip an ulp away is still unchanged. Input and
+# difficulty are floats in the model, so they print as floats; a value the
+# printer refuses prints as "?", which never counts as unchanged.
 # =============================================================================
 class_name BdfCheck
 extends RefCounted
@@ -20,6 +27,17 @@ extends RefCounted
 const V = preload("bdf_value.gd")
 const Eval = preload("bdf_eval.gd")
 const Env = preload("bdf_env.gd")
+
+## A check's input or difficulty as remembered and compared: the float printer's text, or "?".
+static func value_text(x: float) -> String:
+	var t: Variant = V.format_float(x)
+	return "?" if t == null else String(t)
+
+
+## Whether a remembered value (value_text) still describes x: printed identically, and printable.
+static func unchanged(remembered: Variant, x: float) -> bool:
+	return typeof(remembered) == TYPE_STRING and remembered != "?" and remembered == value_text(x)
+
 
 ## {count, sides, modifier} or null: dice notation ^([1-9]\d*)d([1-9]\d*)([+-]\d+)?$.
 static func parse_dice(s: String) -> Variant:
@@ -107,7 +125,7 @@ static func resolve_check(rt: RefCounted, ctx: Dictionary, node: Dictionary) -> 
 	var rec: Variant = rt.checks.get(rec_key, null)
 	var retry: String = node.get("retry", "never")
 	if rec != null and (model["outcomes"] as Array).has(rec["outcome"]) \
-			and (retry == "never" or (retry == "after_change" and rec["input"] == input and rec["difficulty"] == difficulty)):
+			and (retry == "never" or (retry == "after_change" and unchanged(rec["input"], float(input)) and unchanged(rec["difficulty"], float(difficulty)))):
 		return {"model": node["model"], "input": input, "difficulty": difficulty, "outcome": rec["outcome"], "remembered": true}
 	var hosted: Variant = rt.host.resolve_check({"node": node["uid"], "model": node["model"], "input": input, "difficulty": difficulty})
 	if hosted != null:

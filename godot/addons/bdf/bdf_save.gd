@@ -3,11 +3,12 @@
 # Mirrors src/bdf4/save.ts; the blob is the reference's, byte for byte in
 # content (tests/run_save_property.gd compares them and restores each other's):
 #
-#   format, version   "bdf-save", 3
+#   format, version   "bdf-save", 4
 #   content           SHA-256 of the pack's index.json the save was made with
 #   entities          persistent registered entities [{id, type, fields, variables?}], by id
 #   variables         dialogue-owned values that were set ("flag.met": true, "marta.rep": "friend")
-#   seen / checks / picks   by memory key (uid, or uid@<entity id>)
+#   seen / checks / picks   by memory key (uid, or uid@<entity id>); a check keeps its
+#                           input and difficulty as printed text (bdf_check.gd value_text)
 #   random            the generator state
 #   deferred          [{cmd, args: [{name, value}], wait?, node}] queued at: "end" commands
 #   stack             the frames, bottom first: {conversation, node, partner?, roles,
@@ -49,7 +50,7 @@
 # callee had ended with no result (none left: the dialogue ends as at an End);
 # the parked dialogue is unwound the same way (none left: abandoned); a
 # waited-for deferred command is waited for again. A blob that is not
-# bdf-save version 3 restores nothing.
+# bdf-save version 4 restores nothing.
 # =============================================================================
 class_name BdfSave
 extends RefCounted
@@ -62,7 +63,7 @@ const Interrupts = preload("bdf_interrupts.gd")
 const Machine = preload("bdf_machine.gd")
 const Steps = preload("bdf_steps.gd")
 
-const SAVE_VERSION: int = 3
+const SAVE_VERSION: int = 4
 
 
 static func _sorted(d: Dictionary) -> Dictionary:
@@ -292,7 +293,7 @@ static func restore_runtime(rt: RefCounted, blob: Variant) -> Dictionary:
 		if not _known(rt, key, "checks"):
 			continue
 		var c: Variant = checks[key]
-		if typeof(c) == TYPE_DICTIONARY and typeof(c.get("outcome", null)) == TYPE_STRING and V.is_number(c.get("input", null)) and V.is_number(c.get("difficulty", null)):
+		if typeof(c) == TYPE_DICTIONARY and typeof(c.get("outcome", null)) == TYPE_STRING and typeof(c.get("input", null)) == TYPE_STRING and typeof(c.get("difficulty", null)) == TYPE_STRING:
 			rt.checks[key] = {"outcome": c["outcome"], "input": c["input"], "difficulty": c["difficulty"]}
 	var picks: Dictionary = _dict(blob.get("picks", null))
 	for key in V.sorted_keys(picks):

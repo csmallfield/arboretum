@@ -9,7 +9,8 @@ that running the format exposed were accepted the same day, as were the
 seven game-integration recommendations (entities, runtime registration,
 interruptions, rules, logic graphs, tags, game time) and five porting fixes
 that the Godot port exposed (float printing, order without key order,
-resting-point saves, the int range, uncounted host reads); all are recorded
+resting-point saves, the int range, uncounted host reads) and a sixth
+(after_change compares printed values); all are recorded
 in [§14](#14-decisions). [§19](#19-what-a-port-must-implement) lists what an
 engine port must implement.
 
@@ -375,7 +376,13 @@ in one menu.
   output per outcome.
 - `retry: never` remembers the first result for this node for the rest of the
   save — per partner in a `per_partner` conversation (§7, §10.7). `after_change` allows a retry once `input` or `difficulty` evaluates
-  differently.
+  differently. **"Differently" means "prints differently"** (decided
+  2026-12-06, §14 #35): the remembered values and the current ones are
+  compared as the value printer prints them (§10.6, as floats — the model's
+  type for both, §16 #19), and the save stores them as that text (§10.4).
+  A float that comes back from a JSON round trip an ulp or a digit away
+  therefore does not re-roll; a value the printer refuses prints as `?` and
+  never counts as unchanged.
 - The engine may resolve a check itself (to show a dice animation, to apply
   perks). See the contract, §10.
 
@@ -1155,13 +1162,13 @@ and its text `"The lantern, {price_of(lantern) - discount, plural, one {# coin} 
 
 ```jsonc
 {
-  "format": "bdf-save", "version": 3,
+  "format": "bdf-save", "version": 4,
   "content": "sha256 of the pack index",
   "entities": [ { "id": "gen:vendor_4821", "type": "Character", "fields": { "name": "Ansel" },
                   "variables": { "sells": true } } ],
   "variables": { "flag.met_piper": true, "piper.rep": "friend", "gen:vendor_4821.rep": "friend" },
   "seen":   { "l_9b4t6y1r8e": 1, "n_5d2a3f8w0p": 3, "l_4z7h6m1x8q@piper": 1 },
-  "checks": { "n_gg55hh66jj": { "outcome": "failure", "input": 3, "difficulty": 12 } },
+  "checks": { "n_gg55hh66jj": { "outcome": "failure", "input": "3", "difficulty": "12" } },
   "picks":  { "n_3f8w0p5d2a": { "cursor": 2, "order": [1, 0, 2] } },
   "random": 1015568748,
   "deferred": [ { "cmd": "start_combat", "args": [ { "name": "with", "value": "piper" } ], "node": "n_aa11bb22cc" },
@@ -1234,7 +1241,9 @@ and its text `"The lantern, {price_of(lantern) - discount, plural, one {# coin} 
 - `variables` holds only values play has set; an unset variable reads as its
   starting value, so a content update can change defaults under a save.
 - A `check` remembers the input and difficulty it was resolved with, which
-  `retry: after_change` compares against.
+  `retry: after_change` compares against — as **strings**, the value
+  printer's text of each (§5.6, §10.6), so how a JSON library writes and
+  reads floats cannot make a reload re-roll.
 - Maps are written with their keys in ascending order and read in that
   order, and command arguments are lists, so nothing depends on how a JSON
   library orders keys (§4); how it writes a float is its own business —
@@ -1257,7 +1266,7 @@ and its text `"The lantern, {price_of(lantern) - discount, plural, one {# coin} 
   dialogue ends as at an End. The parked dialogue's frames are unwound the
   same way; if none remains it is closed as abandoned. A dialogue that was
   waiting on a deferred command waits on it again (it is not delivered
-  again). A blob that is not `bdf-save` version 3 restores nothing.
+  again). A blob that is not `bdf-save` version 4 restores nothing.
 - A save made after the dialogue ended restores to an `end` step without the
   result: the host has already had it — or to `suspended` if a dialogue is
   parked.
@@ -1754,7 +1763,8 @@ as §18 and moved into the body):
 
 Decided 2026-12-06 — five porting fixes, accepted after porting the runtime
 to Godot exposed them as expensive or fragile for any port (applied before
-an editor is built on the format; sub-decisions §16 #85 onward):
+an editor is built on the format; sub-decisions §16 #85 onward) — and #35,
+a sixth found the same way just after:
 
 | # | Change | Decision |
 |---|---|---|
@@ -1763,11 +1773,13 @@ an editor is built on the format; sub-decisions §16 #85 onward):
 | 32 | Save state describes resting points only | A saved frame records its conversation and node, partner, roles, params, result and `resume`; the top frame (and the frame an `on_resume` call sits on) carries one of a closed set of resting descriptors — `line`, `options`, `check`, `command` (in the node's or an option's `do` list, at an index) — and the blob's `parked` / `closing`; every other frame waits for its callee. `save()` while the runtime is not resting is refused (`save.refused`). Restore rebuilds internal state from the descriptors. Both implementations write the same blob and restore each other's (§10.4). Save format version 3. |
 | 33 | A defined integer range | `int` is a signed integer in ±(2^53 − 1); any result outside it (arithmetic, a host, save or setup value, a `random` span, a pack literal) is a runtime failure (`eval.out_of_range`), never wraparound; a float result that is NaN or infinite likewise; an out-of-range int literal or a non-finite number in source is `literal.out_of_range` (§6.1, §10.6). |
 | 34 | Conformance does not count host reads | The final `read` and `call` lines list each name and call key read or called at least once, sorted; ports may cache or re-evaluate provided every read observes the host's state at the moment of evaluation (no reuse across a step or a host callback) (§10.7, §17). Transcript format version 6. |
+| 35 | `retry: after_change` compares printed values | A Check's remembered input and difficulty are compared with the current ones through the value printer (§10.6; as floats): unchanged means "prints identically". The save keeps them as that text (`checks` entries hold strings). Exact comparison let a float that went through a JSON round trip — Godot's writer keeps 15 significant digits — come back an ulp away and re-roll after a reload (§5.6, §10.4). Save format version 4. |
 
 **Versions after these changes**, in one place: the source format stays
 `"version": "0.4"`; the **pack** is `bdf-pack` version **4** (was 3: ordered
-lists instead of key order, #31); the **save** is `bdf-save` version **3**
-(was 2: argument lists, #31, and resting-point frames, #32); the
+lists instead of key order, #31); the **save** is `bdf-save` version **4**
+(was 3: a check's remembered values as printed text, #35; 3 had argument
+lists, #31, and resting-point frames, #32); the
 **conformance** file is `bdf-conformance` version **6** (was 5: the
 fixed-point printer, #30, typed scalars, declaration-order arguments, #31,
 and read / call sets, #34). The cross-implementation save fixture

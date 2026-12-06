@@ -6,12 +6,13 @@
  * reads and writes the same blob. A runtime can only be saved while it rests
  * (save() from inside a host callback is refused, runtime.ts).
  *
- *   format, version   "bdf-save", 3
+ *   format, version   "bdf-save", 4
  *   content           SHA-256 of the pack's index.json the save was made with
  *   entities          persistent registered entities (id, type, fields, overrides), by id
  *   variables         dialogue-owned values that were set ("flag.met": true, "marta.rep": "friend")
  *   seen              memory key → count
- *   checks            memory key of a check node → { outcome, input, difficulty }
+ *   checks            memory key of a check node → { outcome, input, difficulty }, input and
+ *                     difficulty as the value printer prints them (strings, §5.6, check.ts)
  *   picks             memory key of a Line or Select → { cursor, order? }
  *                     (a memory key is the uid, or uid@<entity id> for a uid of a
  *                     per_partner conversation, §10.4)
@@ -70,7 +71,7 @@
  *     an End (deferred commands are delivered);
  *   - the parked dialogue's frames are unwound the same way (none left: it is
  *     abandoned); a waited-for deferred command is waited for again.
- * A blob that is not a bdf-save version 3 restores nothing.
+ * A blob that is not a bdf-save version 4 restores nothing.
  */
 
 import type { CommandArg, CommandCall, Step } from './host'
@@ -88,7 +89,7 @@ import { argType } from './ty'
 import type { JsonScalar, Uid } from './types'
 import { fromJson, toJson, type Value } from './value'
 
-export const SAVE_VERSION = 3
+export const SAVE_VERSION = 4
 
 /** What a resting frame rests on (the closed set above). */
 export type Rest =
@@ -291,7 +292,7 @@ export function restoreRuntime(rt: RuntimeCore, blob: unknown): RestoreReport {
   }
   for (const [key, c] of entriesOf(blob.checks)) {
     if (!known(key, 'checks')) continue
-    if (isObj(c) && typeof c.outcome === 'string' && typeof c.input === 'number' && typeof c.difficulty === 'number') {
+    if (isObj(c) && typeof c.outcome === 'string' && typeof c.input === 'string' && typeof c.difficulty === 'string') {
       rt.checks.set(key, { outcome: c.outcome, input: c.input, difficulty: c.difficulty })
     }
   }

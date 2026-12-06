@@ -25,16 +25,25 @@
 # here, must continue the case with the reference transcript. The blobs this
 # runtime made at those points are written to res://.godot/wayside.saves.godot.json,
 # which the reference's tests restore in turn (src/bdf4/__tests__/examples.test.ts).
+# Also: retry: after_change compares a check's input and difficulty as the
+# value printer prints them (spec §5.6), so a non-terminating float input
+# (1/3, data/after_change.pack.json, made by the reference from
+# src/bdf4/__tests__/after-change-case.ts) survives a save, a JSON round trip
+# through Godot's writer (15 significant digits) and a restore, and an input
+# an ulp away, without re-rolling.
 # Exit code 0 only when all of it holds.
 # =============================================================================
 extends SceneTree
 
 const BdfProgramScript = preload("res://addons/bdf/bdf_program.gd")
 const BdfConformanceScript = preload("res://addons/bdf/bdf_conformance.gd")
+const BdfRuntimeScript = preload("res://addons/bdf/bdf_runtime.gd")
+const BdfMockHostScript = preload("res://addons/bdf/bdf_mock_host.gd")
 
 const PACK_PATH: String = "res://data/wayside.bdfpack"
 const EXPECTED_PATH: String = "res://data/wayside.expected.json"
 const SAVES_PATH: String = "res://data/wayside.saves.json"
+const AFTER_CHANGE_PATH: String = "res://data/after_change.pack.json"
 const FROM_GODOT_PATH: String = "res://.godot/wayside.saves.godot.json"
 const MAX_REPORTED: int = 15
 
@@ -95,6 +104,11 @@ func _init() -> void:
 	var ms: int = Time.get_ticks_msec() - started
 	print("save/restore property: %d cases, %d restores in %d ms" % [cases.size(), restores, ms])
 	var cross: Dictionary = _cross_implementation(program, cases, failures)
+	var retry_problem: String = _after_change_survives_reload()
+	if retry_problem != "":
+		failures.append(["retry: after_change across a save", retry_problem, 0])
+	else:
+		print("retry: after_change with a float input of 1/3: not re-rolled after save, JSON round trip and restore, nor an ulp away")
 	var refused: Array = _save_refused_inside_callbacks(program, cases)
 	if refused.is_empty() or refused.has(false):
 		failures.append(["save() inside a host callback", "was not refused: %s" % str(refused), 0])
@@ -132,6 +146,49 @@ func _init() -> void:
 	else:
 		print("FAILED (%d failing restores, %d other problems)" % [failures.size(), problems.size()])
 		quit(1)
+
+
+## The after_change check (see the header): "" when it holds, else what went wrong.
+func _after_change_survives_reload() -> String:
+	var files: Variant = JSON.parse_string(FileAccess.get_file_as_string(AFTER_CHANGE_PATH))
+	var program: RefCounted = BdfProgramScript.new()
+	if typeof(files) != TYPE_DICTIONARY or not program.load_files(files):
+		return "cannot load " + AFTER_CHANGE_PATH
+	var host_a: RefCounted = BdfMockHostScript.new(program)
+	var a: RefCounted = BdfRuntimeScript.new(program, host_a)
+	host_a.entities = a.entities
+	var first: Dictionary = a.start("main")
+	if first.get("kind", "") != "check" or first.get("remembered", true):
+		return "the first visit should propose a fresh check, got %s" % str(first)
+	a.check_done("tails")
+	var blob: Variant = JSON.parse_string(JSON.stringify(a.save()))      # Godot's writer: 15 significant digits
+	var rec: Variant = blob["checks"].values()[0] if not (blob["checks"] as Dictionary).is_empty() else null
+	if rec == null or rec.get("input", null) != "0.3333" or rec.get("difficulty", null) != "0.25":
+		return "the saved check should keep its values as printed text, got %s" % str(rec)
+	var host_b: RefCounted = BdfMockHostScript.new(program)
+	var b: RefCounted = BdfRuntimeScript.new(program, host_b)
+	host_b.entities = b.entities
+	var report: Dictionary = b.restore(blob)
+	if not report.get("ok", false) or not (report.get("errors", []) as Array).is_empty():
+		return "restore: %s" % str(report)
+	# the game's float comes back an ulp away: grit = 3 · (1/3 + 1 ulp)
+	var bytes: PackedByteArray = PackedByteArray()
+	bytes.resize(8)
+	bytes.encode_double(0, 1.0 / 3.0)
+	bytes.encode_s64(0, bytes.decode_s64(0) + 1)
+	var off: float = bytes.decode_double(0)
+	if off == 1.0 / 3.0:
+		return "could not make a value an ulp away"
+	host_b.values["grit"] = off * 3.0
+	var again: Dictionary = b.choose(0)
+	if again.get("kind", "") != "check" or not again.get("remembered", false) or again.get("outcome", "") != "tails":
+		return "after the reload the check re-rolled: %s" % str(again)
+	b.check_done()
+	host_b.values["grit"] = 2.0
+	var changed: Dictionary = b.choose(0)
+	if changed.get("kind", "") != "check" or changed.get("remembered", true):
+		return "a value that prints differently should be a change: %s" % str(changed)
+	return ""
 
 
 ## save() from inside the host's command callback must be refused (null): the runtime is not resting.

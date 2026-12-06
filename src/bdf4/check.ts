@@ -13,7 +13,14 @@
  * resolveCheck() is a Check node's work at run time (§10.1, §10.7): input,
  * then difficulty, then the outcome — a remembered one (`retry`), the host's
  * resolveCheck, or the model rolled and computed. checkDone() (steps.ts)
- * remembers the outcome taken.
+ * remembers the outcome taken, with the input and difficulty as printed text.
+ *
+ * `retry: after_change` (§5.6) compares those values through the value
+ * printer (§10.6): unchanged means "prints identically". Comparing numbers
+ * exactly would let a float that went through a save's JSON round trip — an
+ * ulp away in some engines — re-roll after a reload. Input and difficulty
+ * are floats in the model (§16 #19), so they print as floats; a value the
+ * printer refuses prints as `?`, which never counts as unchanged.
  */
 
 import type { Ctx, PendingCheck, RuntimeCore } from './core'
@@ -21,7 +28,7 @@ import { env } from './env'
 import { evalGate, evalValue, type EvalEnv, type Report } from './eval'
 import type { PackCheckModel, PackNode } from './pack'
 import type { Rng } from './rng'
-import { isNum, type Value } from './value'
+import { formatFloat, isNum, type Value } from './value'
 
 type Model = Pick<PackCheckModel, 'roll' | 'outcomes' | 'pass' | 'fail' | 'auto' | 'compare'>
 
@@ -37,6 +44,16 @@ export function parseDice(s: string): Dice | null {
 
 export const passOutcome = (m: Model): string => m.pass ?? m.outcomes[0]
 export const failOutcome = (m: Model): string => m.fail ?? m.outcomes[m.outcomes.length - 1]
+
+/** A check's input or difficulty as remembered and compared (see the header): the float printer's text, or `?`. */
+export function checkValueText(x: number): string {
+  return formatFloat(x) ?? '?'
+}
+
+/** Whether a remembered value (checkValueText) still describes `x`: printed identically, and printable. */
+export function unchangedCheckValue(remembered: string, x: number): boolean {
+  return remembered !== '?' && remembered === checkValueText(x)
+}
 
 export interface Rolled { roll: number; dice: number[] }
 
@@ -77,7 +94,7 @@ export function resolveCheck(rt: RuntimeCore, ctx: Ctx, node: Extract<PackNode, 
   const rec = rt.checks.get(recKey)
   const retry = node.retry ?? 'never'
   if (rec && model.outcomes.includes(rec.outcome)
-    && (retry === 'never' || (retry === 'after_change' && rec.input === base.input && rec.difficulty === base.difficulty))) {
+    && (retry === 'never' || (retry === 'after_change' && unchangedCheckValue(rec.input, base.input) && unchangedCheckValue(rec.difficulty, base.difficulty)))) {
     return { ...base, outcome: rec.outcome, remembered: true }
   }
   const hosted = rt.host.resolveCheck?.({ node: node.uid, ...base })

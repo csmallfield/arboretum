@@ -115,7 +115,12 @@ export interface Parked {
   run: Map<string, Value>
 }
 
-export interface CheckRecord { outcome: string; input: number; difficulty: number }
+/**
+ * A remembered check result (§5.6). `input` and `difficulty` are the values it was resolved with as
+ * the value printer prints them (§10.6; check.ts checkValueText): retry after_change compares
+ * printed text, so a float that came back from a save an ulp away is still unchanged.
+ */
+export interface CheckRecord { outcome: string; input: string; difficulty: string }
 
 export interface FindResult { conversation: string; uid: Uid }
 export type EntityResult = { ok: true } | { ok: false; error: RuntimeError }

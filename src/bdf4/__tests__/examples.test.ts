@@ -21,6 +21,8 @@ import { canonicalCall, MockHost } from '../mock-host'
 import { filesSource, writePack, type PackSource } from '../pack'
 import { Program } from '../program'
 import { isErrorPath, waysideCases } from './wayside-cases'
+import { AFTER_CHANGE_PROJECT } from './after-change-case'
+import { testPack } from './helpers'
 
 const EXAMPLES = join(__dirname, '../../../examples')
 const PACK_DIR = join(EXAMPLES, 'wayside.bdfpack')
@@ -31,6 +33,8 @@ const GODOT_DATA = join(__dirname, '../../../godot/data')
 const GODOT_PACK_DIR = join(GODOT_DATA, 'wayside.bdfpack')
 const GODOT_EXPECTED = join(GODOT_DATA, 'wayside.expected.json')
 const GODOT_SAVES = join(GODOT_DATA, 'wayside.saves.json')
+/** the pack of after-change-case.ts as path → text, for the same retry test in godot/tests/run_save_property.gd */
+const GODOT_AFTER_CHANGE = join(GODOT_DATA, 'after_change.pack.json')
 /** where godot/tests/run_save_property.gd writes the blobs the Godot port made at the fixture's points */
 const FROM_GODOT = join(__dirname, '../../../godot/.godot/wayside.saves.godot.json')
 
@@ -86,12 +90,14 @@ function savePoints(): SavePoint[] {
 const savesText = JSON.stringify({
   format: 'bdf-save-cases',
   version: 1,
-  save: 'bdf-save version 3 (docs/bdf-0.4-spec.md §10.4)',
+  save: 'bdf-save version 4 (docs/bdf-0.4-spec.md §10.4)',
   content: program.contentHash,
   cases: 'wayside.expected.json',
   rule: 'run case `case` for `step` ticks, restore `blob` into a fresh runtime over that game state, finish: the transcript is the case\'s, and the lines from index `from` on are what the restored runtime printed',
   points: savePoints(),
 }, null, 2) + '\n'
+
+const afterChangeText = JSON.stringify(writePack(testPack(AFTER_CHANGE_PROJECT)), null, 2) + '\n'
 
 function filesOnDisk(dir: string): Record<string, string> {
   const out: Record<string, string> = {}
@@ -116,6 +122,7 @@ if (process.env.BDF4_UPDATE_EXAMPLES) {
     writeFileSync(expected, expectedText)
   }
   for (const saves of [SAVES, GODOT_SAVES]) writeFileSync(saves, savesText)
+  writeFileSync(GODOT_AFTER_CHANGE, afterChangeText)
 }
 
 /** Continue a case from step `step` with `blob` restored in a fresh runtime; the whole transcript. */
@@ -137,6 +144,7 @@ describe('Wayside pack and conformance transcripts', () => {
   it('the Godot project carries byte-identical copies of the pack and the expected file (run `npm run examples:bdf4`)', () => {
     expect(filesOnDisk(GODOT_PACK_DIR)).toEqual(packFiles)
     expect(existsSync(GODOT_EXPECTED) && readFileSync(GODOT_EXPECTED, 'utf8')).toBe(expectedText)
+    expect(existsSync(GODOT_AFTER_CHANGE) && readFileSync(GODOT_AFTER_CHANGE, 'utf8')).toBe(afterChangeText)
   })
 
   it('every scene and bark is started at top level, every topic is called or included, every logic graph is called and run()', () => {

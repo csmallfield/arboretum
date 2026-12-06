@@ -17,6 +17,7 @@
  *                   runtime stays on the same step.
  */
 
+import { checkValueText } from './check'
 import { drain, finish, leave } from './closing'
 import { END, optionOf, type Ctx, type Frame, type OfferedRef, type RuntimeCore, type StartOptions } from './core'
 import { entityOrNull, env, lineText } from './env'
@@ -165,7 +166,7 @@ export function checkDone(rt: RuntimeCore, outcome?: string): Step {
     return rt.step
   }
   const c = f.check
-  if (!c.remembered || chosen !== c.outcome) rt.checks.set(rt.keyIn(f.conversation, f.partner, f.node), { outcome: chosen, input: c.input, difficulty: c.difficulty })
+  if (!c.remembered || chosen !== c.outcome) rt.checks.set(rt.keyIn(f.conversation, f.partner, f.node), { outcome: chosen, input: checkValueText(c.input), difficulty: checkValueText(c.difficulty) })
   const target = node?.type === 'check' ? node.outcomes?.[chosen] : undefined
   if (target === undefined) return deadEnd(rt, f, `no route for outcome "${chosen}"`) ?? pump(rt)
   goTo(f, target)

@@ -18,6 +18,7 @@ import { Program } from '../program'
 import { Runtime } from '../runtime'
 import { end, l, line, n, opt, testPack, testProgram, type TestProject } from './helpers'
 import { waysideCases } from './wayside-cases'
+import { AFTER_CHANGE_CHECK, AFTER_CHANGE_PROJECT } from './after-change-case'
 
 describe('the save/restore property', () => {
   const project = loadProject(nodeFs(join(__dirname, '../../../examples/wayside.bdf')))
@@ -88,7 +89,7 @@ describe('save blobs', () => {
     rt.advance()
     const blob = rt.save()
     expect(blob).toMatchObject({
-      format: 'bdf-save', version: 3, variables: { 'f.n': 1 },
+      format: 'bdf-save', version: 4, variables: { 'f.n': 1 },
       deferred: [{ cmd: 'ping', args: [{ name: 'n', value: 7 }] }],
       stack: [{ node: n('call') }, { node: n('s.menu'), params: { k: 4 }, rest: { kind: 'options', options: [{ uid: l('s.go'), locked: false }] } }],
     })
@@ -262,5 +263,31 @@ describe('save blobs', () => {
     b.restore(blob)
     expect(b.advance()).toEqual(first)
     expect(first.kind === 'line' && first.uid.startsWith(l('b.0').slice(0, 2))).toBe(true)
+  })
+
+  it('a retry: after_change check with a non-terminating float input is not re-rolled after a save/restore (values compare as printed)', () => {
+    // input = 1/3, a float that no decimal text holds exactly; an engine whose JSON round trip
+    // brings it back an ulp away must still find it unchanged (spec §5.6: unchanged = prints identically)
+    const p = testProgram(AFTER_CHANGE_PROJECT)
+    const a = playtest(p)
+    const first = a.rt.start('main')
+    expect(first).toMatchObject({ kind: 'check', outcome: 'heads', remembered: false })
+    a.rt.checkDone('tails')                                    // impose: remembered as tails
+    const blob = JSON.parse(JSON.stringify(a.rt.save()))
+    expect(blob.checks[AFTER_CHANGE_CHECK]).toEqual({ outcome: 'tails', input: '0.3333', difficulty: '0.25' })
+    // the restoring engine's float for grit / 3 comes back an ulp away
+    const host = new MockHost(p)
+    const b = new Runtime(p, { host })
+    host.entities = b.entities
+    expect(b.restore(blob)).toMatchObject({ ok: true, errors: [] })
+    const third = 1 / 3
+    const ulp = new Float64Array(new BigInt64Array([new BigInt64Array(new Float64Array([third]).buffer)[0] + 1n]).buffer)[0]
+    expect(ulp).not.toBe(third)
+    host.values.set('grit', ulp * 3)                           // grit / 3 now differs from 1/3 in the last bits
+    expect(b.choose(0)).toMatchObject({ kind: 'check', outcome: 'tails', remembered: true, input: ulp * 3 / 3 })
+    // a value that prints differently is a change: the check is resolved afresh
+    host.values.set('grit', 2)
+    b.checkDone()
+    expect(b.choose(0)).toMatchObject({ kind: 'check', remembered: false })
   })
 })

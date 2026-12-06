@@ -24,6 +24,7 @@ const Env = preload("bdf_env.gd")
 const Core = preload("bdf_core.gd")
 const Closing = preload("bdf_closing.gd")
 const Machine = preload("bdf_machine.gd")
+const Check = preload("bdf_check.gd")
 
 const END: Dictionary = {"kind": "end"}
 
@@ -183,7 +184,7 @@ static func check_done(rt: RefCounted, outcome: String = "") -> Dictionary:
 		rt.error("check.bad_outcome", "\"%s\" is not an outcome of %s" % [chosen, c["model"]], f["node"])
 		return rt.step
 	if not c["remembered"] or chosen != c["outcome"]:
-		rt.checks[rt.key_in(f["conversation"], f.get("partner", null), f["node"])] = {"outcome": chosen, "input": c["input"], "difficulty": c["difficulty"]}
+		rt.checks[rt.key_in(f["conversation"], f.get("partner", null), f["node"])] = {"outcome": chosen, "input": Check.value_text(float(c["input"])), "difficulty": Check.value_text(float(c["difficulty"]))}
 	var target: Variant = null
 	if node != null and node["type"] == "check":
 		target = node.get("outcomes", {}).get(chosen, null)
