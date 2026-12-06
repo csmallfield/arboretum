@@ -1,0 +1,10 @@
+{
+  "width": 400,
+  "height": 128,
+  "legend": [
+    {
+      "n": 1,
+      "label": "Game-owned values come from a **mock host**; set them here."
+    }
+  ]
+}

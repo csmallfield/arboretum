@@ -1,0 +1,10 @@
+{
+  "width": 800,
+  "height": 300,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**ordered**: `<` and `>` compare members by their order (cold < wary < warm)."
+    }
+  ]
+}

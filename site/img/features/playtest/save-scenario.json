@@ -1,0 +1,10 @@
+{
+  "width": 400,
+  "height": 70,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**Save as scenario**: the run’s start point and current state, kept in the conversation’s layout file."
+    }
+  ]
+}

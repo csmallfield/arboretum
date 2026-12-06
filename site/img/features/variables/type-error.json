@@ -1,0 +1,10 @@
+{
+  "width": 363,
+  "height": 257,
+  "legend": [
+    {
+      "n": 1,
+      "label": "A type error, caught as you type: an enum compared with a string. Write `Mood.warm`."
+    }
+  ]
+}

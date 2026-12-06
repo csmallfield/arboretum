@@ -1,0 +1,10 @@
+{
+  "width": 400,
+  "height": 87,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**Step back**: back to the last decision, replayed with the same seed."
+    }
+  ]
+}

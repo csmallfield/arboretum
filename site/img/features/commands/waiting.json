@@ -1,0 +1,10 @@
+{
+  "width": 407,
+  "height": 97,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The blocking **play_anim** holds the dialogue: the game would play the animation now. **Done** stands in for the game finishing it."
+    }
+  ]
+}

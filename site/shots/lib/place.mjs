@@ -28,6 +28,9 @@ function candidates(b, s) {
     [x1 + r, y2 + g + r, 3], [x2 - r, y2 + g + r, 3], [cx, y1 - g - r, 3], [cx, y2 + g + r, 4],
     [x2 + g + r, y1 - g - r, 5], [x1 - g - r, y1 - g - r, 5], [x2 + g + r, y2 + g + r, 6], [x1 - g - r, y2 + g + r, 6],
     [x2 + g + r, y1 + r, 4], [x1 - g - r, y1 + r, 4],
+    // beside, nudged up or down: clear of a neighbouring ring that sits flush above or below
+    [x2 + g + r, cy + r / 2, 1.5], [x2 + g + r, cy - r / 2, 1.5], [x2 + g + r, cy + r, 2], [x2 + g + r, cy - r, 2],
+    [x1 - g - r, cy + r / 2, 2.5], [x1 - g - r, cy - r / 2, 2.5], [x1 - g - r, cy + r, 3], [x1 - g - r, cy - r, 3],
   ].map(([x, y, p]) => ({ x, y, base: p, own: 0 }))
   // on the ring's corner (half over the box), then just inside it: for large regions
   const on = [[x2, y1], [x1, y1], [x2, y2], [x1, y2]].map(([x, y]) => ({ x, y, base: 20, own: 1 }))

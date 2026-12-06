@@ -1,0 +1,14 @@
+{
+  "width": 505,
+  "height": 151,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The **scenario** card, wired to where it starts."
+    },
+    {
+      "n": 2,
+      "label": "**▶**: play from this scenario."
+    }
+  ]
+}

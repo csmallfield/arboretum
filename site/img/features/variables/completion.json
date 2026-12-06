@@ -1,0 +1,10 @@
+{
+  "width": 440,
+  "height": 106,
+  "legend": [
+    {
+      "n": 1,
+      "label": "Completions as you type: after `odile.`, her fields and per-entity variables."
+    }
+  ]
+}

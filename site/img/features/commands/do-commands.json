@@ -1,0 +1,18 @@
+{
+  "width": 363,
+  "height": 441,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**ring_bell**: not blocking — the dialogue goes straight on."
+    },
+    {
+      "n": 2,
+      "label": "**play_anim**: blocking, with its arguments as expressions (`odile`, `'push_off'`)."
+    },
+    {
+      "n": 3,
+      "label": "**at end**: queued now, run when the dialogue closes — however it closes."
+    }
+  ]
+}

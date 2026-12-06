@@ -5,6 +5,7 @@
  * otherwise the editor asks for once every option is gated.
  */
 import { CANVAS, INSPECTOR, PROMPT, PLAY, ferryProject, newConversation, writeLine, lineAfter, addAfter, rows, addVariable, setState, dialogueTab } from './lib/ferry.mjs'
+import { rowOf } from './lib/ferry.mjs'
 
 export const meta = { page: 'patterns/gated' }
 const A = 'ferry/gate'
@@ -13,7 +14,7 @@ export default async function ({ page, ed, shot }) {
   await ferryProject(ed)
   await addVariable(ed, 'coins', 'int', 'game', { access: 'read_write' })
   await shot('variable-coins', {
-    crop: ['text=schema/core.schema.json', '[data-testid="var-doc"]'], pad: 24,
+    crop: [rowOf(page, '[data-testid="var-name"]'), rowOf(page, '[data-testid="var-doc"]')], pad: 16,
     callouts: [
       { target: '[data-testid="var-owner"]', label: '**owner: game** — the game keeps the value; dialogue asks for it.' },
       { target: '[data-testid="var-access"]', label: '**access: read_write** — dialogue may change it (spend coins).' },

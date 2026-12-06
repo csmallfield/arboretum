@@ -1,0 +1,10 @@
+{
+  "width": 792,
+  "height": 339,
+  "legend": [
+    {
+      "n": 1,
+      "label": "A **per-entity variable** on Character: every character has its own *mood*, read as `odile.mood` or `partner.mood`."
+    }
+  ]
+}

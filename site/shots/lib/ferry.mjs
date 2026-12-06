@@ -111,3 +111,20 @@ export async function addEnum(ed, name, members) {
 
 /** The conversation strip at the top of the canvas (kind, title, partner, dispatch, entries). */
 export const STRIP = '[data-testid="canvas"] [class*="strip"]'
+
+/** Commands document: + Command, its arguments ([name, type]…, applied), blocking or not. */
+export async function addCommand(ed, name, args = [], blocking = false) {
+  const page = ed.page
+  await ed.openDoc('tree-doc-commands')
+  await page.click('[data-testid="add-command"]')
+  await ed.dialog({ name })
+  if (args.length) {
+    for (let i = 0; i < args.length; i++) await page.click('[data-testid="command-args-add"]')
+    for (const [i, [n, t]] of args.entries()) { await page.fill(`[data-testid="command-args-${i}-name"]`, n); await page.selectOption(`[data-testid="command-args-${i}-type"]`, t) }
+    await page.click('[data-testid="command-args-apply"]'); await ed.wait(300)
+  }
+  if (blocking) { await page.locator('[data-testid="command-blocking"]').check(); await ed.wait(400) }
+}
+
+/** The labelled row (label + field) a document field sits in, so crops keep the label. */
+export const rowOf = (page, sel) => page.locator(sel).locator('xpath=ancestor::div[contains(@class,"row")][1]')

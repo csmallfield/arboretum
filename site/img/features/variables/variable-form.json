@@ -1,0 +1,18 @@
+{
+  "width": 792,
+  "height": 223,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**owner: dialogue** — the dialogue keeps the value and saves it."
+    },
+    {
+      "n": 2,
+      "label": "**scope: run** — reset when a dialogue starts and when it ends."
+    },
+    {
+      "n": 3,
+      "label": "**default**: the value before anything sets it."
+    }
+  ]
+}

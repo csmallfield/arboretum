@@ -1,0 +1,18 @@
+{
+  "width": 400,
+  "height": 95,
+  "legend": [
+    {
+      "n": 1,
+      "label": "Start at an **entry** (or a scenario, once there is one)."
+    },
+    {
+      "n": 2,
+      "label": "**From node**: start at the node selected on the canvas."
+    },
+    {
+      "n": 3,
+      "label": "**Talk to**: ask dispatch what an entity says, as the game does."
+    }
+  ]
+}
