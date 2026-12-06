@@ -10,9 +10,10 @@
  *              entity types, enums, functions, commands, check models, tags
  *   Rules
  *
- * Every item other than a conversation opens read-only in the inspector,
- * with where it is used. The filter matches names, titles and addresses.
- * Items are buttons, so the tree is reachable with Tab.
+ * Every item other than a conversation opens its editor as a document in
+ * the centre (a section header's ⧉ opens the section). The filter matches
+ * names, titles and addresses. Items are buttons, so the tree is reachable
+ * with Tab, and ↑/↓ move between them, ←/→ fold and unfold.
  *
  * Conversations are managed here: "+" in the Dialogue section, and the
  * context menu of a conversation (open, move/rename, duplicate, delete, new
@@ -27,8 +28,9 @@ import { KIND_META } from '@/components/Node/meta'
 import { worst } from '@/editor/graph/diagnosticIndex'
 import { useDiagnosticIndex, useDoc, useProject } from '@/hooks/useProject'
 import { edits } from '@/store/editActions'
+import { ask, confirmDialog } from '@/store/dialogStore'
 import { toast } from '@/store/toastStore'
-import { useViewStore, type InspectorTarget } from '@/store/viewStore'
+import { useViewStore, type DocKind, type InspectorTarget } from '@/store/viewStore'
 import { ConversationDialog, type DialogMode } from './ConversationDialog'
 import styles from './ProjectTree.module.css'
 
@@ -43,7 +45,7 @@ export function ProjectTree() {
   const q = filter.trim().toLowerCase()
   if (!project) return <aside className={styles.panel} />
   const open = (id: string) => q !== '' || !closed.has(id)
-  const section = (id: SectionId, title: string, count: number, tint: string, body: React.ReactNode, add?: () => void) => (
+  const section = (id: SectionId, title: string, count: number, tint: string, body: React.ReactNode, add?: () => void, docKind?: DocKind) => (
     <section className={styles.section} style={{ '--lp-tint': `var(--swatch-${tint})` } as React.CSSProperties}>
       <div className={styles.sectionHeadRow}>
         <button className={styles.sectionHead} onClick={() => toggle(id)} aria-expanded={open(id)}>
@@ -51,6 +53,7 @@ export function ProjectTree() {
           <span className={styles.sectionTitle}>{title}</span>
           <span className={styles.count}>{count}</span>
         </button>
+        {docKind && <button className={styles.addConv} onClick={() => useViewStore.getState().openDoc(docKind)} title={`Open ${title}`} aria-label={`Open ${title}`} data-testid={`open-doc-${docKind}`}>⧉</button>}
         {add && <button className={styles.addConv} onClick={add} title="New conversation" aria-label="New conversation" data-testid="new-conversation">+</button>}
       </div>
       {open(id) && body}
@@ -63,9 +66,10 @@ export function ProjectTree() {
       </div>
       <div className={styles.scroll}>
         {section('dialogue', 'Dialogue', project.conversations.length, 'sky', <DialogueTree project={project} q={q} open={open} toggle={toggle} onDialog={setDialog} />, () => setDialog({ kind: 'new', folder: useViewStore.getState().address?.split('/').slice(0, -1).join('/') ?? '' }))}
-        {section('entities', 'Entities', project.entities.entries.size, 'amber', <Entities project={project} q={q} open={open} toggle={toggle} />)}
-        {section('schema', 'Schema', project.schema.variables.size, 'violet', <Schema project={project} q={q} open={open} toggle={toggle} />)}
-        {section('rules', 'Rules', project.schema.rules.size, 'sage', <Items q={q} items={[...project.schema.rules.keys()].sort().map(n => ({ id: n, label: n, meta: project.schema.rules.get(n)!.decl.returns, target: { kind: 'rule', name: n } as InspectorTarget, glyph: 'ƒ' }))} />)}
+        {section('entities', 'Entities', project.entities.entries.size, 'amber', <Entities project={project} q={q} open={open} toggle={toggle} />, undefined, 'entities')}
+        {section('schema', 'Schema', project.schema.variables.size, 'violet', <Schema project={project} q={q} open={open} toggle={toggle} />, undefined, 'variables')}
+        {section('rules', 'Rules', project.schema.rules.size, 'sage', <Items q={q} items={[...project.schema.rules.keys()].sort().map(n => ({ id: n, label: n, meta: project.schema.rules.get(n)!.decl.returns, target: { kind: 'rule', name: n } as InspectorTarget, glyph: 'ƒ' }))} />, undefined, 'rules')}
+        <button className={styles.folder} style={{ paddingLeft: 12, marginTop: 8 }} onClick={() => useViewStore.getState().openDoc('project')} data-testid="open-project-settings">⚙ Project settings</button>
       </div>
       {dialog && <ConversationDialog mode={dialog} onClose={() => setDialog(null)} />}
     </aside>
@@ -92,10 +96,11 @@ function DialogueTree({ project, q, open, toggle, onDialog }: TreeProps & { onDi
         if (!doc) return
         const r = edits.removeConversation(doc, c.address)
         if (!r.ok) {
-          if (r.report?.length && confirm(`${c.address} is referenced by:\n\n${r.report.join('\n')}\n\nDelete it anyway and leave those references dangling?`)) {
+          if (r.report?.length) void confirmDialog({ title: `Delete ${c.address}?`, message: 'It is referenced; deleting it leaves these references dangling.', details: r.report, confirm: 'Delete anyway', danger: true }).then(yes => {
+            if (!yes) return
             const f = edits.removeConversation(doc, c.address, true)
             if (f.ok) toast.action(`Deleted ${c.address}`, { label: 'Undo', run: () => doc.undo() }, f.report)
-          }
+          })
           return
         }
         toast.action(`Deleted ${c.address}`, { label: 'Undo', run: () => doc.undo() })
@@ -104,7 +109,7 @@ function DialogueTree({ project, q, open, toggle, onDialog }: TreeProps & { onDi
   }
   const folderMenu = (path: string): ContextMenuItem[] => [
     { label: 'New conversation here…', onClick: () => onDialog({ kind: 'new', folder: path }) },
-    { label: 'New folder…', onClick: () => { const name = prompt('Folder name (it exists once a conversation is in it):'); if (name) onDialog({ kind: 'new', folder: `${path}/${name.trim()}` }) } },
+    { label: 'New folder…', onClick: () => { void ask({ title: 'New folder', message: 'A folder exists once a conversation is in it: name the folder, then the first conversation.', confirm: 'Continue', fields: [{ key: 'name', label: 'folder name', validate: v => (/^[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(v) ? null : 'letters, digits, _ and -') }] }).then(r => { if (r) onDialog({ kind: 'new', folder: `${path}/${r.name}` }) }) } },
   ]
   const root = useMemo(() => {
     const r: Folder = { name: '', path: '', folders: new Map(), convs: [] }

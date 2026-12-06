@@ -4,6 +4,12 @@
  * the selection, what the inspector shows, which panels are open, and
  * requests to the canvas (focus a node).
  *
+ * Documents: everything that is not a conversation graph (schema
+ * sections, entities, rules, project settings, the line sheet) opens as a
+ * tab in the centre in place of the canvas (openDoc); open() of a
+ * conversation brings the canvas back. Inspecting a declaration opens its
+ * document with it selected.
+ *
  * Navigation: open() pushes the current place onto the back stack (when it
  * changes conversation or focus), back()/forward() walk it (toolbar buttons,
  * Alt+←/→). Cross-conversation targets (Call, Jump, include, a usage in the
@@ -33,6 +39,14 @@ export type InspectorTarget =
   | { kind: 'file'; path: string }
 
 export type SchemaSection = 'variables' | 'enums' | 'functions' | 'commands' | 'checkModels' | 'tags' | 'types'
+
+/** A document opened in the centre instead of the canvas: every editor of what is not a conversation graph. */
+export type DocKind = SchemaSection | 'entities' | 'rules' | 'project' | 'lines'
+
+export const DOC_TITLES: Record<DocKind, string> = {
+  variables: 'Variables', enums: 'Enums', functions: 'Functions', commands: 'Commands', checkModels: 'Check models', tags: 'Tags', types: 'Entity types',
+  entities: 'Entities', rules: 'Rules', project: 'Project settings', lines: 'Line sheet',
+}
 
 export interface Place { address: string; focus?: string }
 
@@ -75,6 +89,12 @@ interface ViewState {
   fullWires: ReadonlySet<string>
   /** a return stub or a node's "returns" badge under the pointer: its full wires are drawn while hovered */
   hoverReturn: { wire?: string; target?: string } | null
+  /** documents open as tabs in the centre, in the order opened */
+  docs: DocKind[]
+  /** the document shown in the centre, or null for the canvas */
+  center: DocKind | null
+  /** the item selected in each document (a variable, an entity id, a rule …) */
+  docItem: Partial<Record<DocKind, string>>
 
   open: (address: string, focus?: string, opts?: { history?: boolean }) => void
   goBack: () => void
@@ -94,6 +114,20 @@ interface ViewState {
   setPickTarget: (uid: string | null) => void
   toggleFullWires: (address: string) => void
   setHoverReturn: (h: { wire?: string; target?: string } | null) => void
+  /** open (or bring forward) a document in the centre, optionally selecting an item in it */
+  openDoc: (kind: DocKind, item?: string) => void
+  closeDoc: (kind: DocKind) => void
+  /** show the canvas (the open conversation) in the centre */
+  showCanvas: () => void
+  selectDocItem: (kind: DocKind, item: string | undefined) => void
+}
+
+/** The document an inspector target of a declaration opens. */
+function docFor(t: InspectorTarget): { kind: DocKind; item: string } | null {
+  if (t.kind === 'schema') return { kind: t.section, item: t.name }
+  if (t.kind === 'entity') return { kind: 'entities', item: t.id }
+  if (t.kind === 'rule') return { kind: 'rules', item: t.name }
+  return null
 }
 
 const FULL_WIRES_KEY = 'arboretum.fullWires'
@@ -120,6 +154,9 @@ export const useViewStore = create<ViewState>((set, get) => ({
   pickTarget: null,
   fullWires: typeof localStorage !== 'undefined' ? loadFullWires() : new Set(),
   hoverReturn: null,
+  docs: [],
+  center: null,
+  docItem: {},
 
   open: (address, focus, opts = {}) => {
     const s = get()
@@ -127,6 +164,7 @@ export const useViewStore = create<ViewState>((set, get) => ({
     const moved = s.address !== address || (focus !== undefined && here?.focus !== focus)
     set({
       address,
+      center: null,
       ...(s.address !== address ? { wire: null, port: null, inPlace: null } : {}),
       ...(moved && here && opts.history !== false ? { back: [...s.back, here].slice(-50), forward: [] } : {}),
       ...(s.address !== address ? { selected: new Set<string>() } : {}),
@@ -169,7 +207,11 @@ export const useViewStore = create<ViewState>((set, get) => ({
     return { selected: next }
   }),
   clearSelection: () => set(s => ({ selected: new Set(), wire: null, port: null, inspector: s.address ? { kind: 'conversation', address: s.address } : null })),
-  inspect: t => set({ inspector: t }),
+  inspect: t => {
+    const d = t && docFor(t)
+    if (d) { get().openDoc(d.kind, d.item); return }
+    set({ inspector: t })
+  },
   focus: uid => set({ focusRequest: { uid, seq: ++seq } }),
   reveal: uid => set({ focusRequest: { uid, seq: ++seq, reveal: true } }),
   setPanel: (panel, open) => set({ [panel]: open } as Pick<ViewState, typeof panel>),
@@ -186,4 +228,16 @@ export const useViewStore = create<ViewState>((set, get) => ({
     return { fullWires: next }
   }),
   setHoverReturn: h => set({ hoverReturn: h }),
+  openDoc: (kind, item) => set(s => ({
+    docs: s.docs.includes(kind) ? s.docs : [...s.docs, kind],
+    center: kind,
+    ...(item !== undefined ? { docItem: { ...s.docItem, [kind]: item } } : {}),
+  })),
+  closeDoc: kind => set(s => {
+    const docs = s.docs.filter(d => d !== kind)
+    const i = s.docs.indexOf(kind)
+    return { docs, center: s.center === kind ? docs[Math.min(i, docs.length - 1)] ?? null : s.center }
+  }),
+  showCanvas: () => set({ center: null }),
+  selectDocItem: (kind, item) => set(s => ({ docItem: { ...s.docItem, [kind]: item } })),
 }))

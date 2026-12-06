@@ -13,6 +13,7 @@
 import { useRef, useState } from 'react'
 import { ContextMenu, type ContextMenuItem } from '@/components/ContextMenu/ContextMenu'
 import { useDiagnosticIndex, useDoc } from '@/hooks/useProject'
+import { ask } from '@/store/dialogStore'
 import { canOpenFolders } from '@/editor/persistence/fsAccess'
 import { autoLayoutConversation } from '@/store/canvasActions'
 import { usePlayStore } from '@/store/playStore'
@@ -52,13 +53,27 @@ export function Toolbar() {
     }
   }
 
+  const newProject = async () => {
+    const r = await ask({
+      title: 'New project', confirm: 'Create', testId: 'new-project-dialog',
+      fields: [
+        { key: 'name', label: 'name', value: 'My game', mono: false, validate: v => (v.trim() ? null : 'a name is needed') },
+        { key: 'template', label: 'start from', options: [{ value: 'empty', label: 'Empty (a character type, the player, one check model, one scene)' }, { value: 'wayside', label: 'Wayside (a copy of the example)' }] },
+        { key: 'where', label: 'where', options: [{ value: 'memory', label: 'In browser storage (save into a folder later)' }, ...(canOpenFolders() ? [{ value: 'folder', label: 'Straight into a folder…' }] : [])] },
+      ],
+    })
+    if (r) await project.newProject(r.template as 'empty' | 'wayside', r.name.trim(), r.where === 'folder' ? 'pick' : undefined)
+  }
+
   const fileItems: ContextMenuItem[] = [
+    { label: 'New project…', onClick: () => void newProject() },
     { label: 'Open folder…', shortcut: '', disabled: !canOpenFolders(), onClick: () => void project.openFolder() },
     ...(lastFolder && !(source?.kind === 'folder' && source.name === lastFolder) ? [{ label: `Reopen ${lastFolder}`, onClick: () => void project.reopenFolder() }] : []),
     { label: 'Save', shortcut: 'Ctrl+S', divider: true, onClick: () => void project.save() },
     { label: 'Save all (rewrite every file canonically)', disabled: source?.kind !== 'folder', onClick: () => void project.save(true) },
     { label: source?.kind === 'folder' ? 'Revert to disk' : 'Reset example', danger: true, onClick: () => void project.revert() },
-    { label: 'Open example (Wayside)', divider: true, onClick: () => project.openExample() },
+    { label: 'Open example (Wayside)', divider: true, onClick: () => void project.openExample() },
+    { label: 'Project settings', divider: true, onClick: () => view.openDoc('project') },
   ]
 
   return (

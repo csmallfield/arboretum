@@ -49,7 +49,7 @@ export const useToastStore = create<ToastStore>((set) => ({
 export const toast = {
   success: (msg: string) => useToastStore.getState().push(msg, 'success'),
   info:    (msg: string) => useToastStore.getState().push(msg, 'info'),
-  warning: (msg: string) => useToastStore.getState().push(msg, 'warning'),
+  warning: (msg: string, details?: string[]) => useToastStore.getState().push(msg, 'warning', details?.length ? { details } : {}),
   error:   (msg: string) => useToastStore.getState().push(msg, 'error'),
   /** an info toast with a button (Undo) and optional detail lines */
   action:  (msg: string, action: Toast['action'], details?: string[]) => useToastStore.getState().push(msg, 'info', { action, details }),

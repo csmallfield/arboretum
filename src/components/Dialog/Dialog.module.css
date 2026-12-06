@@ -1,0 +1,31 @@
+/* The app's dialog: centred near the top, tokens only, both themes. */
+.overlay { position: fixed; inset: 0; z-index: 980; background: rgba(0, 0, 0, 0.38); display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh; }
+.dialog {
+  width: 460px; max-width: calc(100vw - 32px); max-height: 76vh; display: flex; flex-direction: column; gap: 12px; padding: 18px 20px;
+  background: var(--color-surface-raised); border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
+}
+.title { font-family: var(--font-display); font-size: 1.1rem; color: var(--color-text-primary); font-weight: var(--weight-semibold); }
+.message { font-size: var(--text-sm); color: var(--color-text-secondary); line-height: 1.45; }
+.details {
+  list-style: none; margin: 0; padding: 6px 8px; max-height: 240px; overflow: auto; display: flex; flex-direction: column; gap: 3px;
+  font-family: var(--font-mono); font-size: 11px; color: var(--color-text-secondary);
+  background: var(--color-surface-inset); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+}
+.field { display: flex; flex-direction: column; gap: 4px; font-size: var(--text-xs); color: var(--color-text-muted); }
+.field input, .field select {
+  height: 30px; padding: 0 8px; font-size: 13px; color: var(--color-text-primary); background: var(--color-surface-inset);
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); outline: none;
+}
+.field input.mono { font-family: var(--font-mono); font-size: 12px; }
+.field input:focus, .field select:focus { border-color: var(--color-border-focus); box-shadow: 0 0 0 2px var(--color-accent-muted); }
+.field input[aria-invalid="true"] { border-color: var(--color-status-error); }
+.problem { color: var(--color-status-error); font-size: var(--text-2xs); }
+.buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.cancel, .go, .danger { height: 30px; padding: 0 14px; border-radius: var(--radius-sm); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.cancel { color: var(--color-text-secondary); border: 1px solid var(--color-border-strong); }
+.cancel:hover { background: var(--color-surface-hover); color: var(--color-text-primary); }
+.go { background: var(--color-accent); color: var(--color-text-on-accent); }
+.go:hover:not(:disabled) { background: var(--color-accent-hover); }
+.danger { background: var(--color-status-error); color: var(--color-text-on-accent); }
+.go:disabled, .danger:disabled { opacity: 0.45; cursor: not-allowed; }
+.cancel:focus-visible, .go:focus-visible, .danger:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }

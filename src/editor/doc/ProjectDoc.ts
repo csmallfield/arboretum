@@ -23,6 +23,8 @@
  *                           saved — by identity, so undoing back to the saved
  *                           object makes it clean again
  *   markSaved(paths)        after a save wrote them
+ *   trial(changes)          the diagnostics a change would produce, applied
+ *                           to the workspace and taken back (nothing else moves)
  *
  * Files that do not parse as JSON stay as text (they cannot be edited here;
  * the Problems panel says why) and are passed to the workspace as text.
@@ -232,6 +234,19 @@ export class ProjectDoc {
     this.lastRefresh = { reports, ms }
     this.changed()
     return this.lastRefresh
+  }
+
+  /**
+   * The diagnostics the project would have after `changes`, changing nothing: the workspace is set to
+   * the changes, read, and set back (no undo step, no listeners). What a type change would break,
+   * shown before it is applied.
+   */
+  trial(changes: readonly FileChange[]): Diagnostic[] {
+    const before = changes.map(c => ({ path: c.path, input: this.unreadable.has(c.path) ? this.unreadable.get(c.path)! : this.current.has(c.path) ? { value: this.current.get(c.path) } : null }))
+    for (const c of changes) this.workspace.set(c.path, c.value === null ? null : { value: c.value })
+    const out = [...this.workspace.diagnostics]
+    for (const b of before.reverse()) this.workspace.set(b.path, b.input)
+    return out
   }
 
   // ───────────────────────── dirty state ─────────────────────────

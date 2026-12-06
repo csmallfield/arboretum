@@ -31,6 +31,8 @@ import { EXAMPLE_NAME, exampleFiles } from '@/editor/persistence/example'
 import { canOpenFolders, ensurePermission, handleDirectory, pickDirectory } from '@/editor/persistence/fsAccess'
 import { idbAvailable, idbDelete, idbGet, idbSet } from '@/editor/persistence/idb'
 import { DiskStamps, mapKeyValue, readProject, saveProject, WorkingCopyStore, type KeyValue, type ProjectSource } from '@/editor/persistence/session'
+import { templateFiles, type Template } from '@/editor/persistence/templates'
+import { confirmDialog } from './dialogStore'
 import { toast } from './toastStore'
 
 const kv: KeyValue = idbAvailable() ? { get: idbGet, set: idbSet, del: idbDelete } : mapKeyValue()
@@ -54,13 +56,17 @@ interface ProjectState {
   apply: (changes: FileChange[], label: string) => void
   undo: () => void
   redo: () => void
-  openExample: () => void
+  openExample: () => Promise<void>
   openFolder: () => Promise<void>
   reopenFolder: () => Promise<void>
   /** open a directory handle directly (browser tests inject an OPFS handle through window.__arboretum) */
   openHandle: (handle: FileSystemDirectoryHandle, remember?: boolean) => Promise<void>
   save: (all?: boolean) => Promise<void>
   revert: () => Promise<void>
+  /** a new project from a template, in browser storage until saved (into a folder, when a handle is given) */
+  newProject: (template: Template, name: string, into?: FileSystemDirectoryHandle | 'pick') => Promise<void>
+  /** write the whole project into a directory and make it the project's folder (Save of a project not in a folder yet) */
+  saveInto: (handle: FileSystemDirectoryHandle) => Promise<void>
   /** check the folder for files changed on disk since they were read (window focus) */
   checkDisk: () => Promise<void>
 }
@@ -93,9 +99,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
   const exampleDoc = () => ProjectDoc.fromTexts(exampleFiles())
 
-  const confirmDiscard = (what: string) => {
+  const confirmDiscard = async (what: string) => {
     const d = get().doc
-    return !d?.dirty || confirm(`${what}? Unsaved changes in ${d.dirtyPaths().length} file(s) will be lost.`)
+    if (!d?.dirty) return true
+    return confirmDialog({ title: `${what}?`, message: `Unsaved changes in ${d.dirtyPaths().length} file(s) will be lost.`, details: d.dirtyPaths().slice(0, 20), confirm: 'Discard changes', danger: true })
   }
 
   return {
@@ -134,15 +141,15 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       if (step) toast.info(`Redid: ${step.label}`)
     },
 
-    openExample() {
-      if (!confirmDiscard('Open the example')) return
+    async openExample() {
+      if (!(await confirmDiscard('Open the example'))) return
       install(exampleDoc(), { kind: 'example', name: EXAMPLE_NAME }, null)
       toast.success('Opened the Wayside example')
     },
 
     async openFolder() {
       if (!canOpenFolders()) { toast.warning('This browser cannot open folders (File System Access API, Chromium only)'); return }
-      if (!confirmDiscard('Open another project')) return
+      if (!(await confirmDiscard('Open another project'))) return
       let handle: FileSystemDirectoryHandle
       try { handle = await pickDirectory() } catch { return }
       await get().openHandle(handle, true)
@@ -151,7 +158,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     async reopenFolder() {
       const handle = await workingCopies.lastHandle<FileSystemDirectoryHandle>()
       if (!handle) return
-      if (!confirmDiscard('Reopen the last folder')) return
+      if (!(await confirmDiscard('Reopen the last folder'))) return
       if (!(await ensurePermission(handle))) { toast.warning('Permission to the folder was not granted'); return }
       await get().openHandle(handle, false)
     },
@@ -181,16 +188,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       }
       if (!directory) {
         // the example or a browser copy: the working copy is already saved; offer a folder when the browser has one
-        if (canOpenFolders() && confirm('This project is not in a folder yet. Choose an empty folder to save it into?')) {
+        if (canOpenFolders() && await confirmDialog({ title: 'Save into a folder?', message: 'This project is not in a folder yet. Choose an empty folder to save it into.', confirm: 'Choose folder…', cancel: 'Keep in browser storage' })) {
           let handle: FileSystemDirectoryHandle
           try { handle = await pickDirectory() } catch { return }
-          const dir = handleDirectory(handle)
-          for (const p of doc.paths()) await dir.write(p, doc.textOf(p)!)
-          doc.markSaved(doc.dirtyPaths())
-          await workingCopies.rememberHandle(handle).catch(() => undefined)
-          install(doc, { kind: 'folder', name: handle.name }, dir)
-          set({ lastFolder: handle.name })
-          toast.success(`Saved ${doc.paths().length} files to ${handle.name}`)
+          await get().saveInto(handle)
           return
         }
         await workingCopies.save(doc, source)
@@ -199,7 +200,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       }
       // files changed on disk since they were read: ask before overwriting them
       const conflicts = await stamps.changed(directory, all ? doc.paths() : doc.dirtyPaths())
-      if (conflicts.length && !confirm(`${conflicts.length} file(s) changed on disk since they were read:\n\n${conflicts.slice(0, 12).join('\n')}${conflicts.length > 12 ? '\n…' : ''}\n\nOverwrite them with the editor's version?`)) {
+      if (conflicts.length && !(await confirmDialog({ title: 'Files changed on disk', message: `${conflicts.length} file(s) changed on disk since they were read. Overwrite them with the editor's version?`, details: conflicts, confirm: 'Overwrite', danger: true }))) {
         toast.warning('Save cancelled: files changed on disk')
         return
       }
@@ -221,6 +222,34 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       } catch (e) {
         toast.error(`Save failed: ${(e as Error).message}`)
       }
+    },
+
+    async saveInto(handle) {
+      flushPendingEdits()
+      const doc = get().doc
+      if (!doc) return
+      const dir = handleDirectory(handle)
+      for (const p of doc.paths()) await dir.write(p, doc.textOf(p)!)
+      for (const p of doc.dirtyPaths()) if (!doc.has(p)) await dir.remove(p).catch(() => undefined)
+      doc.markSaved(doc.dirtyPaths())
+      await workingCopies.rememberHandle(handle).catch(() => undefined)
+      install(doc, { kind: 'folder', name: handle.name }, dir)
+      set({ lastFolder: handle.name })
+      toast.success(`Saved ${doc.paths().length} files to ${handle.name}`)
+    },
+
+    async newProject(template, name, into) {
+      if (!(await confirmDiscard('Start a new project'))) return
+      let handle: FileSystemDirectoryHandle | undefined
+      if (into === 'pick') { try { handle = await pickDirectory() } catch { return } } else handle = into
+      const texts = templateFiles(template, name)
+      // a new project is unsaved: every file is new (dirty) until it is written somewhere
+      const values: Record<string, unknown> = {}
+      for (const [p, t] of Object.entries(texts)) values[p] = JSON.parse(t)
+      const doc = ProjectDoc.fromWorkingCopy({}, values)
+      install(doc, { kind: 'browser', name }, null)
+      if (handle) await get().saveInto(handle)
+      else toast.success(`New project ${name} (in browser storage until you save it into a folder)`)
     },
 
     async checkDisk() {
@@ -251,7 +280,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     async revert() {
       const { source, directory } = get()
       if (!source) return
-      if (!confirmDiscard(source.kind === 'folder' ? 'Revert to the files on disk' : 'Reset the example')) return
+      if (!(await confirmDiscard(source.kind === 'folder' ? 'Revert to the files on disk' : 'Reset the example'))) return
       if (source.kind === 'folder' && directory) {
         install(ProjectDoc.fromTexts(await readProject(directory)), source, directory)
         toast.success('Reverted to the files on disk')

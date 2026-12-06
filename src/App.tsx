@@ -1,7 +1,9 @@
 /*
  * App.tsx — the shell: toolbar on top; project tree left; the canvas in the
  * centre with the problems panel beneath it; the inspector right; Playtest
- * docked at the far right. The original editor's layout.
+ * docked at the far right. The original editor's layout. Documents (schema,
+ * entities, rules, settings, the line sheet) open as tabs in the centre in
+ * place of the canvas; the inspector is hidden while one is shown.
  *
  * Global keys: Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z (or Ctrl+Y) redo,
  * Ctrl/Cmd+S save, Alt+←/→ back/forward, Ctrl/Cmd+K search (Tab on the
@@ -18,6 +20,8 @@
 
 import { useEffect, useState } from 'react'
 import { Canvas } from '@/components/Canvas/Canvas'
+import { DialogHost } from '@/components/Dialog/Dialog'
+import { DocTabs, DocView } from '@/components/Docs/DocView'
 import { Inspector } from '@/components/Inspector/Inspector'
 import { PlayPanel } from '@/components/PlayPanel/PlayPanel'
 import { ProblemsPanel } from '@/components/ProblemsPanel/ProblemsPanel'
@@ -46,6 +50,7 @@ export function App() {
   const address = useViewStore(s => s.address)
   const leftOpen = useViewStore(s => s.leftOpen)
   const playOpen = useViewStore(s => s.playOpen)
+  const center = useViewStore(s => s.center)
   const [search, setSearch] = useState(false)
 
   useEffect(() => {
@@ -53,6 +58,7 @@ export function App() {
     window.__arboretum = {
       project: useProjectStore, view: useViewStore, play: usePlayStore, viewer: useViewerStore,
       openHandle: (h: FileSystemDirectoryHandle) => useProjectStore.getState().openHandle(h),
+      saveInto: (h: FileSystemDirectoryHandle) => useProjectStore.getState().saveInto(h),
       /** estimated vs rendered height of the open conversation's nodes (tuning shapes.ts estimates) */
       heights: () => {
         const conv = useProjectStore.getState().doc?.project.index.conversationByAddress.get(useViewStore.getState().address ?? '')
@@ -107,17 +113,19 @@ export function App() {
       <div className={styles.body}>
         {leftOpen && <ProjectTree />}
         <div className={styles.center}>
+          <DocTabs />
           <div className={styles.canvasWrap}>
-            {status === 'ready' ? <Canvas /> : <div className={styles.booting}>Loading project…</div>}
+            {status !== 'ready' ? <div className={styles.booting}>Loading project…</div> : center ? <DocView kind={center} /> : <Canvas />}
           </div>
           <ProblemsPanel />
           <StatusLine />
         </div>
-        <Inspector />
+        {!center && <Inspector />}
         {playOpen && <PlayPanel />}
       </div>
       {search && <QuickOpen onClose={() => setSearch(false)} />}
       <ToastStack />
+      <DialogHost />
     </div>
   )
 }
