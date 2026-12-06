@@ -13,8 +13,8 @@
  * the shape asked (getVariable: global; getEntityVariable: per-entity), and
  * writes only game-owned read_write ones, so a runtime that routes state by
  * anything but the compiled node kind fails visibly. It keeps the host
- * interaction log a conformance transcript prints (spec §17): reads per name,
- * calls per canonical key, and every write in order. Every command the
+ * interaction log a conformance transcript prints (spec §17): the set of names
+ * read, the set of canonical call keys, and every write in order. Every command the
  * runtime runs is recorded in `commands`, in order. No check is resolved here
  * unless `checks` forces it.
  *
@@ -71,10 +71,10 @@ export class MockHost implements HostProvider {
   /** game-owned variables dialogue wrote, with their latest value */
   readonly writes = new Map<string, JsonScalar>()
   // ── the host interaction log (spec §17): what a conformance transcript prints of the host ──
-  /** every variable read through the host, by name (per-entity ones as <entity id>.<name>), with how many times */
-  readonly reads = new Map<string, number>()
-  /** every function call, by canonical key, with how many times */
-  readonly calls = new Map<string, number>()
+  /** every variable read through the host at least once, by name (per-entity ones as <entity id>.<name>) */
+  readonly reads = new Set<string>()
+  /** every function called at least once, by canonical key */
+  readonly calls = new Set<string>()
   /** every variable write through the host, in order, with the declared type of what was written (if it is a variable) */
   readonly writeLog: [string, JsonScalar, TypeName | undefined][] = []
   readonly commands: CommandCall[] = []
@@ -120,10 +120,10 @@ export class MockHost implements HostProvider {
   /**
    * Strict: only a game-owned variable of the asked shape (global, or per-entity of a known entity)
    * is served; anything else is answered with no value, so a runtime that routes a dialogue-owned
-   * variable to the host fails visibly. Every read is counted, under the name asked.
+   * variable to the host fails visibly. Every read is recorded, under the name asked.
    */
   private read(key: string, shape: (r: VarRef) => boolean): JsonScalar | undefined {
-    this.reads.set(key, (this.reads.get(key) ?? 0) + 1)
+    this.reads.add(key)
     const r = varRef(this.view, key)
     if (!r || r.decl.owner !== 'game' || !shape(r)) return undefined
     if (this.values.has(key)) return this.values.get(key)
@@ -143,8 +143,7 @@ export class MockHost implements HostProvider {
 
   callFunction(name: string, args: JsonScalar[]): JsonScalar | undefined {
     const key = this.callKey(name, args)
-    const counted = key ?? `${name}(?)`
-    this.calls.set(counted, (this.calls.get(counted) ?? 0) + 1)
+    this.calls.add(key ?? `${name}(?)`)
     const decl = this.program.schema.functions.get(name)?.decl
     if (!decl) return undefined
     if (key !== undefined && this.functions.has(key)) return this.functions.get(key)
@@ -202,8 +201,8 @@ export class MockHost implements HostProvider {
     for (const [k, v] of this.values) m.values.set(k, v)
     for (const [k, v] of this.functions) m.functions.set(k, v)
     for (const [k, v] of this.writes) m.writes.set(k, v)
-    for (const [k, v] of this.reads) m.reads.set(k, v)
-    for (const [k, v] of this.calls) m.calls.set(k, v)
+    for (const k of this.reads) m.reads.add(k)
+    for (const k of this.calls) m.calls.add(k)
     m.writeLog.push(...this.writeLog)
     for (const [k, v] of this.checks) m.checks.set(k, v)
     m.commands.push(...this.commands)

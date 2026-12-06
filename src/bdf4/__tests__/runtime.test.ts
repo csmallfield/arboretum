@@ -691,10 +691,10 @@ describe('host-owned state', () => {
     const t = playRuns(p, [{ start: { conversation: 'main' } }], { variables: { stat: 4 }, functions: { 'greet(bob, true)': 'HEY' } }, true)
     expect(said(t)).toEqual(['14 4 1.5 ', 'loud'])
     // the host interaction log: reads per name, calls per canonical key, writes in order
-    expect(t.filter(x => /^(read|call|write) /.test(x))).toEqual(['read coins=2', 'read stat=2', 'read w.temp=1', 'call greet(bob, true)=1', 'write coins=14'])
+    expect(t.filter(x => /^(read|call|write) /.test(x))).toEqual(['read coins', 'read stat', 'read w.temp', 'call greet(bob, true)', 'write coins=14'])
   })
 
-  it('routes by the compiled node kind, so a runtime that routes by name or caches host reads prints a different transcript', () => {
+  it('routes by the compiled node kind, so a runtime that routes by name prints a different transcript; caching host reads does not', () => {
     // a stale pack whose node says dialogue-owned for a game-owned variable fails instead of guessing
     const pack = testPack({ convs: { main: { nodes: [line('a', '{coins}', { next: n('e') }), end('e')] } } })
     const chunk = Object.values(pack.chunks)[0]
@@ -704,7 +704,8 @@ describe('host-owned state', () => {
     const stale = playtest(new Program(memorySource(pack))).rt
     stale.start('main')
     expect(stale.errors.map(e => e.code)).toEqual(['eval.unresolved'])
-    // a host that caches reads (as a port that read each game variable once would) shows fewer reads
+    // a port may cache host reads within one stretch of evaluation (§17): the log records which
+    // values were read, not how often, so a caching host prints the same
     class Caching extends MockHost {
       private cache = new Map<string, unknown>()
       getVariable(name: string) { if (!this.cache.has(name)) this.cache.set(name, super.getVariable(name)); return this.cache.get(name) as ReturnType<MockHost['getVariable']> }
@@ -713,8 +714,8 @@ describe('host-owned state', () => {
     new Runtime(p, { host: reference }).start('main')
     const cached = new Caching(p)
     new Runtime(p, { host: cached }).start('main')
-    expect(reference.reads.get('coins')).toBe(2)
-    expect(cached.reads.get('coins')).toBe(1)
+    expect([...cached.reads].sort()).toEqual([...reference.reads].sort())
+    expect(reference.reads.has('coins')).toBe(true)
   })
 
   it('treats a host value of the wrong type as a failure with a fallback', () => {

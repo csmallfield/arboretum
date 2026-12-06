@@ -19,8 +19,6 @@ import { Runtime } from '../runtime'
 import { end, l, line, n, opt, testPack, testProgram, type TestProject } from './helpers'
 import { waysideCases } from './wayside-cases'
 
-const hostless = (t: string[]) => t.filter(x => !/^(read|call) /.test(x))
-
 describe('the save/restore property', () => {
   const project = loadProject(nodeFs(join(__dirname, '../../../examples/wayside.bdf')))
   const built = buildPack(project)
@@ -44,8 +42,8 @@ describe('the save/restore property', () => {
         const resumed = new Runner(program, c, s)
         while (resumed.tick()) { /* continue */ }
         // restoring presents the resting step again, rendering its text now, which may read the host
-        // again: host read and call counts are the one part of a transcript a restore may change
-        expect(hostless(resumed.out), `${c.name} restored after ${s.out.length} lines`).toEqual(hostless(c.transcript))
+        // again; transcripts record which host values were read, not how often (§17), so nothing differs
+        expect(resumed.out, `${c.name} restored after ${s.out.length} lines`).toEqual(c.transcript)
         restores++
         // where the save rested: a blocking command inside an option's do, in an included or a called conversation
         const blob = s.blob as { parked?: unknown; closing?: { waiting?: unknown }; entities: unknown[]; stack: unknown[] }

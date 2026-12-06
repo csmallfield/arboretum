@@ -470,9 +470,9 @@ class Runner:
 		for k in _sorted_keys(rt.checks):
 			out.append("check %s=%s" % [k, rt.checks[k]["outcome"]])
 		for k in _sorted_keys(host.reads):
-			out.append("read %s=%d" % [k, host.reads[k]])
+			out.append("read " + String(k))
 		for k in _sorted_keys(host.calls):
-			out.append("call %s=%d" % [k, host.calls[k]])
+			out.append("call " + String(k))
 		for w in host.write_log:
 			out.append("write %s=%s" % [w[0], _scalar(w[1], w[2])])
 

@@ -13,9 +13,9 @@
 # (get_variable: a global; get_entity_variable: a per-entity variable of a
 # known entity) and writes only game-owned read_write ones, so a runtime
 # that routes state by anything but the compiled node kind fails visibly. It
-# keeps the host interaction log a transcript prints: reads per name (per-
-# entity ones as <entity id>.<name>), calls per canonical key, every write
-# in order.
+# keeps the host interaction log a transcript prints: the set of names read
+# (per-entity ones as <entity id>.<name>), the set of canonical call keys,
+# every write in order.
 #
 # Calls are matched by a canonical key, `name(arg, …)`, each argument written
 # as a literal of its declared type: 'text' (with \' and \\ escapes),
@@ -42,8 +42,8 @@ var values: Dictionary = {}
 ## canonical call key → result
 var functions: Dictionary = {}
 # ── the host interaction log (spec §17) ──
-var reads: Dictionary = {}
-var calls: Dictionary = {}
+var reads: Dictionary = {}            # name → true: read at least once
+var calls: Dictionary = {}            # canonical call key → true: called at least once
 var write_log: Array = []            # [[key, value, declared type or null], …] in order
 var commands: Array = []
 var closes: Array = []
@@ -79,7 +79,7 @@ func set_entity_variable(entity: String, var_name: String, value: Variant) -> vo
 
 
 func _read(key: String, shape: String) -> Variant:
-	reads[key] = int(reads.get(key, 0)) + 1
+	reads[key] = true
 	var r: Variant = Vars.var_ref(program, entities, key)
 	if r == null or r["decl"].get("owner", "dialogue") != "game" or r["k"] != shape:
 		return null
@@ -101,8 +101,7 @@ func _write(key: String, value: Variant, shape: String) -> void:
 
 func call_function(fn: String, args: Array) -> Variant:
 	var key: Variant = call_key(fn, args)
-	var counted: String = key if key != null else fn + "(?)"
-	calls[counted] = int(calls.get(counted, 0)) + 1
+	calls[key if key != null else fn + "(?)"] = true
 	var decl: Variant = program.schema_functions.get(fn, null)
 	if decl == null:
 		return null

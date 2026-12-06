@@ -7,10 +7,10 @@
 # EVERY step of EVERY Wayside conformance case, save, restore into a fresh
 # runtime over a copy of the game state (the save goes through JSON, as it
 # would through a file), finish the case, and require the identical
-# remaining transcript. Restoring presents the resting step again, rendering
-# its text now, which may read the host again: host `read` and `call` counts
-# are the one part of a transcript a restore may change, so — exactly as the
-# reference does — those lines are ignored and nothing else.
+# remaining transcript, every line of it. Restoring presents the resting step
+# again, rendering its text now, which may read the host again; transcripts
+# record which host values were read, not how often (spec §17), so nothing
+# is ignored.
 #
 # Also required, as in the reference: more than three restores per case on
 # average; restores while resting on a blocking command inside an option's
@@ -27,15 +27,6 @@ const BdfConformanceScript = preload("res://addons/bdf/bdf_conformance.gd")
 const PACK_PATH: String = "res://data/wayside.bdfpack"
 const EXPECTED_PATH: String = "res://data/wayside.expected.json"
 const MAX_REPORTED: int = 15
-
-
-static func hostless(t: Array) -> Array:
-	var out: Array = []
-	for line in t:
-		var s: String = line
-		if not (s.begins_with("read ") or s.begins_with("call ")):
-			out.append(s)
-	return out
 
 
 func _init() -> void:
@@ -71,8 +62,8 @@ func _init() -> void:
 			while resumed.tick():
 				pass
 			restores += 1
-			var want: Array = hostless(c["transcript"])
-			var got: Array = hostless(resumed.out)
+			var want: Array = c["transcript"]
+			var got: Array = resumed.out
 			if want != got:
 				failures.append([c["name"], "restored after %d lines" % at_line, _first_difference(want, got)])
 			# where the save rested

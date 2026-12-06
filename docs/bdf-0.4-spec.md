@@ -1357,9 +1357,20 @@ picks; a Check evaluates input, then difficulty, then resolves.
   `interrupt()` under `suspend` takes the dialogue's run values with it and
   `resume()` puts them back. A rule (§9.3) reads run-scope variables as the
   current state has them.
-- **Host reads.** Every evaluation of a `game` or `entity_game` node is one
-  host read and every evaluation of a `call` one host call, in evaluation
-  order; nothing is cached (§17 counts them).
+- **Host reads (decided 2026-12-06, §14 #34).** A `game` or `entity_game`
+  node reads through the host and a `call` node calls it, in evaluation
+  order. A port may **cache or re-evaluate freely**, provided every read
+  observes the host's state at the moment of evaluation: a value obtained
+  from the host may be reused only within one *stretch of evaluation* —
+  the evaluation between two **host-visible points**, which are the runtime
+  returning to the host (resting on a step, or returning from any call the
+  host made: `start()`, `advance()`, `evaluate()`, …) and the runtime
+  calling the host for anything other than a read (`command`, `setVariable`
+  / `setEntityVariable`, `resolveCheck`, `ended`, a bark's line callback).
+  Across such a point it must ask again — so a read after a write through
+  the host sees the write, and nothing read before a step is reused after
+  it. Conformance records *which* values were read and called, not how
+  often (§17), so caching and re-rendering on restore are invisible to it.
 
 ### 10.8 Randomness
 
@@ -1684,6 +1695,7 @@ an editor is built on the format; sub-decisions §16 #85 onward):
 |---|---|---|
 | 30 | A simple canonical text form for floats | Fixed point, at most four fractional digits, half away from zero, specified as IEEE-754 double operations; exact below 2^53 / 10000, a runtime failure outside it; ints plain (§10.6). Replaces JavaScript's shortest round-trip printing. |
 | 33 | A defined integer range | `int` is a signed integer in ±(2^53 − 1); any result outside it (arithmetic, a host, save or setup value, a `random` span, a pack literal) is a runtime failure (`eval.out_of_range`), never wraparound; a float result that is NaN or infinite likewise; an out-of-range int literal or a non-finite number in source is `literal.out_of_range` (§6.1, §10.6). |
+| 34 | Conformance does not count host reads | The final `read` and `call` lines list each name and call key read or called at least once, sorted; ports may cache or re-evaluate provided every read observes the host's state at the moment of evaluation (no reuse across a step or a host callback) (§10.7, §17). Transcript format version 6. |
 
 Open questions with no recommendation yet:
 
@@ -2139,6 +2151,12 @@ sub-decision the rulings left open.
     64-bit port tests a product in doubles before multiplying, so it never
     overflows. Integer members of source files (`priority`, a case
     `weight`) are range-checked like literals.
+89. **The boundary of a cached host read** is any host-visible point: the
+    runtime returning to the host, or calling it for anything but a read
+    (`command`, a write, `resolveCheck`, `ended`, a bark's line callback).
+    A read itself is not a boundary (a host that changed its state *during*
+    a read is misbehaving). The reference reads every time; its mock host
+    records a set.
 
 ---
 
@@ -2159,7 +2177,8 @@ makes the final `var` lines list only the variables that **changed** during
 the case (the rule below), instead of every variable of every entity.
 Version 6 (2026-12-06, the porting fixes, §14 #30–#34) prints numbers with
 the fixed-point printer of §10.6 (a refused float as `?`), and JSON scalars
-as values of their declared type.
+as values of their declared type; and the final `read` and `call` lines are
+sets (`read <name>`, `call <key>`), no longer counts.
 
 ```jsonc
 {
@@ -2259,10 +2278,10 @@ var <name>=<value>        every dialogue-owned variable, global and per entity (
 seen <key>=<count>        every non-zero count, by memory key (uid, or uid@<entity id> for
                           per-partner memory, so each partner's entries are distinct), sorted
 check <key>=<outcome>     every remembered check, by memory key, sorted
-read <name>=<count>       every variable read through the host (per-entity: <entity id>.<name>),
-                          with the number of reads, sorted
-call <key>=<count>        every function call through the host, by canonical key, with the
-                          number of calls, sorted
+read <name>               every game-owned variable read through the host at least once
+                          (per-entity: <entity id>.<name>), once each, sorted
+call <key>                every function called through the host at least once, by canonical
+                          key, once each, sorted
 write <name>=<value>      every variable write through the host, in the order written
 ```
 
@@ -2281,14 +2300,14 @@ serves only game-owned variables of the shape asked (`getVariable`: a
 global; `getEntityVariable`: a per-entity one of a known entity) and writes
 only game-owned `read_write` ones, answering anything else with no value. A
 port that routes a variable by name instead of by compiled kind, reads a
-game variable from its own store, caches host reads or calls a function a
-different number of times prints a different transcript. Counts rather than
-an ordered log of every read keep transcripts readable (a menu reads the
-same variable many times); writes are rare and their order matters, so
-they are listed in order. Every evaluation of a `game` / `entity_game` /
-`call` node is one host interaction (§10.7). A `reload` renders its resting
-step again, so it may add reads and calls (the save/restore property test
-ignores only `read` and `call` lines for that reason).
+game variable from its own store, or evaluates something the reference does
+not (or skips something it does) prints a different transcript. Reads and
+calls are **sets** — a name or call key is printed once if it was asked for
+at least once — so a port may cache or re-evaluate as §10.7 allows: neither
+changes the set, and a `reload`, which renders its resting step again, adds
+nothing that was not already read. Writes are rare and their order matters,
+so they are listed in order. The save/restore property compares whole
+transcripts, these lines included.
 
 Values print as §10.6 says (ints plain, floats in fixed point with at most
 four fractional digits, `true`/`false`, enum member names, entity ids,

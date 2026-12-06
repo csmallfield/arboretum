@@ -126,8 +126,8 @@ describe('Wayside pack and conformance transcripts', () => {
       ['dispatch by entity id', /^@ find marta talk -> inn\/marta_greeting$/],
       ['own bark', /^@ bark marta bark -> barks\/marta_barks$/],
       ['game write', /^write coins=/],
-      ['host read counted', /^read coins=\d+$/],
-      ['host call counted', /^call price_of\(lantern\)=\d+$/],
+      ['host read recorded', /^read coins$/],
+      ['host call recorded', /^call price_of\(lantern\)$/],
       // Old Dov's override (rep: wary) is below neutral, so the cellar check is 3 harder
       ['per-entity override', /^% check n_9amz1agn7g d20_crit input=\d+ difficulty=15 /],
       ['per-partner count', /^seen l_\w+@bryn=1$/],
@@ -140,7 +140,7 @@ describe('Wayside pack and conformance transcripts', () => {
       ['leave', /^@ leave$/],
       // game integration
       ['a rule gates a topic (raid news)', /^\? \d+ \S+ They say raiders are on the east road\.$/],
-      ['a game-owned per-entity variable read through the host', /^read raid\.stage=\d+$/],
+      ['a game-owned per-entity variable read through the host', /^read raid\.stage$/],
       ['a logic graph called from dialogue', /^\+ call inn\/raid_reaction start$/],
       ['a logic graph run()', /^@ run inn\/raid_reaction /],
       ['a check resolved without a step', /^% auto /],
