@@ -44,5 +44,12 @@ export { formatValue, formatInt, formatFloat, fromJson, toJson, zeroValue, type 
 export { varRef, type VarRef } from './vars'
 export { Workspace, type FileInput, type RefreshReport } from './workspace'
 export { autoLayout, placeMissing, type AutoLayoutOptions, type NodeSize } from './autolayout'
-export { renewUids, type Renewed } from './clone'
+export { renewUids, renewNodes, ownedUids, type Renewed, type RenewedNodes } from './clone'
+export { getAt, setAt, parsePath, renameKey, type PathKey } from './paths'
+export { applyEdits, rewriteExpr, rewriteText, renameHead, renameUids, type NameSite, type NameRewriter, type Edit } from './rewrite'
+export {
+  renameConversation, renameEntry, renameRole, renameParam, deleteNodes, copyNodes, pasteNodes, newConversation, duplicateConversation,
+  deleteConversation, conversationFolders, isAddress, convPath, layoutPath, type Files, type Fragment, type Refactor, type RefactorResult,
+} from './refactor'
+export { SWATCHES, isSwatch, type Swatch } from './swatches'
 export { readFile, assembleProject, type ParsedFile } from './load'
