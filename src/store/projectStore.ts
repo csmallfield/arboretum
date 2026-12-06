@@ -37,6 +37,7 @@ import { EXAMPLE_NAME, exampleFiles } from '@/editor/persistence/example'
 import { canOpenFolders, ensurePermission, handleDirectory, pickDirectory } from '@/editor/persistence/fsAccess'
 import { idbAvailable, idbDelete, idbGet, idbSet } from '@/editor/persistence/idb'
 import { DiskStamps, mapKeyValue, readProject, saveProject, WorkingCopyStore, type KeyValue, type ProjectSource } from '@/editor/persistence/session'
+import { revertAction } from '@/editor/persistence/revert'
 import { templateFiles, type Template } from '@/editor/persistence/templates'
 import { confirmDialog } from './dialogStore'
 import { toast } from './toastStore'
@@ -348,7 +349,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
     async revert() {
       const { source, directory } = get()
-      if (!source) return
+      if (!source || !revertAction(source)) return
       if (!(await confirmDiscard(source.kind === 'folder' ? 'Revert to the files on disk' : 'Reset the example'))) return
       if (source.kind === 'folder' && directory) {
         install(ProjectDoc.fromTexts(await readProject(directory)), source, directory)

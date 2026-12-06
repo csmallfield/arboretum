@@ -15,6 +15,7 @@ import { ContextMenu, type ContextMenuItem } from '@/components/ContextMenu/Cont
 import { useDiagnosticIndex, useDoc } from '@/hooks/useProject'
 import { ask } from '@/store/dialogStore'
 import { canOpenFolders } from '@/editor/persistence/fsAccess'
+import { revertAction } from '@/editor/persistence/revert'
 import { autoLayoutConversation } from '@/store/canvasActions'
 import { usePlayStore } from '@/store/playStore'
 import { useProjectStore } from '@/store/projectStore'
@@ -75,7 +76,7 @@ export function Toolbar() {
     ...(lastFolder && !(source?.kind === 'folder' && source.name === lastFolder) ? [{ label: `Reopen ${lastFolder}`, onClick: () => void project.reopenFolder() }] : []),
     { label: 'Save', shortcut: 'Ctrl+S', divider: true, onClick: () => void project.save() },
     { label: 'Save all (rewrite every file canonically)', disabled: source?.kind !== 'folder', onClick: () => void project.save(true) },
-    { label: source?.kind === 'folder' ? 'Revert to disk' : 'Reset example', danger: true, onClick: () => void project.revert() },
+    ...(revertAction(source) ? [{ label: revertAction(source)!.label, danger: true, onClick: () => void project.revert() }] : []),
     { label: 'Open example (Wayside)', divider: true, onClick: () => void project.openExample() },
     { label: 'Project settings', divider: true, onClick: () => view.openDoc('project') },
     { label: 'Line sheet', onClick: () => view.openDoc('lines') },
