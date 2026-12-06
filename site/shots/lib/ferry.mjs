@@ -108,3 +108,6 @@ export async function addEnum(ed, name, members) {
   await ed.dialog({ name, members })
   await ed.wait(250)
 }
+
+/** The conversation strip at the top of the canvas (kind, title, partner, dispatch, entries). */
+export const STRIP = '[data-testid="canvas"] [class*="strip"]'

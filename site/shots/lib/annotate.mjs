@@ -21,6 +21,7 @@
  *   span: target,                           widen the crop to this element's full width (a panel)
  *   within: target,                         never show beyond this element
  *   noRing: false,                          badges only
+ *   keepToasts: false,                      notifications are hidden unless the shot is about one
  * }
  */
 
@@ -133,7 +134,7 @@ export async function shoot(page, file, opts = {}) {
   arrows.forEach((a, i) => { if (a.label) { legend.push({ n: legend.length + 1, label: a.label }); badges.push({ n: legend.length, ...arrowGeo[i].mid }) } })
   keys.forEach(k => { if (k.label) legend.push({ n: null, label: k.label, keys: k.keys }) })
 
-  await page.evaluate(({ boxes, badges, arrowGeo, keyGeo, size, dim, noRing, mark, vp }) => {
+  await page.evaluate(({ boxes, badges, arrowGeo, keyGeo, size, dim, noRing, mark, vp, keepToasts }) => {
     const root = document.createElement('div')
     root.id = '__shot_overlay'
     Object.assign(root.style, { position: 'fixed', inset: '0', zIndex: '2147483647', pointerEvents: 'none', fontFamily: "'Inter Variable', Inter, system-ui, sans-serif" })
@@ -184,12 +185,14 @@ export async function shoot(page, file, opts = {}) {
       root.appendChild(el)
     }
     document.body.appendChild(root)
-  }, { boxes, badges, arrowGeo, keyGeo, size, dim: !!opts.dim, noRing: !!opts.noRing, mark: MARK, vp })
+    // notifications that happen to be up are not part of the step (unless the step is about one)
+    if (!keepToasts) { const st = document.createElement('style'); st.id = '__shot_style'; st.textContent = '[aria-label="Notifications"]{visibility:hidden!important}'; document.head.appendChild(st) }
+  }, { boxes, badges, arrowGeo, keyGeo, size, dim: !!opts.dim, noRing: !!opts.noRing, mark: MARK, vp, keepToasts: !!opts.keepToasts })
   await page.waitForTimeout(60)
   mkdirSync(dirname(file), { recursive: true })
   const clip = { x: Math.round(crop.x), y: Math.round(crop.y), width: Math.round(crop.width), height: Math.round(crop.height) }
   await page.screenshot({ path: file, clip, animations: 'disabled', caret: 'hide' })
-  await page.evaluate(() => document.getElementById('__shot_overlay')?.remove())
+  await page.evaluate(() => { document.getElementById('__shot_overlay')?.remove(); document.getElementById('__shot_style')?.remove() })
   optimise(file)
   const sidecar = { width: clip.width, height: clip.height, legend }
   writeFileSync(file.replace(/\.png$/, '.json'), JSON.stringify(sidecar, null, 2) + '\n')

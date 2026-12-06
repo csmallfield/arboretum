@@ -29,7 +29,7 @@ export default async function ({ page, ed, shot }) {
   await ed.pick(l1)
   await page.keyboard.press('Delete'); await ed.wait(400)
   await shot('deleted-toast', {
-    crop: '[class*="toast" i] >> nth=0', pad: 8,
+    crop: '[class*="toast" i] >> nth=0', pad: 8, keepToasts: true,
     callouts: [{ target: '[class*="toast" i] button:has-text("Undo")', label: 'Every delete can be undone from the toast (or <kbd>Ctrl</kbd>+<kbd>Z</kbd>).' }],
   }).catch(() => {})
   const [o1] = await rows(ed, A, ch)

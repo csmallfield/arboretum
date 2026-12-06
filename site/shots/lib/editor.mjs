@@ -72,9 +72,11 @@ export function editor(page) {
     },
     nodeEl: uid => page.locator(`[data-item-id="${uid}"]`),
     rowEl: (uid, row) => page.locator(`[data-item-id="${uid}"] [data-row="${row}"]`),
-    async pick(uid) { await ed.ensureVisible(uid); await page.locator(`[data-item-id="${uid}"] header`).click(); await wait(150) },
-    async pickRow(uid, row) { await ed.ensureVisible(uid); await ed.rowEl(uid, row).first().click({ position: { x: 12, y: 8 } }); await wait(150) },
-    async pickOutcome(uid, name) { await ed.ensureVisible(uid); await page.locator(`[data-item-id="${uid}"] [class*="outcome"] >> text=${name}`).first().click(); await wait(150) },
+    /** An option's in-place editor stays open after Enter (Enter keeps, Esc closes): close it. */
+    async closeInPlace() { if (await page.locator('[data-testid="in-place"]').count()) { await page.keyboard.press('Escape'); await wait(150) } },
+    async pick(uid) { await ed.closeInPlace(); await ed.ensureVisible(uid); await page.locator(`[data-item-id="${uid}"] header`).click(); await wait(150) },
+    async pickRow(uid, row) { await ed.closeInPlace(); await ed.ensureVisible(uid); await ed.rowEl(uid, row).first().click({ position: { x: 12, y: 8 } }); await wait(150) },
+    async pickOutcome(uid, name) { await ed.closeInPlace(); await ed.ensureVisible(uid); await page.locator(`[data-item-id="${uid}"] [class*="outcome"] >> text=${name}`).first().click(); await wait(150) },
     async palette(type) {
       await page.click(`[data-testid="palette"] [data-type="${type}"]`); await wait(320)
       return (await ed.selected())[0]
@@ -109,8 +111,8 @@ export function editor(page) {
      * given canvas items (node or scenario uids; all items when empty) at
      * `zoom`, leaving room for the palette on the left.
      */
-    async show(uids = [], { zoom = 1, left = 150, top = 110 } = {}) {
-      await page.evaluate(([uids, zoom, left, top]) => {
+    async show(uids = [], { zoom = 1, left = 150, top = 110, align = 'center' } = {}) {
+      await page.evaluate(([uids, zoom, left, top, align]) => {
         const shell = document.querySelector('[data-testid="canvas"]').getBoundingClientRect()
         const st = window.__arboretum, s = st.viewer.getState(), vp = s.viewport
         const conv = st.project.getState().doc.project.index.conversationByAddress.get(st.view.getState().address)
@@ -127,8 +129,9 @@ export function editor(page) {
         const x2 = Math.max(...boxes.map(b => b.x + b.w)), y2 = Math.max(...boxes.map(b => b.y + b.h))
         const w = shell.width - left, h = shell.height - top
         zoom = Math.min(zoom, (w - 40) / (x2 - x1), (h - 40) / (y2 - y1))
-        s.setViewport({ zoom, x: (x1 + x2) / 2 - (left + w / 2) / zoom, y: (y1 + y2) / 2 - (top + h / 2) / zoom })
-      }, [uids, zoom, left, top])
+        const y = align === 'top' ? y1 - (top + 40) / zoom : (y1 + y2) / 2 - (top + h / 2) / zoom
+        s.setViewport({ zoom, x: (x1 + x2) / 2 - (left + w / 2) / zoom, y })
+      }, [uids, zoom, left, top, align])
       await wait(350)
     },
     /** Pan (keeping the zoom) so that item `uid` is fully on the canvas. */
@@ -150,6 +153,7 @@ export function editor(page) {
       await page.keyboard.press('Control+A')
       await page.keyboard.type(text)
       await page.keyboard.press(key); await wait(200)
+      if (row && key === 'Enter') await ed.closeInPlace()
     },
     async typeField(sel, text, { clear = true } = {}) {
       const f = page.locator(`${sel}:is(input, textarea), ${sel} textarea, ${sel} input`).first()
