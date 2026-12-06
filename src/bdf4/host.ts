@@ -157,3 +157,8 @@ export type TraceEvent =
   | { kind: 'error'; error: RuntimeError }
   /** a Check resolved without yielding a step (in a bark or a run()): its proposal, which was taken */
   | { kind: 'check'; check: CheckStep }
+  /**
+   * a node took effect (§10.7 step 3: its gate passed and its count went up) — for tools that follow
+   * a run on a graph (the editor's Playtest); not part of conformance transcripts
+   */
+  | { kind: 'node'; conversation: Uid; node: Uid }

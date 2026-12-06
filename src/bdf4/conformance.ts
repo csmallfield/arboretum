@@ -142,7 +142,7 @@ export function scalarText(program: Program, entities: EntityView, j: JsonScalar
   return String(j)
 }
 
-function traceLine(e: TraceEvent): string {
+function traceLine(e: Exclude<TraceEvent, { kind: 'node' }>): string {
   switch (e.kind) {
     case 'call': return `+ call ${e.conversation} ${e.entry}`
     case 'include': return `+ include ${e.conversation}`
@@ -211,7 +211,7 @@ export class Runner {
 
   /** A fresh runtime over the host, with the ephemeral entities the game has registered (they are host state). */
   private runtime(): Runtime {
-    const rt = new Runtime(this.program, { host: this.host, seed: this.c.setup?.seed ?? 1, trace: e => this.out.push(traceLine(e)) })
+    const rt = new Runtime(this.program, { host: this.host, seed: this.c.setup?.seed ?? 1, trace: e => { if (e.kind !== 'node') this.out.push(traceLine(e)) } })
     for (const e of this.host.ephemeral.values()) rt.register(e.id, e.type, e.fields, e.variables, { ephemeral: true })
     this.host.entities = rt.entities
     return rt

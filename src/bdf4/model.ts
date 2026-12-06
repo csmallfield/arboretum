@@ -27,6 +27,8 @@ export interface SourceFile {
   text: string
   /** the parsed JSON, before structure checks; absent on a syntax error */
   raw?: JsonValue
+  /** given as a parsed value (an editor's object) rather than read as text: `text` is the canonical writer's */
+  fromValue?: true
 }
 
 export interface LoadedConversation {

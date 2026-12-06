@@ -66,6 +66,10 @@ const blob = rt.save()                                    // JSON (null inside a
 | `HostProvider`, `Step` (`host.ts`) | The engine contract: game-owned globals (`getVariable` / `setVariable`) and per-entity variables (`getEntityVariable(entity, name)` / `setEntityVariable`), `callFunction`, `command(call)` (its `args` a list of `{ name, value }` in the command's declaration order), optional `resolveCheck` and `ended(end)` told of every close (result, or `abandoned`). Steps: line, options, command, check, end, suspended. `MockHost` (strict, with the host interaction log: read and call sets, ordered writes), `playtest(program, setup)` stand in for a game. |
 | `formatValue`, `formatInt`, `formatFloat` | The one value printer (spec §10.6): ints plain, floats in fixed point with at most four fractional digits (undefined — a runtime failure — outside ±2^53 / 10000). |
 | `runScript`, `explore`, `Runner` | Conformance transcripts (spec §17, format version 6: fixed-point floats, scalars by declared type, read / call sets). |
+| `Workspace(files)` | A project edited one file at a time: `set(path, text \| { value } \| null)` re-reads that file only and refreshes what depends on it (a layout edit re-checks one layout; a conversation edit re-checks it, its callers when its surface changed, and whoever names a uid that came or went); `diagnostics` always equals `validateProject(loadProject(…))`; `textOf(path)` is the canonical text to save. What the editor holds its project in. |
+| `autoLayout(conv, size, opts)`, `placeMissing(conv, positions, size, opts)` | Left-to-right layered positions for a conversation's nodes (routing read through `routesOf`), never overlapping whatever the node sizes; `placeMissing` places only nodes without a position, beside their predecessors. |
+| `renewUids(conv, layout, gen)` | A copy of a conversation and its layout under fresh uids, every reference rewritten (routing, entries, `#jumps`, `seen()` in expressions and texts, positions, scenarios). |
+| `explainFind` (on `Runtime`), trace `{ kind: 'node' }` | Tool views: every dispatch candidate with why it won or lost; a trace event when a node takes effect (not part of conformance). |
 
 ## Where things are
 
@@ -75,7 +79,8 @@ writer · `expr.ts` / `typecheck.ts` / `scope.ts` expressions and names ·
 `ty.ts` value types (shared with the runtime) · `text.ts` text ·
 `routing.ts` node outputs · `sites.ts` every expression site and tag list ·
 `load.ts`, `indexes.ts`, `model.ts` the project (and the conversation and
-rule scopes) · `validate*.ts` checks (`validate-rules.ts` for rules) ·
+rule scopes) · `workspace.ts` incremental refresh · `autolayout.ts` node
+positions · `clone.ts` copies under fresh uids · `validate*.ts` checks (`validate-rules.ts` for rules) ·
 `diagnostics.ts` codes · `compile.ts` expressions and texts into the
 compiled form · `build.ts` the pack.
 

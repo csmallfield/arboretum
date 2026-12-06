@@ -20,31 +20,41 @@
  *
  * Semantic checks are validate.ts's job; validateProject() returns these
  * load diagnostics together with its own.
+ *
+ * The steps are exported one by one (readFile, canonicalDiagnostic,
+ * assembleProject) so workspace.ts can redo only what an edit touches.
  */
 
 import { at, diag, type Diagnostic } from './diagnostics'
 import { classifyPath, conversationAddress, conversationPathForLayout, FORMAT, PROJECT_FILE, shapeOfKind, VERSION, type FileKind } from './files'
-import { formatContext, formatFile } from './format'
+import { formatContext, formatFile, type FormatContext } from './format'
 import type { BdfFs } from './fs'
 import { buildIndex } from './indexes'
-import { isJsonObject, parseJson } from './json'
+import { isJsonObject, parseJson, type JsonValue } from './json'
 import type { LoadedConversation, Project, SourceFile } from './model'
 import type { EntityView, Declared, SchemaView } from './scope'
 import { checkField, type StructureContext } from './structure'
 import type { EntityDecl, EntitiesFile, ConversationFile, LayoutFile, ProjectFile, RulesFile, SchemaFile } from './types'
 
-interface Parsed { file: SourceFile; value: unknown; dropped: Set<string>; clean: boolean }
+/** One file read on its own: its source, the structure-checked value (absent on a syntax error) and what it reported. */
+export interface ParsedFile {
+  file: SourceFile
+  value: unknown
+  dropped: Set<string>
+  clean: boolean
+  /** JSON, format/version and structure problems of this file, in the order found */
+  diagnostics: Diagnostic[]
+}
 
 export function loadProject(fs: BdfFs): Project {
   const diagnostics: Diagnostic[] = []
-  const files = new Map<string, SourceFile>()
-  const parsed: Parsed[] = []
+  const parsed: ParsedFile[] = []
 
   for (const path of [...fs.list()].sort()) {
     const cls = classifyPath(path)
     if (!cls) continue
     if (cls.misplaced) {
-      diagnostics.push(diag('file.misplaced', `${path} is a ${cls.kind} file outside its folder and was not loaded`, { file: path }))
+      diagnostics.push(misplacedDiagnostic(path, cls.kind))
       continue
     }
     let text: string
@@ -52,30 +62,58 @@ export function loadProject(fs: BdfFs): Project {
       diagnostics.push(diag('json.syntax', `could not read file: ${(e as Error).message}`, { file: path }))
       continue
     }
-    const p = readFile(path, cls.kind, text, diagnostics)
-    files.set(path, p.file)
-    if (p.value !== undefined) parsed.push(p)
+    const p = readFile(path, cls.kind, text)
+    diagnostics.push(...p.diagnostics)
+    parsed.push(p)
   }
 
   // canonical form depends on declarations in schema files (a command's args, a model's outcomes)
-  const ctx = formatContext([...files.values()].filter(f => f.kind === 'schema' && f.raw !== undefined).map(f => f.raw))
-  for (const f of files.values()) {
-    if (f.raw !== undefined && formatFile(shapeOfKind(f.kind), f.raw, ctx) !== f.text) {
-      diagnostics.push(diag('format.not_canonical', 'the file is not in canonical form; formatting it would change it', { file: f.path }))
-    }
+  const ctx = schemaFormatContext(parsed)
+  for (const p of parsed) {
+    const d = canonicalDiagnostic(p, ctx)
+    if (d) diagnostics.push(d)
   }
+  return assembleProject(parsed, diagnostics)
+}
 
-  const config = (parsed.find(p => p.file.kind === 'project')?.value as ProjectFile | undefined) ?? null
+/** file.misplaced for a BDF file outside its folder (it is not loaded). */
+export function misplacedDiagnostic(path: string, kind: FileKind): Diagnostic {
+  return diag('file.misplaced', `${path} is a ${kind} file outside its folder and was not loaded`, { file: path })
+}
+
+/** The format context of every readable schema file (command args and model outcomes follow their declarations). */
+export function schemaFormatContext(parsed: readonly ParsedFile[]): FormatContext {
+  return formatContext(parsed.filter(p => p.file.kind === 'schema' && p.file.raw !== undefined).map(p => p.file.raw))
+}
+
+/** format.not_canonical when the file's text is not what the canonical writer makes of it. */
+export function canonicalDiagnostic(p: ParsedFile, ctx: FormatContext): Diagnostic | undefined {
+  const f = p.file
+  if (f.fromValue || f.raw === undefined || formatFile(shapeOfKind(f.kind), f.raw, ctx) === f.text) return undefined
+  return diag('format.not_canonical', 'the file is not in canonical form; formatting it would change it', { file: f.path })
+}
+
+/**
+ * Steps 5–7 of the header over files already read: merge the schema and entities, attach layouts,
+ * build the indexes. `diagnostics` holds what reading reported; the problems found here are
+ * appended to it, and it becomes the project's load diagnostics.
+ */
+export function assembleProject(parsed: readonly ParsedFile[], diagnostics: Diagnostic[]): Project {
+  const files = new Map<string, SourceFile>()
+  for (const p of parsed) files.set(p.file.path, p.file)
+  const readable = parsed.filter(p => p.value !== undefined)
+
+  const config = (readable.find(p => p.file.kind === 'project')?.value as ProjectFile | undefined) ?? null
   if (!files.has(PROJECT_FILE)) diagnostics.push(diag('file.missing_project', 'the project has no project.json', { file: PROJECT_FILE }))
 
-  const schema = mergeSchema(parsed.filter(p => p.file.kind === 'schema'), parsed.filter(p => p.file.kind === 'rules'), diagnostics)
-  const entities = mergeEntities(parsed.filter(p => p.file.kind === 'entities'), diagnostics)
+  const schema = mergeSchema(readable.filter(p => p.file.kind === 'schema'), readable.filter(p => p.file.kind === 'rules'), diagnostics)
+  const entities = mergeEntities(readable.filter(p => p.file.kind === 'entities'), diagnostics)
 
-  const layouts = new Map<string, Parsed>()
-  for (const p of parsed.filter(q => q.file.kind === 'layout')) layouts.set(conversationPathForLayout(p.file.path), p)
+  const layouts = new Map<string, ParsedFile>()
+  for (const p of readable.filter(q => q.file.kind === 'layout')) layouts.set(conversationPathForLayout(p.file.path), p)
 
   const conversations: LoadedConversation[] = []
-  for (const p of parsed.filter(q => q.file.kind === 'conversation')) {
+  for (const p of readable.filter(q => q.file.kind === 'conversation')) {
     const layout = layouts.get(p.file.path)
     layouts.delete(p.file.path)
     conversations.push({
@@ -97,24 +135,45 @@ export function loadProject(fs: BdfFs): Project {
   return { ...partial, index: buildIndex(partial) }
 }
 
-function readFile(path: string, kind: FileKind, text: string, out: Diagnostic[]): Parsed {
-  const file: SourceFile = { path, kind, text }
-  const json = parseJson(text)
-  for (const pr of json.problems) out.push(diag(pr.code, pr.message, { file: path, line: pr.line, column: pr.column }))
-  if (json.value === undefined) return { file, value: undefined, dropped: new Set(), clean: false }
-  file.raw = json.value
+/**
+ * Steps 2–3 for one file: parse (or take an already parsed value), check format/version and
+ * structure. Given `{ value }` instead of text — an editor that keeps files as parsed objects —
+ * the file's text is the canonical writer's, made when first read (so it is never
+ * format.not_canonical; canonicalDiagnostic skips it).
+ */
+export function readFile(path: string, kind: FileKind, input: string | { value: unknown; ctx?: FormatContext | (() => FormatContext) }): ParsedFile {
+  const out: Diagnostic[] = []
+  let v: unknown
+  let file: SourceFile
+  if (typeof input === 'string') {
+    file = { path, kind, text: input }
+    const json = parseJson(input)
+    for (const pr of json.problems) out.push(diag(pr.code, pr.message, { file: path, line: pr.line, column: pr.column }))
+    if (json.value === undefined) return { file, value: undefined, dropped: new Set(), clean: false, diagnostics: out }
+    v = json.value
+  } else {
+    const value = input.value
+    const ctx = input.ctx
+    let text: string | undefined
+    v = value
+    // the text is made only when read: an editor holding thousands of objects rarely needs it
+    file = {
+      path, kind, fromValue: true,
+      get text() { return (text ??= formatFile(shapeOfKind(kind), value, typeof ctx === 'function' ? ctx() : ctx)) },
+    }
+  }
+  file.raw = v as SourceFile['raw']
 
   const shape = shapeOfKind(kind)
-  const v = json.value
   if (isJsonObject(v) && typeof v.format === 'string' && typeof v.version === 'string' && (v.format !== FORMAT || v.version !== VERSION)) {
     out.push(diag('format.version', `expected "format": "${FORMAT}", "version": "${VERSION}", found "${v.format}" ${v.version}`, { file: path }))
   }
   const dropped = new Set<string>()
   const structural: Diagnostic[] = []
   const ctx: StructureContext = { file: path, out: structural, onDropped: uid => dropped.add(uid) }
-  const value = checkField(v, { k: 'shape', shape }, '', ctx)
+  const value = checkField(v as JsonValue, { k: 'shape', shape }, '', ctx)
   out.push(...structural)
-  return { file, value, dropped, clean: !structural.some(d => d.code.startsWith('struct.')) }
+  return { file, value, dropped, clean: !structural.some(d => d.code.startsWith('struct.')), diagnostics: out }
 }
 
 const SCHEMA_SECTIONS = [
@@ -122,7 +181,7 @@ const SCHEMA_SECTIONS = [
   ['commands', 'commands'], ['check_models', 'checkModels'], ['types', 'types'], ['tags', 'tags'],
 ] as const satisfies readonly (readonly [keyof SchemaFile, keyof SchemaView])[]
 
-function mergeSchema(files: Parsed[], ruleFiles: Parsed[], out: Diagnostic[]): SchemaView {
+function mergeSchema(files: readonly ParsedFile[], ruleFiles: readonly ParsedFile[], out: Diagnostic[]): SchemaView {
   const merged = { enums: new Map(), variables: new Map(), functions: new Map(), commands: new Map(), checkModels: new Map(), types: new Map(), tags: new Map(), rules: new Map() }
   for (const p of ruleFiles) {
     for (const [name, decl] of Object.entries((p.value as RulesFile).rules)) {
@@ -147,7 +206,7 @@ function mergeSchema(files: Parsed[], ruleFiles: Parsed[], out: Diagnostic[]): S
   return merged as SchemaView
 }
 
-function mergeEntities(files: Parsed[], out: Diagnostic[]): EntityView {
+function mergeEntities(files: readonly ParsedFile[], out: Diagnostic[]): EntityView {
   const entries = new Map<string, Declared<EntityDecl>>()
   let player: string | null = null
   for (const p of files) {

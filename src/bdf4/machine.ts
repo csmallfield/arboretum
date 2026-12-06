@@ -106,6 +106,7 @@ function enter(rt: RuntimeCore, f: Frame): Step | null {
     f.variant = node.variants[i].uid
   }
   rt.bump(rt.keyIn(f.conversation, f.partner, node.uid))
+  rt.trace({ kind: 'node', conversation: f.conversation, node: node.uid })
   f.phase = 'actions'
   f.action = 0
   delete f.option

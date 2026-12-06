@@ -25,7 +25,7 @@
 import { bark, run } from './asides'
 import { leave } from './closing'
 import { RuntimeCore, type BarkResult, type EntityResult, type EvaluateResult, type FindResult, type RunResult, type StartOptions } from './core'
-import { find } from './dispatch'
+import { explainFind, find, type FindCandidate } from './dispatch'
 import { evaluate } from './evaluate'
 import type { LineStep, Step } from './host'
 import { abandonParked, interrupt, resume } from './interrupts'
@@ -35,6 +35,7 @@ import { advance, checkDone, choose, commandDone, start } from './steps'
 import type { JsonScalar } from './types'
 import { fromJson } from './value'
 
+export type { FindCandidate } from './dispatch'
 export type {
   BarkResult, CheckRecord, EntityResult, EvaluateResult, FindResult, Frame, OfferedRef, Parked, PendingCheck, Phase, RunResult,
   RuntimeOptions, StartOptions,
@@ -89,6 +90,11 @@ export class Runtime extends RuntimeCore {
   /** The best dispatch candidate for an entity and tag (§8), or null. Touches no conversation chunk. */
   find(entity: string, tag: string): FindResult | null {
     return this.call(() => find(this, entity, tag))
+  }
+
+  /** Every dispatch candidate for an entity and tag, best first, with why it was or was not chosen (a tool's view of find()). */
+  explainFind(entity: string, tag: string): FindCandidate[] {
+    return this.call(() => explainFind(this, entity, tag))
   }
 
   /** Play a bark beside the dialogue and return its lines (§10.1). */

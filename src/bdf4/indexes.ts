@@ -12,7 +12,17 @@
  *   ruleUses                                  rule → the variables, per-entity variables,
  *                                             functions, entities and other rules its
  *                                             expression uses
+ *   uidRefs                                   node or line uid → where seen()/count() and
+ *                                             scenarios (seen keys, start) name it
  *   dispatch                                  tag → candidates, best first
+ *
+ * Every per-conversation part (identities, callers, uses, uid references, the
+ * dispatch candidate) is computed by one function from that conversation
+ * alone, so reindexConversation() can swap one conversation's contribution
+ * for its new one after an edit without rebuilding the rest (the editor's
+ * incremental refresh, workspace.ts). List order inside a map entry is the
+ * order found; after an incremental update a conversation's entries come
+ * last, so readers that show lists sort them.
  *
  * Uses are found by walking sites.ts (and each rule's expression) and
  * resolving names in the same scopes the validator uses, so "find every use
@@ -63,6 +73,8 @@ export interface ProjectIndex {
   /** a uid seen again after its first home */
   duplicates: { uid: string; first: Reference; again: Reference }[]
   callers: Map<string, (Reference & { kind: 'call' | 'jump' | 'include' })[]>
+  /** node or line uid → the seen()/count() calls (in conversations and rules) and scenario seen keys and starts naming it */
+  uidRefs: Map<string, Reference[]>
   uses: {
     variables: Map<string, Reference[]>
     /** keyed <CastType>.<variable>, e.g. Character.rep */
@@ -102,7 +114,7 @@ export function buildIndex(project: Omit<Project, 'index'>): ProjectIndex {
   const index: ProjectIndex = {
     conversationByAddress: new Map(), conversationByUid: new Map(),
     nodeByUid: new Map(), lineByUid: new Map(), scenarioByUid: new Map(),
-    duplicates: [], callers: new Map(),
+    duplicates: [], callers: new Map(), uidRefs: new Map(),
     uses: { variables: new Map(), entityVariables: new Map(), functions: new Map(), rules: new Map(), entities: new Map(), commands: new Map(), speakers: new Map() },
     ruleUses: new Map(),
     dispatch: new Map(),
@@ -136,52 +148,21 @@ export function buildIndex(project: Omit<Project, 'index'>): ProjectIndex {
   // references and uses (needs the identities above for scopes)
   const withIndex = { ...project, index }
   for (const conv of project.conversations) {
-    const ref = (path: string, node?: Node): Reference => ({ conversation: conv.address, file: conv.path, uid: node?.uid, path })
-    for (const r of conversationRefsOf(conv.file)) push(index.callers, r.target, { ...ref(r.path, r.node), kind: r.kind })
-
-    const scopes = conversationScopes(withIndex, conv.file)
-    const noteName = (name: string, scope: Scope, where: Reference) =>
-      recordResolution(project, resolveName(name, scope), (kind, key) => push(index.uses[kind], key, where))
-    for (const site of sitesOf(conv.file)) {
-      const scope = site.node ? scopes.node(site.node) : scopes.dispatch
-      const where = ref(site.path, site.node)
-      const noteExpr = (expr: Expr) => noteExprUses(project, index, expr, scope, where)
-      switch (site.k) {
-        case 'expr': {
-          const p = parseExpr(site.src)
-          if (p.ok) noteExpr(p.expr)
-          break
-        }
-        case 'text':
-          forEachTextExpr(parseText(site.src).parts, part => noteExpr(part.expr))
-          break
-        case 'set_target':
-          noteName(site.name, scope, where)
-          break
-        case 'command':
-          push(index.uses.commands, site.name, where)
-          break
-        case 'speaker': {
-          const id = site.name === 'pc' ? project.entities.player : site.name
-          if (id && project.entities.entries.has(id)) push(index.uses.speakers, id, where)
-          break
-        }
-      }
-    }
-
-    const d = conv.file.dispatch
-    if (d) {
-      const specificity = d.entity === undefined ? 'any' : project.entities.entries.has(d.entity) ? 'entity' : dispatchActorType(project, d.entity) ? 'type' : 'any'
-      const cand: DispatchCandidate = { conversation: conv, entity: d.entity, specificity, tags: d.tags, when: d.when, priority: d.priority ?? 0 }
-      for (const tag of d.tags) push(index.dispatch, tag, cand)
-    }
+    const part = conversationPart(withIndex, conv, conv)
+    applyRefs(index, part.refs)
+    if (part.dispatch) for (const tag of part.dispatch.tags) push(index.dispatch, tag, part.dispatch)
   }
   // rules: their expressions, in the rule scope; what each one uses
   for (const [name, d] of project.schema.rules) {
     const where: Reference = { rule: name, file: d.file, path: at(d.path, 'expr') }
     const found = { variables: new Set<string>(), entityVariables: new Set<string>(), functions: new Set<string>(), entities: new Set<string>(), rules: new Set<string>() }
     const p = parseExpr(d.decl.expr)
-    if (p.ok) noteExprUses(project, index, p.expr, ruleScope(withIndex, d.decl), where, (kind, key) => found[kind].add(key))
+    if (p.ok) {
+      const refs: Contribution[] = []
+      noteExprUses(project, p.expr, ruleScope(withIndex, d.decl), where, refs)
+      applyRefs(index, refs)
+      for (const c of refs) if (c.map in found) found[c.map as UseKind].add(c.key)
+    }
     const sorted = (keys: Set<string>) => [...keys].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
     index.ruleUses.set(name, {
       variables: sorted(found.variables), entityVariables: sorted(found.entityVariables), functions: sorted(found.functions),
@@ -189,22 +170,162 @@ export function buildIndex(project: Omit<Project, 'index'>): ProjectIndex {
     })
   }
 
-  for (const list of index.dispatch.values()) {
-    list.sort((a, b) => b.priority - a.priority
-      || SPECIFICITY_RANK[b.specificity] - SPECIFICITY_RANK[a.specificity]
-      || (a.conversation.address < b.conversation.address ? -1 : a.conversation.address > b.conversation.address ? 1 : 0))
-  }
+  for (const list of index.dispatch.values()) sortCandidates(list)
   return index
+}
+
+function sortCandidates(list: DispatchCandidate[]): void {
+  list.sort((a, b) => b.priority - a.priority
+    || SPECIFICITY_RANK[b.specificity] - SPECIFICITY_RANK[a.specificity]
+    || (a.conversation.address < b.conversation.address ? -1 : a.conversation.address > b.conversation.address ? 1 : 0))
+}
+
+/** One entry a conversation (or a rule) adds to a reference map of the index. */
+interface Contribution {
+  map: 'callers' | 'uidRefs' | keyof ProjectIndex['uses']
+  key: string
+  ref: Reference & { kind?: 'call' | 'jump' | 'include' }
+}
+
+function applyRefs(index: ProjectIndex, refs: readonly Contribution[]): void {
+  for (const c of refs) {
+    if (c.map === 'callers') push(index.callers, c.key, c.ref as Reference & { kind: 'call' | 'jump' | 'include' })
+    else if (c.map === 'uidRefs') push(index.uidRefs, c.key, c.ref)
+    else push(index.uses[c.map], c.key, c.ref)
+  }
+}
+
+function unapplyRefs(index: ProjectIndex, refs: readonly Contribution[], address: string): void {
+  const drop = <V extends Reference>(m: Map<string, V[]>, key: string) => {
+    const list = m.get(key)
+    if (!list) return
+    const kept = list.filter(r => r.conversation !== address)
+    if (kept.length) m.set(key, kept)
+    else m.delete(key)
+  }
+  for (const c of refs) {
+    if (c.map === 'callers') drop(index.callers, c.key)
+    else if (c.map === 'uidRefs') drop(index.uidRefs, c.key)
+    else drop(index.uses[c.map], c.key)
+  }
+}
+
+/** What one conversation (its file and layout as given) contributes to the reference maps and dispatch. */
+interface ConversationPart { refs: Contribution[]; dispatch?: DispatchCandidate }
+
+type ConversationView = Pick<LoadedConversation, 'address' | 'path' | 'file' | 'layout' | 'layoutPath'>
+
+function conversationPart(project: Omit<Project, 'index'> & { index: ProjectIndex }, view: ConversationView, owner?: LoadedConversation): ConversationPart {
+  const { file } = view
+  const refs: Contribution[] = []
+  const ref = (path: string, node?: Node): Reference => ({ conversation: view.address, file: view.path, uid: node?.uid, path })
+  for (const r of conversationRefsOf(file)) refs.push({ map: 'callers', key: r.target, ref: { ...ref(r.path, r.node), kind: r.kind } })
+
+  const scopes = conversationScopes(project, file)
+  for (const site of sitesOf(file)) {
+    const scope = site.node ? scopes.node(site.node) : scopes.dispatch
+    const where = ref(site.path, site.node)
+    switch (site.k) {
+      case 'expr': {
+        const p = parseExpr(site.src)
+        if (p.ok) noteExprUses(project, p.expr, scope, where, refs)
+        break
+      }
+      case 'text':
+        forEachTextExpr(parseText(site.src).parts, part => noteExprUses(project, part.expr, scope, where, refs))
+        break
+      case 'set_target':
+        recordResolution(project, resolveName(site.name, scope), (map, key) => refs.push({ map, key, ref: where }))
+        break
+      case 'command':
+        refs.push({ map: 'commands', key: site.name, ref: where })
+        break
+      case 'speaker': {
+        const id = site.name === 'pc' ? project.entities.player : site.name
+        if (id && project.entities.entries.has(id)) refs.push({ map: 'speakers', key: id, ref: where })
+        break
+      }
+    }
+  }
+  view.layout?.scenarios?.forEach((s, i) => {
+    const where: Reference = { conversation: view.address, file: view.layoutPath!, uid: s.uid, path: at('scenarios', i) }
+    if (s.start !== undefined) refs.push({ map: 'uidRefs', key: s.start, ref: { ...where, path: at(where.path, 'start') } })
+    s.seen?.forEach((key, j) => {
+      const at_ = key.indexOf('@')
+      refs.push({ map: 'uidRefs', key: at_ < 0 ? key : key.slice(0, at_), ref: { ...where, path: at(at(where.path, 'seen'), j) } })
+    })
+  })
+
+  const d = file.dispatch
+  let dispatch: DispatchCandidate | undefined
+  if (d && owner) {
+    const specificity = d.entity === undefined ? 'any' : project.entities.entries.has(d.entity) ? 'entity' : dispatchActorType(project, d.entity) ? 'type' : 'any'
+    dispatch = { conversation: owner, entity: d.entity, specificity, tags: d.tags, when: d.when, priority: d.priority ?? 0 }
+  }
+  return { refs, dispatch }
+}
+
+/** Every uid a conversation (with its layout) claims: the conversation, its nodes, lines and scenarios. */
+function claimedUids(view: ConversationView): string[] {
+  const out = [view.file.uid, ...view.file.nodes.map(n => n.uid)]
+  for (const { line } of linesOf(view.file)) out.push(line.uid)
+  for (const s of view.layout?.scenarios ?? []) out.push(s.uid)
+  return out
+}
+
+/**
+ * Swap one conversation's contribution to the index for its current one, after its file or its
+ * layout changed (the LoadedConversation is the same object, updated in place; `before` is what it
+ * held). Returns false — leaving the index unusable, so the caller rebuilds it with buildIndex() —
+ * when the edit touches a duplicate uid, which only a full build reports correctly.
+ */
+export function reindexConversation(project: Project, conv: LoadedConversation, before: ConversationView): boolean {
+  const { index } = project
+  if (index.duplicates.some(d => d.first.conversation === conv.address || d.again.conversation === conv.address)) return false
+
+  // identities
+  const mine = (h: { conversation: LoadedConversation } | undefined) => h?.conversation === conv
+  for (const uid of claimedUids(before)) {
+    if (mine(index.nodeByUid.get(uid))) index.nodeByUid.delete(uid)
+    if (mine(index.lineByUid.get(uid))) index.lineByUid.delete(uid)
+    if (mine(index.scenarioByUid.get(uid))) index.scenarioByUid.delete(uid)
+    if (index.conversationByUid.get(uid) === conv) index.conversationByUid.delete(uid)
+  }
+  const taken = (uid: string) => index.nodeByUid.has(uid) || index.lineByUid.has(uid) || index.scenarioByUid.has(uid) || index.conversationByUid.has(uid)
+  const now = claimedUids(conv)
+  if (new Set(now).size !== now.length || now.some(taken)) return false
+  index.conversationByUid.set(conv.file.uid, conv)
+  conv.file.nodes.forEach((node, i) => index.nodeByUid.set(node.uid, { conversation: conv, path: nodePath(i), node }))
+  for (const { line, node, path } of linesOf(conv.file)) index.lineByUid.set(line.uid, { conversation: conv, path, node, line })
+  conv.layout?.scenarios?.forEach((scenario, i) => index.scenarioByUid.set(scenario.uid, { conversation: conv, path: at('scenarios', i), scenario }))
+
+  // references and dispatch
+  const old = conversationPart(project, before)
+  unapplyRefs(index, old.refs, conv.address)
+  const part = conversationPart(project, conv, conv)
+  applyRefs(index, part.refs)
+  for (const tag of before.file.dispatch?.tags ?? []) {
+    const list = index.dispatch.get(tag)?.filter(c => c.conversation !== conv)
+    if (list?.length) index.dispatch.set(tag, list)
+    else index.dispatch.delete(tag)
+  }
+  if (part.dispatch) {
+    for (const tag of part.dispatch.tags) push(index.dispatch, tag, part.dispatch)
+    for (const tag of part.dispatch.tags) sortCandidates(index.dispatch.get(tag)!)
+  }
+  return true
 }
 
 type UseKind = keyof RuleUses
 
-/** Record every name and call in an expression: variables, per-entity variables, entities, functions, rules. `seen` gets each use too. */
-function noteExprUses(project: Omit<Project, 'index'>, index: ProjectIndex, expr: Expr, scope: Scope, where: Reference, seen?: (kind: UseKind, key: string) => void): void {
-  const note = (kind: UseKind, key: string) => { push(index.uses[kind], key, where); seen?.(kind, key) }
+/** Record every name and call in an expression: variables, per-entity variables, entities, functions, rules, and the uid of seen()/count(). */
+function noteExprUses(project: Omit<Project, 'index'>, expr: Expr, scope: Scope, where: Reference, out: Contribution[]): void {
   walkExpr(expr, e => {
-    if (e.k === 'name') recordResolution(project, resolveName(e.name, scope), note)
-    if (e.k === 'call') note(project.schema.rules.has(e.callee) ? 'rules' : 'functions', e.callee)
+    if (e.k === 'name') recordResolution(project, resolveName(e.name, scope), (map, key) => out.push({ map, key, ref: where }))
+    if (e.k === 'call') {
+      if ((e.callee === 'seen' || e.callee === 'count') && e.args.length === 1 && e.args[0].k === 'name') out.push({ map: 'uidRefs', key: e.args[0].name, ref: where })
+      else out.push({ map: project.schema.rules.has(e.callee) ? 'rules' : 'functions', key: e.callee, ref: where })
+    }
   })
 }
 
