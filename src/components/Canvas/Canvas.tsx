@@ -249,7 +249,7 @@ export function Canvas() {
     centerOn(focusRequest.uid)
     const el = document.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(focusRequest.uid)}"]`)
     if (el) { el.dataset.flash = ''; setTimeout(() => { delete el.dataset.flash }, 900) }
-  }, [focusRequest, boxes, centerOn])
+  }, [focusRequest, boxes, centerOn, revealItem])
 
   // follow the playtest on the canvas: open the conversation the run is in, keep its node in view
   const current = playCurrent && playCurrent.conversation === address ? playCurrent.node : null
