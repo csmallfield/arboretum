@@ -2155,7 +2155,8 @@ After the last run (or a cut):
 
 ```
 errors=<number of # lines>
-var <name>=<value>        every dialogue-owned variable, global and per entity, sorted; "-" for no value
+var <name>=<value>        every dialogue-owned variable, global and per entity (registered entities
+                          included), sorted; "-" for no value
 seen <key>=<count>        every non-zero count, by memory key (uid, or uid@<entity id> for
                           per-partner memory, so each partner's entries are distinct), sorted
 check <key>=<outcome>     every remembered check, by memory key, sorted
