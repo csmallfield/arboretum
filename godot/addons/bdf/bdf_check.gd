@@ -21,20 +21,35 @@ const V = preload("bdf_value.gd")
 const Eval = preload("bdf_eval.gd")
 const Env = preload("bdf_env.gd")
 
-static var _dice_re: RegEx = null
-
-
-## {count, sides, modifier} or null.
+## {count, sides, modifier} or null: dice notation ^([1-9]\d*)d([1-9]\d*)([+-]\d+)?$.
 static func parse_dice(s: String) -> Variant:
-	if _dice_re == null:
-		_dice_re = RegEx.create_from_string("^([1-9]\\d*)d([1-9]\\d*)(?:([+-])(\\d+))?$")
-	var m: RegExMatch = _dice_re.search(s)
-	if m == null:
+	var d: int = s.find("d")
+	if d <= 0:
+		return null
+	var count_text: String = s.substr(0, d)
+	var rest: String = s.substr(d + 1)
+	var sign_at: int = maxi(rest.find("+"), rest.find("-"))
+	var sides_text: String = rest if sign_at < 0 else rest.substr(0, sign_at)
+	var mod_text: String = "" if sign_at < 0 else rest.substr(sign_at + 1)
+	if not _positive(count_text) or not _positive(sides_text) or (sign_at >= 0 and not _digits(mod_text)):
 		return null
 	var modifier: int = 0
-	if m.get_string(3) != "":
-		modifier = (-1 if m.get_string(3) == "-" else 1) * int(m.get_string(4))
-	return {"count": int(m.get_string(1)), "sides": int(m.get_string(2)), "modifier": modifier}
+	if sign_at >= 0:
+		modifier = (-1 if rest[sign_at] == "-" else 1) * mod_text.to_int()
+	return {"count": count_text.to_int(), "sides": sides_text.to_int(), "modifier": modifier}
+
+
+static func _digits(t: String) -> bool:
+	if t.is_empty():
+		return false
+	for ch in t:
+		if ch < "0" or ch > "9":
+			return false
+	return true
+
+
+static func _positive(t: String) -> bool:
+	return _digits(t) and t[0] != "0"
 
 
 static func pass_outcome(m: Dictionary) -> String:
