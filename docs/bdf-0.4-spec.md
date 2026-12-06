@@ -2345,6 +2345,12 @@ sub-decision the rulings left open.
     `clone.ts`) rewrite names inside expressions and texts on the parsed
     source at the exact spans of the name nodes (`rewrite.ts`), never by
     searching text, so literals and similar names are left alone.
+103. **A Do node's `do` may be empty.** An editor creates a Do before its
+    first action is written, and a list the loader rejected would make
+    that state unrepresentable; an empty one is the warning
+    `flow.empty_do` (the node only passes flow on), not a structural
+    error. Pack version unchanged: a Do with no actions compiles to a node
+    that goes to `next`.
 
 ---
 

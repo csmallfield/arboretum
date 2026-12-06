@@ -16,7 +16,12 @@ how to run it see [`README.md`](README.md); for the format see
 2. **One way to change anything.** `ProjectDoc.apply([{ path, value }],
    label)` replaces whole file values (new objects; nothing is mutated in
    place), records one undo step, marks the files dirty, and refreshes the
-   derived data incrementally through the library's `Workspace`.
+   derived data incrementally through the library's `Workspace`. Every
+   editing operation is a function in `src/editor/doc/edits.ts` that
+   computes new file values (with the library's pure helpers) and makes one
+   `apply`; `batch(label, fn)` folds several into one step, and a coalescing
+   key folds a typing burst into one. An operation whose result the loader
+   would reject structurally is refused, not applied.
 3. **The library does the format.** Validation, indexes and find-usages,
    routing (`routesOf`), auto-layout, canonical text, the runtime, dispatch
    explanation — all in `src/bdf4/` with tests. The app never re-derives
@@ -47,8 +52,18 @@ uid that appeared or disappeared (`index.uidRefs`). Schema, entities and
 rules re-merge and re-check everything, without re-parsing. A test proves
 the diagnostics always equal a full `validateProject(loadProject())` after
 every kind of edit and every negative fixture applied and reverted.
-Measured on 2,000 conversations / 40,000 nodes: a layout or content edit
-refreshes in ~7 ms (`src/editor/__tests__/scale.test.ts`).
+Measured on 2,000 conversations / 41,500 nodes
+(`src/editor/__tests__/scale.test.ts`): a layout edit ~8 ms, a content edit
+~5 ms, a keystroke in a field ~5 ms, creating a wired node ~15–35 ms,
+copy + paste ~25–35 ms, delete ~13 ms, undo / redo ~10 ms — each asserted
+under 50 ms, with incremental diagnostics asserted equal to a full
+recompute.
+
+Fields commit when typing pauses (250 ms), on blur, and before undo, save,
+the working-copy flush and Playtest (`lib/pendingEdits.ts`): a commit
+re-validates the conversation and re-renders the canvas, which in a
+300-node conversation costs more than a frame, so it is not done per
+keystroke.
 
 ## Layout
 
@@ -59,6 +74,7 @@ src/
     doc/
       ProjectDoc.ts         files, apply / undo / redo, dirty, working copy
       ops.ts                layout edits as pure functions (positions, backdrops, notes, collapsed, scenarios)
+      edits.ts              every editing operation (nodes, wiring, rows, entries, conversations, board items, scenarios, quick fixes)
     persistence/
       directory.ts          ProjectDirectory interface + in-memory implementation
       fsAccess.ts           over a FileSystemDirectoryHandle (picked folder or OPFS)
@@ -79,13 +95,18 @@ src/
     viewStore.ts            open conversation, back/forward, selection, inspector target, panels
     playStore.ts            the PlayController, run options, stale flag
     canvasActions.ts        canvas gestures → layout edits (one undo step each)
+    editActions.ts          editing gestures → edits.ts (auto-connect, clipboard, delete with Undo toast, nudge, reorder, quick fix)
     viewerStore · themeStore · toastStore    (salvaged)
   hooks/                    useProject (revision-aware reads), useItemDrag, useSpeakerLabel, useLongPress
-  lib/                      viewportMath, geometry (wire beziers), canvasRegistry (gesture geometry), exprTokens (syntax colouring)
+  lib/                      viewportMath, geometry (wire beziers, backward U loops), canvasRegistry (gesture geometry),
+                            wireDrag (port-to-node wiring), exprTokens (syntax colouring), pendingEdits (field drafts)
   components/
-    Toolbar/  ProjectTree/  Canvas/  Node/ (NodeView, Rows, Bodies, Chips, meta)
-    EdgeLayer/  Backdrop/  Scenario/ (cards, notes)  ConversationHeader/
-    Inspector/ (Inspector, NodeInspector, OtherInspectors, members, goTo)
+    Toolbar/  ProjectTree/ (+ ConversationDialog)  Canvas/ (+ AddNodeMenu, create)
+    Node/ (NodeView, Rows, Bodies, Chips, meta, InPlace, portDrag)
+    EdgeLayer/  Backdrop/  Scenario/ (cards, notes)  ConversationHeader/  StatusLine/
+    Fields/ (CodeField: coloured, checked, completing expression / text field; Fields: typed inputs, pickers)
+    Inspector/ (Inspector, NodeInspector, ActionsEditor, ConversationEditor, ScenarioEditor,
+                BoardInspector, OtherInspectors (read-only schema / entity / rule), members, goTo)
     ProblemsPanel/  PlayPanel/ (PlayPanel, Transcript, Prompt, StateTab, ToolsTab, ValueInput)
     QuickOpen/  ContextMenu/  Toast/  Code/
   styles/                   tokens.css (dark + light), globals.css
@@ -105,7 +126,17 @@ src/
   constants.
 - Drags (nodes, scenarios, backdrops, notes) write transforms and wire
   paths directly during the gesture (`lib/canvasRegistry.ts`) and commit
-  once. Nodes the layout file does not place are placed by the library's
+  once. A wire drag from a port is imperative too (`lib/wireDrag.ts`): a
+  temporary path in the edge layer, the node under the pointer marked as
+  the drop target; one `connect` (or `createNode` on empty canvas) at the
+  end.
+- Ports are named by stable ids from the library (`portsOf`: `next`,
+  `option:<uid>`, `case:<uid>`, `otherwise`, `outcome:<name>`, `jump`), so
+  a reorder or an edit never re-points a wire. A wire going backwards is
+  drawn as a U under the nodes.
+- A node the editor creates gets a position written with it (beside its
+  source, or at the canvas centre), so nothing moves; if it lands off
+  screen the view pans by the minimum to show it. Nodes the layout file does not place are placed by the library's
   `placeMissing()` and written with the first move in that conversation.
 
 ## Playtest
@@ -122,9 +153,12 @@ changed content).
 ## Tests
 
 `npm run test` (Vitest, node): the library's suites (`src/bdf4/__tests__/`,
-including workspace and auto-layout) and the editor's
-(`src/editor/__tests__/`: document, persistence against an in-memory
-directory, the Playtest controller, the scale test). The UI is verified in
+including workspace, auto-layout, identity, refactorings and the editing
+helpers) and the editor's (`src/editor/__tests__/`: document, every edit
+operation with undo / redo round trips and a property test of hundreds of
+random edits that must stay loadable, canonical and incrementally valid,
+persistence against an in-memory directory and files changed on disk, the
+Playtest controller, the scale test). The UI is verified in
 a real browser with Playwright scripts outside the repo (they drive the
 OPFS-backed folder path through `window.__arboretum`).
 

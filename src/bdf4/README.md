@@ -68,7 +68,16 @@ const blob = rt.save()                                    // JSON (null inside a
 | `runScript`, `explore`, `Runner` | Conformance transcripts (spec §17, format version 6: fixed-point floats, scalars by declared type, read / call sets). |
 | `Workspace(files)` | A project edited one file at a time: `set(path, text \| { value } \| null)` re-reads that file only and refreshes what depends on it (a layout edit re-checks one layout; a conversation edit re-checks it, its callers when its surface changed, and whoever names a uid that came or went); `diagnostics` always equals `validateProject(loadProject(…))`; `textOf(path)` is the canonical text to save. What the editor holds its project in. |
 | `autoLayout(conv, size, opts)`, `placeMissing(conv, positions, size, opts)` | Left-to-right layered positions for a conversation's nodes (routing read through `routesOf`), never overlapping whatever the node sizes; `placeMissing` places only nodes without a position, beside their predecessors. |
-| `renewUids(conv, layout, gen)` | A copy of a conversation and its layout under fresh uids, every reference rewritten (routing, entries, `#jumps`, `seen()` in expressions and texts, positions, scenarios). |
+| `renewUids(conv, layout, gen)`, `renewNodes(nodes, gen)`, `ownedUids` | A copy of a conversation and its layout (or of some nodes, for paste) under fresh uids — node, line, row (`k_`), board (`b_`) and scenario uids — every reference rewritten by span (routing, entries, `#jumps`, `seen()` in expressions and texts, positions, scenarios). |
+| `refactor.ts`: `renameConversation` (also a move), `newConversation`, `duplicateConversation`, `deleteConversation`, `renameEntry`, `renameRole`, `renameParam`, `deleteNodes`, `copyNodes` / `pasteNodes` | Refactorings as pure functions over file values: each returns the new values of every file it touches and a report; expressions and texts are rewritten through their parsed spans (`rewrite.ts`: `rewriteExpr`, `rewriteText`, `renameHead`, `renameUids`), never by pattern matching. |
+| `getAt` / `setAt` / `parsePath` (`paths.ts`) | Read and write a member by its diagnostic path (`nodes[3].options[1].when`). |
+| `portsOf`, `setPort`, `firstOpenPort` (`ports.ts`) | A node's outputs as stable port ids (`next`, `option:<uid>`, `case:<uid>`, `otherwise`, `outcome:<name>`, `jump`) and the one way to re-point one. |
+| `newNode`, `newOption`, `newCase`, `newVariant`, `newAction`, `moveRow`, `kindBlockers` (`nodekit.ts`) | Fresh, loadable members of every kind; what stops a conversation changing kind. |
+| `fieldScope`, `expectedAt`, `checkExprField`, `checkTextField` (`fields.ts`) | The scope and expected type of any expression or text member, and a check of a draft against them (diagnostics with spans, `parses`). |
+| `completeExpr`, `completeText` (`complete.ts`) | Completions at a caret from the same scope: names, enum members, entity fields, functions with signatures, rules, uids for `seen()`, placeholders. |
+| `quickFixes(diagnostic, ctx)` (`quickfix.ts`) | The obvious repairs for a diagnostic, as file changes. |
+| `previewText(src, scope, valueOf)` (`preview.ts`) | A line text rendered with given values or each name's default. |
+| `SWATCHES`, `isSwatch` | The board colours a backdrop may name (`layout.bad_color` otherwise). |
 | `explainFind` (on `Runtime`), trace `{ kind: 'node' }` | Tool views: every dispatch candidate with why it won or lost; a trace event when a node takes effect (not part of conformance). |
 
 ## Where things are
@@ -80,7 +89,9 @@ writer · `expr.ts` / `typecheck.ts` / `scope.ts` expressions and names ·
 `routing.ts` node outputs · `sites.ts` every expression site and tag list ·
 `load.ts`, `indexes.ts`, `model.ts` the project (and the conversation and
 rule scopes) · `workspace.ts` incremental refresh · `autolayout.ts` node
-positions · `clone.ts` copies under fresh uids · `validate*.ts` checks (`validate-rules.ts` for rules) ·
+positions · `clone.ts` copies under fresh uids · editing helpers:
+`paths.ts`, `rewrite.ts`, `refactor.ts`, `ports.ts`, `nodekit.ts`,
+`fields.ts`, `complete.ts`, `quickfix.ts`, `preview.ts`, `swatches.ts` · `validate*.ts` checks (`validate-rules.ts` for rules) ·
 `diagnostics.ts` codes · `compile.ts` expressions and texts into the
 compiled form · `build.ts` the pack.
 

@@ -24,6 +24,7 @@ import { NODE_TYPES } from '../shapes'
 import type { CheckNode, ChoiceNode, ConversationFile, Node, SelectNode } from '../types'
 import { seededRandom, uidGenerator } from '../uid'
 import { validateProject } from '../validate'
+import { end, line, n, play, testProgram } from './helpers'
 
 const WAYSIDE = join(__dirname, '../../../examples/wayside.bdf')
 function load() {
@@ -214,5 +215,13 @@ describe('text preview', () => {
     expect(previewText('{coins, plural, one {# coin} other {# coins}}', scope, n => (n === 'coins' ? 1 : undefined))).toBe('1 coin')
     expect(previewText('{coins, plural, one {# coin} other {# coins}}', scope, () => undefined)).toMatch(/coins$/)
     expect(previewText('Price {price_of(ale)}', scope)).toBe('Price ‹price_of(ale)›')
+  })
+})
+
+describe('an empty Do (spec §16 #103)', () => {
+  it('builds and passes flow on', () => {
+    const program = testProgram({ convs: { main: { nodes: [line('a', 'Before.', { next: n('d') }), { uid: n('d'), type: 'do', do: [], next: n('b') }, line('b', 'After.', { next: n('end') }), end('end')] } } })
+    const out = play(program, 'main', [0, 0])
+    expect(out.join('\n')).toMatch(/Before\.[\s\S]*After\.[\s\S]*END/)
   })
 })
