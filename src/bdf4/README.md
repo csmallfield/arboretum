@@ -20,7 +20,8 @@ for (const d of validateProject(project)) {
   console.log(`${d.severity} ${d.code} ${d.file} ${d.path ?? ''}: ${d.message}`)
 }
 const conv = project.index.conversationByAddress.get('inn/marta_greeting')!
-const text = formatFile('conversation', conv.file)            // canonical bytes
+const ctx = formatContext([...project.files.values()].filter(f => f.kind === 'schema').map(f => f.raw))
+const text = formatFile('conversation', conv.file, ctx)       // canonical bytes (command args follow their declaration)
 ```
 
 ## Run a conversation
@@ -41,7 +42,7 @@ while (step.kind !== 'end') {
   else if (step.kind === 'command') step = rt.commandDone()
   else step = rt.checkDone()
 }
-const blob = rt.save()                                    // JSON; rt.restore(blob) into any runtime on the pack
+const blob = rt.save()                                    // JSON (null inside a host callback); rt.restore(blob) into any runtime on the pack
 ```
 
 ## Public API (`index.ts`)
@@ -50,7 +51,7 @@ const blob = rt.save()                                    // JSON; rt.restore(bl
 |---|---|
 | `loadProject(fs)` | Read a project through a `BdfFs` (`list()`, `read(path)`) into a `Project`: merged schema (with tags and the rules of `rules/` files) and entities, conversations with their layouts, indexes, load diagnostics. |
 | `validateProject(project)` | Every diagnostic: load problems plus semantic checks. |
-| `formatFile(shape, value)` | Canonical JSON for a whole file (`'project'`, `'schema'`, `'entities'`, `'rules'`, `'conversation'`, `'layout'`). |
+| `formatFile(shape, value, ctx?)`, `formatContext(schemaFiles)`, `formatFiles({ path: value })` | Canonical JSON for a whole file (`'project'`, `'schema'`, `'entities'`, `'rules'`, `'conversation'`, `'layout'`). User-keyed maps are ascending, except a command action's args and a Check's outcomes, which follow their declarations in schema files — hence the context (`formatFiles` builds it from the schema files it is given). |
 | `memoryFs(files)` / `nodeFs(dir)` | File-system adapters. |
 | `parseExpr`, `checkExpr(src, scope)` | Expression AST with spans; type, diagnostics and name resolutions. |
 | `parseText`, `checkText(src, scope)` | Line text: literals, `{expression}`, ICU plural/select. |
@@ -61,9 +62,10 @@ const blob = rt.save()                                    // JSON; rt.restore(bl
 | `project.index` | Conversations by address/uid, nodes and lines by uid, callers, uses of variables/functions/rules/entities/commands/speakers (in conversations and rules), what each rule uses (`ruleUses`), dispatch candidates. |
 | `buildPack(project, { debug? })`, `writePack(pack)` | Compile to the JSON pack (refused with diagnostics on errors), every expression and text compiled (spec §10.3.1); `debug: true` keeps each one's source as `src` for Playtest. The pack as path → text. |
 | `Program(source)`, `memorySource`, `filesSource` | A loaded pack, shared by runtimes; chunks load on first use. Nothing is parsed at run time. |
-| `Runtime(program, { host, seed, locale, plural, trace })` | The state machine. Steps: `advance`, `choose`, `commandDone`, `checkDone`. Dialogue: `start` (closes a running dialogue first, as abandoned — refused over an `interrupt: never` one), `stop()` / `stop('parked')`, `interrupt`, `resume`, `find`. Beside a dialogue: `bark`, `run(logic, { entry, args, roles, partner })` → `{ result, commands, errors }`, `evaluate(rule, args)` → `{ ok, value }` / `{ ok: false, error }`. Entities: `register(id, type, fields, variables?, { ephemeral? })`, `unregister(id)` → `{ ok }` / `{ ok: false, error }`; `entities` is the registry. `save`, `restore`; `running`, `parked`, `errors`. |
-| `HostProvider`, `Step` (`host.ts`) | The engine contract: game-owned globals (`getVariable` / `setVariable`) and per-entity variables (`getEntityVariable(entity, name)` / `setEntityVariable`), `callFunction`, `command`, optional `resolveCheck` and `ended(end)` told of every close (result, or `abandoned`). Steps: line, options, command, check, end, suspended. `MockHost` (strict, with the host interaction log), `playtest(program, setup)` stand in for a game. |
-| `runScript`, `explore`, `Runner` | Conformance transcripts (spec §17, format version 5: the final `var` lines list only variables that changed during the case). |
+| `Runtime(program, { host, seed, locale, plural, trace })` | The state machine. Steps: `advance`, `choose`, `commandDone`, `checkDone`. Dialogue: `start` (closes a running dialogue first, as abandoned — refused over an `interrupt: never` one), `stop()` / `stop('parked')`, `interrupt`, `resume`, `find`. Beside a dialogue: `bark`, `run(logic, { entry, args, roles, partner })` → `{ result, commands, errors }`, `evaluate(rule, args)` → `{ ok, value }` / `{ ok: false, error }`. Entities: `register(id, type, fields, variables?, { ephemeral? })`, `unregister(id)` → `{ ok }` / `{ ok: false, error }`; `entities` is the registry. `save()` → the blob (version 3: frames with resting descriptors, spec §10.4), or `null` with `save.refused` from inside a host callback; `restore`; `running`, `parked`, `errors`. |
+| `HostProvider`, `Step` (`host.ts`) | The engine contract: game-owned globals (`getVariable` / `setVariable`) and per-entity variables (`getEntityVariable(entity, name)` / `setEntityVariable`), `callFunction`, `command(call)` (its `args` a list of `{ name, value }` in the command's declaration order), optional `resolveCheck` and `ended(end)` told of every close (result, or `abandoned`). Steps: line, options, command, check, end, suspended. `MockHost` (strict, with the host interaction log: read and call sets, ordered writes), `playtest(program, setup)` stand in for a game. |
+| `formatValue`, `formatInt`, `formatFloat` | The one value printer (spec §10.6): ints plain, floats in fixed point with at most four fractional digits (undefined — a runtime failure — outside ±2^53 / 10000). |
+| `runScript`, `explore`, `Runner` | Conformance transcripts (spec §17, format version 6: fixed-point floats, scalars by declared type, read / call sets). |
 
 ## Where things are
 
@@ -99,6 +101,9 @@ Fixtures: `examples/wayside.bdf/` (clean, uses every feature) and
 `examples/negative/` (one broken project per code, listed in `CASES.json`,
 generated from `__tests__/negative-cases.ts` with `BDF4_WRITE_FIXTURES=1`).
 `examples/wayside.bdfpack/` and `examples/wayside.expected.json` are the
-built pack and its conformance cases (`__tests__/wayside-cases.ts`),
-regenerated by `npm run examples:bdf4`. What an engine port must implement,
+built pack and its conformance cases (`__tests__/wayside-cases.ts`), and
+`examples/wayside.saves.json` the cross-implementation save points (spec
+§10.4), all regenerated by `npm run examples:bdf4`. Order never comes from
+JSON key order (spec §4): `__tests__/examples.test.ts` builds Wayside with
+every object's keys shuffled and requires the same pack bytes. What an engine port must implement,
 with sizes: spec §19.

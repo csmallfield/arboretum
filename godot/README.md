@@ -6,11 +6,13 @@ The runtime mirrors the TypeScript reference in `src/bdf4/` module for module
 and is verified against it by the reference's own conformance transcripts.
 
 > **Verified on Godot 4.5-stable** (measured, headless): **199 of 199**
-> conformance cases match the reference byte for byte (12,757 transcript
-> lines) after 83 unit checks; the save/restore property holds at **1,859**
-> restore points (the same count as the reference); the UI smoke test passes
-> 44 checks headless and under a virtual display. Zero `SCRIPT ERROR` lines
-> in any of them.
+> conformance cases match the reference byte for byte (12,763 transcript
+> lines) after 125 unit checks; the save/restore property holds at **1,859**
+> restore points (the same count as the reference); at all **110** points
+> of the cross-implementation save fixture this port writes the reference's
+> blob and continues from it (and the reference restores this port's
+> blobs); the UI smoke test passes 44 checks headless. Zero `SCRIPT ERROR`
+> lines in any of them.
 
 ## Run it
 
@@ -77,7 +79,7 @@ class Host extends "res://addons/bdf/bdf_host.gd":
 	func get_variable(n: String) -> Variant: return coins if n == "coins" else null
 	func set_variable(n: String, v: Variant) -> void: if n == "coins": coins = int(v)
 	func call_function(fn: String, args: Array) -> Variant: return false if fn == "has_item" else null
-	func command(call: Dictionary) -> void:          # every command, as it runs
+	func command(call: Dictionary) -> void:          # every command, as it runs; args: [{name, value}]
 		if handlers.has(call.cmd): handlers[call.cmd].call(call)
 
 var rt: BdfRuntimeScript
@@ -86,7 +88,7 @@ func _ready() -> void:
 	var program := BdfProgramScript.new()
 	program.load_dir("res://data/wayside.bdfpack")
 	var host := Host.new()
-	host.handlers["give_item"] = func(c: Dictionary) -> void: print("got ", c.args.item)
+	host.handlers["give_item"] = func(c: Dictionary) -> void: print("got ", BdfHost.arg(c, "item"))
 	rt = BdfRuntimeScript.new(program, host, {"seed": randi()})
 	rt.register("gen:pedlar_1", "Character", {"name": "Ansel", "voice": "m2"}, {"sells": true}, true)
 	var found: Variant = rt.find("marta", "talk")    # dispatch: what does Marta say now?
@@ -105,7 +107,7 @@ func raid() -> void:                                 # interrupt; suspend parks 
 		await play(rt.start("inn/cellar_dispute", {"roles": {"brawler": "dov"}}))
 		await play(rt.resume())
 
-func save_text() -> String: return JSON.stringify(rt.save(), "", false, true)  # never sort keys
+func save_text() -> String: return JSON.stringify(rt.save())  # between steps (null inside a callback); any key order
 func load_text(t: String) -> void: await play(rt.restore(JSON.parse_string(t)).step)
 ```
 
@@ -118,11 +120,14 @@ where it matters): values are tagged Dictionaries because JSON gives every
 number as a float — a literal's `k` or a declared type decides int vs float,
 never the GDScript type; GDScript has no exceptions, so an expression failure
 is a flag on the evaluation environment and every node stops at the first
-one; `JSON.stringify` sorts keys unless told not to, which would reorder
-command arguments; Godot's string→float conversion (`JSON.parse_string`,
-`to_float`, float literals) is not correctly rounded for some 16–17 digit
-decimals, so numbers are printed by an exact shortest-digits routine, not by
-round-tripping; a `RegEx` held in a `static var` leaks at exit.
+one; ints stay inside ±(2^53 − 1) (`BdfEval.checked`, a product tested in
+doubles before the int64 multiply); floats print in fixed point with at most
+four fractional digits (`BdfValue.format_float`), so Godot's JSON float
+precision (15 significant digits written, not correctly rounded read) never
+shows in a transcript; nothing depends on key order, so `JSON.stringify`'s
+default sorted keys are fine; commands carry their args as a list in
+declaration order (`BdfHost.arg(call, name)`); `save()` is refused (null)
+inside a host callback; a `RegEx` held in a `static var` leaks at exit.
 
 ## Headless tests
 
@@ -137,19 +142,24 @@ BDF_SHOTS=/tmp/shots xvfb-run -a -s "-screen 0 1100x720x24" \
 
 Each exits 0 only on success.
 
-- **`run_conformance.gd`** — 83 unit checks first (evaluator node kinds and
-  the failure rule, number printing, LCG states, each pick mode's order,
-  dice, plural/select rendering; expected values computed by the TypeScript
+- **`run_conformance.gd`** — 125 unit checks first (evaluator node kinds and
+  the failure rule, the int range at its boundaries, the fixed-point
+  printer's shared vectors, LCG states, each pick mode's order, dice,
+  plural/select rendering; expected values computed by the TypeScript
   reference), then every case in `data/wayside.expected.json` replayed
   against `data/wayside.bdfpack`, with a per-group summary and, for the first
   15 failures, the first differing line. ~0.5 s.
 - **`run_save_property.gd`** — at every step of every case: save, restore
-  through JSON into a fresh runtime over a copy of the game state, finish,
-  and require the identical remaining transcript (ignoring only host
-  `read`/`call` counts, exactly as the reference's property does). Also
-  requires restores inside an option's blocking command (included and
-  called), while parked, while waiting on a deferred blocking command and
-  with registered entities. ~4 s.
+  through JSON (Godot's default, key-sorting writer) into a fresh runtime
+  over a copy of the game state, finish, and require the identical
+  remaining transcript, every line of it. Also requires restores inside an
+  option's blocking command (included and called), while parked, while
+  waiting on a deferred blocking command and with registered entities;
+  that `save()` from inside a host callback is refused; and, at each point
+  of `data/wayside.saves.json`, that this port's blob equals the
+  reference's and the reference's blob continues the case here. It writes
+  its own blobs at those points to `.godot/wayside.saves.godot.json`; run
+  `npm test` afterwards and the reference restores them too. ~4 s.
 - **`ui_smoke.gd`** — drives the game through its view signals and
   controller methods: talks to every authored NPC and plays every startable
   conversation to an end, holds a blocking command, forces a check, talks to
@@ -158,9 +168,10 @@ Each exits 0 only on success.
   check; a watchdog stops it if a script error hangs it; screenshots with
   `BDF_SHOTS`.
 
-The files in `data/` are byte-identical copies of `../examples/wayside.bdfpack/`
-and `../examples/wayside.expected.json`; `npm run examples:bdf4` refreshes
-them and the TypeScript tests fail if they drift.
+The files in `data/` are byte-identical copies of `../examples/wayside.bdfpack/`,
+`../examples/wayside.expected.json` and `../examples/wayside.saves.json`;
+`npm run examples:bdf4` refreshes them and the TypeScript tests fail if
+they drift.
 
 ## What is verified, and what is not
 
@@ -170,7 +181,9 @@ roles and handed partners, per-partner memory, deferred and awaited
 commands, abandonment, interruptions and resume, barks, `run()`,
 `evaluate()`, registration (persistent and ephemeral, reloads), the loop
 guard paths the cases reach, runtime error codes, and save/restore at every
-step; number printing on 9,000 random doubles. The sample game's flows are
+step; reading and writing the reference's save blobs at 110 sampled
+points (and the reference reading this port's); the printer and the int
+range on shared boundary vectors. The sample game's flows are
 verified by the smoke test and were inspected in screenshots.
 
 Not verified: locales other than the source one (the plural hook is there,

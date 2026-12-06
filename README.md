@@ -76,9 +76,10 @@ save/load, rules and logic graphs. See [`godot/README.md`](godot/README.md).
 
 Measured on Godot 4.5-stable: all 199 Wayside conformance cases match the
 TypeScript reference byte for byte, the save/restore property holds at all
-1,859 restore points, and the UI smoke test passes headless and under a
-virtual display. `npm run examples:bdf4` refreshes the pack and transcripts
-in `godot/data/`; a test fails if those copies drift.
+1,859 restore points, both implementations write the same save blobs and
+restore each other's at 110 sampled points, and the UI smoke test passes
+headless. `npm run examples:bdf4` refreshes the pack, transcripts and save
+points in `godot/data/`; a test fails if those copies drift.
 
 ## What's missing
 

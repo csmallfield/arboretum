@@ -4,7 +4,7 @@
 # localises quickly.
 #
 # Every expected value here was computed by the TypeScript reference
-# (src/bdf4: eval.ts, value.ts formatNumber, rng.ts, pick.ts, check.ts,
+# (src/bdf4: eval.ts, value.ts formatFloat, rng.ts, pick.ts, check.ts,
 # render.ts) with the same inputs, not written by hand:
 #
 #   EXPRESSIONS   compiled nodes evaluated in a tiny environment (i = int 7,
