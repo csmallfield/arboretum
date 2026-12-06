@@ -1,0 +1,18 @@
+{
+  "width": 400,
+  "height": 345,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**Talk to** Odile with the dispatch tag **talk**: what the game asks when the player talks to her."
+    },
+    {
+      "n": 2,
+      "label": "The conversation that won, and why."
+    },
+    {
+      "n": 3,
+      "label": "The one that lost: lower priority, less specific."
+    }
+  ]
+}

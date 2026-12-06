@@ -1,0 +1,14 @@
+{
+  "width": 1072,
+  "height": 156,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The include row on the canvas."
+    },
+    {
+      "n": 2,
+      "label": "A Call to *ferry/thanks* with `helper = partner`."
+    }
+  ]
+}

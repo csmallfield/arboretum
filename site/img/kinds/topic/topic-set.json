@@ -1,0 +1,14 @@
+{
+  "width": 960,
+  "height": 395,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**TOPIC**, with partner **ref:Character** and memory **per_partner**."
+    },
+    {
+      "n": 2,
+      "label": "Its start is a Choice: these options are what other menus include. No **otherwise** is needed here."
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "width": 1220,
+  "height": 372,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The conversation strip: **SCENE**, the partner type and the dispatch block at a glance."
+    },
+    {
+      "n": 2,
+      "label": "The *return_trip* entry."
+    },
+    {
+      "n": 3,
+      "label": "Lines spoken by **partner** — whoever the conversation is with."
+    }
+  ]
+}

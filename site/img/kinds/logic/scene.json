@@ -1,0 +1,10 @@
+{
+  "width": 1070,
+  "height": 202,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The scene **calls** the logic graph and branches on its result."
+    }
+  ]
+}

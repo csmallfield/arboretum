@@ -1,0 +1,14 @@
+{
+  "width": 960,
+  "height": 316,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**BARK**, dispatched for Odile with the tag **bark**."
+    },
+    {
+      "n": 2,
+      "label": "One Line, three variants, **shuffle**: each once in random order, then again."
+    }
+  ]
+}

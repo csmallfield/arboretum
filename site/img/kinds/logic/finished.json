@@ -1,0 +1,18 @@
+{
+  "width": 960,
+  "height": 416,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**LOGIC**: a decision graph, no speech."
+    },
+    {
+      "n": 2,
+      "label": "A Select on the weather."
+    },
+    {
+      "n": 3,
+      "label": "Each End returns a **result**: *wait* or *sail*."
+    }
+  ]
+}

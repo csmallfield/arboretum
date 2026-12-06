@@ -1,0 +1,10 @@
+{
+  "width": 380,
+  "height": 91,
+  "legend": [
+    {
+      "n": 1,
+      "label": "A **role**, *helper*, of type **ref:Character**: a speaker slot the caller fills."
+    }
+  ]
+}

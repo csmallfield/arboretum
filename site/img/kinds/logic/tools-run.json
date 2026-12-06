@@ -1,0 +1,10 @@
+{
+  "width": 400,
+  "height": 153,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**Run**: plays the graph to its End at once and shows its **result**, the path it took and any commands."
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "width": 380,
+  "height": 629,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**partner**: the type of who the conversation is with. Required to use `partner`."
+    },
+    {
+      "n": 2,
+      "label": "A second **entry**, *return_trip*, pointing at its own Line."
+    },
+    {
+      "n": 3,
+      "label": "The **dispatch** block: offered when the game asks what Odile says…"
+    },
+    {
+      "n": 4,
+      "label": "…with **priority** 10, so it beats generic greetings."
+    }
+  ]
+}
