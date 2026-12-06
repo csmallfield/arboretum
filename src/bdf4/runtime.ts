@@ -47,71 +47,73 @@ export class Runtime extends RuntimeCore {
    * one starts (or is refused) — unless it is `interrupt: never`, which refuses the start.
    */
   start(conversation: string, opts: StartOptions = {}): Step {
-    return start(this, conversation, opts)
+    return this.call(() => start(this, conversation, opts))
   }
 
   /** Abandon the running dialogue (it closes: deferred commands, run-scope reset, the host told; rests on an `abandoned` end), or the parked one. */
   stop(which: 'running' | 'parked' = 'running'): Step {
-    if (which === 'parked') return abandonParked(this)
-    if (!this.running) return this.step
-    return leave(this)
+    return this.call(() => {
+      if (which === 'parked') return abandonParked(this)
+      if (!this.running) return this.step
+      return leave(this)
+    })
   }
 
   /** Interrupt the running dialogue: its outermost conversation's policy decides (abandon, suspend → `suspended`, never → refused). */
   interrupt(): Step {
-    return interrupt(this)
+    return this.call(() => interrupt(this))
   }
 
   /** Resume the parked dialogue (on_resume first, then its resting step again). */
   resume(): Step {
-    return resume(this)
+    return this.call(() => resume(this))
   }
 
   advance(): Step {
-    return advance(this)
+    return this.call(() => advance(this))
   }
 
   choose(index: number): Step {
-    return choose(this, index)
+    return this.call(() => choose(this, index))
   }
 
   commandDone(): Step {
-    return commandDone(this)
+    return this.call(() => commandDone(this))
   }
 
   /** Accept the proposed outcome, or impose one of the model's outcomes. */
   checkDone(outcome?: string): Step {
-    return checkDone(this, outcome)
+    return this.call(() => checkDone(this, outcome))
   }
 
   /** The best dispatch candidate for an entity and tag (§8), or null. Touches no conversation chunk. */
   find(entity: string, tag: string): FindResult | null {
-    return find(this, entity, tag)
+    return this.call(() => find(this, entity, tag))
   }
 
   /** Play a bark beside the dialogue and return its lines (§10.1). */
   bark(entity: string, tag: string, onLine?: (line: LineStep) => void): BarkResult | null {
-    return bark(this, entity, tag, onLine)
+    return this.call(() => bark(this, entity, tag, onLine))
   }
 
   /** Run a logic graph to its End and return its result and commands (§10.12). */
   run(logic: string, opts: Omit<StartOptions, 'node'> = {}): RunResult {
-    return run(this, logic, opts)
+    return this.call(() => run(this, logic, opts))
   }
 
   /** Evaluate a rule for the host, args by name (§10.12). */
   evaluate(rule: string, args: Record<string, JsonScalar> = {}): EvaluateResult {
-    return evaluate(this, rule, args)
+    return this.call(() => evaluate(this, rule, args))
   }
 
   /** Register an entity while the game runs (§10.10); persistent unless ephemeral. */
   register(id: string, type: string, fields: Record<string, JsonScalar> = {}, variables: Record<string, JsonScalar> = {}, opts: { ephemeral?: boolean } = {}): EntityResult {
-    return register(this, id, type, fields, variables, opts)
+    return this.call(() => register(this, id, type, fields, variables, opts))
   }
 
   /** Unregister a registered entity (§10.10); refused while it is in use. */
   unregister(id: string): EntityResult {
-    return unregister(this, id)
+    return this.call(() => unregister(this, id))
   }
 
   /** Set a dialogue-owned variable from a JSON literal (scenario setup); false if it is not one or the value does not fit. */
@@ -129,11 +131,29 @@ export class Runtime extends RuntimeCore {
     this.seen.set(key, (this.seen.get(key) ?? 0) + times)
   }
 
-  save(): SaveBlob {
+  /**
+   * The save blob (§10.4) — only while the runtime rests: from inside a host callback (a command,
+   * a variable read, ended, a bark's line) it is refused with save.refused and returns null.
+   */
+  save(): SaveBlob | null {
+    if (this.calls > 0) {
+      this.error('save.refused', 'save() was called while the runtime was running (from inside a host callback); save between steps')
+      return null
+    }
     return saveRuntime(this)
   }
 
   restore(blob: unknown): RestoreReport {
-    return restoreRuntime(this, blob)
+    return this.call(() => restoreRuntime(this, blob))
+  }
+
+  /** Run a public call: inside it (in every host callback) the runtime is not resting, so save() is refused. */
+  private call<T>(f: () => T): T {
+    this.calls++
+    try {
+      return f()
+    } finally {
+      this.calls--
+    }
   }
 }

@@ -1008,7 +1008,7 @@ describe('interruptions', () => {
     rt.interrupt()
     rt.start('plain')
     const blob = JSON.parse(JSON.stringify(rt.save()))
-    expect(blob.parked).toMatchObject({ stack: [{ phase: 'options', node: n('t.ch') }], deferred: [{ cmd: 'ping' }], variables: { rv: 7 } })
+    expect(blob.parked).toMatchObject({ stack: [{ node: n('t.ch'), rest: { kind: 'options' } }], deferred: [{ cmd: 'ping' }], variables: { rv: 7 } })
     const b = playtest(P).rt
     expect(b.restore(blob).step).toEqual(rt.step)
     b.advance(); b.choose(0)

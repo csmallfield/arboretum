@@ -374,13 +374,17 @@ func save_game() -> void:
 		if runtime.entities.is_ephemeral(entity_id):
 			var e: Dictionary = runtime.entities.entries[entity_id]
 			ephemeral.append({"id": entity_id, "type": e["type"], "fields": e.get("fields", {}), "variables": e.get("variables", {})})
-	var data: Dictionary = {"format": "wayside-save", "bdf": runtime.save(), "world": world.to_dict(), "ephemeral": ephemeral}
+	var blob: Variant = runtime.save()
+	if blob == null:
+		_view.note("The dialogue is busy; save between steps.", UiTheme.ERROR)
+		return
+	var data: Dictionary = {"format": "wayside-save", "bdf": blob, "world": world.to_dict(), "ephemeral": ephemeral}
 	var f: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
 		_view.note("Could not write " + SAVE_PATH, UiTheme.ERROR)
 		return
-	# key order matters (command arguments print in written order): never sort keys
-	f.store_string(JSON.stringify(data, "  ", false, true))
+	# nothing in a save depends on key order (spec §4), so Godot's default sorted keys are fine
+	f.store_string(JSON.stringify(data, "  "))
 	f.close()
 	_view.note("Saved to %s (%s)." % [SAVE_PATH, runtime.step["kind"]], UiTheme.OK)
 

@@ -1,6 +1,7 @@
 # =============================================================================
 # bdf_save.gd — save state (spec §10.4): the blob and tolerant restore.
-# Mirrors src/bdf4/save.ts; the blob has exactly the reference's shape:
+# Mirrors src/bdf4/save.ts; the blob is the reference's, byte for byte in
+# content (tests/run_save_property.gd compares them and restores each other's):
 #
 #   format, version   "bdf-save", 3
 #   content           SHA-256 of the pack's index.json the save was made with
@@ -8,22 +9,35 @@
 #   variables         dialogue-owned values that were set ("flag.met": true, "marta.rep": "friend")
 #   seen / checks / picks   by memory key (uid, or uid@<entity id>)
 #   random            the generator state
-#   deferred          [{cmd, args, wait?, node}] queued at: "end" commands
-#   stack             the frames, bottom first, exactly as the runtime keeps them
-#                     (params as JSON scalars)
+#   deferred          [{cmd, args: [{name, value}], wait?, node}] queued at: "end" commands
+#   stack             the frames, bottom first: {conversation, node, partner?, roles,
+#                     params (JSON scalars), result? (a string), resume?, rest?}
 #   parked?           {stack, deferred, variables} a suspended dialogue
-#   closing?          {result?, waiting?} a dialogue past its End awaiting a command
+#   closing?          {result?, waiting} a dialogue past its End awaiting a command
+#
+# A save describes RESTING POINTS only: the top frame (and the frame an
+# on_resume call sits on) carries `rest`, one of a closed set —
+#   {kind: "line", variant}
+#   {kind: "options", options: [{uid, conversation, locked}]}
+#   {kind: "check", input, difficulty, roll?, dice?, outcome, remembered}
+#   {kind: "command", in: "node" | "option", option?, index, variant?, cmd, args}
+# — and every other frame waits for its callee (its node says how: a Call for
+# a call, a Choice for an include). This runtime's phases ("enter", "actions",
+# …) never reach a blob: restore rebuilds them from the descriptors. save() is
+# refused unless the runtime rests (bdf_runtime.gd).
 #
 # Nothing keyed to an ephemeral registered entity is written; values naming
 # one are, and survive restore only if the entity is registered by then.
-# Maps are written with sorted keys, so equal states give equal blobs.
+# Maps are written with sorted keys (equal states give equal blobs) and read
+# in sorted order.
 #
 # PORTING NOTES. The blob is plain Dictionaries and Arrays, deep-copied on the
-# way out, so later play never changes a blob already taken. Write it with
-# JSON.stringify(blob, "", false, true): Godot's default sorts keys, which
-# would reorder command arguments. After a JSON round trip every number is a
-# float: restore reads counts, cursors, the random state, dice and action
-# indexes with int(), and values through their declared types.
+# way out, so later play never changes a blob already taken. Any JSON writer
+# will do, Godot's key-sorting default included: nothing in a blob depends on
+# key order (command arguments are lists), and restore reads maps in sorted
+# order. After a JSON round trip every number is a float: restore reads
+# counts, cursors, the random state, dice and command indexes with int(), and
+# values through their declared types.
 #
 # Restore never stops on a problem and tolerates stale content (a newer pack):
 # registered entities first (the save's persistent ones replace the runtime's
@@ -48,7 +62,7 @@ const Interrupts = preload("bdf_interrupts.gd")
 const Machine = preload("bdf_machine.gd")
 const Steps = preload("bdf_steps.gd")
 
-const PHASES: Array = ["enter", "actions", "command", "line", "options", "check", "call", "include"]
+const SAVE_VERSION: int = 3
 
 
 static func _sorted(d: Dictionary) -> Dictionary:
@@ -64,13 +78,13 @@ static func save_runtime(rt: RefCounted) -> Dictionary:
 	var entities: Array = []
 	for pair in rt.entities.persistent():
 		var d: Dictionary = pair[1]
-		var e: Dictionary = {"id": pair[0], "type": d["type"], "fields": (d.get("fields", {}) as Dictionary).duplicate(true)}
+		var e: Dictionary = {"id": pair[0], "type": d["type"], "fields": _sorted((d.get("fields", {}) as Dictionary).duplicate(true))}
 		if d.has("variables"):
-			e["variables"] = (d["variables"] as Dictionary).duplicate(true)
+			e["variables"] = _sorted((d["variables"] as Dictionary).duplicate(true))
 		entities.append(e)
 	var out: Dictionary = {
 		"format": "bdf-save",
-		"version": 3,
+		"version": SAVE_VERSION,
 		"content": rt.program.content_hash,
 		"entities": entities,
 		"variables": _saved_values(rt, rt.vars.values),
@@ -87,13 +101,12 @@ static func save_runtime(rt: RefCounted) -> Dictionary:
 			"deferred": _saved_deferred_list(rt.parked["deferred"]),
 			"variables": _saved_values(rt, rt.parked["run"]),
 		}
-	if rt.closing != null:
+	if rt.closing != null and rt.closing.has("waiting"):
 		var c: Dictionary = {}
 		if rt.closing.has("result"):
 			c["result"] = rt.closing["result"]
-		if rt.closing.has("waiting"):
-			var w: Dictionary = rt.closing["waiting"]
-			c["waiting"] = {"cmd": w["cmd"], "args": (w["args"] as Array).duplicate(true), "node": w["node"]}
+		var w: Dictionary = rt.closing["waiting"]
+		c["waiting"] = {"cmd": w["cmd"], "args": (w["args"] as Array).duplicate(true), "node": w["node"]}
 		out["closing"] = c
 	return out
 
@@ -131,16 +144,66 @@ static func _saved_deferred_list(list: Array) -> Array:
 	return out
 
 
+## Does frame i rest (rather than wait for its callee)? The top frame, and the frame an
+## on_resume call sits on.
+static func _rests(frames: Array, i: int) -> bool:
+	return i == frames.size() - 1 or (frames[i + 1] is Dictionary and frames[i + 1].get("resume", false) == true)
+
+
 static func _saved_frames(frames: Array) -> Array:
 	var out: Array = []
-	for f in frames:
-		var s: Dictionary = (f as Dictionary).duplicate(true)
+	for i in frames.size():
+		var f: Dictionary = frames[i]
 		var params: Dictionary = {}
 		for k in f["params"]:
 			params[k] = V.to_json(f["params"][k])
+		var s: Dictionary = {"conversation": f["conversation"], "node": f["node"]}
+		if f.has("partner"):
+			s["partner"] = f["partner"]
+		s["roles"] = _sorted((f["roles"] as Dictionary).duplicate())
 		s["params"] = _sorted(params)
+		if f.has("result") and f["result"]["node"] == f["node"]:
+			s["result"] = f["result"]["value"]
+		if f.get("resume", false):
+			s["resume"] = true
+		if _rests(frames, i):
+			var rest: Variant = _rest_of(f)
+			if rest != null:
+				s["rest"] = rest
 		out.append(s)
 	return out
+
+
+## A resting frame's descriptor, from this runtime's phases.
+static func _rest_of(f: Dictionary) -> Variant:
+	match f["phase"]:
+		"line":
+			return {"kind": "line", "variant": f["variant"]}
+		"options":
+			var options: Array = []
+			for o in f.get("options", []):
+				options.append({"uid": o["uid"], "conversation": o["conversation"], "locked": o["locked"]})
+			return {"kind": "options", "options": options}
+		"check":
+			var c: Dictionary = f["check"]
+			var r: Dictionary = {"kind": "check", "input": c["input"], "difficulty": c["difficulty"]}
+			if c.has("roll"):
+				r["roll"] = c["roll"]
+				r["dice"] = (c.get("dice", []) as Array).duplicate()
+			r["outcome"] = c["outcome"]
+			r["remembered"] = c["remembered"]
+			return r
+		"command":
+			var r: Dictionary = {"kind": "command", "in": "option" if f.has("option") else "node"}
+			if f.has("option"):
+				r["option"] = f["option"]
+			r["index"] = f.get("action", 0)
+			if f.has("variant"):
+				r["variant"] = f["variant"]
+			r["cmd"] = f["command"]["cmd"]
+			r["args"] = (f["command"]["args"] as Array).duplicate(true)
+			return r
+	return null
 
 
 # ───────────────────────── restore ─────────────────────────
@@ -148,8 +211,8 @@ static func _saved_frames(frames: Array) -> Array:
 ## Restore a blob into the runtime: {ok, content_changed, errors, step}.
 static func restore_runtime(rt: RefCounted, blob: Variant) -> Dictionary:
 	var before: int = rt.errors.size()
-	if typeof(blob) != TYPE_DICTIONARY or blob.get("format", "") != "bdf-save" or not V.is_number(blob.get("version", null)) or int(blob["version"]) != 3:
-		rt.error("save.bad_format", "not a bdf-save version 3 blob")
+	if typeof(blob) != TYPE_DICTIONARY or blob.get("format", "") != "bdf-save" or not V.is_number(blob.get("version", null)) or int(blob["version"]) != SAVE_VERSION:
+		rt.error("save.bad_format", "not a bdf-save version %d blob" % SAVE_VERSION)
 		return _report(rt, before, false, false, rt.step)
 	var program: RefCounted = rt.program
 	rt.vars.values.clear()
@@ -207,7 +270,7 @@ static func restore_runtime(rt: RefCounted, blob: Variant) -> Dictionary:
 				entry["variables"][v] = V.to_json(V.from_json(program.type(vars_decl[v]["type"]), entry["variables"][v], program, rt.entities))
 
 	var variables: Dictionary = blob.get("variables", {}) if typeof(blob.get("variables", null)) == TYPE_DICTIONARY else {}
-	for key in variables:
+	for key in V.sorted_keys(variables):
 		var r: Variant = rt.vars.ref(key)
 		if r == null or r["decl"].get("owner", "dialogue") == "game":
 			rt.error("save.unknown_variable", "\"%s\" is not a dialogue-owned variable" % key)
@@ -218,21 +281,21 @@ static func restore_runtime(rt: RefCounted, blob: Variant) -> Dictionary:
 			continue
 		rt.vars.values[r["key"]] = v
 	var seen: Dictionary = _dict(blob.get("seen", null))
-	for key in seen:
+	for key in V.sorted_keys(seen):
 		if not _known(rt, key, "seen"):
 			continue
 		var n: Variant = seen[key]
 		if V.is_integral(n) and int(n) > 0:
 			rt.seen[key] = int(n)
 	var checks: Dictionary = _dict(blob.get("checks", null))
-	for key in checks:
+	for key in V.sorted_keys(checks):
 		if not _known(rt, key, "checks"):
 			continue
 		var c: Variant = checks[key]
 		if typeof(c) == TYPE_DICTIONARY and typeof(c.get("outcome", null)) == TYPE_STRING and V.is_number(c.get("input", null)) and V.is_number(c.get("difficulty", null)):
 			rt.checks[key] = {"outcome": c["outcome"], "input": c["input"], "difficulty": c["difficulty"]}
 	var picks: Dictionary = _dict(blob.get("picks", null))
-	for key in picks:
+	for key in V.sorted_keys(picks):
 		if not _known(rt, key, "picks"):
 			continue
 		var p: Variant = picks[key]
@@ -257,7 +320,7 @@ static func restore_runtime(rt: RefCounted, blob: Variant) -> Dictionary:
 		var stack: Array = _frames_from(rt, p.get("stack", null))
 		var run: Dictionary = {}
 		var pv: Dictionary = _dict(p.get("variables", null))
-		for key in pv:
+		for key in V.sorted_keys(pv):
 			var r: Variant = rt.vars.ref(key)
 			var v: Variant = null
 			if r != null and r["decl"].get("owner", "dialogue") != "game" and r["decl"].get("scope", "save") == "run":
@@ -283,8 +346,7 @@ static func restore_runtime(rt: RefCounted, blob: Variant) -> Dictionary:
 			rt.closing["waiting"] = {"cmd": w["cmd"], "args": args, "wait": true, "deferred": true, "node": w["node"] if typeof(w.get("node", null)) == TYPE_STRING else ""}
 			rt.step = {"kind": "command", "command": rt.closing["waiting"]}
 			return _report(rt, before, true, content_changed, rt.step)
-		if w != null:
-			rt.error("save.unknown_command", "the deferred command the dialogue was waiting for is no longer declared, or its arguments no longer fit")
+		rt.error("save.unknown_command", "the deferred command the dialogue was waiting for is no longer declared, or its arguments no longer fit")
 		return _report(rt, before, true, content_changed, Closing.drain(rt))
 
 	var saved: Array = _array(blob.get("stack", null))
@@ -294,7 +356,7 @@ static func restore_runtime(rt: RefCounted, blob: Variant) -> Dictionary:
 		return _report(rt, before, true, content_changed, rt.step)
 	var top: Variant = rt.top()
 	var step: Dictionary
-	if top != null and rt.stack.size() == saved.size() and top["phase"] in ["line", "options", "command", "check"]:
+	if top != null and rt.stack.size() == saved.size():
 		step = Steps.present(rt, top)
 	else:
 		step = Machine.pump(rt)
@@ -340,9 +402,11 @@ static func _deferred_from(rt: RefCounted, raw: Variant) -> Array:
 
 ## Saved frames, bottom first, up to (not including) the lowest one that points at missing content.
 static func _frames_from(rt: RefCounted, raw: Variant) -> Array:
+	var list: Array = _array(raw)
 	var out: Array = []
-	for r in _array(raw):
-		var f: Variant = _frame_from(rt, r)
+	for i in list.size():
+		var r: Variant = list[i]
+		var f: Variant = _frame_from(rt, r, _rests(list, i))
 		if f == null:
 			var what: String = ("%s %s" % [str(r.get("conversation", "")), str(r.get("node", ""))]) if typeof(r) == TYPE_DICTIONARY else "?"
 			rt.error("save.stale_frame", "a saved frame (%s) points at content that no longer exists" % what)
@@ -351,113 +415,136 @@ static func _frames_from(rt: RefCounted, raw: Variant) -> Array:
 	return out
 
 
-## A saved frame as a live one, or null when it points at missing content.
-static func _frame_from(rt: RefCounted, raw: Variant) -> Variant:
+## A saved frame as a live one, or null when it points at missing content. A resting frame takes
+## its phase from its descriptor; a waiting one from its node (a Call waits for a call, a Choice
+## for an include).
+static func _frame_from(rt: RefCounted, raw: Variant, resting: bool) -> Variant:
 	var program: RefCounted = rt.program
-	if typeof(raw) != TYPE_DICTIONARY or typeof(raw.get("conversation", null)) != TYPE_STRING or typeof(raw.get("node", null)) != TYPE_STRING or not PHASES.has(raw.get("phase", null)):
+	if typeof(raw) != TYPE_DICTIONARY or typeof(raw.get("conversation", null)) != TYPE_STRING or typeof(raw.get("node", null)) != TYPE_STRING:
 		return null
 	var conv: Variant = program.conversation(raw["conversation"])
 	var node: Variant = conv["nodes"].get(raw["node"], null) if conv != null else null
 	if node == null:
 		return null
-	var phase: String = raw["phase"]
-	var f: Dictionary = {"conversation": conv["chunk"]["uid"], "node": node["uid"], "phase": phase}
+	var f: Dictionary = {"conversation": conv["chunk"]["uid"], "node": node["uid"], "phase": "enter"}
 	if raw.has("partner"):
 		if typeof(raw["partner"]) != TYPE_STRING or not rt.entities.entries.has(raw["partner"]):
 			return null
 		f["partner"] = raw["partner"]
 	f["roles"] = {}
 	f["params"] = {}
-	for role in _dict(raw.get("roles", null)):
-		var id: Variant = raw["roles"][role]
+	var roles: Dictionary = _dict(raw.get("roles", null))
+	for role in V.sorted_keys(roles):
+		var id: Variant = roles[role]
 		if not conv["role_names"].has(role) or typeof(id) != TYPE_STRING or not rt.entities.entries.has(id):
 			return null
 		f["roles"][role] = id
 	var params: Dictionary = _dict(raw.get("params", null))
-	for p in params:
+	for p in V.sorted_keys(params):
 		var decl: Variant = conv["chunk"].get("params", {}).get(p, null)
 		var v: Variant = V.from_json(program.type(decl["type"]), params[p], program, rt.entities) if decl != null else null
 		if v != null:
 			f["params"][p] = v
 		else:
 			rt.error("save.bad_value", "param \"%s\" of %s dropped" % [p, conv["chunk"]["address"]])
-	var res: Variant = raw.get("result", null)
-	if typeof(res) == TYPE_DICTIONARY and typeof(res.get("node", null)) == TYPE_STRING and typeof(res.get("value", null)) == TYPE_STRING:
-		f["result"] = {"node": res["node"], "value": res["value"]}
-
-	var option: Variant = raw["option"] if typeof(raw.get("option", null)) == TYPE_STRING else null
-	var option_node: Variant = Core.option_of(node, option) if option != null else null
-	if option != null and option_node == null:
-		return null
-	if option != null:
-		f["option"] = option
-	var actions: Array = option_node.get("do", []) if option_node != null else node.get("do", [])
-	if raw.has("action"):
-		if not V.is_number(raw["action"]) or float(raw["action"]) < 0 or float(raw["action"]) > actions.size():
+	if typeof(raw.get("result", null)) == TYPE_STRING:
+		f["result"] = {"node": node["uid"], "value": raw["result"]}
+	if raw.get("resume", false) == true:
+		f["resume"] = true
+	if not resting:
+		if node["type"] == "call":
+			f["phase"] = "call"
+		elif node["type"] == "choice":
+			f["phase"] = "include"
+		else:
 			return null
-		f["action"] = int(raw["action"])
-	match phase:
+		return f
+	return f if _rest_from(rt, f, conv, node, raw.get("rest", null)) else null
+
+
+static func _has_variant(node: Dictionary, uid: Variant) -> bool:
+	if node["type"] != "line" or typeof(uid) != TYPE_STRING:
+		return false
+	for v in node["variants"]:
+		if v["uid"] == uid:
+			return true
+	return false
+
+
+## Rebuild this runtime's resting phase from a descriptor; false when it no longer fits the content.
+static func _rest_from(rt: RefCounted, f: Dictionary, conv: Dictionary, node: Dictionary, r: Variant) -> bool:
+	var program: RefCounted = rt.program
+	if typeof(r) != TYPE_DICTIONARY:
+		return false
+	match r.get("kind", ""):
 		"line":
-			if node["type"] != "line":
-				return null
-			var found: bool = false
-			for v in node["variants"]:
-				if v["uid"] == raw.get("variant", null):
-					found = true
-			if not found:
-				return null
-			f["variant"] = raw["variant"]
+			if not _has_variant(node, r.get("variant", null)):
+				return false
+			f["phase"] = "line"
+			f["variant"] = r["variant"]
+			return true
 		"options":
-			if node["type"] != "choice" or typeof(raw.get("options", null)) != TYPE_ARRAY:
-				return null
+			if node["type"] != "choice" or typeof(r.get("options", null)) != TYPE_ARRAY:
+				return false
 			var offered: Array = []
-			for o in raw["options"]:
+			for o in r["options"]:
 				if typeof(o) != TYPE_DICTIONARY or typeof(o.get("uid", null)) != TYPE_STRING or typeof(o.get("conversation", null)) != TYPE_STRING:
-					return null
+					return false
 				var c: Variant = program.conversation(o["conversation"])
 				var home: Variant = null
 				if c != null:
 					home = node if c["chunk"]["uid"] == conv["chunk"]["uid"] else c["nodes"].get(c["chunk"]["entries"].get("start", ""), null)
 				if home == null or Core.option_of(home, o["uid"]) == null:
-					return null
+					return false
 				offered.append({"uid": o["uid"], "locked": o.get("locked", false) == true, "conversation": o["conversation"]})
+			f["phase"] = "options"
 			f["options"] = offered
-		"command":
-			var c: Variant = raw.get("command", null)
-			if typeof(c) != TYPE_DICTIONARY or typeof(c.get("cmd", null)) != TYPE_STRING or not program.schema_commands.has(c["cmd"]) or not f.has("action") or f["action"] >= actions.size():
-				return null
-			var args: Variant = _command_args(rt, c["cmd"], c.get("args", null))
-			if args == null:
-				return null
-			f["command"] = {"cmd": c["cmd"], "args": args, "wait": true, "deferred": false, "node": node["uid"]}
+			return true
 		"check":
-			var c: Variant = raw.get("check", null)
-			if node["type"] != "check" or typeof(c) != TYPE_DICTIONARY or typeof(c.get("model", null)) != TYPE_STRING or not program.schema_check_models.has(c["model"]):
-				return null
-			if typeof(c.get("outcome", null)) != TYPE_STRING or not V.is_number(c.get("input", null)) or not V.is_number(c.get("difficulty", null)):
-				return null
-			var check: Dictionary = {"model": c["model"], "input": c["input"], "difficulty": c["difficulty"], "outcome": c["outcome"], "remembered": c.get("remembered", false) == true}
-			if V.is_number(c.get("roll", null)):
-				check["roll"] = int(c["roll"])
+			var model: Variant = program.schema_check_models.get(node.get("model", ""), null) if node["type"] == "check" else null
+			if model == null or typeof(r.get("outcome", null)) != TYPE_STRING or not (model["outcomes"] as Array).has(r["outcome"]):
+				return false
+			if not V.is_number(r.get("input", null)) or not V.is_number(r.get("difficulty", null)):
+				return false
+			var check: Dictionary = {"model": node["model"], "input": r["input"], "difficulty": r["difficulty"], "outcome": r["outcome"], "remembered": r.get("remembered", false) == true}
+			if V.is_number(r.get("roll", null)):
+				check["roll"] = int(r["roll"])
 				var dice: Array = []
-				for x in _array(c.get("dice", null)):
+				for x in _array(r.get("dice", null)):
 					if V.is_number(x):
 						dice.append(int(x))
 				check["dice"] = dice
+			f["phase"] = "check"
 			f["check"] = check
-		"call":
-			if node["type"] != "call":
-				return null
-		"include":
-			if node["type"] != "choice":
-				return null
-	if raw.get("resume", false) == true:
-		f["resume"] = true
-	if not f.has("variant") and typeof(raw.get("variant", null)) == TYPE_STRING and node["type"] == "line":
-		for v in node["variants"]:
-			if v["uid"] == raw["variant"]:
-				f["variant"] = raw["variant"]
-	return f
+			return true
+		"command":
+			if typeof(r.get("cmd", null)) != TYPE_STRING or not program.schema_commands.has(r["cmd"]) or not V.is_integral(r.get("index", null)):
+				return false
+			var list: Array = node.get("do", [])
+			if r.get("in", "") == "option":
+				var option: Variant = Core.option_of(node, r["option"]) if typeof(r.get("option", null)) == TYPE_STRING else null
+				if option == null:
+					return false
+				f["option"] = option["uid"]
+				list = option.get("do", [])
+			elif r.get("in", "") != "node":
+				return false
+			# the action at index must still be that command
+			var index: int = int(r["index"])
+			if index < 0 or index >= list.size() or list[index].get("cmd", null) != r["cmd"]:
+				return false
+			if node["type"] == "line" and r["in"] == "node":
+				if not _has_variant(node, r.get("variant", null)):
+					return false
+				f["variant"] = r["variant"]
+			var args: Variant = _command_args(rt, r["cmd"], r.get("args", null))
+			if args == null:
+				return false
+			f["phase"] = "command"
+			f["action"] = index
+			f["command"] = {"cmd": r["cmd"], "args": args, "wait": true, "deferred": false, "node": node["uid"]}
+			return true
+	return false
 
 
 ## Saved command arguments (a list of {name, value}) checked against the command's declared types

@@ -50,9 +50,13 @@ describe('the save/restore property', () => {
         if (blob.parked) states.add(blob.stack.length ? 'parked beside a running dialogue' : 'parked')
         if (blob.closing?.waiting) states.add('waiting on a deferred blocking command')
         if (blob.entities.length) states.add('registered entities')
-        const stack = (s.blob as { stack: { phase: string; option?: string }[] }).stack
+        const stack = (s.blob as { stack: { conversation: string; node: string; rest?: { kind: string; in?: string } }[] }).stack
         const top = stack[stack.length - 1]
-        if (top?.phase === 'command' && top.option !== undefined && stack.length > 1) inOptionDo.add(stack[stack.length - 2].phase)
+        if (top?.rest?.kind === 'command' && top.rest.in === 'option' && stack.length > 1) {
+          // the caller waits; its node says on what: a Call (a call) or a Choice (an include)
+          const below = stack[stack.length - 2]
+          inOptionDo.add(program.conversation(below.conversation)?.nodes.get(below.node)?.type === 'call' ? 'call' : 'include')
+        }
       }
     }
     expect(restores).toBeGreaterThan(cases.length * 3)
@@ -86,7 +90,7 @@ describe('save blobs', () => {
     expect(blob).toMatchObject({
       format: 'bdf-save', version: 3, variables: { 'f.n': 1 },
       deferred: [{ cmd: 'ping', args: [{ name: 'n', value: 7 }] }],
-      stack: [{ phase: 'call', node: n('call') }, { phase: 'options', node: n('s.menu'), params: { k: 4 } }],
+      stack: [{ node: n('call') }, { node: n('s.menu'), params: { k: 4 }, rest: { kind: 'options', options: [{ uid: l('s.go'), locked: false }] } }],
     })
     expect(Object.keys(blob.seen)).toEqual([...Object.keys(blob.seen)].sort())
     expect(JSON.parse(JSON.stringify(blob))).toEqual(blob)
@@ -119,7 +123,7 @@ describe('save blobs', () => {
     blob.variables['gone.var'] = 3
     blob.variables['f.n'] = 'not a number'
     blob.seen['l_0000000000'] = 2
-    blob.deferred.push({ cmd: 'retired_command', args: {}, node: n('a') })
+    blob.deferred.push({ cmd: 'retired_command', args: [], node: n('a') })
 
     // v2: the sub-conversation's menu got a new uid (a different node)
     const pack2 = testPack(P)
@@ -135,6 +139,40 @@ describe('save blobs', () => {
     // the caller resumes as if the call had ended without a result
     expect(report.step.kind === 'line' && report.step.text).toBe('After ().')
     expect(b.deferred.map(d => d.cmd)).toEqual(['ping'])
+  })
+
+  it('is refused unless the runtime rests: from inside a host callback save() returns null (save.refused)', () => {
+    const program = testProgram(P)
+    const host = new MockHost(program)
+    const rt = new Runtime(program, { host })
+    const inside: unknown[] = []
+    host.onCommand = () => inside.push(rt.save())
+    rt.start('main')
+    rt.advance()
+    rt.choose(0)
+    rt.advance()
+    expect(inside.length).toBeGreaterThan(0)
+    expect(inside.every(b => b === null)).toBe(true)
+    expect(rt.errors.some(e => e.code === 'save.refused')).toBe(true)
+    // between steps it works
+    expect(rt.save()).not.toBeNull()
+  })
+
+  it('a resting command that no longer matches its action (a stale pack) unwinds that frame', () => {
+    const program = testProgram({
+      schema: {},
+      convs: { main: { nodes: [
+        line('a', 'Hi.', { next: n('e'), do: [{ cmd: 'wave', args: { who: 'ann' } }] }),
+        end('e'),
+      ] } },
+    })
+    const a = playtest(program)
+    expect(a.rt.start('main').kind).toBe('command')
+    const blob = JSON.parse(JSON.stringify(a.rt.save()))
+    expect(blob.stack[0].rest).toEqual({ kind: 'command', in: 'node', index: 0, variant: l('a.0'), cmd: 'wave', args: [{ name: 'who', value: 'ann' }] })
+    blob.stack[0].rest.index = 1
+    const b = playtest(program)
+    expect(b.rt.restore(blob).errors.map(e => e.code)).toEqual(['save.stale_frame'])
   })
 
   it('ends the dialogue when no saved frame is still valid, and refuses blobs that are not saves', () => {
@@ -178,8 +216,9 @@ describe('save blobs', () => {
       if (second >= 0) s = a.rt.choose(second)
       expect(s.kind).toBe('command')
       const blob = JSON.parse(JSON.stringify(a.rt.save()))
-      expect(blob.stack.map((f: { phase: string }) => f.phase)).toEqual([first === 0 ? 'include' : 'call', 'command'])
-      expect(blob.stack[1].option).toBe(first === 0 ? l('i.wave') : l('s.wave'))
+      // the caller waits (no descriptor; its node says how); the callee rests on the command, in its option's do list
+      expect(blob.stack.map((f: { rest?: { kind: string } }) => f.rest?.kind ?? 'waiting')).toEqual(['waiting', 'command'])
+      expect(blob.stack[1].rest).toMatchObject({ in: 'option', option: first === 0 ? l('i.wave') : l('s.wave'), index: 0, cmd: 'wave' })
       const b = new Runtime(program, { host: new MockHost(program) })
       expect(b.restore(blob).step).toEqual(s)
       // the rest of the option's actions run after the command, then its next; the menu comes back

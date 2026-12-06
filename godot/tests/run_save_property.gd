@@ -17,6 +17,14 @@
 # `do` both in an included and in a called conversation; and restores while
 # a dialogue is parked (alone and beside a running one), while waiting on a
 # blocking deferred command, and with registered entities in the save.
+#
+# Cross-implementation (spec §10.4: both implementations read and write the
+# same blob): for every point of data/wayside.saves.json — (case, step, from,
+# blob), made by the reference — this runtime's own blob at that step must
+# equal the reference's (as JSON values), and the reference's blob, restored
+# here, must continue the case with the reference transcript. The blobs this
+# runtime made at those points are written to res://.godot/wayside.saves.godot.json,
+# which the reference's tests restore in turn (src/bdf4/__tests__/examples.test.ts).
 # Exit code 0 only when all of it holds.
 # =============================================================================
 extends SceneTree
@@ -26,6 +34,8 @@ const BdfConformanceScript = preload("res://addons/bdf/bdf_conformance.gd")
 
 const PACK_PATH: String = "res://data/wayside.bdfpack"
 const EXPECTED_PATH: String = "res://data/wayside.expected.json"
+const SAVES_PATH: String = "res://data/wayside.saves.json"
+const FROM_GODOT_PATH: String = "res://.godot/wayside.saves.godot.json"
 const MAX_REPORTED: int = 15
 
 
@@ -76,10 +86,21 @@ func _init() -> void:
 			var stack: Array = blob["stack"]
 			if stack.size() > 1:
 				var top: Dictionary = stack[stack.size() - 1]
-				if top["phase"] == "command" and top.has("option"):
-					in_option_do[stack[stack.size() - 2]["phase"]] = true
+				var rest: Dictionary = top.get("rest", {})
+				if rest.get("kind", "") == "command" and rest.get("in", "") == "option":
+					# the caller waits; its node says on what: a Call (a call) or a Choice (an include)
+					var below: Dictionary = stack[stack.size() - 2]
+					var node: Variant = program.conversation(below["conversation"])["nodes"].get(below["node"], {})
+					in_option_do["call" if node.get("type", "") == "call" else "include"] = true
 	var ms: int = Time.get_ticks_msec() - started
 	print("save/restore property: %d cases, %d restores in %d ms" % [cases.size(), restores, ms])
+	var cross: Dictionary = _cross_implementation(program, cases, failures)
+	var refused: Array = _save_refused_inside_callbacks(program, cases)
+	if refused.is_empty() or refused.has(false):
+		failures.append(["save() inside a host callback", "was not refused: %s" % str(refused), 0])
+	else:
+		print("save() from inside a host callback: refused all %d times (save.refused)" % refused.size())
+	print("cross-implementation: %d reference blobs equal this runtime's and restore here; written to %s" % [cross["points"], FROM_GODOT_PATH])
 	var problems: Array = []
 	if restores <= cases.size() * 3:
 		problems.append("only %d restores for %d cases" % [restores, cases.size()])
@@ -111,6 +132,93 @@ func _init() -> void:
 	else:
 		print("FAILED (%d failing restores, %d other problems)" % [failures.size(), problems.size()])
 		quit(1)
+
+
+## save() from inside the host's command callback must be refused (null): the runtime is not resting.
+func _save_refused_inside_callbacks(program: RefCounted, cases: Array) -> Array:
+	var results: Array = []
+	for c in cases:
+		var r: RefCounted = BdfConformanceScript.Runner.new(program, c)
+		var holder: Array = [r]
+		var printing: Callable = r.host.on_command
+		r.host.on_command = func(cmd: Dictionary) -> void:
+			printing.call(cmd)
+			results.append(holder[0].rt.save() == null)
+		while r.tick():
+			pass
+		r.host.on_command = Callable()      # break the cycle runner → host → callback → runner
+		holder.clear()
+		if results.size() >= 20:
+			break
+	return results
+
+
+## The shared fixture: at each point, this runtime's blob equals the reference's, and the
+## reference's blob continues the case here. This runtime's blobs are written out for the reverse.
+func _cross_implementation(program: RefCounted, cases: Array, failures: Array) -> Dictionary:
+	var fixture: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVES_PATH))
+	if typeof(fixture) != TYPE_DICTIONARY:
+		failures.append(["cross-implementation", "cannot read " + SAVES_PATH, 0])
+		return {"points": 0}
+	if fixture.get("content", "") != program.content_hash:
+		failures.append(["cross-implementation", "the fixture was made with another pack", 0])
+	var mine: Array = []
+	var points: Array = fixture.get("points", [])
+	for p in points:
+		var c: Dictionary = cases[int(p["case"])]
+		var label: String = "%s, step %d" % [c["name"], int(p["step"])]
+		var r: RefCounted = BdfConformanceScript.Runner.new(program, c)
+		for i in int(p["step"]):
+			r.tick()
+		var snap: Dictionary = r.snapshot()
+		if (snap["out"] as Array).size() != int(p["from"]):
+			failures.append([label, "cross: %d lines printed at the step, the reference %d" % [(snap["out"] as Array).size(), int(p["from"])], 0])
+			continue
+		var own: Variant = snap["blob"]
+		if not _same_json(own, p["blob"]):
+			failures.append([label, "cross: this runtime's blob differs from the reference's", {"index": 0, "expected": JSON.stringify(p["blob"]), "actual": JSON.stringify(own)}])
+		var theirs: Dictionary = snap.duplicate()
+		theirs["blob"] = BdfConformanceScript.json_clone(p["blob"])
+		var resumed: RefCounted = BdfConformanceScript.Runner.new(program, c, theirs)
+		while resumed.tick():
+			pass
+		if resumed.out != c["transcript"]:
+			failures.append([label, "cross: the reference's blob restored here", _first_difference(c["transcript"], resumed.out)])
+		mine.append({"case": int(p["case"]), "name": c["name"], "step": int(p["step"]), "from": int(p["from"]), "blob": own})
+	var f: FileAccess = FileAccess.open(FROM_GODOT_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify({"format": "bdf-save-cases", "version": 1, "content": program.content_hash, "points": mine}, " "))
+		f.close()
+	return {"points": points.size()}
+
+
+## Equal as JSON values: numbers by value (JSON gives Godot floats, the runtime keeps ints),
+## floats to within what a JSON round trip keeps — how a float is written is the JSON library's
+## business (spec §10.4), and Godot's writer keeps 15 significant digits while its reader is not
+## correctly rounded for 16–17, so 1/3 comes back an ulp or a digit away. (Nothing a transcript
+## prints can tell: floats print with at most four fractional digits, §10.6.)
+static func _same_json(a: Variant, b: Variant) -> bool:
+	var na: bool = typeof(a) == TYPE_INT or typeof(a) == TYPE_FLOAT
+	var nb: bool = typeof(b) == TYPE_INT or typeof(b) == TYPE_FLOAT
+	if na or nb:
+		return na and nb and absf(float(a) - float(b)) <= 1e-13 * maxf(1.0, maxf(absf(float(a)), absf(float(b))))
+	if typeof(a) != typeof(b):
+		return false
+	if typeof(a) == TYPE_ARRAY:
+		if (a as Array).size() != (b as Array).size():
+			return false
+		for i in (a as Array).size():
+			if not _same_json(a[i], b[i]):
+				return false
+		return true
+	if typeof(a) == TYPE_DICTIONARY:
+		if (a as Dictionary).size() != (b as Dictionary).size():
+			return false
+		for k in a:
+			if not (b as Dictionary).has(k) or not _same_json(a[k], b[k]):
+				return false
+		return true
+	return a == b
 
 
 static func _first_difference(expected: Array, actual: Array) -> Dictionary:

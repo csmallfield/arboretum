@@ -19,8 +19,9 @@
  *
  * A frame is one running conversation: where it is (node + phase), who
  * `partner` and its roles are, its params, and `result` after a Call. The
- * frame is also exactly what a save stores (save.ts), so a phase never
- * holds anything that cannot be written down.
+ * phases are this runtime's own; a save (save.ts) stores only what a resting
+ * frame is — its node, bindings and a resting descriptor — and restore
+ * rebuilds the phase from that, so no port needs these internals.
  *
  * Members marked @internal are shared between the modules above and are not
  * part of the host's API.
@@ -164,6 +165,8 @@ export class RuntimeCore {
   pumping = 0
   /** @internal */
   ruleDepth = 0
+  /** @internal nesting depth of calls into the public API (runtime.ts): non-zero inside every host callback */
+  calls = 0
 
   constructor(program: Program, opts: RuntimeOptions) {
     this.program = program

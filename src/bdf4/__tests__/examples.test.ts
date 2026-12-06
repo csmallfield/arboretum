@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { dirname, join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildPack } from '../build'
-import { runScript, type ConformanceCase } from '../conformance'
+import { Runner, runScript, type ConformanceCase } from '../conformance'
 import { memoryFs } from '../fs'
 import { nodeFs } from '../fs-node'
 import { loadProject } from '../load'
@@ -25,10 +25,14 @@ import { isErrorPath, waysideCases } from './wayside-cases'
 const EXAMPLES = join(__dirname, '../../../examples')
 const PACK_DIR = join(EXAMPLES, 'wayside.bdfpack')
 const EXPECTED = join(EXAMPLES, 'wayside.expected.json')
+const SAVES = join(EXAMPLES, 'wayside.saves.json')
 /** the Godot port plays byte-identical copies inside its project (res://data/) */
 const GODOT_DATA = join(__dirname, '../../../godot/data')
 const GODOT_PACK_DIR = join(GODOT_DATA, 'wayside.bdfpack')
 const GODOT_EXPECTED = join(GODOT_DATA, 'wayside.expected.json')
+const GODOT_SAVES = join(GODOT_DATA, 'wayside.saves.json')
+/** where godot/tests/run_save_property.gd writes the blobs the Godot port made at the fixture's points */
+const FROM_GODOT = join(__dirname, '../../../godot/.godot/wayside.saves.godot.json')
 
 const project = loadProject(nodeFs(join(EXAMPLES, 'wayside.bdf')))
 const built = buildPack(project)
@@ -45,6 +49,48 @@ const expectedText = JSON.stringify({
   random: 'lcg32: s = (s * 1664525 + 1013904223) mod 2^32; value = s / 2^32',
   transcript: 'docs/bdf-0.4-spec.md §17',
   cases,
+}, null, 2) + '\n'
+
+/**
+ * The cross-implementation save fixture (spec §10.4): a sample of restore points from the reference —
+ * the first two of every kind of resting state (what the top frame rests on and where, a caller below
+ * it, an on_resume call, parked, closing, registered entities) and every 25th point besides. Each is
+ * (case index, step: ticks of the case's runner before the save, from: transcript lines printed by
+ * then, the blob); the expected remaining transcript is the case's transcript from line `from`.
+ */
+interface SavePoint { case: number; name: string; step: number; from: number; blob: unknown }
+function savePoints(): SavePoint[] {
+  const points: SavePoint[] = []
+  const kinds = new Map<string, number>()
+  let n = 0
+  cases.forEach((c, i) => {
+    const r = new Runner(program, c)
+    let step = 0
+    do {
+      if (r.resting !== 'end') {
+        const s = r.snapshot()
+        const blob = s.blob as { stack: { rest?: { kind: string; in?: string }; resume?: true }[]; parked?: unknown; closing?: unknown; entities: unknown[] }
+        const top = blob.stack[blob.stack.length - 1]
+        const kind = JSON.stringify([top?.rest ? `${top.rest.kind}${top.rest.in ? ` in ${top.rest.in}` : ''}` : 'none', blob.stack.length > 1,
+          blob.stack.some(f => f.resume), !!blob.parked, !!blob.closing, blob.entities.length > 0])
+        const seen = kinds.get(kind) ?? 0
+        kinds.set(kind, seen + 1)
+        if (seen < 2 || n % 25 === 0) points.push({ case: i, name: c.name, step, from: s.out.length, blob: s.blob })
+        n++
+      }
+      step++
+    } while (r.tick())
+  })
+  return points
+}
+const savesText = JSON.stringify({
+  format: 'bdf-save-cases',
+  version: 1,
+  save: 'bdf-save version 3 (docs/bdf-0.4-spec.md §10.4)',
+  content: program.contentHash,
+  cases: 'wayside.expected.json',
+  rule: 'run case `case` for `step` ticks, restore `blob` into a fresh runtime over that game state, finish: the transcript is the case\'s, and the lines from index `from` on are what the restored runtime printed',
+  points: savePoints(),
 }, null, 2) + '\n'
 
 function filesOnDisk(dir: string): Record<string, string> {
@@ -69,6 +115,17 @@ if (process.env.BDF4_UPDATE_EXAMPLES) {
     }
     writeFileSync(expected, expectedText)
   }
+  for (const saves of [SAVES, GODOT_SAVES]) writeFileSync(saves, savesText)
+}
+
+/** Continue a case from step `step` with `blob` restored in a fresh runtime; the whole transcript. */
+function replayFrom(c: ConformanceCase, step: number, blob: unknown): { at: number; out: string[] } {
+  const r = new Runner(program, c)
+  for (let i = 0; i < step; i++) r.tick()
+  const snap = r.snapshot()
+  const resumed = new Runner(program, c, { ...snap, blob })
+  while (resumed.tick()) { /* continue */ }
+  return { at: snap.out.length, out: resumed.out }
 }
 
 describe('Wayside pack and conformance transcripts', () => {
@@ -192,6 +249,29 @@ describe('Wayside pack and conformance transcripts', () => {
     expect(writePack(rebuilt.pack)).toEqual(packFiles)
     const again = new Program(filesSource(writePack(rebuilt.pack)) as PackSource)
     for (const c of cases) expect(runScript(again, c).transcript, c.name).toEqual(c.transcript)
+  })
+
+  it('the cross-implementation save fixture is up to date, and every blob in it continues its case (run `npm run examples:bdf4`)', () => {
+    expect(existsSync(SAVES) && readFileSync(SAVES, 'utf8')).toBe(savesText)
+    expect(existsSync(GODOT_SAVES) && readFileSync(GODOT_SAVES, 'utf8')).toBe(savesText)
+    const { points } = JSON.parse(savesText) as { points: SavePoint[] }
+    expect(points.length).toBeGreaterThan(40)
+    for (const p of points) {
+      const r = replayFrom(cases[p.case], p.step, p.blob)
+      expect(r.at, p.name).toBe(p.from)
+      expect(r.out, `${p.name} at step ${p.step}`).toEqual(cases[p.case].transcript)
+    }
+  })
+
+  it.skipIf(!existsSync(FROM_GODOT))('blobs the Godot port wrote at the fixture\'s points restore here and continue their cases (godot/tests/run_save_property.gd writes them)', () => {
+    const fromGodot = JSON.parse(readFileSync(FROM_GODOT, 'utf8')) as { content: string; points: SavePoint[] }
+    expect(fromGodot.content).toBe(program.contentHash)
+    expect(fromGodot.points.length).toBe((JSON.parse(savesText) as { points: unknown[] }).points.length)
+    for (const p of fromGodot.points) {
+      const r = replayFrom(cases[p.case], p.step, p.blob)
+      expect(r.at, p.name).toBe(p.from)
+      expect(r.out, `${p.name} at step ${p.step} (a Godot blob)`).toEqual(cases[p.case].transcript)
+    }
   })
 
   it('the expected file parses back into cases', () => {

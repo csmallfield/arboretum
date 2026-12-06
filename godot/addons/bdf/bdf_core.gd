@@ -75,6 +75,8 @@ var mode: String = "dialogue"
 var collected: Variant = null
 ## nesting depth of pump(): non-zero while the machine runs (so inside every host callback)
 var pumping: int = 0
+## nesting depth of calls into the public API (bdf_runtime.gd): non-zero inside every host callback
+var calls: int = 0
 var rule_depth: int = 0
 
 

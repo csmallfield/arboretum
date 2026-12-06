@@ -1,8 +1,10 @@
 /*
  * bdf4/save.ts — save state (spec §10.4): the blob and tolerant restore.
  *
- * The blob holds only dialogue-owned state; game-owned variables are the
- * game's to save.
+ * The blob holds only dialogue-owned state, and only what a RESTING dialogue
+ * is — never the reference runtime's internal execution phases, so any port
+ * reads and writes the same blob. A runtime can only be saved while it rests
+ * (save() from inside a host callback is refused, runtime.ts).
  *
  *   format, version   "bdf-save", 3
  *   content           SHA-256 of the pack's index.json the save was made with
@@ -14,18 +16,43 @@
  *                     (a memory key is the uid, or uid@<entity id> for a uid of a
  *                     per_partner conversation, §10.4)
  *   random            the generator state
- *   deferred          commands queued with at: "end", with evaluated args (wait: awaited at the End)
- *   stack             the call stack, bottom first: each frame as runtime.ts keeps it
- *                     (conversation, node, phase, partner, roles, params as JSON, result,
- *                     and the resting phase's data: variant, options, check, command, action)
+ *   deferred          commands queued with at: "end": { cmd, args: [{ name, value }], wait?, node }
+ *   stack             the call stack, bottom first (frames, below)
  *   parked            a suspended dialogue: its stack, deferred queue and run-scope values
- *   closing           a dialogue past its End waiting on a blocking deferred command
+ *   closing           a dialogue past its End waiting on a blocking deferred command:
+ *                     { result?, waiting: { cmd, args, node } }
+ *
+ * A frame is where one conversation is and with whom:
+ *
+ *   conversation, node   the conversation uid and the node it is at
+ *   partner?, roles, params, result?   its bindings; result only while `node` is the node
+ *                                      the Call it follows continues to (the result's string)
+ *   resume?              true on the on_resume call of a resumed dialogue (§10.11)
+ *   rest?                what it rests on: present on the top frame of a stack, and on the
+ *                        frame an on_resume call sits on (the parked step it returns to).
+ *                        Every other frame waits for its callee, and its node says how: a
+ *                        Call node waits for a call, a Choice for an include.
+ *
+ * The resting descriptors are a closed set:
+ *
+ *   { kind: "line", variant }                          a line step: the variant picked
+ *   { kind: "options", options: [{ uid, conversation, locked }] }   the menu as offered
+ *   { kind: "check", input, difficulty, roll?, dice?, outcome, remembered }   the proposal
+ *   { kind: "command", in: "node" | "option", option?, index, variant?, cmd, args }
+ *                        a blocking command being waited for: in the node's `do` list or in an
+ *                        option's `do` list (`option`: its line uid; for an included option the
+ *                        frame is the included conversation's, at its start Choice), at
+ *                        `index`; `variant`, on a Line, is the variant its text will show once
+ *                        the remaining actions have run; cmd and args as delivered
+ *
+ * (Parked and closing are the blob's `parked` and `closing`.) Restore rebuilds
+ * the runtime's frames from these, so the same step is presented again.
  *
  * Nothing keyed to an ephemeral registered entity is written (its per-entity
  * variables, its memory keys); values naming one are, and survive restore
- * only if the entity is registered by then.
- *
- * Maps are written with sorted keys, so equal states give equal blobs.
+ * only if the entity is registered by then. Maps are written with sorted
+ * keys and read in sorted order, so equal states give equal blobs and nothing
+ * depends on a JSON writer's key order.
  *
  * Restore never throws and tolerates stale content (a newer pack):
  *   - registered entities first: the save's persistent ones replace the
@@ -37,10 +64,10 @@
  *     type are dropped and reported;
  *   - deferred commands that are no longer declared are dropped;
  *   - the lowest stack frame that points at missing content (conversation,
- *     node, variant, option, role, command, check model) is dropped with
- *     everything above it; the frame below resumes as if its callee had
- *     ended without a result; if no frame remains the dialogue ends as at
- *     an End (deferred commands are delivered).
+ *     node, variant, option, role, command, check model, entity) is dropped
+ *     with everything above it; the frame below continues as if its callee
+ *     had ended without a result; if no frame remains the dialogue ends as at
+ *     an End (deferred commands are delivered);
  *   - the parked dialogue's frames are unwound the same way (none left: it is
  *     abandoned); a waited-for deferred command is waited for again.
  * A blob that is not a bdf-save version 3 restores nothing.
@@ -50,18 +77,36 @@ import type { CommandArg, CommandCall, Step } from './host'
 import type { PackNode } from './pack'
 import type { PickState } from './pick'
 import { drain } from './closing'
-import type { CheckRecord, Frame, Phase, RuntimeCore } from './core'
+import { optionOf, type CheckRecord, type Frame, type OfferedRef, type RuntimeCore } from './core'
 import { abandonParked } from './interrupts'
 import { pump } from './machine'
 import { present } from './steps'
 import type { RuntimeError } from './runtime-errors'
 import { RUNTIME_ID } from './entities'
+import type { LoadedChunk } from './program'
 import { argType } from './ty'
 import type { JsonScalar, Uid } from './types'
 import { fromJson, toJson, type Value } from './value'
 
-export interface SavedFrame extends Omit<Frame, 'params'> {
+export const SAVE_VERSION = 3
+
+/** What a resting frame rests on (the closed set above). */
+export type Rest =
+  | { kind: 'line'; variant: Uid }
+  | { kind: 'options'; options: OfferedRef[] }
+  | { kind: 'check'; input: number; difficulty: number; roll?: number; dice?: number[]; outcome: string; remembered: boolean }
+  | { kind: 'command'; in: 'node' | 'option'; option?: Uid; index: number; variant?: Uid; cmd: string; args: CommandArg[] }
+
+export interface SavedFrame {
+  conversation: Uid
+  node: Uid
+  partner?: string
+  roles: Record<string, string>
   params: Record<string, JsonScalar>
+  /** the result of the Call this node follows */
+  result?: string
+  resume?: true
+  rest?: Rest
 }
 
 /** A persistent registered entity, as a save holds it. */
@@ -72,9 +117,11 @@ export interface SavedEntity {
   variables?: Record<string, JsonScalar>
 }
 
+export interface SavedCommand { cmd: string; args: CommandArg[]; wait?: true; node: Uid }
+
 export interface SaveBlob {
   format: 'bdf-save'
-  version: 3
+  version: typeof SAVE_VERSION
   content: string
   /** persistent registered entities, sorted by id (ephemeral ones are the host's) */
   entities: SavedEntity[]
@@ -85,12 +132,12 @@ export interface SaveBlob {
   picks: Record<string, PickState>
   random: number
   /** wait: awaited when the dialogue reaches its End (a blocking deferred command); args in declaration order */
-  deferred: { cmd: string; args: CommandArg[]; wait?: true; node: Uid }[]
+  deferred: SavedCommand[]
   stack: SavedFrame[]
   /** a dialogue interrupt() suspended: its stack, deferred queue and run-scope values */
-  parked?: { stack: SavedFrame[]; deferred: SaveBlob['deferred']; variables: Record<string, JsonScalar> }
-  /** present when the dialogue reached its End and is delivering its deferred queue: the End's result, and the blocking deferred command it waits for */
-  closing?: { result?: string; waiting?: { cmd: string; args: CommandArg[]; node: Uid } }
+  parked?: { stack: SavedFrame[]; deferred: SavedCommand[]; variables: Record<string, JsonScalar> }
+  /** a dialogue that reached its End and waits for a blocking deferred command: the End's result, and that command */
+  closing?: { result?: string; waiting: { cmd: string; args: CommandArg[]; node: Uid } }
 }
 
 export interface RestoreReport {
@@ -103,11 +150,16 @@ export interface RestoreReport {
   step: Step
 }
 
-const sorted = <T>(m: Iterable<[string, T]>): Record<string, T> =>
-  Object.fromEntries([...m].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+const sorted = <T>(m: Iterable<[string, T]>): Record<string, T> => Object.fromEntries([...m].sort(([a], [b]) => byCodePoint(a, b)))
+/** a JSON map's entries in ascending key order: restore never depends on how a writer ordered them */
+const entriesOf = (v: unknown): [string, unknown][] => (isObj(v) ? Object.keys(v).sort(byCodePoint).map(k => [k, v[k]]) : [])
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const copyArgs = (args: readonly CommandArg[]): CommandArg[] => args.map(a => ({ name: a.name, value: a.value }))
 
-const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T
+// ───────────────────────── save ─────────────────────────
 
+/** The blob of a resting runtime (the caller has checked it rests, runtime.ts). */
 export function saveRuntime(rt: RuntimeCore): SaveBlob {
   // nothing keyed to an ephemeral entity is saved: its per-entity variables, its per-partner memory
   const ephemeral = (id: string | undefined) => id !== undefined && rt.entities.isEphemeral(id)
@@ -115,42 +167,78 @@ export function saveRuntime(rt: RuntimeCore): SaveBlob {
   const entityOf = (key: string) => { const r = rt.vars.ref(key); return r?.k === 'entity' ? r.entity : undefined }
   return {
     format: 'bdf-save',
-    version: 3,
+    version: SAVE_VERSION,
     content: rt.program.contentHash,
-    entities: rt.entities.persistent().map(([id, d]) => ({ id, type: d.type, fields: { ...d.fields }, ...(d.variables ? { variables: { ...d.variables } } : {}) })),
+    entities: rt.entities.persistent().map(([id, d]) => ({ id, type: d.type, fields: sorted(Object.entries(d.fields ?? {})), ...(d.variables ? { variables: sorted(Object.entries(d.variables)) } : {}) })),
     variables: sorted([...rt.vars.values].filter(([k]) => !ephemeral(entityOf(k))).map(([k, v]) => [k, toJson(v)])),
     seen: sorted([...rt.seen].filter(([k]) => !keyed(k))),
-    checks: sorted([...rt.checks].filter(([k]) => !keyed(k)).map(([k, v]) => [k, { ...v }])),
-    picks: sorted([...rt.picks].filter(([k]) => !keyed(k)).map(([k, v]) => [k, clone(v)])),
+    checks: sorted([...rt.checks].filter(([k]) => !keyed(k)).map(([k, v]) => [k, { outcome: v.outcome, input: v.input, difficulty: v.difficulty }])),
+    picks: sorted([...rt.picks].filter(([k]) => !keyed(k)).map(([k, v]) => [k, { cursor: v.cursor, ...(v.order ? { order: [...v.order] } : {}) }])),
     random: rt.rng.state,
-    deferred: rt.deferred.map(savedDeferred),
-    stack: rt.stack.map(savedFrame),
+    deferred: rt.deferred.map(savedCommand),
+    stack: savedStack(rt.stack),
     ...(rt.parked ? { parked: {
-      stack: rt.parked.stack.map(savedFrame),
-      deferred: rt.parked.deferred.map(savedDeferred),
+      stack: savedStack(rt.parked.stack),
+      deferred: rt.parked.deferred.map(savedCommand),
       variables: sorted([...rt.parked.run].filter(([k]) => !ephemeral(entityOf(k))).map(([k, v]) => [k, toJson(v)])),
     } } : {}),
-    ...(rt.closing ? { closing: {
+    ...(rt.closing?.waiting ? { closing: {
       ...(rt.closing.result !== undefined ? { result: rt.closing.result } : {}),
-      ...(rt.closing.waiting ? { waiting: { cmd: rt.closing.waiting.cmd, args: copyArgs(rt.closing.waiting.args), node: rt.closing.waiting.node } } : {}),
+      waiting: { cmd: rt.closing.waiting.cmd, args: copyArgs(rt.closing.waiting.args), node: rt.closing.waiting.node },
     } } : {}),
   }
 }
 
-type SavedDeferred = SaveBlob['deferred'][number]
-const copyArgs = (args: readonly CommandArg[]): CommandArg[] => args.map(a => ({ name: a.name, value: a.value }))
-const savedDeferred = (d: CommandCall): SavedDeferred => ({ cmd: d.cmd, args: copyArgs(d.args), ...(d.wait ? { wait: true as const } : {}), node: d.node })
-const savedFrame = (f: Frame): SavedFrame => ({ ...clone({ ...f, params: {} }), params: sorted(Object.entries(f.params).map(([k, v]) => [k, toJson(v)])) })
+const savedCommand = (d: CommandCall): SavedCommand => ({ cmd: d.cmd, args: copyArgs(d.args), ...(d.wait ? { wait: true as const } : {}), node: d.node })
 
-const PHASES: readonly Phase[] = ['enter', 'actions', 'command', 'line', 'options', 'check', 'call', 'include']
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+/** Does frame i rest (rather than wait for its callee)? The top frame, and the frame an on_resume call sits on. */
+const rests = (stack: readonly { resume?: true }[], i: number) => i === stack.length - 1 || stack[i + 1].resume === true
+
+function savedStack(stack: readonly Frame[]): SavedFrame[] {
+  return stack.map((f, i) => {
+    const rest = rests(stack, i) ? restOf(f) : undefined
+    return {
+      conversation: f.conversation, node: f.node,
+      ...(f.partner !== undefined ? { partner: f.partner } : {}),
+      roles: sorted(Object.entries(f.roles)),
+      params: sorted(Object.entries(f.params).map(([k, v]) => [k, toJson(v)])),
+      ...(f.result && f.result.node === f.node ? { result: f.result.value } : {}),
+      ...(f.resume ? { resume: true as const } : {}),
+      ...(rest ? { rest } : {}),
+    }
+  })
+}
+
+/** A resting frame's descriptor, from the reference runtime's phases. */
+function restOf(f: Frame): Rest | undefined {
+  switch (f.phase) {
+    case 'line': return { kind: 'line', variant: f.variant! }
+    case 'options': return { kind: 'options', options: (f.options ?? []).map(o => ({ uid: o.uid, conversation: o.conversation, locked: o.locked })) }
+    case 'check': {
+      const c = f.check!
+      return {
+        kind: 'check', input: c.input, difficulty: c.difficulty,
+        ...(c.roll !== undefined ? { roll: c.roll, dice: [...(c.dice ?? [])] } : {}),
+        outcome: c.outcome, remembered: c.remembered,
+      }
+    }
+    case 'command': return {
+      kind: 'command', in: f.option !== undefined ? 'option' : 'node', ...(f.option !== undefined ? { option: f.option } : {}),
+      index: f.action ?? 0, ...(f.variant !== undefined ? { variant: f.variant } : {}),
+      cmd: f.command!.cmd, args: copyArgs(f.command!.args),
+    }
+    default: return undefined
+  }
+}
+
+// ───────────────────────── restore ─────────────────────────
 
 export function restoreRuntime(rt: RuntimeCore, blob: unknown): RestoreReport {
   const before = rt.errors.length
   const report = (ok: boolean, contentChanged: boolean, step: Step): RestoreReport =>
     ({ ok, contentChanged, errors: rt.errors.slice(before), step })
-  if (!isObj(blob) || blob.format !== 'bdf-save' || blob.version !== 3) {
-    rt.error('save.bad_format', 'not a bdf-save version 3 blob')
+  if (!isObj(blob) || blob.format !== 'bdf-save' || blob.version !== SAVE_VERSION) {
+    rt.error('save.bad_format', `not a bdf-save version ${SAVE_VERSION} blob`)
     return report(false, false, rt.step)
   }
   const { program } = rt
@@ -190,24 +278,24 @@ export function restoreRuntime(rt: RuntimeCore, blob: unknown): RestoreReport {
     if (!fieldsFit || !varsFit) { rt.error('save.bad_entity', `the saved entity ${e.id} no longer fits ${e.type}`); rt.entities.remove(e.id) }
   }
 
-  for (const [key, j] of Object.entries(isObj(blob.variables) ? blob.variables : {})) {
+  for (const [key, j] of entriesOf(blob.variables)) {
     const r = rt.vars.ref(key)
     if (!r || r.decl.owner === 'game') { rt.error('save.unknown_variable', `"${key}" is not a dialogue-owned variable`); continue }
     const v = fromJson(program.type(r.decl.type), j, program.schema, rt.entities)
     if (!v) { rt.error('save.bad_value', `${JSON.stringify(j)} does not fit "${key}" (${r.decl.type})`); continue }
     rt.vars.values.set(r.key, v)
   }
-  for (const [key, n] of Object.entries(isObj(blob.seen) ? blob.seen : {})) {
+  for (const [key, n] of entriesOf(blob.seen)) {
     if (!known(key, 'seen')) continue
     if (typeof n === 'number' && Number.isInteger(n) && n > 0) rt.seen.set(key, n)
   }
-  for (const [key, c] of Object.entries(isObj(blob.checks) ? blob.checks : {})) {
+  for (const [key, c] of entriesOf(blob.checks)) {
     if (!known(key, 'checks')) continue
     if (isObj(c) && typeof c.outcome === 'string' && typeof c.input === 'number' && typeof c.difficulty === 'number') {
       rt.checks.set(key, { outcome: c.outcome, input: c.input, difficulty: c.difficulty })
     }
   }
-  for (const [key, p] of Object.entries(isObj(blob.picks) ? blob.picks : {})) {
+  for (const [key, p] of entriesOf(blob.picks)) {
     if (!known(key, 'picks')) continue
     if (isObj(p) && typeof p.cursor === 'number') rt.picks.set(key, { cursor: p.cursor, ...(Array.isArray(p.order) ? { order: p.order.filter(x => typeof x === 'number') } : {}) })
   }
@@ -222,7 +310,7 @@ export function restoreRuntime(rt: RuntimeCore, blob: unknown): RestoreReport {
     const deferred = deferredFrom(rt, p.deferred)
     const stack = framesFrom(rt, p.stack)
     const run = new Map<string, Value>()
-    for (const [key, j] of Object.entries(isObj(p.variables) ? p.variables : {})) {
+    for (const [key, j] of entriesOf(p.variables)) {
       const r = rt.vars.ref(key)
       const v = r && r.decl.owner !== 'game' && r.decl.scope === 'run' ? fromJson(program.type(r.decl.type), j, program.schema, rt.entities) : null
       if (v) run.set(key, v)
@@ -242,7 +330,7 @@ export function restoreRuntime(rt: RuntimeCore, blob: unknown): RestoreReport {
       rt.closing.waiting = { cmd: w.cmd as string, args, wait: true, deferred: true, node: typeof w.node === 'string' ? w.node : '' }
       return report(true, contentChanged, rt.step = { kind: 'command', command: rt.closing.waiting })
     }
-    if (w !== undefined) rt.error('save.unknown_command', 'the deferred command the dialogue was waiting for is no longer declared, or its arguments no longer fit')
+    rt.error('save.unknown_command', 'the deferred command the dialogue was waiting for is no longer declared, or its arguments no longer fit')
     return report(true, contentChanged, drain(rt))
   }
 
@@ -250,7 +338,7 @@ export function restoreRuntime(rt: RuntimeCore, blob: unknown): RestoreReport {
   rt.stack = framesFrom(rt, saved)
   if (saved.length === 0) return report(true, contentChanged, rt.step = rt.parked ? { kind: 'suspended' } : { kind: 'end' })
   const top = rt.stack[rt.stack.length - 1]
-  const step = top && rt.stack.length === saved.length && ['line', 'options', 'command', 'check'].includes(top.phase) ? present(rt, top) : pump(rt)
+  const step = top && rt.stack.length === saved.length ? present(rt, top) : pump(rt)
   return report(true, contentChanged, step)
 }
 
@@ -268,93 +356,111 @@ function deferredFrom(rt: RuntimeCore, raw: unknown): CommandCall[] {
 
 /** Saved frames, bottom first, up to (not including) the lowest one that points at missing content (reported). */
 function framesFrom(rt: RuntimeCore, raw: unknown): Frame[] {
+  const list = Array.isArray(raw) ? raw : []
   const out: Frame[] = []
-  for (const r of Array.isArray(raw) ? raw : []) {
-    const f = frameFrom(rt, r)
+  for (const [i, r] of list.entries()) {
+    const f = frameFrom(rt, r, rests(list.map(x => (isObj(x) && x.resume === true ? { resume: true as const } : {})), i))
     if (!f) { rt.error('save.stale_frame', `a saved frame (${isObj(r) ? `${String(r.conversation)} ${String(r.node)}` : '?'}) points at content that no longer exists`); break }
     out.push(f)
   }
   return out
 }
 
-/** A saved frame as a live one, or null when it points at missing content. */
-function frameFrom(rt: RuntimeCore, raw: unknown): Frame | null {
+/**
+ * A saved frame as a live one, or null when it points at missing content. A resting frame takes its
+ * phase from its descriptor; a waiting one from its node (a Call waits for a call, a Choice for an include).
+ */
+function frameFrom(rt: RuntimeCore, raw: unknown, resting: boolean): Frame | null {
   const { program } = rt
-  if (!isObj(raw) || typeof raw.conversation !== 'string' || typeof raw.node !== 'string' || !PHASES.includes(raw.phase as Phase)) return null
+  if (!isObj(raw) || typeof raw.conversation !== 'string' || typeof raw.node !== 'string') return null
   const conv = program.conversation(raw.conversation)
   const node = conv?.nodes.get(raw.node)
   if (!conv || !node) return null
-  const phase = raw.phase as Phase
-  const f: Frame = { conversation: conv.chunk.uid, node: node.uid, phase, roles: {}, params: {} }
+  const f: Frame = { conversation: conv.chunk.uid, node: node.uid, phase: 'enter', roles: {}, params: {} }
 
   if (raw.partner !== undefined) {
     if (typeof raw.partner !== 'string' || !rt.entities.entries.has(raw.partner)) return null
     f.partner = raw.partner
   }
-  for (const [role, id] of Object.entries(isObj(raw.roles) ? raw.roles : {})) {
+  for (const [role, id] of entriesOf(raw.roles)) {
     if (!conv.roleNames.has(role) || typeof id !== 'string' || !rt.entities.entries.has(id)) return null
     f.roles[role] = id
   }
-  for (const [name, j] of Object.entries(isObj(raw.params) ? raw.params : {})) {
+  for (const [name, j] of entriesOf(raw.params)) {
     const decl = conv.chunk.params?.[name]
     const v = decl && fromJson(program.type(decl.type), j, program.schema, rt.entities)
     if (v) f.params[name] = v
     else rt.error('save.bad_value', `param "${name}" of ${conv.chunk.address} dropped`)
   }
-  if (isObj(raw.result) && typeof raw.result.node === 'string' && typeof raw.result.value === 'string') f.result = { node: raw.result.node, value: raw.result.value }
+  if (typeof raw.result === 'string') f.result = { node: node.uid, value: raw.result }
+  if (raw.resume === true) f.resume = true
 
-  const option = typeof raw.option === 'string' ? raw.option : undefined
-  const optionNode = option === undefined ? undefined : optionOf(node, option)
-  if (option !== undefined && !optionNode) return null
-  if (option !== undefined) f.option = option
-  const actions = (optionNode ? optionNode.do : node.do) ?? []
-  if (raw.action !== undefined) {
-    if (typeof raw.action !== 'number' || raw.action < 0 || raw.action > actions.length) return null
-    f.action = raw.action
+  if (!resting) {
+    if (node.type === 'call') f.phase = 'call'
+    else if (node.type === 'choice') f.phase = 'include'
+    else return null
+    return f
   }
-  switch (phase) {
-    case 'line': {
-      if (node.type !== 'line' || !node.variants.some(v => v.uid === raw.variant)) return null
-      f.variant = raw.variant as string
-      break
-    }
+  return restFrom(rt, f, conv, node, raw.rest) ? f : null
+}
+
+/** Rebuild the reference runtime's resting phase from a descriptor; false when it no longer fits the content. */
+function restFrom(rt: RuntimeCore, f: Frame, conv: LoadedChunk, node: PackNode, r: unknown): boolean {
+  const { program } = rt
+  if (!isObj(r)) return false
+  const variantOk = (v: unknown): v is Uid => typeof v === 'string' && node.type === 'line' && node.variants.some(x => x.uid === v)
+  switch (r.kind) {
+    case 'line':
+      if (!variantOk(r.variant)) return false
+      Object.assign(f, { phase: 'line', variant: r.variant })
+      return true
     case 'options': {
-      if (node.type !== 'choice' || !Array.isArray(raw.options)) return null
-      const out: Frame['options'] = []
-      for (const o of raw.options) {
-        if (!isObj(o) || typeof o.uid !== 'string' || typeof o.conversation !== 'string') return null
+      if (node.type !== 'choice' || !Array.isArray(r.options)) return false
+      const options: OfferedRef[] = []
+      for (const o of r.options) {
+        if (!isObj(o) || typeof o.uid !== 'string' || typeof o.conversation !== 'string') return false
         const c = program.conversation(o.conversation)
         const home = c && (c.chunk.uid === conv.chunk.uid ? node : c.nodes.get(c.chunk.entries.start))
-        if (!home || !optionOf(home, o.uid)) return null
-        out.push({ uid: o.uid, locked: o.locked === true, conversation: o.conversation })
+        if (!home || !optionOf(home, o.uid)) return false
+        options.push({ uid: o.uid, locked: o.locked === true, conversation: o.conversation })
       }
-      f.options = out
-      break
-    }
-    case 'command': {
-      const c = raw.command
-      if (!isObj(c) || typeof c.cmd !== 'string' || !program.schema.commands.has(c.cmd) || f.action === undefined || f.action >= actions.length) return null
-      const args = commandArgs(rt, c.cmd, c.args)
-      if (!args) return null
-      f.command = { cmd: c.cmd, args, wait: true, deferred: false, node: node.uid }
-      break
+      Object.assign(f, { phase: 'options', options })
+      return true
     }
     case 'check': {
-      const c = raw.check
-      if (node.type !== 'check' || !isObj(c) || typeof c.model !== 'string' || !program.schema.checkModels.has(c.model)) return null
-      if (typeof c.outcome !== 'string' || typeof c.input !== 'number' || typeof c.difficulty !== 'number') return null
+      const model = node.type === 'check' ? program.schema.checkModels.get(node.model)?.decl : undefined
+      if (node.type !== 'check' || !model || typeof r.outcome !== 'string' || !model.outcomes.includes(r.outcome)) return false
+      if (typeof r.input !== 'number' || typeof r.difficulty !== 'number') return false
+      f.phase = 'check'
       f.check = {
-        model: c.model, input: c.input, difficulty: c.difficulty, outcome: c.outcome, remembered: c.remembered === true,
-        ...(typeof c.roll === 'number' ? { roll: c.roll, dice: Array.isArray(c.dice) ? c.dice.filter((x): x is number => typeof x === 'number') : [] } : {}),
+        model: node.model, input: r.input, difficulty: r.difficulty, outcome: r.outcome, remembered: r.remembered === true,
+        ...(typeof r.roll === 'number' ? { roll: r.roll, dice: Array.isArray(r.dice) ? r.dice.filter((x): x is number => typeof x === 'number') : [] } : {}),
       }
-      break
+      return true
     }
-    case 'call': if (node.type !== 'call') return null; break
-    case 'include': if (node.type !== 'choice') return null; break
+    case 'command': {
+      if (typeof r.cmd !== 'string' || !program.schema.commands.has(r.cmd) || typeof r.index !== 'number' || !Number.isInteger(r.index)) return false
+      let list = node.do ?? []
+      if (r.in === 'option') {
+        const option = typeof r.option === 'string' ? optionOf(node, r.option) : undefined
+        if (!option) return false
+        f.option = option.uid
+        list = option.do ?? []
+      } else if (r.in !== 'node') return false
+      // the action at index must still be that command
+      const a = list[r.index]
+      if (!a || !('cmd' in a) || a.cmd !== r.cmd) return false
+      if (node.type === 'line' && r.in === 'node') {
+        if (!variantOk(r.variant)) return false
+        f.variant = r.variant
+      }
+      const args = commandArgs(rt, r.cmd, r.args)
+      if (!args) return false
+      Object.assign(f, { phase: 'command', action: r.index, command: { cmd: r.cmd, args, wait: true, deferred: false, node: node.uid } })
+      return true
+    }
+    default: return false
   }
-  if (raw.resume === true) f.resume = true
-  if (f.variant === undefined && typeof raw.variant === 'string' && node.type === 'line' && node.variants.some(v => v.uid === raw.variant)) f.variant = raw.variant
-  return f
 }
 
 /**
@@ -372,8 +478,4 @@ function commandArgs(rt: RuntimeCore, cmd: string, raw: unknown): CommandArg[] |
     given.set(a.name, a.value as JsonScalar)
   }
   return (decl.args ?? []).filter(d => given.has(d.name)).map(d => ({ name: d.name, value: given.get(d.name)! }))
-}
-
-function optionOf(node: PackNode, uid: string) {
-  return node.type === 'choice' ? node.options.find(o => 'uid' in o && o.uid === uid) as { do?: PackNode['do'] } | undefined : undefined
 }

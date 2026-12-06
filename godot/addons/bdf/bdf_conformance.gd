@@ -134,9 +134,10 @@ static func line_text(s: Dictionary) -> String:
 	return "> %s %s: %s" % [s["speaker"] if s["speaker"] != null else "?", s["uid"], s["text"]]
 
 
-## A deep copy through JSON, as a save written to disk and read back (every number a float).
+## A deep copy through JSON, as a save written to disk and read back (every number a float),
+## with Godot's default writer, which sorts keys: nothing may depend on their order (spec §4).
 static func json_clone(v: Variant) -> Variant:
-	return JSON.parse_string(JSON.stringify(v, "", false, true))
+	return JSON.parse_string(JSON.stringify(v))
 
 
 ## The final `var` lines (spec §17): every dialogue-owned variable whose value at the end of

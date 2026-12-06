@@ -1153,7 +1153,7 @@ and its text `"The lantern, {price_of(lantern) - discount, plural, one {# coin} 
 
 ```jsonc
 {
-  "format": "bdf-save", "version": 2,
+  "format": "bdf-save", "version": 3,
   "content": "sha256 of the pack index",
   "entities": [ { "id": "gen:vendor_4821", "type": "Character", "fields": { "name": "Ansel" },
                   "variables": { "sells": true } } ],
@@ -1162,13 +1162,14 @@ and its text `"The lantern, {price_of(lantern) - discount, plural, one {# coin} 
   "checks": { "n_gg55hh66jj": { "outcome": "failure", "input": 3, "difficulty": 12 } },
   "picks":  { "n_3f8w0p5d2a": { "cursor": 2, "order": [1, 0, 2] } },
   "random": 1015568748,
-  "deferred": [ { "cmd": "start_combat", "args": { "with": "piper" }, "node": "n_aa11bb22cc" },
-                { "cmd": "fade", "args": { "seconds": 2.5 }, "wait": true, "node": "n_aa11bb22cc" } ],
-  "stack":  [ { "conversation": "c_7h2k9m4q1x", "node": "n_5d2a3f8w0p", "phase": "options",
-                "partner": "piper", "roles": {}, "params": {},
-                "options": [ { "uid": "l_4z7h6m1x8q", "locked": false, "conversation": "c_7h2k9m4q1x" } ] } ],
+  "deferred": [ { "cmd": "start_combat", "args": [ { "name": "with", "value": "piper" } ], "node": "n_aa11bb22cc" },
+                { "cmd": "fade", "args": [ { "name": "seconds", "value": 2.5 } ], "wait": true, "node": "n_aa11bb22cc" } ],
+  "stack":  [ { "conversation": "c_7h2k9m4q1x", "node": "n_2k9m4q1x7h", "partner": "piper", "roles": {}, "params": {} },
+              { "conversation": "c_9m4q1x7h2k", "node": "n_5d2a3f8w0p", "partner": "piper", "roles": {}, "params": {},
+                "rest": { "kind": "options",
+                          "options": [ { "uid": "l_4z7h6m1x8q", "conversation": "c_9m4q1x7h2k", "locked": false } ] } } ],
   "parked":  { "stack": [ … ], "deferred": [ … ], "variables": { "talk.turns": 2 } },   // a suspended dialogue (§10.11)
-  "closing": { "result": "left", "waiting": { "cmd": "fade", "args": { "seconds": 2.5 }, "node": "n_…" } }
+  "closing": { "result": "left", "waiting": { "cmd": "fade", "args": [ … ], "node": "n_…" } }
 }
 ```
 
@@ -1176,6 +1177,37 @@ and its text `"The lantern, {price_of(lantern) - discount, plural, one {# coin} 
   save. `parked` is present while a dialogue is suspended; `closing` while
   a dialogue that reached its End waits on a blocking deferred command
   (`waiting`; `deferred` then holds what is left of its queue).
+- **A save describes resting points only (decided 2026-12-06, §14 #32).**
+  A runtime can be saved only while it **rests** — on a step, between
+  calls; `save()` from inside a host callback (a command, a variable read,
+  `ended`, a bark's line) is refused (`save.refused`) and saves nothing. A
+  saved **frame** is where one conversation is and with whom:
+  `conversation` and `node` (uids), `partner`, `roles`, `params` (the bound
+  ones, as JSON scalars), `result` (the string a Call returned, present only
+  while `node` is the node that Call continues to), and `resume: true` on
+  the `on_resume` call of a resumed dialogue (§10.11). The **top** frame of
+  a stack — and the frame an `on_resume` call sits on, the parked step it
+  returns to — carries `rest`, one of a **closed set of resting
+  descriptors**:
+
+  | `rest.kind` | Members | Resting on |
+  |---|---|---|
+  | `line` | `variant` | a line step: the variant picked when the Line was entered |
+  | `options` | `options`: `[ { uid, conversation, locked } ]` | the menu **as offered** (`conversation`: the included conversation for an included option) |
+  | `check` | `input`, `difficulty`, `roll`?, `dice`?, `outcome`, `remembered` | a check step: its proposal (the model is the node's) |
+  | `command` | `in`: `node` \| `option`, `option`?, `index`, `variant`?, `cmd`, `args` | a blocking command being waited for: the action at `index` of the node's `do` list, or of the option's (`option`: its line uid; for an included option the frame is the included conversation's, at its start Choice); `variant`, on a Line, is the variant its text shows once the remaining actions have run; `cmd` and `args` as delivered |
+
+  Every other frame **waits for its callee**, and its node says how: a
+  Call node waits for a call, a Choice for an include. Being *parked* and
+  *closing* are the blob's `parked` and `closing`. Nothing else — no
+  execution phase, no index into anything but the waited command's list —
+  is saved, so the blob is the same whatever runtime wrote it; restore
+  rebuilds whatever internal state an implementation needs from these
+  descriptors and presents the same step again (a line's text is rendered
+  now; a menu is presented as offered, not re-evaluated; a check proposes
+  its saved outcome; a waited command is not delivered again). Both
+  implementations write identical blobs and restore each other's
+  (`examples/wayside.saves.json`, §16 #97).
 - **Registered entities** (§10.10): `entities` holds the persistent ones
   (id, type, fields, variable overrides), sorted by id. Ephemeral ones are
   the host's, like game-owned variables: they are not saved, and neither is
@@ -1201,13 +1233,10 @@ and its text `"The lantern, {price_of(lantern) - discount, plural, one {# coin} 
   starting value, so a content update can change defaults under a save.
 - A `check` remembers the input and difficulty it was resolved with, which
   `retry: after_change` compares against.
-- A stack frame is exactly the runtime's frame: conversation, node, `phase`
-  (where in the node it rests: `line`, `options`, `command`, `check`, or
-  `call` / `include` for a caller waiting on its callee), partner, roles,
-  bound params, `result` after a Call, and the resting phase's data (the
-  picked variant, the menu as offered, the waited command, the pending check
-  with its roll). Restoring therefore re-presents exactly the step the save
-  was made at.
+- Maps are written with their keys in ascending order and read in that
+  order, and command arguments are lists, so nothing depends on how a JSON
+  library orders keys (§4); how it writes a float is its own business —
+  nothing a transcript compares depends on it (§10.6).
 - **Restore order.** Persistent registered entities are restored first,
   replacing the runtime's persistent registrations (ephemeral registrations
   stay: they are the host's), so everything else can name them; a saved
@@ -1219,13 +1248,14 @@ and its text `"The lantern, {price_of(lantern) - discount, plural, one {# coin} 
   an entity that does not exist included), and deferred commands no longer
   declared or whose arguments no longer fit are dropped and reported. The
   lowest frame that points at content that no longer exists (conversation,
-  node, variant, option, role, command, check model, entity) is dropped
-  with everything above it; the frame below continues as if its callee had
-  ended with no result, and if none remains the dialogue ends as at an End.
-  The parked dialogue's frames are unwound the same way; if none remains it
-  is closed as abandoned. A dialogue that was waiting on a deferred command
-  waits on it again (it is not delivered again). A blob that is not
-  `bdf-save` version 2 restores nothing.
+  node, variant, option, role, command — including a waited command whose
+  action at `index` is no longer that command —, check model or outcome,
+  entity) is dropped with everything above it; the frame below continues
+  as if its callee had ended with no result, and if none remains the
+  dialogue ends as at an End. The parked dialogue's frames are unwound the
+  same way; if none remains it is closed as abandoned. A dialogue that was
+  waiting on a deferred command waits on it again (it is not delivered
+  again). A blob that is not `bdf-save` version 3 restores nothing.
 - A save made after the dialogue ended restores to an `end` step without the
   result: the host has already had it — or to `suspended` if a dialogue is
   parked.
@@ -1728,6 +1758,7 @@ an editor is built on the format; sub-decisions §16 #85 onward):
 |---|---|---|
 | 30 | A simple canonical text form for floats | Fixed point, at most four fractional digits, half away from zero, specified as IEEE-754 double operations; exact below 2^53 / 10000, a runtime failure outside it; ints plain (§10.6). Replaces JavaScript's shortest round-trip printing. |
 | 31 | Order never comes from JSON key order | Function and command `args` and rule `params` are lists of `{ name, type }`; positional calls bind by that order. A `cmd` action's args, a Call/Jump's args, role bindings and conversation params stay maps and are unordered: the canonical writer orders a map by declaration order where its keys name an ordered declaration (command args; a model's outcomes), otherwise ascending. In the pack anything ordered is an array (command args in declaration order as `{ name, value }`), maps are ascending and only looked up. Transcripts, the host's command callback, the host log and saved commands use declaration order (§4, §6.3, §6.4, §9.3, §10.2, §10.3). Pack version 4. |
+| 32 | Save state describes resting points only | A saved frame records its conversation and node, partner, roles, params, result and `resume`; the top frame (and the frame an `on_resume` call sits on) carries one of a closed set of resting descriptors — `line`, `options`, `check`, `command` (in the node's or an option's `do` list, at an index) — and the blob's `parked` / `closing`; every other frame waits for its callee. `save()` while the runtime is not resting is refused (`save.refused`). Restore rebuilds internal state from the descriptors. Both implementations write the same blob and restore each other's (§10.4). Save format version 3. |
 | 33 | A defined integer range | `int` is a signed integer in ±(2^53 − 1); any result outside it (arithmetic, a host, save or setup value, a `random` span, a pack literal) is a runtime failure (`eval.out_of_range`), never wraparound; a float result that is NaN or infinite likewise; an out-of-range int literal or a non-finite number in source is `literal.out_of_range` (§6.1, §10.6). |
 | 34 | Conformance does not count host reads | The final `read` and `call` lines list each name and call key read or called at least once, sorted; ports may cache or re-evaluate provided every read observes the host's state at the moment of evaluation (no reuse across a step or a host callback) (§10.7, §17). Transcript format version 6. |
 
@@ -1997,7 +2028,8 @@ mark places where the text above was wrong and has been fixed in place.
 48. **End without a result** returns the empty string as `result`.
 49. **Dead ends end the conversation, not the dialogue** (§10.5): a broken
     topic returns to its caller.
-50. **Saves** (§10.4): frames are the runtime's frames; `content` is the
+50. **Saves** (§10.4): frames are the runtime's frames (*superseded
+    2026-12-06, §14 #32: a frame records only a resting point, §16 #96*); `content` is the
     SHA-256 of `index.json`'s text; a save after the end restores to an end
     step without its result. Restore is tolerant as listed in §10.4.
 51. **Host input that does not fit is refused** with `input.invalid`; the
@@ -2222,6 +2254,35 @@ sub-decision the rulings left open.
 95. **The host's command callback gets args as a list** `[{ name, value }]`
     in declaration order (`BdfHost.arg(call, name)` reads one in Godot);
     saved commands use the same list. Save format version 3.
+96. **Which frames carry a descriptor.** The top frame of the stack (and
+    of the parked stack), and the frame directly under an `on_resume` call
+    — after a resume that frame is the parked step the call returns to,
+    resting rather than waiting. A frame without one waits; its node must
+    be a Call (a call) or a Choice (an include), else it is stale. A
+    `command` descriptor names its list by `in` and keeps the index and
+    the delivered command, which must still match the action there; a
+    Line's `variant` rides along because the variant is picked before the
+    node's actions and its text renders after them. `result` is kept only
+    for the node it belongs to, as a plain string. `closing` always has
+    its `waiting` command at a resting point (a closing dialogue with
+    nothing left to wait for has already closed).
+97. **The cross-implementation check.** `examples/wayside.saves.json`
+    (copied to `godot/data/`) holds a sample of the reference's restore
+    points — the first two of every kind of resting state and every 25th
+    besides, 110 in all — as (case, step, from, blob): run the case's
+    runner `step` ticks, restore `blob` into a fresh runtime over that game
+    state and finish, and the transcript is the case's (the lines from
+    index `from` on are the restored runtime's). The Godot save-property
+    test requires its own blob at each point to equal the reference's (as
+    JSON values, floats to what a JSON round trip keeps) and the
+    reference's blob to continue the case there, and writes its blobs to
+    `godot/.godot/wayside.saves.godot.json`, which the reference's tests
+    restore in turn when present (they run after the Godot test; skipped
+    otherwise).
+98. **"Resting" is enforced by counting calls**, not by inspecting
+    phases: every public call increments a counter while it runs, so in
+    any host callback the counter is non-zero and `save()` is refused.
+    `restore()` counts too.
 
 ---
 
