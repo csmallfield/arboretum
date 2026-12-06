@@ -7,6 +7,7 @@
  *   flow.missing_next           a required route is absent (endings are explicit)
  *   flow.gate_without_default   a when on a node with nowhere to go when skipped
  *   flow.soft_lock              a Choice with no otherwise and no always-open option
+ *                               (waived for the Choice at a topic's start entry)
  *   flow.no_default_case        a first-pick Select with no case lacking a when
  *   flow.weight_ignored         a weight on a case of a non-random Select
  *   flow.choice_in_bark         a Choice inside a bark
@@ -56,7 +57,9 @@ export function validateFlow(conv: LoadedConversation): Diagnostic[] {
     }
     if (node.type === 'choice') {
       const open = node.options.some(o => 'uid' in o && o.when === undefined && !o.once)
-      if (node.otherwise === undefined && !open) emit('flow.soft_lock', 'no otherwise and no option without a when or once: the menu can end up empty', np, node.uid)
+      // a topic's start Choice may run out of options: the topic then returns (§5.3)
+      const topicMenu = c.kind === 'topic' && node.uid === c.entries.start
+      if (node.otherwise === undefined && !open && !topicMenu) emit('flow.soft_lock', 'no otherwise and no option without a when or once: the menu can end up empty', np, node.uid)
       if (c.kind === 'bark') emit('flow.choice_in_bark', 'a bark cannot present a Choice', np, node.uid)
     }
     if (node.type === 'select') {

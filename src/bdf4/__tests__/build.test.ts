@@ -45,7 +45,7 @@ describe('buildPack', () => {
     expect(r.pack.index.conversations['inn/marta_greeting']).toBe('c_qbrgxhm3fq')
     expect(r.pack.index.uids.n_j5scyvzeqb).toBe('c_qbrgxhm3fq')
     expect(r.pack.index.dispatch.talk.map(d => d.conversation)).toEqual(['c_qbrgxhm3fq', 'c_zm8sdpyza5', 'c_5m9pezretd'])
-    expect(r.pack.chunks.c_6sf4qdwnhb.partner).toBe('Character')
+    expect(r.pack.chunks.c_qbrgxhm3fq.partner).toBe('Character')
   })
 
   it('reads back from its files, and the content hash is SHA-256 of index.json', () => {

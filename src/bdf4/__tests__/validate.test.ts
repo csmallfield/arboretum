@@ -50,6 +50,36 @@ describe('calls', () => {
   })
 })
 
+describe('partner', () => {
+  const PEDLAR = 'dialogue/road/bryn_pedlar.conv.json'
+  const TOPICS = 'dialogue/shared/common_topics.conv.json'
+  it('is an unknown name where the conversation declares none (no inference)', () => {
+    expect(withChanges({ [TOPICS]: o => { delete o.partner } })).toEqual(['ref.unknown_speaker @ nodes[1].speaker', 'ref.unknown_speaker @ nodes[2].speaker'])
+  })
+
+  it('must be declared by a caller or includer of a conversation that needs one, with a compatible type', () => {
+    expect(withChanges({ [PEDLAR]: o => { delete o.partner } })).toEqual(['partner.missing @ nodes[1].options[2].include'])
+    expect(withChanges({ [PEDLAR]: o => { o.partner = 'ref:Item'; delete o.dispatch.actor } })).toEqual(['partner.mismatch @ nodes[1].options[2].include'])
+  })
+
+  it('may be handed over explicitly by a Call or Jump, type-checked against the callee', () => {
+    expect(withChanges({ [MARTA]: o => { node(o, 'call', 0).partner = 'marta' } })).toEqual(['binding.unknown @ nodes[2].partner'])
+    expect(withChanges({ [PEDLAR]: o => { node(o, 'jump', 0).partner = 'bryn' } })).toEqual(['binding.unknown @ nodes[8].partner'])
+  })
+
+  it('a scenario may name the partner, of the declared type', () => {
+    expect(withChanges({ [MARTA_LAYOUT]: o => { o.scenarios[0].partner = 'marta' } })).toEqual([])
+    expect(withChanges({ [MARTA_LAYOUT]: o => { o.scenarios[0].partner = 'ale' } })).toEqual(['type.mismatch @ scenarios[0].partner'])
+  })
+})
+
+describe('topics', () => {
+  const TOPICS = 'dialogue/shared/common_topics.conv.json'
+  it('a topic\'s start Choice needs no otherwise (it returns when empty), any other Choice does; only topics are included', () => {
+    expect(withChanges({ [TOPICS]: o => { o.kind = 'scene' } })).toEqual(['include.not_topic @ nodes[1].options[5].include', 'include.not_topic @ nodes[1].options[2].include', 'flow.soft_lock @ nodes[0]'])
+  })
+})
+
 describe('names', () => {
   it('rejects a role that shadows a cast id, and a variable a role would shadow', () => {
     // the new role is also unbound at both call sites

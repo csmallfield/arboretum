@@ -136,6 +136,8 @@ export interface ConversationFile extends FileHeader {
   uid: Uid
   title?: string
   kind?: ConversationKind
+  /** ref:<CastType> of the actor the conversation is with; required to use `partner` (§7) */
+  partner?: TypeName
   /** role name → ref:<CastType> */
   roles?: Record<string, TypeName>
   params?: Record<string, ParamDecl>
@@ -253,6 +255,8 @@ export interface CallNode extends NodeBase {
   entry?: string
   /** param or role name → expression */
   args?: Record<string, ExprSrc>
+  /** an actor to hand the callee as its partner (default: the caller's partner) */
+  partner?: ExprSrc
   next?: Uid
 }
 
@@ -262,6 +266,8 @@ export interface JumpNode extends NodeBase {
   target: string
   entry?: string
   args?: Record<string, ExprSrc>
+  /** an actor to hand the target as its partner (default: the current partner) */
+  partner?: ExprSrc
 }
 
 export interface EndNode extends NodeBase {
@@ -317,6 +323,8 @@ export interface Scenario {
   title?: string
   /** any node of the conversation; default its start entry */
   start?: Uid
+  /** the cast id the conversation is with (for a conversation that declares a partner) */
+  partner?: string
   /** role → cast id */
   roles?: Record<string, string>
   /** variable name (incl. actor.var) → value */

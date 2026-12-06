@@ -152,11 +152,11 @@ describe('includes', () => {
   const p = testProgram({
     schema: { variables: { asked: { type: 'int', default: 0 } } },
     convs: {
-      main: { dispatch: { actor: 'ann', tags: ['talk'] }, nodes: [
+      main: { partner: 'ref:Person', dispatch: { actor: 'ann', tags: ['talk'] }, nodes: [
         { uid: n('hub'), type: 'choice', do: [{ set: 'asked', op: '+=', to: '1' }], options: [{ include: 'topics' }, opt('bye', 'Bye.', 'end')] },
         end('end', { result: 'left' }),
       ] },
-      topics: { kind: 'topic', params: { mood: { type: 'string', default: 'fine' } }, nodes: [
+      topics: { kind: 'topic', partner: 'ref:Person', params: { mood: { type: 'string', default: 'fine' } }, nodes: [
         { uid: n('t.menu'), type: 'choice', options: [opt('t.how', 'How are you, {partner.name}?', 't.ans', { when: "mood == 'fine'", do: [{ set: 'partner.rep', to: 'Rep.high' }] })], otherwise: n('t.end') },
         line('t.ans', 'I am {mood}.', { speaker: 'partner', next: n('t.end') }),
         end('t.end', { result: 'ignored' }),
@@ -177,6 +177,47 @@ describe('includes', () => {
     ])
     expect(t).toContain('var asked=2')
     expect(t).toContain('var bob.rep=high')
+  })
+})
+
+describe('partner and topics', () => {
+  const p = testProgram({
+    convs: {
+      main: { partner: 'ref:Person', nodes: [
+        line('a', 'With {partner.name}.', { speaker: 'partner', next: n('c1') }),
+        { uid: n('c1'), type: 'call', target: 'chat', next: n('c2') },
+        { uid: n('c2'), type: 'call', target: 'chat', partner: 'bob', next: n('c3') },
+        { uid: n('c3'), type: 'call', target: 'quiet', next: n('r') },
+        line('r', 'quiet returned [{result}]', { next: n('e') }),
+        end('e'),
+      ] },
+      chat: { kind: 'topic', partner: 'ref:Person', nodes: [line('ch', 'Chat with {partner.name}.', { speaker: 'partner', next: n('ch.e') }), end('ch.e')] },
+      // a topic menu that has run out of options returns to its caller with an empty result
+      quiet: { kind: 'topic', nodes: [
+        { uid: n('q.menu'), type: 'choice', options: [opt('q.once', 'Once.', 'q.menu', { once: true })] },
+      ] },
+    },
+  })
+
+  it('passes the partner on through a call, or hands over another; a topic menu with nothing open returns ""', () => {
+    expect(play(p, 'main', [0], { partner: 'ann' })).toEqual([
+      '@ start main partner=ann',
+      `> ann ${l('a.0')}: With Ann.`,
+      '+ call chat start', `> ann ${l('ch.0')}: Chat with Ann.`, '- return',
+      '+ call chat start', `> bob ${l('ch.0')}: Chat with Bob.`, '- return',
+      '+ call quiet start', `? 0 ${l('q.once')} Once.`, `* 0 ${l('q.once')}`, '- return',
+      `> ann ${l('r.0')}: quiet returned []`,
+      '= END',
+    ])
+  })
+
+  it('refuses to start a topic, or a partnered conversation without a partner of its type', () => {
+    const { rt } = playtest(p)
+    expect(rt.start('chat', { partner: 'ann' })).toEqual({ kind: 'end' })
+    expect(rt.start('main')).toEqual({ kind: 'end' })
+    expect(rt.start('main', { partner: 'key' })).toEqual({ kind: 'end' })
+    expect(rt.errors.map(e => e.code)).toEqual(['start.refused', 'start.refused', 'start.refused'])
+    expect(rt.start('main', { partner: 'bob' }).kind).toBe('line')
   })
 })
 
@@ -370,6 +411,7 @@ describe('scopes', () => {
 
 describe('dispatch', () => {
   const conv = (actor: string | undefined, priority: number, when?: string) => ({
+    partner: 'ref:Person',
     dispatch: { ...(actor ? { actor } : {}), tags: ['talk'], priority, ...(when ? { when } : {}) },
     nodes: [end('e')],
   })
@@ -414,9 +456,9 @@ describe('host-owned state', () => {
 describe('runtime failures', () => {
   const p = testProgram({
     schema: { variables: { z: { type: 'int', default: 0 }, i: { type: 'int', default: 1 } } },
-    convs: { main: { nodes: [
+    convs: { main: { roles: { who: 'ref:Person' }, nodes: [
       line('a', [{ text: 'never', when: '1 / z > 0' }, 'Value: [{z}]'], { next: n('b'), do: [{ set: 'i', to: '5 % z' }, { set: 'i', op: '+=', to: 'random(3, 1)' }] }),
-      line('b', [{ text: 'short-circuit', when: 'false and 1 / z > 0' }, 'fine'], { speaker: 'partner', next: n('e') }),
+      line('b', [{ text: 'short-circuit', when: 'false and 1 / z > 0' }, 'fine'], { speaker: 'who', next: n('e') }),
       end('e'),
     ] } },
   })
@@ -425,6 +467,7 @@ describe('runtime failures', () => {
     const t = playRuns(p, [{ start: { conversation: 'main' } }], undefined, true)
     expect(said(t)).toEqual(['Value: [0]', 'fine'])
     expect(t.filter(x => x.startsWith('#'))).toEqual([
+      '# input.invalid',
       `# eval.division_by_zero ${n('a')}`, `# eval.division_by_zero ${n('a')}`, `# eval.bad_range ${n('a')}`, `# state.unbound ${n('b')}`,
     ])
     expect(t).toContain(`> ? ${l('b.1')}: fine`)
@@ -432,7 +475,7 @@ describe('runtime failures', () => {
   })
 
   it('a failed placeholder renders as the empty string', () => {
-    const q = testProgram({ convs: { main: { nodes: [line('a', 'Hello, {partner.name}!', { next: n('e') }), end('e')] } } })
+    const q = testProgram({ convs: { main: { roles: { who: 'ref:Person' }, nodes: [line('a', 'Hello, {who.name}!', { next: n('e') }), end('e')] } } })
     expect(said(play(q, 'main'))).toEqual(['Hello, !'])
   })
 

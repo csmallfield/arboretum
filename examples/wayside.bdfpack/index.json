@@ -347,7 +347,8 @@
         "actor": "Character",
         "specificity": "type",
         "priority": 0,
-        "when": "distance(pc) < 8.0"
+        "when": "distance(pc) < 8.0",
+        "partner": "Character"
       }
     ],
     "talk": [
@@ -355,19 +356,22 @@
         "conversation": "c_qbrgxhm3fq",
         "actor": "marta",
         "specificity": "cast",
-        "priority": 10
+        "priority": 10,
+        "partner": "Character"
       },
       {
         "conversation": "c_zm8sdpyza5",
         "actor": "bryn",
         "specificity": "cast",
-        "priority": 10
+        "priority": 10,
+        "partner": "Character"
       },
       {
         "conversation": "c_5m9pezretd",
         "actor": "Character",
         "specificity": "type",
-        "priority": 0
+        "priority": 0,
+        "partner": "Character"
       }
     ]
   },

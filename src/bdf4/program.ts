@@ -11,7 +11,6 @@
  */
 
 import { compileExpr, type Compiled } from './eval'
-import { partnerTypeFor } from './model'
 import type { PackChunk, PackDispatch, PackIndex, PackNode, PackSource } from './pack'
 import { compileText, type CompiledText } from './render'
 import { parseTypeName, T, type CastView, type Declared, type SchemaView, type Scope, type Ty } from './scope'
@@ -117,10 +116,10 @@ export class Program {
     return t
   }
 
-  /** A dispatch `when`: no roles or params; partner typed by the candidate's actor. */
+  /** A dispatch `when`: no roles or params; partner typed as the conversation declares it. */
   dispatchExpr(c: PackDispatch): Compiled {
     return this.global(`dispatch\u0000${c.conversation}\u0000${c.when}`, c.when ?? 'true', {
-      partner: partnerTypeFor(this, c.actor),
+      partner: c.partner ?? null,
     })
   }
 

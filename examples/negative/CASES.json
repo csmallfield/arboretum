@@ -391,6 +391,34 @@
     "description": "A Choice includes \"side\", which declares a role an include cannot bind."
   },
   {
+    "folder": "include-not-topic",
+    "codes": [
+      "include.not_topic"
+    ],
+    "description": "A Choice includes \"side\", a scene (its start is a Choice, but only topics can be included)."
+  },
+  {
+    "folder": "partner-missing",
+    "codes": [
+      "partner.missing"
+    ],
+    "description": "The main conversation, which declares no partner, calls \"side\", which needs one."
+  },
+  {
+    "folder": "partner-mismatch",
+    "codes": [
+      "partner.mismatch"
+    ],
+    "description": "The conversation's partner is a Person, but its dispatch actor is the Item \"key\"."
+  },
+  {
+    "folder": "dispatch-topic",
+    "codes": [
+      "dispatch.topic"
+    ],
+    "description": "A topic conversation has a dispatch block."
+  },
+  {
     "folder": "flow-missing-next",
     "codes": [
       "flow.missing_next"

@@ -141,11 +141,13 @@ const NODE_SHAPES = {
   call: members<CallNode>()([
     NODE_UID, nodeType('call'), WHEN,
     { name: 'target', field: STRING, required: true }, { name: 'entry', field: STRING }, { name: 'args', field: EXPR_MAP },
+    { name: 'partner', field: STRING },
     DO, NEXT, TAGS, NOTE,
   ]),
   jump: members<JumpNode>()([
     NODE_UID, nodeType('jump'), WHEN,
     DO, { name: 'target', field: STRING, required: true }, { name: 'entry', field: STRING }, { name: 'args', field: EXPR_MAP },
+    { name: 'partner', field: STRING },
     TAGS, NOTE,
   ]),
   end: members<EndNode>()([
@@ -220,6 +222,7 @@ export const SHAPES: Record<ShapeName, readonly Member[]> = {
     FORMAT, VERSION, { name: 'uid', field: { k: 'uid', kind: 'c' }, required: true },
     { name: 'title', field: STRING },
     { name: 'kind', field: { k: 'oneOf', values: ['scene', 'topic', 'bark'] } },
+    { name: 'partner', field: STRING },
     { name: 'roles', field: TYPE_MAP },
     { name: 'params', field: { k: 'map', of: { k: 'shape', shape: 'param' }, keys: 'ident' } },
     { name: 'dispatch', field: { k: 'shape', shape: 'dispatch' } },
@@ -281,7 +284,7 @@ export const SHAPES: Record<ShapeName, readonly Member[]> = {
   ]),
   scenario: members<Scenario>()([
     { name: 'uid', field: { k: 'uid', kind: 's' }, required: true }, { name: 'title', field: STRING },
-    { name: 'start', field: STRING },
+    { name: 'start', field: STRING }, { name: 'partner', field: STRING },
     { name: 'roles', field: { k: 'map', of: STRING, keys: 'ident' } },
     { name: 'variables', field: { k: 'map', of: SCALAR, keys: 'dotted' } },
     { name: 'functions', field: { k: 'map', of: SCALAR, keys: 'any' } },

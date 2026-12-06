@@ -110,7 +110,7 @@ export interface Scope {
   /** role → cast type */
   roles: ReadonlyMap<string, string>
   params: ReadonlyMap<string, Ty>
-  /** cast type of `partner` (the actor the conversation is with), or null where it has no known type */
+  /** cast type of `partner` (the actor the conversation is with) as the conversation declares it; null: not declared */
   partner: string | null
   /** whether `result` is readable here (directly after a Call) */
   result: boolean
@@ -171,7 +171,7 @@ export function resolveName(name: string, scope: Scope, opts: ResolveOptions = {
   }
 
   const castType = actorType(head, scope)
-  if (castType === null) return err('name.unknown', `"partner" has no known type here; give the conversation a dispatch actor or use a role`)
+  if (castType === null) return err('name.unknown', `"partner" is unknown here: the conversation declares no "partner": "ref:<CastType>"`)
   if (castType !== undefined) {
     if (segs.length === 1) return { k: 'actor', actor: head, castType, type: { k: 'ref', castType } }
     const ct = scope.schema.types.get(castType)?.decl

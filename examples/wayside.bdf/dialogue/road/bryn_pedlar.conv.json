@@ -4,6 +4,7 @@
   "uid": "c_zm8sdpyza5",
   "title": "Bryn the pedlar",
   "kind": "scene",
+  "partner": "ref:Character",
   "dispatch": {
     "actor": "bryn",
     "tags": [

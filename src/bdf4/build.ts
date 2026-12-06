@@ -81,6 +81,7 @@ export function buildPack(project: Project): BuildResult {
         specificity: c.specificity,
         priority: c.priority,
         ...(c.when !== undefined ? { when: c.when } : {}),
+        ...(partnerType(project, c.conversation.file) !== null ? { partner: partnerType(project, c.conversation.file)! } : {}),
       }
       return d
     })

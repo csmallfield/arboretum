@@ -2,7 +2,6 @@
   "uid": "c_82bgygsfdt",
   "address": "inn/room_for_night",
   "kind": "topic",
-  "partner": "Character",
   "params": {
     "nights": {
       "type": "int",

@@ -242,6 +242,20 @@ export const NEGATIVE_CASES: NegativeCase[] = [
       b.addConversation('side', { kind: 'topic', roles: { buddy: 'ref:Person' } }, [choice(b, [{ uid: b.uid('l'), text: 'One.', next: e1.uid }]), e1])
       b.insertAfterLine(choice(b, [{ include: 'side' }, option(b)]))
     } },
+  { folder: 'include-not-topic', codes: ['include.not_topic'], description: 'A Choice includes "side", a scene (its start is a Choice, but only topics can be included).',
+    build: b => {
+      const e1 = { uid: b.uid('n'), type: 'end' }
+      b.addConversation('side', {}, [choice(b, [{ uid: b.uid('l'), text: 'One.', next: e1.uid }]), e1])
+      b.insertAfterLine(choice(b, [{ include: 'side' }, option(b)]))
+    } },
+
+  // ── partner and dispatch ──
+  { folder: 'partner-missing', codes: ['partner.missing'], description: 'The main conversation, which declares no partner, calls "side", which needs one.',
+    build: b => { b.addConversation('side', { kind: 'topic', partner: 'ref:Person' }); b.insertAfterLine({ uid: b.uid('n'), type: 'call', target: 'side', next: b.end.uid }) } },
+  { folder: 'partner-mismatch', codes: ['partner.mismatch'], description: 'The conversation\'s partner is a Person, but its dispatch actor is the Item "key".',
+    build: b => { b.conv.partner = 'ref:Person'; b.conv.dispatch = { actor: 'key', tags: ['talk'] } } },
+  { folder: 'dispatch-topic', codes: ['dispatch.topic'], description: 'A topic conversation has a dispatch block.',
+    build: b => { b.conv.kind = 'topic'; b.conv.dispatch = { actor: 'ann', tags: ['talk'] } } },
 
   // ── flow ──
   { folder: 'flow-missing-next', codes: ['flow.missing_next'], description: 'The Line has no next (the End stays reachable through a second entry).',

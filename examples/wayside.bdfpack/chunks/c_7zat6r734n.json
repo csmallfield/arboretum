@@ -2,7 +2,6 @@
   "uid": "c_7zat6r734n",
   "address": "road/bryn_farewell",
   "kind": "scene",
-  "partner": "Character",
   "entries": {
     "start": "n_2dd2c9yw2x",
     "friendly": "n_7npyft92g5"

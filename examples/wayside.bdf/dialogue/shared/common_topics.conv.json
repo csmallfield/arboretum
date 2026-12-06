@@ -4,6 +4,7 @@
   "uid": "c_5d127cx2p6",
   "title": "Small talk anyone can make",
   "kind": "topic",
+  "partner": "ref:Character",
   "entries": {
     "start": "n_q47syx4c32"
   },
@@ -14,6 +15,7 @@
       "options": [
         {
           "uid": "l_nt6bg6e2q8",
+          "when": "world.weather != Weather.clear",
           "text": "Any news on the road?",
           "do": [
             {

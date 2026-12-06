@@ -52,6 +52,8 @@ export interface PackDispatch {
   specificity: 'cast' | 'type' | 'any'
   priority: number
   when?: string
+  /** the conversation's declared partner type (the `when` sees partner as this type) */
+  partner?: string
 }
 
 export interface PackIndex {
@@ -89,15 +91,15 @@ export type PackNode =
   | PackNodeBase & { type: 'do'; next?: Uid }
   | PackNodeBase & { type: 'select'; pick?: Pick; cases: PackCase[] }
   | PackNodeBase & { type: 'check'; model: string; input: string; difficulty: string; retry?: Retry; outcomes?: Record<string, Uid> }
-  | PackNodeBase & { type: 'call'; target: string; entry?: string; args?: Record<string, string>; next?: Uid }
-  | PackNodeBase & { type: 'jump'; target: string; entry?: string; args?: Record<string, string> }
+  | PackNodeBase & { type: 'call'; target: string; entry?: string; args?: Record<string, string>; partner?: string; next?: Uid }
+  | PackNodeBase & { type: 'jump'; target: string; entry?: string; args?: Record<string, string>; partner?: string }
   | PackNodeBase & { type: 'end'; result?: string }
 
 export interface PackChunk {
   uid: Uid
   address: string
   kind: ConversationKind
-  /** the static cast type of `partner` here (§16 #9), when it has one */
+  /** the declared cast type of `partner` (§7), when the conversation declares one */
   partner?: string
   roles?: Record<string, TypeName>
   params?: Record<string, { type: TypeName; default?: JsonScalar }>

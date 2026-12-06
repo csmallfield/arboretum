@@ -37,6 +37,14 @@ export function validateLayout(project: Project, conv: LoadedConversation): Diag
     const sp = at('scenarios', si)
     const where = (path: string) => ({ file, path, uid: s.uid })
     if (s.start !== undefined && !known(s.start)) out.push(diag('ref.unknown_node', `scenario start ${s.start} is not a node of ${conv.address}`, where(at(sp, 'start'))))
+    if (s.partner !== undefined) {
+      const p = at(sp, 'partner')
+      if (conv.file.partner === undefined) out.push(diag('binding.unknown', `${conv.address} declares no partner`, where(p)))
+      else {
+        const problem = checkValue(tyOf(conv.file.partner, schema), s.partner, schema, cast)
+        if (problem) out.push(place(problem, where(p)))
+      }
+    }
     for (const [role, id] of Object.entries(s.roles ?? {})) {
       const p = at(at(sp, 'roles'), role)
       const typeName = conv.file.roles?.[role]

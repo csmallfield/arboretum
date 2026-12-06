@@ -255,11 +255,19 @@ There is exactly one gate: `when`.
 Choice at that conversation's `start` entry, so shared and local options mix
 in one menu.
 
+- **Target.** An include may only target a conversation of `kind: "topic"`
+  whose `start` entry is a Choice — a **topic set**. Because its options are
+  meant to be mixed into other menus, the soft-lock rule above is waived for
+  the Choice at a topic's `start` entry: it may have no `otherwise` and no
+  always-open option. (Called rather than included, such a Choice that has
+  nothing open and no `otherwise` returns to the caller with `result` `''`
+  — see §7.)
 - **Scope.** An included option's `when`, text and actions are evaluated in
   the *included* conversation's scope — its params at their defaults, no
-  roles — with `partner` inherited from the including conversation. The
-  include row's own `when` gates the whole set and is evaluated in the
-  including conversation's scope.
+  roles — with `partner` inherited from the including conversation (which
+  must therefore declare a compatible partner if the topic declares one,
+  §7). The include row's own `when` gates the whole set and is evaluated in
+  the including conversation's scope.
 - **Picking one runs the included conversation**, like a Call: from that
   option's `next`, inside the included conversation. When it ends (an End,
   whatever its `result`), control returns to the including Choice node,
@@ -349,6 +357,9 @@ in one menu.
   "entry": "open", "args": { "merchant": "arturo", "discount": "rep.arturo >= Rep.friend ? 10 : 0" },
   "next": "n_..." }
 
+{ "uid": "n_...", "type": "call", "target": "shared/introduce", "partner": "danny",
+  "next": "n_..." }
+
 { "uid": "n_...", "type": "jump", "target": "diamond_city/piper_office" }
 { "uid": "n_...", "type": "jump", "target": "#n_5d2a3f8w0p" }
 
@@ -361,6 +372,11 @@ in one menu.
 - **Parameters.** A conversation may declare parameters (§7); the caller binds
   them with expressions. Inside, they read like local variables and can fill
   speaker roles.
+- **Partner.** The callee's `partner` is the caller's, unless the Call (or a
+  Jump to a conversation) hands over another actor with `"partner": "<actor
+  expression>"`, type-checked against the callee's declared partner type
+  (§7). An include always passes its own partner on and takes no `partner`
+  member.
 - **Jump** transfers without returning. `#uid` targets a node in the same
   file and exists to keep long wires off the canvas.
 - **End** ends the current conversation. Inside a call it returns to the
@@ -436,8 +452,9 @@ An enum is declared once and shared by any number of variables. Only an
   actor starts at the declared `default` unless its cast entry overrides it
   (§6.6).
 - **`partner`** is the reserved name for the actor the conversation is with
-  (supplied at start, by dispatch, and passed on by Call and include). It
-  reads like any actor: `partner.rep`, `partner.name`.
+  (supplied at start, by dispatch, and passed on by Call, Jump and include).
+  It reads like any actor: `partner.rep`, `partner.name` — in a conversation
+  that declares its type (§7); elsewhere it is an unknown name.
 
 ### 6.3 Functions
 
@@ -527,6 +544,7 @@ actor only.
   "uid": "c_7h2k9m4q1x",
   "title": "Piper — first meeting at the gate",
   "kind": "scene",                          // scene | topic | bark
+  "partner": "ref:Character",               // who `partner` is; required to use it
   "roles": { "guard": "ref:Character" },    // filled by the engine or a caller
   "params": { "discount": { "type": "int", "default": 0 } },
   "dispatch": {                             // optional, see §8
@@ -544,9 +562,32 @@ actor only.
   role, `partner` or `pc`. Roles are what let one conversation serve many NPCs — every settler,
   every merchant, every guard — which at this scale is most of the game.
 - **Params.** Typed values a caller passes in.
-- **Kind.** `scene` (a normal conversation), `topic` (meant to be called or
-  included), `bark` (one-shot ambient lines; the engine does not enter
-  dialogue mode).
+- **Kind.** `scene` (a normal conversation), `topic` (called or included,
+  never started at top level), `bark` (one-shot ambient lines; the engine
+  does not enter dialogue mode).
+  - A **topic** cannot have a `dispatch` block (`dispatch.topic`) and
+    `start()` refuses it (runtime error `start.refused`). It is reached by a
+    Call, a Jump or an include. When the Choice at a topic's `start` entry
+    is entered (on a Call, or looped back to) and has no open option and no
+    `otherwise`, the topic ends as at an End with no result: the caller
+    continues with `result` `''`, and no error is reported — a topic set
+    that has run dry simply returns.
+- **Partner.** `"partner": "ref:<CastType>"` declares the type of the actor
+  the conversation is with. A conversation that uses `partner` anywhere — an
+  expression, a text, a Line's `speaker`, a command argument — or has
+  `memory: per_partner` must declare it; without the declaration `partner`
+  is an unknown name there. There is no inference.
+  - A `dispatch.actor` must be of the declared type (a cast id of that type,
+    or the type itself) — `partner.mismatch`.
+  - `start()` of a conversation that declares a partner requires a partner
+    of that type; otherwise it is refused (`start.refused`) and nothing
+    runs.
+  - A Call, Jump or include from A into B, where B declares a partner,
+    passes A's partner on: A must declare a partner (`partner.missing`) of
+    B's type (`partner.mismatch`) — unless the Call or Jump hands over
+    another actor with its own `partner` member (§5.7). A conversation with
+    no declaration can still be called from one with a partner; the partner
+    then simply passes through it unused.
 
 ---
 
@@ -571,7 +612,9 @@ find(actor, tag) → the candidate with the highest priority whose `when` passes
 
 `actor` may be a specific cast id, a cast type, or omitted (any actor), so a
 generic "settler greeting" and a specific "Piper after the trial" coexist and
-the specific one wins on priority. Ties break on the more specific actor, then
+the specific one wins on priority. A conversation that declares a partner
+type (§7) may only name an actor of that type; the matched actor becomes its
+partner. Topics are never dispatched. Ties break on the more specific actor, then
 on path order. The build emits a dispatch index so the query touches no
 conversation files.
 
@@ -664,8 +707,9 @@ runs it from a coroutine, a test harness loops over it.
   locked or missing index, an outcome the model lacks) is refused with a
   runtime error and the runtime stays on the same step.
 - `start(conversation, entry | node, partner, roles, args)` begins a dialogue
-  at top level; a dialogue already running is abandoned without its End or
-  deferred commands. `find(actor, tag)` answers dispatch (§8). `bark(actor,
+  at top level. It refuses (runtime error `start.refused`, resting on `end`)
+  a topic, and a conversation that declares a partner type when no partner
+  of that type is given. `find(actor, tag)` answers dispatch (§8). `bark(actor,
   tag)` plays a bark conversation to its end without entering dialogue mode
   and returns its lines: it leaves a running dialogue untouched, resets no
   scope, does not wait for blocking commands, accepts proposed check
@@ -713,7 +757,7 @@ game.bdfpack/
   and dispatch candidates pre-sorted per tag (priority, specificity,
   address). A chunk is the conversation's nodes as in the source minus
   notes, text and translator context, plus its address, kind, roles,
-  params, entries and the static cast type of `partner`. Line text is in the
+  params, entries and the declared cast type of `partner`. Line text is in the
   string table of each built locale (the source locale for now). Every file
   is JSON built in a fixed order, so the same project gives byte-identical
   files; a project with error diagnostics is refused. Reference:
@@ -1107,10 +1151,12 @@ mark places where the text above was wrong and has been fixed in place.
 8. **`pc`** is the cast entry flagged as the player.
 9. **`partner`** (renamed from `speaker` by ruling 12) is the actor the
    conversation is with: supplied by the engine at start, by dispatch for
-   the matched actor, and passed on by a Call, a Jump and an include. Its
-   static type is the dispatch actor's cast type, else the project's only
-   speaking cast type; otherwise it cannot be used. A Line's `speaker` may
-   be a cast id, a role, `partner` or `pc`.
+   the matched actor, and passed on by a Call, a Jump and an include.
+   *Superseded 2026-12-06:* its static type is the conversation's own
+   `"partner": "ref:<CastType>"` declaration (§7) — the old inference from
+   the dispatch actor or the project's only speaking cast type is gone, so a
+   writer can always see what `partner` is. A Line's `speaker` may be a cast
+   id, a role, `partner` or `pc`.
 10. **Refs are values.** A bare actor reference is an expression of type
     `ref:<CastType>`; `==`/`!=` compare refs of the same cast type. As a
     JSON literal (default, field, scenario), a ref is the cast id string.
@@ -1168,7 +1214,8 @@ mark places where the text above was wrong and has been fixed in place.
     the Choice at its `start` entry. Includes do not nest; the target may
     not have roles or params without defaults (an include cannot bind them);
     an include row may carry a `when` that gates the whole set. The runtime
-    semantics were ruled on 2026-12-06 and are stated in §5.3.
+    semantics were ruled on 2026-12-06 and are stated in §5.3. Since
+    2026-12-06 the target must also be a `topic` (`include.not_topic`).
 23. **The gate needs a default output.** Skipping a node continues through
     `next` (Line, Do, Call), `otherwise` (Choice) or the case without a
     `when` (Select). Check, Jump and End have none, so a `when` on them —
@@ -1187,7 +1234,9 @@ mark places where the text above was wrong and has been fixed in place.
 
 ### Scenarios
 
-28. Scenario values are literals as in 15. `variables` may set any variable,
+28. Scenario values are literals as in 15. A scenario may name its
+    `partner` (a cast id of the conversation's declared partner type), so a
+    partnered conversation can be played from it. `variables` may set any variable,
     global or per-actor, including read-only game variables — that is what
     mocking is. `functions` are keyed by a call written as source, whose
     arguments are checked like any expression. `roles` bind cast ids.
@@ -1277,7 +1326,9 @@ mark places where the text above was wrong and has been fixed in place.
 45. **`bark()`** exists in the reference runtime (§10.1); it touches no
     running dialogue, which is why it can be called while one runs.
 46. **`start()` does not default `partner`** from a conversation's dispatch
-    actor; the engine passes it (or uses `find`, which does).
+    actor; the engine passes it (or uses `find`, which does). Since
+    2026-12-06 it refuses a conversation that declares a partner type when
+    none (or one of another type) is given, and refuses topics.
 47. **A ref-typed variable with no default has no value** until set (refs
     have no zero value); reading it fails.
 48. **End without a result** returns the empty string as `result`.
@@ -1288,9 +1339,10 @@ mark places where the text above was wrong and has been fixed in place.
     step without its result. Restore is tolerant as listed in §10.4.
 51. **Host input that does not fit is refused** with `input.invalid`; the
     runtime stays on its step.
-52. **Included Choices are validated as standalone menus** (they can be
-    started on their own), so an included topic usually needs an
-    `otherwise` it never uses when included.
+52. **Included Choices are validated as standalone menus.** *Superseded
+    2026-12-06:* an include targets a topic, a topic cannot be started, and
+    the soft-lock rule is waived for a topic's start Choice (§5.3, §7), so
+    a shared topic set no longer carries an `otherwise` it never uses.
 
 ---
 

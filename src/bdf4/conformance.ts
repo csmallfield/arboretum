@@ -275,24 +275,25 @@ export function runScript(program: Program, c: Pick<ConformanceCase, 'setup' | '
 
 /**
  * Every permutation of decisions through one run, depth-first: option
- * indexes in order, and for a check each outcome then "roll". Paths stop at
- * `maxDecisions` (ending "= END cut", still a replayable case) and at most
- * `maxPaths` cases are produced.
+ * indexes in order, and for a check each outcome then "roll". Exploration
+ * starts after the fixed `prefix` of inputs. Paths stop after `maxDecisions`
+ * more (ending "= END cut", still a replayable case) and at most `maxPaths`
+ * cases are produced.
  */
-export function explore(program: Program, run: Run, opts: { label: string; setup?: Setup; maxDecisions?: number; maxPaths?: number }): ConformanceCase[] {
-  const { maxDecisions = 6, maxPaths = 40, setup } = opts
+export function explore(program: Program, run: Run, opts: { label: string; setup?: Setup; prefix?: Input[]; maxDecisions?: number; maxPaths?: number }): ConformanceCase[] {
+  const { maxDecisions = 6, maxPaths = 40, setup, prefix = [] } = opts
   const cases: ConformanceCase[] = []
   const walk = (inputs: Input[]) => {
     if (cases.length >= maxPaths) return
     const withInputs: Run = 'bark' in run ? run : { ...run, inputs }
     const c = { ...(setup ? { setup } : {}), runs: [withInputs] }
     const r = runScript(program, c)
-    if (r.pending.length === 0 || inputs.length >= maxDecisions) {
+    if (r.pending.length === 0 || inputs.length >= prefix.length + maxDecisions) {
       cases.push({ name: `${opts.label} [${inputs.join(',') || '-'}]`, ...c, transcript: r.transcript })
       return
     }
     for (const next of r.pending) walk([...inputs, next])
   }
-  walk([])
+  walk([...prefix])
   return cases
 }

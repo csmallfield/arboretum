@@ -5,11 +5,12 @@
  * builders live here because both the validator (type checks) and the index
  * (who uses which variable) must resolve names in exactly the same scope.
  *
- * `partner` (spec §6.2, §16) is the actor the conversation is with: the
+ * `partner` (spec §6.2, §7) is the actor the conversation is with: the
  * engine supplies it at start, dispatch supplies the matched actor, and a
- * Call or include passes the caller's partner on. Its static type is the
- * dispatch actor's cast type; failing that, the project's only speaking cast
- * type; failing that it is not available. (A Line's own `speaker` member is
+ * Call, Jump or include passes the caller's partner on (a Call or Jump may
+ * hand over another actor instead). Its static type is the conversation's
+ * own `"partner": "ref:<CastType>"` declaration and nothing else; without
+ * one, `partner` is an unknown name there. (A Line's own `speaker` member is
  * unrelated: it names who says the line, and may be `partner`.)
  */
 
@@ -56,11 +57,6 @@ export interface Project {
 
 // ───────────────────────── scopes ─────────────────────────
 
-/** Cast types whose entries may speak. */
-export function speakingTypes(schema: SchemaView): string[] {
-  return [...schema.types].filter(([, d]) => d.decl.speaks === true).map(([name]) => name)
-}
-
 /** The cast type a dispatch actor names (a cast id or a cast type), or undefined. */
 export function dispatchActorType(project: Pick<Project, 'schema' | 'cast'>, actor: string): string | undefined {
   const entry = project.cast.entries.get(actor)
@@ -68,18 +64,11 @@ export function dispatchActorType(project: Pick<Project, 'schema' | 'cast'>, act
   return project.schema.types.has(actor) ? actor : undefined
 }
 
-export function partnerType(project: Pick<Project, 'schema' | 'cast'>, conv: Pick<ConversationFile, 'dispatch'>): string | null {
-  return partnerTypeFor(project, conv.dispatch?.actor)
-}
-
-/** The static type of `partner` for a dispatch actor (a cast id, a cast type, or none). */
-export function partnerTypeFor(project: Pick<Project, 'schema' | 'cast'>, actor: string | undefined): string | null {
-  if (actor !== undefined) {
-    const t = dispatchActorType(project, actor)
-    if (t !== undefined) return t
-  }
-  const speaking = speakingTypes(project.schema)
-  return speaking.length === 1 ? speaking[0] : null
+/** The cast type a conversation declares for `partner`, or null when it declares none (or a broken type). */
+export function partnerType(project: Pick<Project, 'schema'>, conv: Pick<ConversationFile, 'partner'>): string | null {
+  if (conv.partner === undefined) return null
+  const t = parseTypeName(conv.partner, project.schema)
+  return t?.k === 'ref' ? t.castType : null
 }
 
 /** Role name → cast type, for roles whose type is a valid ref:<CastType>. */

@@ -5,8 +5,9 @@
  * The cases are generated, not hand-written (examples.test.ts runs them
  * through the reference runtime):
  *
- *   1. every conversation explored from the default state, started with the
- *      partner / roles in START_DEFAULTS;
+ *   1. every conversation that can be started (not a topic: topics are
+ *      reached through their callers) explored from the default state,
+ *      started with the partner / roles in START_DEFAULTS;
  *   2. every scenario in Wayside's layout files, explored;
  *   3. every dispatch query an NPC can make: find(actor, "talk") explored,
  *      bark(actor, "bark") played;
@@ -14,40 +15,36 @@
  *      features the default state does not reach.
  */
 
-import type { ConformanceCase, Run, StartSpec } from '../conformance'
+import type { ConformanceCase, Input, Run, StartSpec } from '../conformance'
 import { explore, runScript } from '../conformance'
 import { scenarioStart, type Setup } from '../mock-host'
 import type { Project } from '../model'
 import type { Program } from '../program'
 
-/** How each conversation is started at top level (who it is with, which roles are bound). */
+/** How each conversation is started at top level (who it is with, which roles are bound). Topics are never started. */
 export const START_DEFAULTS: Record<string, Omit<StartSpec, 'conversation'>> = {
   'barks/marta_barks': { partner: 'marta' },
   'barks/patron_barks': { partner: 'dov' },
   'inn/cellar_dispute': { roles: { brawler: 'dov' } },
-  'inn/ledger_quest': { partner: 'marta' },
   'inn/marta_greeting': { partner: 'marta' },
   'inn/patron_greeting': { partner: 'oskar' },
-  'inn/room_for_night': { partner: 'marta' },
   'road/bryn_farewell': { partner: 'bryn' },
   'road/bryn_pedlar': { partner: 'bryn' },
-  'shared/barter': { partner: 'bryn', roles: { merchant: 'bryn' } },
-  'shared/common_topics': { partner: 'marta' },
 }
 
 const start = (conversation: string, inputs: (number | string)[], over: Omit<StartSpec, 'conversation'> = {}): Run =>
   ({ start: { conversation, ...START_DEFAULTS[conversation], ...over }, inputs })
 
-interface ExploreSpec { label: string; run: Run; setup?: Setup; maxDecisions?: number; maxPaths?: number }
+interface ExploreSpec { label: string; run: Run; setup?: Setup; prefix?: Input[]; maxDecisions?: number; maxPaths?: number }
 
 /** Named setups explored like the defaults. */
 export const EXPLORES: ExploreSpec[] = [
   { label: 'inn/marta_greeting (a regular with wits, stormy night)', setup: { variables: { 'stats.wits': 5, 'world.weather': 'storm', 'marta.rep': 'friend', 'marta.met': true } },
     run: start('inn/marta_greeting', []), maxDecisions: 2, maxPaths: 12 },
-  { label: 'inn/room_for_night (late, short of coin)', setup: { variables: { 'world.hour': 23, coins: 5 } },
-    run: start('inn/room_for_night', [], { args: { nights: 1 } }), maxDecisions: 4 },
-  { label: 'shared/barter (marta, a friend, at the start entry)', setup: { variables: { 'marta.rep': 'friend' }, functions: { 'has_item(rope)': true } },
-    run: start('shared/barter', [], { partner: 'marta', roles: { merchant: 'marta' }, args: { discount: 2 } }) },
+  { label: 'shared/barter from Marta\'s hub (a friend: the start entry, a discount)', setup: { variables: { 'marta.rep': 'friend' }, functions: { 'has_item(rope)': true } },
+    run: start('inn/marta_greeting', []), prefix: [4], maxDecisions: 4 },
+  { label: 'inn/room_for_night from Marta\'s hub (late, short of coin)', setup: { variables: { 'world.hour': 23, coins: 5 } },
+    run: start('inn/marta_greeting', []), prefix: [0], maxDecisions: 4 },
 ]
 
 /** Fixed playthroughs. Option indexes refer to the menu as shown at that point. */
@@ -97,16 +94,25 @@ export const CASES: Omit<ConformanceCase, 'transcript'>[] = [
   { name: 'retry never: the cellar check is remembered from one conversation to the next', setup: { seed: 11 }, runs: [
     start('inn/cellar_dispute', [0, 'roll']), start('inn/cellar_dispute', [0, 'roll']),
   ] },
+  { name: 'ERROR PATH: start() refuses a topic, a missing partner and a partner of the wrong type', runs: [
+    start('shared/common_topics', [], { partner: 'marta' }),
+    start('inn/marta_greeting', [], { partner: undefined }),
+    start('inn/marta_greeting', [], { partner: 'ale' }),
+  ] },
 ]
+
+/** Cases that exercise an error path on purpose; every other case must end with errors=0. */
+export const isErrorPath = (c: Pick<ConformanceCase, 'name'>) => c.name.startsWith('ERROR PATH: ')
 
 const ACTORS = ['bryn', 'dov', 'marta', 'oskar']
 
 export function waysideCases(project: Project, program: Program): ConformanceCase[] {
   const out: ConformanceCase[] = []
-  for (const conv of project.conversations) {
+  const startable = project.conversations.filter(conv => conv.file.kind !== 'topic')
+  for (const conv of startable) {
     out.push(...explore(program, start(conv.address, []), { label: conv.address, maxDecisions: 5, maxPaths: 24 }))
   }
-  for (const conv of project.conversations) {
+  for (const conv of startable) {
     for (const s of conv.layout?.scenarios ?? []) {
       const { setup, start: st } = scenarioStart(s)
       out.push(...explore(program, start(conv.address, [], st), { label: `${conv.address} (${s.title ?? s.uid})`, setup, maxDecisions: 4, maxPaths: 16 }))
@@ -116,7 +122,7 @@ export function waysideCases(project: Project, program: Program): ConformanceCas
     out.push(...explore(program, { find: { actor, tag: 'talk' } }, { label: `find ${actor} talk`, maxDecisions: 2, maxPaths: 4 }))
     out.push({ name: `bark ${actor}`, runs: [{ bark: { actor, tag: 'bark' } }], transcript: runScript(program, { runs: [{ bark: { actor, tag: 'bark' } }] }).transcript })
   }
-  for (const e of EXPLORES) out.push(...explore(program, e.run, { label: e.label, setup: e.setup, maxDecisions: e.maxDecisions ?? 4, maxPaths: e.maxPaths ?? 16 }))
+  for (const e of EXPLORES) out.push(...explore(program, e.run, { label: e.label, setup: e.setup, prefix: e.prefix, maxDecisions: e.maxDecisions ?? 4, maxPaths: e.maxPaths ?? 16 }))
   for (const c of CASES) out.push({ ...c, transcript: runScript(program, c).transcript })
   return out
 }

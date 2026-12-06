@@ -17,7 +17,7 @@ import { nodeFs } from '../fs-node'
 import { loadProject } from '../load'
 import { filesSource, writePack, type PackSource } from '../pack'
 import { Program } from '../program'
-import { waysideCases } from './wayside-cases'
+import { isErrorPath, waysideCases } from './wayside-cases'
 
 const EXAMPLES = join(__dirname, '../../../examples')
 const PACK_DIR = join(EXAMPLES, 'wayside.bdfpack')
@@ -68,18 +68,24 @@ describe('Wayside pack and conformance transcripts', () => {
     expect(existsSync(EXPECTED) && readFileSync(EXPECTED, 'utf8')).toBe(expectedText)
   })
 
-  it('every conversation is started at top level and every dispatch tag is queried', () => {
-    const started = new Set(cases.flatMap(c => c.transcript.flatMap(l => {
+  it('every conversation but a topic is started at top level, and every topic is called or included', () => {
+    const all = cases.filter(c => !isErrorPath(c)).flatMap(c => c.transcript)
+    const started = new Set(all.flatMap(l => {
       const m = /^@ (?:start (\S+)|(?:find|bark) \S+ \S+ -> (\S+))/.exec(l)
       return m ? [m[1] ?? m[2]] : []
-    })))
-    for (const conv of project.conversations) expect(started.has(conv.address), conv.address).toBe(true)
+    }))
+    const entered = new Set(all.flatMap(l => { const m = /^[+~] (?:call|include|jump) (\S+)/.exec(l); return m ? [m[1]] : [] }))
+    for (const conv of project.conversations) {
+      if (conv.file.kind === 'topic') expect(entered.has(conv.address), conv.address).toBe(true)
+      else expect(started.has(conv.address), conv.address).toBe(true)
+    }
   })
 
-  it('every case ends cleanly or at the depth cap, with no runtime errors', () => {
+  it('every case ends cleanly or at the depth cap, with no runtime errors unless it is a named error path', () => {
     for (const c of cases) {
       expect(c.transcript.some(l => l.startsWith('= END')), c.name).toBe(true)
-      expect(c.transcript, c.name).toContain('errors=0')
+      if (isErrorPath(c)) expect(c.transcript, c.name).not.toContain('errors=0')
+      else expect(c.transcript, c.name).toContain('errors=0')
     }
   })
 

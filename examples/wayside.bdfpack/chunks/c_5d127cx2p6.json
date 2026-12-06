@@ -13,6 +13,7 @@
       "options": [
         {
           "uid": "l_nt6bg6e2q8",
+          "when": "world.weather != Weather.clear",
           "do": [
             {
               "set": "talk.asked",

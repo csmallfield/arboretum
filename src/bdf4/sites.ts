@@ -12,7 +12,7 @@ import { at } from './diagnostics'
 import { isLocalJump } from './routing'
 import type { Action, ConversationFile, LineNode, Node, Option, Variant } from './types'
 
-export type ExprRole = 'gate' | 'set_value' | 'command_arg' | 'call_arg' | 'check_input' | 'check_difficulty'
+export type ExprRole = 'gate' | 'set_value' | 'command_arg' | 'call_arg' | 'call_partner' | 'check_input' | 'check_difficulty'
 
 export type Site =
   /** `node` is absent for the dispatch block */
@@ -77,6 +77,7 @@ export function* sitesOf(conv: ConversationFile): Generator<Site> {
         break
       case 'call': case 'jump':
         for (const [arg, src] of Object.entries(node.args ?? {})) yield { k: 'expr', role: 'call_arg', src, path: at(at(np, 'args'), arg), node, arg }
+        if (node.partner !== undefined) yield { k: 'expr', role: 'call_partner', src: node.partner, path: at(np, 'partner'), node }
         break
     }
   }

@@ -30,6 +30,7 @@ export const RUNTIME_ERRORS = {
   'command.unknown': 'An action runs a command the pack does not declare; it was skipped.',
   'check.unknown_model': 'A Check names a model the pack does not declare.',
   'check.bad_outcome': 'An outcome given by the host is not one of the model\'s outcomes.',
+  'start.refused': 'start() was refused: the conversation is a topic, or it declares a partner and none (or one of another type) was given.',
   // ── host input ──
   'input.invalid': 'The host called a method that does not fit the current step, or with a bad argument.',
   // ── restore (save.ts) ──

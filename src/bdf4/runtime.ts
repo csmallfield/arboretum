@@ -179,6 +179,11 @@ export class Runtime {
       this.error('flow.missing_conversation', `no conversation "${conversation}"`)
       return this.setStep(END)
     }
+    const refused = this.refusal(conv, opts.partner)
+    if (refused) {
+      this.error('start.refused', refused)
+      return this.setStep(END)
+    }
     this.vars.reset('run')
     const frame = this.newFrame(conv, opts.partner)
     for (const [role, id] of Object.entries(opts.roles ?? {})) {
@@ -201,6 +206,17 @@ export class Runtime {
     frame.node = node
     this.stack.push(frame)
     return this.run()
+  }
+
+  /** Why start() refuses a conversation, or undefined (§7: topics are not started; a declared partner must be given, of its type). */
+  private refusal(conv: LoadedChunk, partner: string | undefined): string | undefined {
+    const c = conv.chunk
+    if (c.kind === 'topic') return `${c.address} is a topic; call or include it instead`
+    if (c.partner === undefined) return undefined
+    if (partner === undefined) return `${c.address} needs a ${c.partner} partner`
+    const type = this.program.cast.entries.get(partner)?.decl.type
+    if (type !== c.partner) return `${c.address} needs a ${c.partner} partner; "${partner}" is ${type === undefined ? 'not in the cast' : `a ${type}`}`
+    return undefined
   }
 
   advance(): Step {
@@ -420,6 +436,8 @@ export class Runtime {
       case 'choice': {
         const offered = this.menu(f, conv, node)
         if (!offered.some(o => !o.locked)) {
+          // a topic's start Choice that has run out of options returns to its caller (§5.3)
+          if (node.otherwise === undefined && conv.chunk.kind === 'topic' && node.uid === conv.chunk.entries.start) return this.endConversation(undefined)
           if (node.otherwise === undefined) return this.deadEnd(f, `choice ${node.uid} has no open option and no otherwise`)
           this.goTo(f, node.otherwise)
           return null
@@ -486,7 +504,7 @@ export class Runtime {
       if (target) this.error('flow.stack_overflow', `calls nest deeper than ${this.opts.maxDepth ?? 64}`, node.uid)
       return this.returnTo(Object.assign(f, { phase: 'call' }), undefined)
     }
-    const callee = this.bind({ frame: f, conv }, target.conv, node.args, node.uid)
+    const callee = this.bind({ frame: f, conv }, target.conv, node.args, node.partner, node.uid)
     callee.node = target.node
     f.phase = 'call'
     this.trace({ kind: 'call', conversation: target.conv.chunk.address, entry: node.entry ?? 'start' })
@@ -498,7 +516,7 @@ export class Runtime {
     if (node.target.startsWith('#')) { this.goTo(f, node.target.slice(1)); return null }
     const target = this.target(node.target, node.entry, node.uid)
     if (!target) return this.endConversation(undefined)
-    const next = this.bind({ frame: f, conv }, target.conv, node.args, node.uid)
+    const next = this.bind({ frame: f, conv }, target.conv, node.args, node.partner, node.uid)
     next.node = target.node
     this.trace({ kind: 'jump', conversation: target.conv.chunk.address, entry: node.entry ?? 'start' })
     this.stack[this.stack.length - 1] = next
@@ -514,10 +532,20 @@ export class Runtime {
     return { conv, node }
   }
 
-  /** A new frame for `target`, its params and roles bound from args evaluated in `ctx`; partner passes on. */
-  private bind(ctx: Ctx, target: LoadedChunk, args: Record<string, string> | undefined, at: Uid): Frame {
-    const frame = this.newFrame(target, ctx.frame.partner)
+  /**
+   * A new frame for `target`, its params and roles bound from args evaluated in `ctx`. The partner
+   * passes on, unless the node hands over another (evaluated like an arg; a failure leaves it unbound).
+   */
+  private bind(ctx: Ctx, target: LoadedChunk, args: Record<string, string> | undefined, partner: string | undefined, at: Uid): Frame {
     const report = this.reporter(at)
+    let handed = ctx.frame.partner
+    if (partner !== undefined) {
+      const v = evalValue(this.program.expr(ctx.conv!, partner), this.env(ctx), report)
+      const type = target.chunk.partner
+      handed = v?.t === 'ref' && (type === undefined || this.program.cast.entries.get(v.v)?.decl.type === type) ? v.v : undefined
+      if (v && handed === undefined) this.error('eval.type', `the partner handed to ${target.chunk.address} is not a ${type}`, at)
+    }
+    const frame = this.newFrame(target, handed)
     for (const [name, src] of Object.entries(args ?? {})) {
       const v = evalValue(this.program.expr(ctx.conv!, src), this.env(ctx), report)
       if (target.roleNames.has(name)) {

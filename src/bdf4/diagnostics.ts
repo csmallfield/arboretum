@@ -83,6 +83,12 @@ export const CATALOG = {
   'include.not_choice': { severity: 'error', description: 'An include target\'s start entry is not a Choice node.' },
   'include.nested': { severity: 'error', description: 'An included Choice itself contains include rows.' },
   'include.unbindable': { severity: 'error', description: 'An include target has roles or required params, which an include cannot bind.' },
+  'include.not_topic': { severity: 'error', description: 'An include targets a conversation that is not of kind topic.' },
+
+  // ── partner and dispatch ──
+  'partner.missing': { severity: 'error', description: 'A Call, Jump or include enters a conversation that declares a partner from one that declares none to pass on.' },
+  'partner.mismatch': { severity: 'error', description: 'A dispatch actor, or a partner passed on by a Call, Jump or include, is not of the declared partner type.' },
+  'dispatch.topic': { severity: 'error', description: 'A topic conversation has a dispatch block; topics are called or included, never started at top level.' },
 
   // ── flow ──
   'flow.missing_next': { severity: 'error', description: 'A node or row lacks the routing it needs; endings must be explicit.' },

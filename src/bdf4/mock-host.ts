@@ -204,6 +204,6 @@ export function scenarioStart(s: Scenario): { setup: Setup; start: StartOptions 
       ...(s.functions ? { functions: s.functions } : {}),
       ...(s.seen ? { seen: s.seen } : {}),
     },
-    start: { ...(s.start ? { node: s.start } : {}), ...(s.roles ? { roles: s.roles } : {}) },
+    start: { ...(s.start ? { node: s.start } : {}), ...(s.partner ? { partner: s.partner } : {}), ...(s.roles ? { roles: s.roles } : {}) },
   }
 }

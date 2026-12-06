@@ -4,6 +4,7 @@
   "uid": "c_5m9pezretd",
   "title": "Any patron, when spoken to",
   "kind": "scene",
+  "partner": "ref:Character",
   "dispatch": {
     "actor": "Character",
     "tags": [

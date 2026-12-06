@@ -2,7 +2,6 @@
   "uid": "c_6sf4qdwnhb",
   "address": "shared/barter",
   "kind": "topic",
-  "partner": "Character",
   "roles": {
     "merchant": "ref:Character"
   },

@@ -4,6 +4,7 @@
   "uid": "c_2p4v7tgdgq",
   "title": "Patron mutterings",
   "kind": "bark",
+  "partner": "ref:Character",
   "dispatch": {
     "actor": "Character",
     "tags": [

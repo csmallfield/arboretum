@@ -8,7 +8,7 @@
  */
 
 import { at, diag, place, type Diagnostic, type Where } from './diagnostics'
-import { conversationScopes, dispatchActorType, type LoadedConversation, type Project } from './model'
+import { conversationScopes, dispatchActorType, partnerType, type LoadedConversation, type Project } from './model'
 import { RESERVED_NAMES } from './names'
 import { walkExpr, type Expr } from './expr'
 import { actorType, assignable, isNumeric, parseTypeName, resolveName, tyName, tyOf, type Resolution, type Scope, type Ty } from './scope'
@@ -66,6 +66,14 @@ export function validateConversation(project: Project, conv: LoadedConversation)
       if (problem) out.push(place(problem, where(at(path, 'default'))))
     }
   }
+  // the declared partner type
+  if (c.partner !== undefined) {
+    const t = parseTypeName(c.partner, schema)
+    if (!t) emit('ref.unknown_type', `"${c.partner}" is not a type`, 'partner', c.uid)
+    else if (t.k !== 'ref') emit('type.mismatch', `partner must have a ref:<cast type> type, found ${c.partner}`, 'partner', c.uid)
+  }
+  const ownPartner = partnerType(project, c)
+
   // variables a role or param would shadow
   const localHeads = new Set([...Object.keys(c.roles ?? {}), ...Object.keys(c.params ?? {})])
   for (const [name, v] of schema.variables) {
@@ -86,8 +94,11 @@ export function validateConversation(project: Project, conv: LoadedConversation)
   }
 
   // ── dispatch ──
-  if (c.dispatch?.actor !== undefined && dispatchActorType(project, c.dispatch.actor) === undefined) {
-    emit('ref.unknown_actor', `dispatch actor "${c.dispatch.actor}" is neither a cast id nor a cast type`, 'dispatch.actor', c.uid)
+  if (c.dispatch && c.kind === 'topic') emit('dispatch.topic', 'a topic is called or included, never dispatched or started at top level', 'dispatch', c.uid)
+  if (c.dispatch?.actor !== undefined) {
+    const t = dispatchActorType(project, c.dispatch.actor)
+    if (t === undefined) emit('ref.unknown_actor', `dispatch actor "${c.dispatch.actor}" is neither a cast id nor a cast type`, 'dispatch.actor', c.uid)
+    else if (ownPartner !== null && t !== ownPartner) emit('partner.mismatch', `dispatch actor "${c.dispatch.actor}" is a ${t}, but the conversation's partner is ${ownPartner}`, 'dispatch.actor', c.uid)
   }
 
   // ── actions: exactly one kind, members that fit it ──
@@ -119,7 +130,18 @@ export function validateConversation(project: Project, conv: LoadedConversation)
     const uid = ref.node.uid
     if (!target) { emit('ref.unknown_conversation', `no conversation "${ref.target}"`, ref.path, uid); continue }
     const t = target.file
+    // partner: handed over explicitly (Call, Jump), else passed on implicitly
+    const handed = ref.node.type === 'call' || ref.node.type === 'jump' ? ref.node.partner : undefined
+    const refPath = ref.kind === 'include' ? ref.path : nodePath(c.nodes.indexOf(ref.node))
+    if (handed !== undefined) {
+      if (t.partner === undefined) emit('binding.unknown', `"${ref.target}" declares no partner to hand over`, at(refPath, 'partner'), uid)
+    } else if (t.partner !== undefined) {
+      const theirs = partnerType(project, t)
+      if (c.partner === undefined) emit('partner.missing', `"${ref.target}" needs a partner (${t.partner}), and this conversation declares none to pass on`, ref.path, uid)
+      else if (theirs !== null && ownPartner !== null && theirs !== ownPartner) emit('partner.mismatch', `"${ref.target}" needs a ${theirs} partner; this conversation's partner is a ${ownPartner}`, ref.path, uid)
+    }
     if (ref.kind === 'include') {
+      if (t.kind !== 'topic') emit('include.not_topic', `"${ref.target}" is a ${t.kind ?? 'scene'}; only a topic can be included`, ref.path, uid)
       const start = t.nodes.find(n => n.uid === t.entries.start)
       if (start?.type !== 'choice') {
         emit('include.not_choice', `"${ref.target}" cannot be included: its start entry is not a Choice`, ref.path, uid)
@@ -142,7 +164,7 @@ export function validateConversation(project: Project, conv: LoadedConversation)
   }
   for (const [ni, node] of c.nodes.entries()) {
     if (node.type !== 'jump' || !isLocalJump(node.target)) continue
-    for (const m of ['entry', 'args'] as const) {
+    for (const m of ['entry', 'args', 'partner'] as const) {
       if (node[m] !== undefined) emit('struct.misplaced_member', `a #uid jump stays in this file and takes no "${m}"`, at(nodePath(ni), m), node.uid)
     }
   }
@@ -179,7 +201,7 @@ function checkSite(project: Project, conv: LoadedConversation, site: Site, scope
     case 'speaker': {
       // a speaker is always an actor: resolve it as one (rule b), not as a general name
       const castType = site.name.includes('.') ? undefined : actorType(site.name, scope)
-      if (castType === null) { emit('ref.unknown_speaker', '"partner" has no known type here; give the conversation a dispatch actor or use a role'); return }
+      if (castType === null) { emit('ref.unknown_speaker', '"partner" is unknown here: the conversation declares no "partner": "ref:<CastType>"'); return }
       if (castType === undefined) { emit('ref.unknown_speaker', `speaker "${site.name}" is not a cast id, a role, partner or pc`); return }
       if (project.schema.types.get(castType)?.decl.speaks !== true) emit('ref.not_a_speaker', `"${site.name}" is a ${castType}, which cannot speak (its cast type needs "speaks": true)`)
       return
@@ -237,6 +259,14 @@ function checkSite(project: Project, conv: LoadedConversation, site: Site, scope
           if (decl === undefined) return
           const want = tyOf(decl, project.schema)
           if (!assignable(want, t)) emit('type.mismatch', `argument "${site.arg}" must be ${tyName(want)}, found ${tyName(t)}`)
+          return
+        }
+        case 'call_partner': {
+          const node = site.node
+          if (!node || (node.type !== 'call' && node.type !== 'jump')) return
+          const target = project.index.conversationByAddress.get(node.target)?.file
+          const want = target && partnerType(project, target)
+          if (want && !assignable({ k: 'ref', castType: want }, t)) emit('type.mismatch', `partner must be a ${want}, found ${tyName(t)}`)
           return
         }
         case 'call_arg': {

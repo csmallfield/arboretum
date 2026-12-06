@@ -2,7 +2,6 @@
   "uid": "c_8rdppvrbc2",
   "address": "inn/cellar_dispute",
   "kind": "scene",
-  "partner": "Character",
   "roles": {
     "brawler": "ref:Character"
   },
