@@ -621,9 +621,12 @@ in BDF requires engine code.
 |---|---|---|
 | 1 | **present a line** — uid, speaker, rendered text, tags, direction | when it has finished (text shown, audio played, player advanced) |
 | 2 | **present options** — each with uid, rendered text, locked flag, tags | which option was picked |
-| 3 | **run a command** — name, evaluated arguments | when it has finished (immediately for non-blocking commands) |
+| 3 | **run a command** — name, evaluated arguments | for a blocking command, when it has finished |
 | 4 | **read or write a game-owned variable; call a function** | the value |
 | 5 | **resolve a check** (optional) — model, input, difficulty | an outcome name; if not implemented the runtime rolls |
+
+The reference implementation is `src/bdf4/runtime.ts`, with the contract as
+types in `src/bdf4/host.ts`.
 
 Plus two the host calls: **save** and **restore** (§10.4).
 
@@ -634,19 +637,49 @@ one **step**; the host handles it and calls back:
 
 ```
 line     → advance()
-options  → choose(index)
-command  → command_done()
-check    → check_done(outcome)        (only if the host handles checks)
+options  → choose(index)                (a locked option cannot be chosen)
+command  → command_done()               (only blocking commands become steps)
+check    → check_done()                 accept the proposed outcome
+           check_done(outcome)          impose one of the model's outcomes
 end      → finished (result)
 ```
 
 A pull machine suits every engine: Godot awaits a signal between steps, Unity
 runs it from a coroutine, a test harness loops over it.
 
+- Every Check rests on a `check` step carrying model, input, difficulty, the
+  proposed outcome, and — when the runtime rolled — `roll` and each die. A
+  host that does not care calls `check_done()` at once; a UI can show the
+  dice; Playtest can impose any outcome. If the host implements
+  `resolve_check`, its answer is the proposed outcome and nothing is rolled.
+  A remembered result (§5.6 `retry`) is proposed with `remembered` set.
+- A call that does not fit the current step (`advance()` on options, a
+  locked or missing index, an outcome the model lacks) is refused with a
+  runtime error and the runtime stays on the same step.
+- `start(conversation, entry | node, partner, roles, args)` begins a dialogue
+  at top level; a dialogue already running is abandoned without its End or
+  deferred commands. `find(actor, tag)` answers dispatch (§8). `bark(actor,
+  tag)` plays a bark conversation to its end without entering dialogue mode
+  and returns its lines: it leaves a running dialogue untouched, resets no
+  scope, does not wait for blocking commands, accepts proposed check
+  outcomes, and ends if it meets a Choice.
+
 ### 10.2 Commands
 
-- The runtime validates the name and argument types against the schema before
-  yielding the step; an unknown command can only come from a stale build.
+- **Delivery.** Every command is handed to the host's `command(call)` at the
+  moment it runs, in order, with its evaluated arguments (in the order the
+  action wrote them) and two flags: `wait` and `deferred`. A blocking command
+  (blocking in the schema and not `wait: false`) additionally makes the
+  runtime rest on a `command` step until `command_done()`: the host starts
+  it in `command`, the step is where dialogue waits for it. Non-blocking
+  commands never become steps, so flow continues in the same pull — a host
+  that needs to sequence them drains its own queue.
+- Deferred commands (`at: "end"`) are evaluated when queued (so a role still
+  names its actor) and handed to `command` with `deferred` set, in queue
+  order, when the dialogue ends; they never wait.
+- The runtime checks the name and argument types against the schema before
+  delivering; an unknown command or an argument that fails is skipped with a
+  runtime error (it can only come from a stale build).
 - A host that has no handler for a declared command logs it and continues.
   Dialogue never hangs on a missing handler.
 - Commands return nothing. `result` exists only in the node a Call
@@ -662,10 +695,23 @@ compile step in memory, so what is tested is what ships. Two targets:
 
 ```
 game.bdfpack/
-  index.json            schema (runtime subset), dispatch index, uid → chunk
+  index.json            schema (runtime subset), cast, address → uid,
+                        dispatch index, node/line uid → conversation uid
   chunks/c_7h2k9m4q1x.json     one compiled conversation each
   strings/en/c_7h2k9m4q1x.json
 ```
+
+  The index keeps the schema minus docs (variable and function `mock`s stay,
+  so Playtest runs from the very pack a game ships), the cast minus notes,
+  and dispatch candidates pre-sorted per tag (priority, specificity,
+  address). A chunk is the conversation's nodes as in the source minus
+  notes, text and translator context, plus its address, kind, roles,
+  params, entries and the static cast type of `partner`. Line text is in the
+  string table of each built locale (the source locale for now). Every file
+  is JSON built in a fixed order, so the same project gives byte-identical
+  files; a project with error diagnostics is refused. Reference:
+  `src/bdf4/build.ts`, `src/bdf4/pack.ts`; `examples/wayside.bdfpack/` is a
+  built example.
 
 - **SQLite pack** (added with the scale work, §15 step 7): one file with
   tables for conversations, nodes, lines, strings per locale and the dispatch
@@ -676,7 +722,9 @@ game.bdfpack/
 
 Either way the runtime loads the index at start and a conversation when it is
 first entered, so memory follows what is in play, not the size of the game.
-Expressions are parsed at build time. Layout, notes and tests are not built.
+Expressions and texts stay as source strings in the pack; the runtime parses
+and resolves each once per conversation, lazily, and caches it (§16 #34).
+Layout, notes and tests are not built.
 
 ### 10.4 Save state
 
@@ -686,11 +734,13 @@ Expressions are parsed at build time. Layout, notes and tests are not built.
   "content": "sha256 of the pack index",
   "variables": { "flag.met_piper": true, "piper.rep": "friend" },
   "seen":   { "l_9b4t6y1r8e": 1, "n_5d2a3f8w0p": 3 },
-  "checks": { "n_gg55hh66jj": "failure" },
+  "checks": { "n_gg55hh66jj": { "outcome": "failure", "input": 3, "difficulty": 12 } },
   "picks":  { "n_3f8w0p5d2a": { "cursor": 2, "order": [1, 0, 2] } },
   "random": 1015568748,
-  "deferred": [ { "cmd": "start_combat", "args": { "with": "piper" } } ],
-  "stack":  [ { "conversation": "c_7h2k9m4q1x", "node": "n_5d2a3f8w0p", "locals": {} } ]
+  "deferred": [ { "cmd": "start_combat", "args": { "with": "piper" }, "node": "n_aa11bb22cc" } ],
+  "stack":  [ { "conversation": "c_7h2k9m4q1x", "node": "n_5d2a3f8w0p", "phase": "options",
+                "partner": "piper", "roles": {}, "params": {},
+                "options": [ { "uid": "l_4z7h6m1x8q", "locked": false, "conversation": "c_7h2k9m4q1x" } ] } ]
 }
 ```
 
@@ -701,10 +751,141 @@ Expressions are parsed at build time. Layout, notes and tests are not built.
 - `stack` allows saving mid-conversation, including inside nested calls.
 - `random` is the generator's state, so a reload does not let the player
   re-roll.
+- `variables` holds only values play has set; an unset variable reads as its
+  starting value, so a content update can change defaults under a save.
+- A `check` remembers the input and difficulty it was resolved with, which
+  `retry: after_change` compares against.
+- A stack frame is exactly the runtime's frame: conversation, node, `phase`
+  (where in the node it rests: `line`, `options`, `command`, `check`, or
+  `call` / `include` for a caller waiting on its callee), partner, roles,
+  bound params, `result` after a Call, and the resting phase's data (the
+  picked variant, the menu as offered, the waited command, the pending check
+  with its roll). Restoring therefore re-presents exactly the step the save
+  was made at.
+- **Restore tolerates stale content.** A different `content` hash is
+  reported, not refused. Unknown uids, undeclared or no longer
+  dialogue-owned variables, values that no longer fit their type, and
+  deferred commands no longer declared are dropped and reported. The lowest
+  frame that points at content that no longer exists (conversation, node,
+  variant, option, role, command, check model) is dropped with everything
+  above it; the frame below continues as if its callee had ended with no
+  result, and if none remains the dialogue ends as at an End. A blob that is
+  not `bdf-save` version 1 restores nothing.
+- A save made after the dialogue ended restores to an `end` step without the
+  result: the host has already had it.
 
 **Decided — saving mid-conversation is supported.** It costs little, since
 Call needs the same stack. A game that prefers to disable saving during
 dialogue simply never calls save while a conversation is running.
+
+### 10.5 Runtime failures
+
+The runtime never throws and never hangs. The validator rules out almost
+every failure, but the runtime must still survive a stale or hand-edited
+pack, a misbehaving host and a stale save. Every failure is recorded as a
+**runtime error** with a stable code (catalog: `src/bdf4/runtime-errors.ts`)
+and the runtime takes a defined fallback.
+
+A failure anywhere inside an expression — division or `%` by zero (int or
+float), `random(min, max)` with `max < min`, a host value missing or of the
+wrong type, an unbound role or partner, a ref with no actor, a name a stale
+pack cannot resolve — fails the **whole** expression, is reported once, and
+the site falls back:
+
+| Site | Fallback |
+|---|---|
+| any `when` (node, variant, option, case, include row, dispatch), a check model's `auto` | false |
+| a check model's `compare` | false — the model's `fail` outcome |
+| a Check's `input` or `difficulty` | the Check proposes its `fail` outcome without rolling |
+| `set … to` (or reading the target for `+=` etc.) | the action is skipped |
+| a command argument | the command is skipped |
+| a Call / Jump argument | the param's default, else its type's zero value; a role stays unbound |
+| a text placeholder | the placeholder renders as the empty string |
+| a Line's speaker | the line is presented with no speaker (`null`) |
+
+Flow failures: a route, entry or start that names a missing node or
+conversation, a Select with no passing case, or a Choice with no open option
+and no `otherwise` is a dead end — the current conversation ends as if it
+reached an End with no result (a caller continues). An unknown command or
+check model is skipped or dead-ends likewise.
+
+### 10.6 Values
+
+The runtime keeps int and float apart exactly as declared types say (int /
+int truncates toward zero; `%` takes the sign of the dividend; int and float
+mix to float; int widens to float when stored). Enums are member names, refs
+cast ids. Across the host boundary, in saves and in setups, values are JSON
+scalars checked against the declared type. A ref-typed variable with no
+default has no value until set, and reading it fails. Numbers print, in text
+and transcripts, as the shortest decimal that round-trips, as JavaScript's
+`Number#toString` writes it: `20`, `2.5`, a float `2.0` as `2`, never `-0`.
+In text, an actor prints as its cast entry's `name` field when its type
+declares a string field `name`, else as its id; ints are exact up to 2^53.
+
+### 10.7 Order of evaluation, counts and picks
+
+Entering a node: (1) its `when`; a false gate skips it through its default
+route with no actions and no count. (2) For a Line, every variant's `when` in
+declared order, then the pick (below); with none passing the Line is skipped
+like a failed gate. (3) The node's count goes up. (4) Its `do` actions run in
+order. (5) Its own work: a Line's variant line count goes up and the line is
+presented (text rendered now, after the actions — so a node can set state its
+own text shows, while its variants were chosen before its actions ran); a
+Choice builds its menu; a Select evaluates every case's `when` in order, then
+picks; a Check evaluates input, then difficulty, then resolves.
+
+- **Counts** (`seen` is count > 0): a node counts when it takes effect (step
+  3); a Line variant's line uid counts when presented; an option's line uid
+  counts when picked, before its actions run. Skipped nodes and options that
+  are merely shown do not count. Re-entering a Choice (a hub, or the return
+  from an include) counts again.
+- **Menus**: rows in order; an option already picked under `once` is hidden
+  without evaluating its `when`; an include row's `when` (including scope)
+  gates the whole set, then each included option is evaluated in the
+  included conversation's scope.
+- **Picks** among the passing candidates P (declared order): `first` takes
+  P[0]; `random` takes P[⌊value·|P|⌋], or with weights (Select; default 1,
+  ≤ 0 never) the first p whose running weight total exceeds value·total;
+  `sequence` takes the first p ≥ cursor, else the last of P; `cycle` the
+  first p ≥ cursor, else P[0]; both set cursor = p + 1. `shuffle` keeps a
+  permutation of all n candidates and a cursor: it takes the first passing
+  entry at or after the cursor (entries skipped as not passing are used up
+  for that round) and, when none is left, reshuffles and takes the first
+  passing from the start. Pick state is per node and saved.
+- **Expressions** evaluate left to right; `and`/`or` short-circuit; `?:`
+  evaluates only the branch taken.
+- A **Call** evaluates its `args` in the order written, in the caller's
+  scope; the callee gets the caller's `partner`. **End** in a callee returns
+  `result` (empty string if the End has none) to the node the Call
+  continues to, readable there only. A **Jump** to a conversation replaces
+  the current frame, so an End there returns to the original caller.
+- **Scopes**: `start()` resets `conversation`-scope variables before the
+  first node; the end of a top-level dialogue resets `run`-scope variables
+  after delivering deferred commands. `bark()` resets neither.
+
+### 10.8 Randomness
+
+One generator per runtime, its state saved: the 32-bit LCG
+`s = (s · 1664525 + 1013904223) mod 2^32`, value `s / 2^32`, seeded with
+the initial state. Nothing else draws, and each operation consumes exactly:
+
+| Operation | Draws |
+|---|---|
+| `random()` | 1 — the value |
+| `random(a, b)` | 1 — `a + ⌊value · (b − a + 1)⌋` (none if it fails) |
+| a `random` pick (Line or Select) with at least one passing candidate | 1 |
+| a `shuffle` pick that (re)shuffles a bag of n | n − 1: Fisher–Yates from the top, `for i = n−1 … 1: j = ⌊value · (i + 1)⌋; swap(a[i], a[j])` starting from `[0 … n−1]` |
+| a check model's `roll` NdM±K | N — one per die, `1 + ⌊value · M⌋`, in order |
+| `first`, `sequence`, `cycle`, remembered checks, host-resolved checks | 0 |
+
+Draws happen in evaluation order (§10.7): a check's input and difficulty
+(which may call `random`) before its dice; variant `when`s before the pick.
+
+### 10.9 Safety limits
+
+At most 10,000 nodes may be entered without presenting a step; past that the
+dialogue ends with `flow.loop_guard`. Calls nest at most 64 deep; a deeper
+Call is skipped (`flow.stack_overflow`) as if it returned with no result.
 
 ---
 
@@ -780,7 +961,9 @@ replays them all; the editor shows which pass.
 ### 12.4 Conformance
 
 A runtime in any engine is correct when it reproduces the reference
-transcripts, exactly as the Godot port is verified today.
+transcripts, exactly as the Godot port is verified today. The 0.4 transcript
+format is defined in §17; `examples/wayside.expected.json` holds the
+reference cases for `examples/wayside.bdfpack/`.
 
 ---
 
@@ -859,7 +1042,7 @@ Each step leaves something usable and tested.
    nodes; loader; canonical writer; static validation.
 2. **Reference runtime** in TypeScript against the new model, with the engine
    contract, commands, calls, save state; conformance transcripts regenerated
-   from a new sampler.
+   from a new sampler. *(Done: `src/bdf4/`, §10.5–§10.9, §17.)*
 3. **Editor core** on the new model: multi-port Choice and Select, variants,
    Do actions with command autocomplete, project-on-disk.
 4. **Playtest**: scenarios, mocks, command stubs.
@@ -1018,3 +1201,168 @@ mark places where the text above was wrong and has been fixed in place.
     structural errors.
 31. **Diagnostics** have stable codes, listed with severities in
     `src/bdf4/diagnostics.ts`; `examples/negative/` has a project for each.
+
+### The runtime (recorded while building step 2)
+
+32. **Pack contents** (§10.3). Mocks stay in the index so Playtest runs from
+    the shipped pack (a shipping build may strip them later). Text lives only
+    in string tables; a chunk keeps `direction` (the host presents it) but
+    not `context`. Call, Jump and include targets stay addresses and are
+    resolved through the index at run time, while everything saved uses
+    conversation uids, so renaming a file does not break saves. The chunk
+    stores the static cast type of `partner` so the runtime resolves names
+    exactly as the type checker did.
+33. **Determinism without key sorting.** Pack objects are built in a fixed
+    order (author order for user-keyed maps, sorted order for sets of
+    addresses and uids). Keys are never numeric strings, so every JSON
+    reader, Godot's ordered Dictionary included, keeps the order — which
+    also makes "args are evaluated in the order written" portable.
+34. **Expressions stay as source in the pack.** The AST carries spans and its
+    name resolutions live beside it, so there is no clean serializable form
+    yet; a port parses with its own parser (the grammar is small, §9.1) and
+    the reference runtime parses and resolves each expression and text once
+    per conversation, lazily, cached in the Program shared by all runtimes.
+    Revisit for the SQLite pack. *Correction:* §10.3 said expressions are
+    parsed at build time; the build only proves they parse.
+35. **Runtime values are tagged** int / float / bool / string / enum / ref
+    (§10.6), because int / int must truncate whatever value a float-typed
+    variable happens to hold.
+36. **Failure fallbacks** are stated once in §10.5 and implemented once
+    (`eval.ts` `evalGate` / `evalValue`; `render.ts` for placeholders).
+    Division by zero is a failure for floats too, so ports never see
+    infinities.
+37. **When counts go up** (§10.7): on taking effect, not on being reached;
+    a line on presentation, an option on being picked.
+38. **Variants are chosen before the node's actions; text renders after.**
+    Wayside's Marta greeting depends on the first half (it marks Marta met
+    in the same node that greets her for the first time).
+39. **Command delivery** (§10.2): one host callback for every command, plus
+    a `command` step for blocking ones. Commands do not appear in the step
+    union otherwise, so non-blocking ones never cost a pull, and
+    conformance transcripts still show every command in order.
+40. **Every Check is a step** proposing an outcome (§10.1). The host's
+    `resolve_check` is consulted before rolling and its answer proposed;
+    `check_done(outcome)` imposes. A remembered result (`retry: never`, or
+    `after_change` with input and difficulty unchanged) is proposed with
+    `remembered` set and nothing is rolled. Check state saves the input and
+    difficulty with the outcome; the imposed outcome is what is remembered.
+41. **Includes at run time.** Picking an included option counts its line,
+    pushes a frame for the included conversation (partner inherited, params
+    at defaults, no roles), runs the option's `do` there and goes to its
+    `next`. The included conversation's start Choice is not entered or
+    counted when its options are offered. When the included conversation
+    ends, the including Choice is entered again exactly as through a wire
+    (its gate, `do` and count apply again).
+42. **All candidate `when`s are evaluated** (every variant, every case, in
+    order) whatever the pick mode — including `first` — so draws made by
+    `random()` inside a condition do not depend on the mode (§10.8).
+43. **Shuffle** is a bag over all candidates, not only the passing ones, so
+    its state survives conditions changing; skipped entries are used up for
+    the round. There is no guard against the same entry ending one bag and
+    starting the next.
+44. **Scopes** (§10.7): `conversation` resets when any dialogue starts at top
+    level, `run` when it ends. **Awkward:** barks reset neither, so a bark
+    that writes a `run` variable leaks it into the next dialogue.
+45. **`bark()`** exists in the reference runtime (§10.1); it touches no
+    running dialogue, which is why it can be called while one runs.
+46. **`start()` does not default `partner`** from a conversation's dispatch
+    actor; the engine passes it (or uses `find`, which does).
+47. **A ref-typed variable with no default has no value** until set (refs
+    have no zero value); reading it fails.
+48. **End without a result** returns the empty string as `result`.
+49. **Dead ends end the conversation, not the dialogue** (§10.5): a broken
+    topic returns to its caller.
+50. **Saves** (§10.4): frames are the runtime's frames; `content` is the
+    SHA-256 of `index.json`'s text; a save after the end restores to an end
+    step without its result. Restore is tolerant as listed in §10.4.
+51. **Host input that does not fit is refused** with `input.invalid`; the
+    runtime stays on its step.
+52. **Included Choices are validated as standalone menus** (they can be
+    started on their own), so an included topic usually needs an
+    `otherwise` it never uses when included.
+
+---
+
+## 17. Conformance transcript format
+
+A conformance case is a starting state, one or more runs on that state, and
+the transcript the reference runtime prints. Reference: `src/bdf4/conformance.ts`;
+cases: `examples/wayside.expected.json` (`format: "bdf-conformance", version: 2`,
+with the SHA-256 of the pack index it was made with).
+
+```jsonc
+{
+  "name": "both merchants through shared/barter",
+  "setup": { "seed": 1, "variables": { "coins": 5 }, "functions": { "has_item(rope)": true }, "seen": ["l_…"] },
+  "runs": [
+    { "start": { "conversation": "inn/marta_greeting", "partner": "marta" }, "inputs": [4, 1, 7] },
+    { "find": { "actor": "bryn", "tag": "talk" }, "inputs": [0, 0, 4] },
+    { "bark": { "actor": "dov", "tag": "bark" } }
+  ],
+  "transcript": [ "…" ]
+}
+```
+
+**Setup.** `seed` (default 1) is the generator's initial state.
+`variables` may set dialogue-owned variables (stored as if set) and
+game-owned ones (the mock host's values); per-actor ones are
+`<cast id>.<name>`. `functions` mock exact calls written as source. `seen`
+marks uids as seen once. Game-owned values otherwise come from the
+declaration's `mock`, then the type's zero value; function results from the
+setup, then the declaration's `mock` expression, then the return type's zero
+value. Calls are matched by a canonical key: `name(arg, …)`, each argument
+as a literal of its declared type (`'text'`, `Enum.member`, cast id, number).
+
+**Runs.** `start` calls `start()` with the given entry or node, partner,
+roles and args. `find` calls `find(actor, tag)` and, if it matches, starts
+that conversation with `partner = actor`. `bark` calls `bark(actor, tag)`.
+Lines advance and blocking commands finish by themselves. **Inputs** answer
+decisions in order: at options, an index (into the list as shown, locked
+ones included); at a check, an outcome name (imposed) or `roll` (accept the
+proposal); at either, `reload` saves, restores into a fresh runtime over the
+same game state, and the decision is presented again. A refused input is
+printed, reported, and the next input answers the same decision.
+
+**Lines**, one per event, in the order they happen:
+
+| Line | When |
+|---|---|
+| `@ start <address>[ entry=<e>][ node=<uid>][ partner=<id>][ role.<r>=<id>…][ arg.<p>=<v>…]` | a start run begins |
+| `@ find <actor> <tag> -> <address>` or `-> none` | a find run begins (no match ends the run) |
+| `@ bark <actor> <tag> -> <address>` or `-> none` | a bark run begins |
+| `@ reload` | the `reload` input |
+| `> <speaker id or ?> <line uid>: <text>` | a line step |
+| `? <index> <option uid>[ (locked)] <text>` | each option of an options step |
+| `* <index> <option uid>` (`?` if there is no such option) | the input given |
+| `! <cmd>[ <arg>=<value>…]` | a non-blocking command is delivered |
+| `!! <cmd>[ <arg>=<value>…]` | a blocking command is delivered (then waited for) |
+| `!> <cmd>[ <arg>=<value>…]` | a deferred command is delivered at the end |
+| `% check <node uid> <model> input=<n> difficulty=<n>[ roll=<n> dice=<d>,…][ remembered] -> <outcome>` | a check step (the proposal) |
+| `% <outcome>` | the outcome taken (not printed when refused) |
+| `+ call <address> <entry>` / `+ include <address>` | a frame is pushed |
+| `~ jump <address> <entry>` | a frame is replaced |
+| `- return[ <result>]` | a callee ended and its caller continues |
+| `# <code>[ <uid>]` | a runtime error (the message is not part of the format) |
+| `= END[ <result>]` | a run ended |
+| `= END cut` | the inputs ran out at a decision, or 400 steps passed; the case stops |
+
+After the last run (or a cut):
+
+```
+errors=<number of # lines>
+var <name>=<value>        every dialogue-owned variable, global and per actor, sorted; "-" for no value
+seen <uid>=<count>        every non-zero count, sorted by uid
+check <uid>=<outcome>     every remembered check, sorted by uid
+game <name>=<value>       every game-owned variable dialogue wrote, its last value, sorted
+```
+
+Values print as §10.6 says (numbers without decimal noise, `true`/`false`,
+enum member names, cast ids, strings as they are). Sorting is by code
+point. Command arguments print in the order the action wrote them, roles
+and args in the order given.
+
+**Exploration.** Cases are generated by playing every permutation of
+decisions depth-first (open option indexes ascending; for a check each
+outcome in model order and then `roll`, or only `roll` when the result is
+remembered), bounded by a number of decisions
+per path (a path that reaches it ends `= END cut`) and a number of paths.
