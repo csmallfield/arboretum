@@ -2,10 +2,11 @@
  * bdf4/routing.ts — where each node type can go next, described once.
  *
  * Reference checks (does the target exist?), the missing-routing check,
- * reachability, the content-free cycle check and, later, the runtime all
- * read a node's outputs from routesOf() and its skip output from
- * defaultRoute(). No other module looks at next / otherwise / cases /
- * outcomes / #jump targets directly.
+ * reachability, the content-free cycle check and the runtime all read a
+ * node's outputs from routesOf() and its skip output from defaultRoute().
+ * Both take any node with the routing members (RoutableNode), so source
+ * nodes and compiled pack nodes share them. No other module looks at
+ * next / otherwise / cases / outcomes / #jump targets for routing.
  *
  *   line, do, call   next                       (required)
  *   choice           options[i].next (required), otherwise (optional)
@@ -22,6 +23,15 @@
 import { at } from './diagnostics'
 import type { Node } from './types'
 
+/** The routing members of a node: source nodes (types.ts) and pack nodes (pack.ts) both fit. */
+export type RoutableNode =
+  | { type: 'line' | 'do' | 'call'; next?: string }
+  | { type: 'choice'; options: readonly ({ uid: string; next?: string } | { include: string })[]; otherwise?: string }
+  | { type: 'select'; cases: readonly { when?: string; next?: string }[] }
+  | { type: 'check'; outcomes?: Record<string, string> }
+  | { type: 'jump'; target: string }
+  | { type: 'end' }
+
 export interface Route {
   kind: 'next' | 'otherwise' | 'option' | 'case' | 'outcome' | 'jump'
   /** the target node uid, or undefined when the member is absent */
@@ -35,7 +45,7 @@ export interface Route {
 /** Node types whose visit presents content; a cycle must pass through one (Call runs another conversation). */
 export const CONTENT_NODE_TYPES: ReadonlySet<Node['type']> = new Set(['line', 'choice', 'call'])
 
-export function routesOf(node: Node, nodePath: string): Route[] {
+export function routesOf(node: RoutableNode, nodePath: string): Route[] {
   const r = (kind: Route['kind'], target: string | undefined, path: string, required: boolean): Route => ({ kind, target, path, required })
   switch (node.type) {
     case 'line': case 'do': case 'call':
@@ -57,7 +67,7 @@ export function routesOf(node: Node, nodePath: string): Route[] {
   }
 }
 
-export function defaultRoute(node: Node, nodePath: string): Route | undefined {
+export function defaultRoute(node: RoutableNode, nodePath: string): Route | undefined {
   switch (node.type) {
     case 'line': case 'do': case 'call': case 'choice':
       return routesOf(node, nodePath).find(x => x.kind === 'next' || x.kind === 'otherwise')
