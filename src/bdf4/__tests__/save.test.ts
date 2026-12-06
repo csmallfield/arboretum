@@ -43,7 +43,7 @@ describe('the save/restore property', () => {
         restores++
       }
     }
-    expect(restores).toBeGreaterThan(1000)
+    expect(restores).toBeGreaterThan(cases.length * 3)
   })
 })
 
