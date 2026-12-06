@@ -44,17 +44,45 @@ const MAX_STEPS: int = 400
 const CONTROL: Array = ["reload", "stop", "leave", "interrupt"]
 
 
-static func command_line(c: Dictionary) -> String:
+## A value as a transcript prints it: format_value, or `?` for a float the printer refuses (§17).
+static func shown(v: Dictionary) -> String:
+	var s: Variant = V.format_value(v)
+	return s if s != null else "?"
+
+
+static func _float_text(x: Variant) -> String:
+	var s: Variant = V.format_float(float(x))
+	return s if s != null else "?"
+
+
+## A JSON scalar as a transcript prints it: as a value of its declared type when that is known
+## and the scalar fits it; otherwise a number prints as an int when it is integral (within the int
+## range), else as a float.
+static func scalar_text(program: RefCounted, entities: RefCounted, j: Variant, type_name: Variant) -> String:
+	if type_name != null:
+		var v: Variant = V.from_json(program.type(type_name), j, program, entities)
+		if v != null:
+			return shown(v)
+	if typeof(j) == TYPE_INT or typeof(j) == TYPE_FLOAT:
+		return V.format_int(int(j)) if V.is_integral(j) else _float_text(j)
+	if typeof(j) == TYPE_BOOL:
+		return "true" if j else "false"
+	return str(j)
+
+
+## `! cmd a=1 …`: a delivered (or returned) command, its arguments printed by their declared types.
+static func command_line(c: Dictionary, program: RefCounted, entities: RefCounted) -> String:
 	var prefix: String = ("!!>" if c["wait"] else "!>") if c["deferred"] else ("!!" if c["wait"] else "!")
 	var s: String = prefix + " " + String(c["cmd"])
+	var types: Dictionary = program.schema_commands.get(c["cmd"], {}).get("args", {})
 	var args: Dictionary = c["args"]
 	for k in args:
-		s += " %s=%s" % [k, V.format_scalar(args[k])]
+		s += " %s=%s" % [k, scalar_text(program, entities, args[k], types.get(k, null))]
 	return s
 
 
 static func check_text(s: Dictionary) -> String:
-	var t: String = "%s %s input=%s difficulty=%s" % [s["node"], s["model"], V.format_number(s["input"]), V.format_number(s["difficulty"])]
+	var t: String = "%s %s input=%s difficulty=%s" % [s["node"], s["model"], _float_text(s["input"]), _float_text(s["difficulty"])]
 	if s.has("roll"):
 		var dice: PackedStringArray = []
 		for d in s.get("dice", []):
@@ -83,7 +111,7 @@ static func trace_line(e: Dictionary) -> String:
 	return "? " + str(e)
 
 
-static func start_text(s: Dictionary) -> String:
+static func start_text(s: Dictionary, program: RefCounted, entities: RefCounted) -> String:
 	var t: String = String(s["conversation"])
 	if s.get("entry", "") != "":
 		t += " entry=" + String(s["entry"])
@@ -94,9 +122,12 @@ static func start_text(s: Dictionary) -> String:
 	var roles: Dictionary = s.get("roles", {})
 	for k in roles:
 		t += " role.%s=%s" % [k, roles[k]]
+	var uid: String = program.conversation_uid(s["conversation"])
+	var conv: Variant = program.conversation(uid) if uid != "" else null
+	var params: Dictionary = conv["chunk"].get("params", {}) if conv != null else {}
 	var args: Dictionary = s.get("args", {})
 	for k in args:
-		t += " arg.%s=%s" % [k, V.format_scalar(args[k])]
+		t += " arg.%s=%s" % [k, scalar_text(program, entities, args[k], params.get(k, {}).get("type", null))]
 	return t
 
 
@@ -115,12 +146,12 @@ static func json_clone(v: Variant) -> Variant:
 static func changed_variables(rt: RefCounted, baseline: Dictionary) -> Array:
 	var out: Array = []
 	for pair in rt.vars.dump():
-		var now: String = V.format_value(pair[1]) if pair[1] != null else "-"
+		var now: String = shown(pair[1]) if pair[1] != null else "-"
 		var before: Variant = baseline.get(pair[0], null)
 		if before == null:
 			var r: Variant = rt.vars.ref(pair[0])
 			var start_v: Variant = rt.vars.start(r) if r != null else null
-			before = V.format_value(start_v) if start_v != null else "-"
+			before = shown(start_v) if start_v != null else "-"
 		if now != before:
 			out.append([pair[0], now])
 	return out
@@ -176,6 +207,8 @@ class Runner:
 	var done: bool = false
 	## every dialogue-owned variable as printed right after the setup (changed_variables)
 	var baseline: Dictionary = {}
+	## [the current runtime's entity registry], for the host's command callback (no reference cycle)
+	var ents: Array = [null]
 
 	## A runner for a case; with a snapshot (snapshot()), it continues from there in a fresh
 	## runtime over the snapshot's host.
@@ -184,7 +217,9 @@ class Runner:
 		c = p_case
 		host = snapshot["host"] if snapshot != null else BdfConformance.MockHostScript.new(program)
 		var lines: Array = out
-		host.on_command = func(cmd: Dictionary) -> void: lines.append(BdfConformance.command_line(cmd))
+		var prog: RefCounted = program
+		var holder: Array = ents
+		host.on_command = func(cmd: Dictionary) -> void: lines.append(BdfConformance.command_line(cmd, prog, holder[0]))
 		host.on_ended = func(e: Dictionary) -> void:
 			if e.get("abandoned", false):
 				lines.append("= ABANDONED")
@@ -199,7 +234,7 @@ class Runner:
 		else:
 			BdfConformance.apply_setup(rt, host, c.get("setup", {}))
 			for pair in rt.vars.dump():
-				baseline[pair[0]] = V.format_value(pair[1]) if pair[1] != null else "-"
+				baseline[pair[0]] = BdfConformance.shown(pair[1]) if pair[1] != null else "-"
 
 	## A fresh runtime over the host, with the ephemeral entities the game has registered.
 	func _runtime() -> RefCounted:
@@ -212,6 +247,7 @@ class Runner:
 		for e in host.ephemeral.values():
 			r.register(e["id"], e["type"], e.get("fields", {}), e.get("variables", {}), true)
 		host.entities = r.entities
+		ents[0] = r.entities
 		return r
 
 	func snapshot() -> Dictionary:
@@ -331,12 +367,14 @@ class Runner:
 		if run.has("evaluate"):
 			var spec: Dictionary = run["evaluate"]
 			var args: Dictionary = spec.get("args", {})
+			var decl: Dictionary = program.schema_rules.get(spec["rule"], {})
+			var params: Dictionary = decl.get("params", {})
 			var line: String = "@ evaluate " + String(spec["rule"])
 			for k in args:
-				line += " %s=%s" % [k, V.format_scalar(args[k])]
+				line += " %s=%s" % [k, _scalar(args[k], params.get(k, null))]
 			out.append(line)
 			var r: Dictionary = rt.evaluate(spec["rule"], args)
-			out.append(("= VALUE " + V.format_scalar(r["value"])) if r["ok"] else ("= ERROR " + String(r["error"]["code"])))
+			out.append(("= VALUE " + _scalar(r["value"], decl.get("returns", null))) if r["ok"] else ("= ERROR " + String(r["error"]["code"])))
 			_next_run()
 			return
 		if run.has("bark"):
@@ -378,12 +416,12 @@ class Runner:
 			return
 		if run.has("run"):
 			var spec: Dictionary = run["run"]
-			out.append("@ run " + BdfConformance.start_text(spec))
+			out.append("@ run " + BdfConformance.start_text(spec, program, rt.entities))
 			var opts: Dictionary = spec.duplicate()
 			opts.erase("conversation")
 			var r: Dictionary = rt.run(spec["conversation"], opts)
 			for cmd in r["commands"]:
-				out.append(BdfConformance.command_line(cmd))
+				out.append(BdfConformance.command_line(cmd, program, rt.entities))
 			out.append("= END" + ((" " + String(r["result"])) if r.has("result") else ""))
 			_next_run()
 			return
@@ -398,10 +436,13 @@ class Runner:
 			start = {"conversation": found["conversation"], "partner": spec["entity"]}
 		else:
 			start = run["start"]
-			out.append("@ start " + BdfConformance.start_text(start))
+			out.append("@ start " + BdfConformance.start_text(start, program, rt.entities))
 		var opts: Dictionary = start.duplicate()
 		opts.erase("conversation")
 		step = rt.start(start["conversation"], opts)
+
+	func _scalar(j: Variant, type_name: Variant) -> String:
+		return BdfConformance.scalar_text(program, rt.entities, j, type_name)
 
 	func _next_run() -> void:
 		run_index += 1
@@ -433,7 +474,7 @@ class Runner:
 		for k in _sorted_keys(host.calls):
 			out.append("call %s=%d" % [k, host.calls[k]])
 		for w in host.write_log:
-			out.append("write %s=%s" % [w[0], V.format_scalar(w[1])])
+			out.append("write %s=%s" % [w[0], _scalar(w[1], w[2])])
 
 	static func _sorted_keys(d: Dictionary) -> Array:
 		var keys: Array = d.keys()

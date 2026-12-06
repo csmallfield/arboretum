@@ -103,7 +103,7 @@
         {
           "set": "inn.tab",
           "op": "/=",
-          "to": "2"
+          "to": "3"
         }
       ],
       "next": "n_r50vgx9yv0"

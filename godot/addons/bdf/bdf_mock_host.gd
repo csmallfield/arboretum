@@ -19,7 +19,8 @@
 #
 # Calls are matched by a canonical key, `name(arg, …)`, each argument written
 # as a literal of its declared type: 'text' (with \' and \\ escapes),
-# Enum.member, entity ids, numbers as format_number prints them, true/false.
+# Enum.member, entity ids, numbers as format_value prints them (a float the
+# printer refuses makes no key), true/false.
 # Setup keys in the reference cases are already canonical, so they are
 # stored as written: this addon never parses a key (nor any expression).
 #
@@ -43,7 +44,7 @@ var functions: Dictionary = {}
 # ── the host interaction log (spec §17) ──
 var reads: Dictionary = {}
 var calls: Dictionary = {}
-var write_log: Array = []            # [[key, value], …] in order
+var write_log: Array = []            # [[key, value, declared type or null], …] in order
 var commands: Array = []
 var closes: Array = []
 ## check node uid → outcome to impose through resolve_check
@@ -91,8 +92,8 @@ func _read(key: String, shape: String) -> Variant:
 
 
 func _write(key: String, value: Variant, shape: String) -> void:
-	write_log.append([key, value])
 	var r: Variant = Vars.var_ref(program, entities, key)
+	write_log.append([key, value, r["decl"]["type"] if r != null else null])
 	if r == null or r["decl"].get("owner", "dialogue") != "game" or r["decl"].get("access", "read") != "read_write" or r["k"] != shape:
 		return
 	values[key] = value
@@ -139,23 +140,21 @@ func call_key(fn: String, args: Array) -> Variant:
 	for i in args.size():
 		var ty: Dictionary = program.type(params[i] if i < params.size() else "?")
 		var v: Variant = V.from_json(ty, args[i], program, entities)
-		if v == null:
+		var lit: Variant = literal(v) if v != null else null
+		if lit == null:
 			return null
-		parts.append(literal(v))
+		parts.append(lit)
 	return "%s(%s)" % [fn, ", ".join(parts)]
 
 
-static func literal(v: Dictionary) -> String:
+## A value as a literal in a call key; null for a float the printer refuses.
+static func literal(v: Dictionary) -> Variant:
 	match v["t"]:
 		"string":
 			return "'" + String(v["v"]).replace("\\", "\\\\").replace("'", "\\'") + "'"
 		"enum":
 			return v["e"] + "." + v["v"]
-		"int", "float":
-			return V.format_number(v["v"])
-		"bool":
-			return "true" if v["v"] else "false"
-	return String(v["v"])
+	return V.format_value(v)
 
 
 ## An independent copy.

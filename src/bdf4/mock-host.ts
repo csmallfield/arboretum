@@ -21,7 +21,7 @@
  * Function calls are matched by a canonical key, `name(arg, …)`, with each
  * argument written as a literal of its declared type: strings quoted
  * ('text'), enum members as Enum.member, entities as entity ids, numbers as
- * formatNumber prints them. A setup key written as source ("has_item(ledger)",
+ * formatValue prints them (a float the printer refuses makes no key). A setup key written as source ("has_item(ledger)",
  * "greet(Rep.friend, 'hi')") is brought to the same form by canonicalCall()
  * — the only place a parser is used here (this is tooling: a port's
  * conformance runner can store keys that are already canonical, as every
@@ -40,7 +40,8 @@ import type { Program } from './program'
 import { Runtime, type RuntimeOptions, type StartOptions } from './runtime'
 import type { EntityView } from './ty'
 import type { JsonScalar, Scenario, Uid } from './types'
-import { formatNumber, fromJson, toJson, zeroValue, type Value } from './value'
+import type { TypeName } from './types'
+import { formatValue, fromJson, toJson, zeroValue, type Value } from './value'
 import { varRef, type VarRef } from './vars'
 
 /** An entity the game registers (register(id, type, fields, variables, { ephemeral })). */
@@ -74,8 +75,8 @@ export class MockHost implements HostProvider {
   readonly reads = new Map<string, number>()
   /** every function call, by canonical key, with how many times */
   readonly calls = new Map<string, number>()
-  /** every variable write through the host, in order */
-  readonly writeLog: [string, JsonScalar][] = []
+  /** every variable write through the host, in order, with the declared type of what was written (if it is a variable) */
+  readonly writeLog: [string, JsonScalar, TypeName | undefined][] = []
   readonly commands: CommandCall[] = []
   /** check node uid → outcome to impose through resolveCheck */
   readonly checks = new Map<Uid, string>()
@@ -133,8 +134,8 @@ export class MockHost implements HostProvider {
 
   /** Strict: only a game-owned read_write variable of the asked shape is written; every write is logged, in order. */
   private write(key: string, value: JsonScalar, shape: (r: VarRef) => boolean): void {
-    this.writeLog.push([key, value])
     const r = varRef(this.view, key)
+    this.writeLog.push([key, value, r?.decl.type])
     if (!r || r.decl.owner !== 'game' || r.decl.access !== 'read_write' || !shape(r)) return
     this.values.set(key, value)
     this.writes.set(key, value)
@@ -188,8 +189,9 @@ export class MockHost implements HostProvider {
     for (const [i, j] of args.entries()) {
       const ty = this.program.type(params[i] ?? '?')
       const v = fromJson(ty, j, this.program.schema, this.entities)
-      if (!v) return undefined
-      parts.push(literal(v))
+      const lit = v ? literal(v) : undefined
+      if (lit === undefined) return undefined
+      parts.push(lit)
     }
     return `${name}(${parts.join(', ')})`
   }
@@ -211,13 +213,12 @@ export class MockHost implements HostProvider {
   }
 }
 
-function literal(v: Value): string {
+/** A value as a literal in a call key; undefined for a float the printer refuses. */
+function literal(v: Value): string | undefined {
   switch (v.t) {
     case 'string': return `'${v.v.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
     case 'enum': return `${v.e}.${v.v}`
-    case 'int': case 'float': return formatNumber(v.v)
-    case 'bool': return v.v ? 'true' : 'false'
-    case 'ref': return v.v
+    default: return formatValue(v)
   }
 }
 

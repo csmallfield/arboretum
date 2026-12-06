@@ -54,7 +54,7 @@ export const EXPLORES: ExploreSpec[] = [
     run: start('inn/marta_greeting', []), maxDecisions: 2, maxPaths: 12 },
   { label: 'shared/barter from Marta\'s hub (a friend: the start entry, a discount)', setup: { variables: { 'marta.rep': 'friend' }, functions: { 'has_item(rope)': true } },
     run: start('inn/marta_greeting', []), prefix: [4], maxDecisions: 4 },
-  { label: 'inn/room_for_night from Marta\'s hub (late, short of coin)', setup: { variables: { 'world.hour': 23, coins: 5 } },
+  { label: 'inn/room_for_night from Marta\'s hub (late, short of coin, a tab of 1)', setup: { variables: { 'world.hour': 23, coins: 5, 'inn.tab': 1 } },
     run: start('inn/marta_greeting', []), prefix: [0], maxDecisions: 4 },
 ]
 

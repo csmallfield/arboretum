@@ -1223,7 +1223,7 @@ the site falls back:
 | a command argument | the command is skipped |
 | a Call / Jump argument | the param's default, else its type's zero value; a role stays unbound |
 | a Call / Jump `partner` | the callee's partner stays unbound |
-| a text placeholder | the placeholder renders as the empty string |
+| a text placeholder (including a float the printer refuses, §10.6) | the placeholder renders as the empty string |
 | a Line's speaker | the line is presented with no speaker (`null`) |
 | inside a rule (§9.3) | the rule fails, and so does the expression that called it: that site's fallback applies |
 
@@ -1240,11 +1240,41 @@ int truncates toward zero; `%` takes the sign of the dividend; int and float
 mix to float; int widens to float when stored). Enums are member names, refs
 entity ids. Across the host boundary, in saves and in setups, values are JSON
 scalars checked against the declared type. A ref-typed variable with no
-default has no value until set, and reading it fails. Numbers print, in text
-and transcripts, as the shortest decimal that round-trips, as JavaScript's
-`Number#toString` writes it: `20`, `2.5`, a float `2.0` as `2`, never `-0`.
-In text, an entity prints as its entity's `name` field when its type
-declares a string field `name`, else as its id; ints are exact up to 2^53.
+default has no value until set, and reading it fails. In text, an entity
+prints as its entity's `name` field when its type declares a string field
+`name`, else as its id.
+
+**Printing values (decided 2026-12-06, §14 #30).** Wherever the runtime turns
+a value into text — rendered text, conformance transcripts, function call
+keys, memory keys, messages — it uses one printer: an int prints as a plain
+decimal integer (`-7`, `20`); a bool as `true` / `false`; an enum as its
+member name; a ref as its entity id (text shows the `name` field, above); a
+string as it is; and a **float in fixed point with at most four fractional
+digits**, rounded half away from zero, trailing zeros and a trailing point
+removed, never in exponent form, negative zero as `0`. The float rule is
+exactly these IEEE-754 double operations, which every mainstream language
+performs identically (no fused multiply-add):
+
+```
+if not (|x| < 2^53 / 10000): refuse             (NaN and ±infinity included)
+n     = floor(|x| * 10000 + 0.5)                 one rounded multiply, one rounded add, floor
+frac  = n mod 10000                              exact (n is a whole number below 2^53)
+whole = (n - frac) / 10000                       exact
+text  = decimal(whole) + (frac > 0 ? "." + 4 digits of frac, zero-padded, trailing zeros dropped : "")
+sign  = "-" if x < 0 and n > 0, else none        (-0 and -0.00004 print "0")
+```
+
+So `2.5` prints `2.5`, a float `2.0` prints `2`, `1/3` prints `0.3333`,
+`2/3` prints `0.6667`, `0.00005` prints `0.0001`. The printer is exact for
+`|x| < 2^53 / 10000` (about 9.007 · 10^11); outside that range, and for NaN
+and infinities (which §10.5 already rules out as results), printing is a
+**runtime failure** (`eval.out_of_range`) with its site's fallback (§10.5):
+a text placeholder renders `''`, a call key cannot be formed. A transcript
+prints a refused float as `?` (§17). Saves and packs are JSON, so how a
+float is written there is the JSON library's business; nothing a transcript
+compares depends on it. Reference: `value.ts` `formatValue` / `formatFloat`
+/ `formatInt`; shared test vectors in `__tests__/eval.test.ts` and
+`godot/tests/unit_checks.gd`.
 
 ### 10.7 Order of evaluation, counts and picks
 
@@ -1623,6 +1653,14 @@ as §18 and moved into the body):
 | 27 | A `logic` kind for decision graphs | Yes, runtime now (`run()`), editor later (§7.1, §10.12). |
 | 28 | Declared, namespaced tags | Yes: bare dispatch tags in `dispatch.tags`, `<namespace>:<tag>` elsewhere (§6.7). |
 | 29 | Leave game time to the game | Yes: a game-owned variable compared with a stored one (§6.2). |
+
+Decided 2026-12-06 — five porting fixes, accepted after porting the runtime
+to Godot exposed them as expensive or fragile for any port (applied before
+an editor is built on the format; sub-decisions §16 #85 onward):
+
+| # | Change | Decision |
+|---|---|---|
+| 30 | A simple canonical text form for floats | Fixed point, at most four fractional digits, half away from zero, specified as IEEE-754 double operations; exact below 2^53 / 10000, a runtime failure outside it; ints plain (§10.6). Replaces JavaScript's shortest round-trip printing. |
 
 Open questions with no recommendation yet:
 
@@ -2048,13 +2086,33 @@ sub-decision the rulings left open.
     leads to (it was printed after the runtime had moved on, so a `- return`
     could precede it).
 
+### Applying the porting fixes (30–34)
+
+Recorded while applying decisions 30–34 (2026-12-06). Each is a
+sub-decision the rulings left open.
+
+85. **One printer, typed.** JSON cannot tell an int from a float, so a
+    transcript prints a JSON scalar (a command argument, a host write, a
+    start or evaluate argument or result) as a value of its *declared*
+    type; only a value with no declaration (a misrouted write) falls back
+    to "an integer within the int range prints as an int". A float the
+    printer refuses prints as `?` in a transcript.
+86. **Refusing to print is `eval.out_of_range`**, the code integer range
+    failures use too (§10.6, decision 33). A plural whose number cannot be
+    printed fails its whole placeholder (its `=N` key needs the printed
+    number); a call key with such an argument is not formed (the mock host
+    counts it under `name(?)`).
+87. **Wayside exercises the printer**: the haggle in `inn/room_for_night`
+    divides the tab by 3 (it halved it) and one explored setup starts with
+    a tab of 1, so `var inn.tab=0.3333` is in the reference transcripts.
+
 ---
 
 ## 17. Conformance transcript format
 
 A conformance case is a starting state, one or more runs on that state, and
 the transcript the reference runtime prints. Reference: `src/bdf4/conformance.ts`;
-cases: `examples/wayside.expected.json` (`format: "bdf-conformance", version: 5`,
+cases: `examples/wayside.expected.json` (`format: "bdf-conformance", version: 6`,
 with the SHA-256 of the pack index it was made with). Version 3 (2026-12-06)
 added the `stop` and `leave` inputs, the `@ stop`, `@ leave` and
 `= ABANDONED` lines, and memory keys (`uid@<entity id>`) in `seen` and the
@@ -2065,6 +2123,9 @@ for `actor` in `find` / `bark`, and the **host interaction log** (`read`,
 `call`, `write`) in place of the final `game` lines. Version 5 (2026-12-06)
 makes the final `var` lines list only the variables that **changed** during
 the case (the rule below), instead of every variable of every entity.
+Version 6 (2026-12-06, the porting fixes, §14 #30–#34) prints numbers with
+the fixed-point printer of §10.6 (a refused float as `?`), and JSON scalars
+as values of their declared type.
 
 ```jsonc
 {
@@ -2195,8 +2256,13 @@ they are listed in order. Every evaluation of a `game` / `entity_game` /
 step again, so it may add reads and calls (the save/restore property test
 ignores only `read` and `call` lines for that reason).
 
-Values print as §10.6 says (numbers without decimal noise, `true`/`false`,
-enum member names, entity ids, strings as they are). Sorting is by code
+Values print as §10.6 says (ints plain, floats in fixed point with at most
+four fractional digits, `true`/`false`, enum member names, entity ids,
+strings as they are); a float the printer refuses prints as `?`. A JSON
+scalar (a command argument, a host write, a start or evaluate argument, an
+evaluate result) prints as a value of its declared type; where no
+declaration applies (a misrouted write), a number prints as an int if it is
+an integer within ±(2^53 − 1), else as a float. Sorting is by code
 point. Command arguments print in the order the action wrote them, roles
 and args in the order given.
 

@@ -37,7 +37,7 @@ const program = new Program(filesSource(packFiles) as PackSource)
 const cases = waysideCases(project, program)
 const expectedText = JSON.stringify({
   format: 'bdf-conformance',
-  version: 5,
+  version: 6,
   bdf: '0.4',
   pack: 'wayside.bdfpack',
   content: program.contentHash,

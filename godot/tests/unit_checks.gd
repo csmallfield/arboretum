@@ -11,8 +11,11 @@
 #                 f = float 3, Rep = low < mid < high, one generator seeded 1
 #                 shared by the whole list, so draw accounting is checked too);
 #                 "<tag>:<printed value>" or "fail:<runtime error code>"
-#   NUMBERS       format_number (JavaScript Number#toString)
-#   RNG           the LCG's first five states and values for three seeds
+#   NUMBERS       the canonical float printer (format_float, spec §10.6): the
+#                 shared vectors of src/bdf4/__tests__/eval.test.ts, each double
+#                 given by its IEEE-754 bit pattern (GDScript float literals are
+#                 not always correctly rounded); null = refused. INTS: format_int
+#   RNG           the LCG's first five states for three seeds (value = state / 2^32)
 #   PICKS         eight picks in each mode over passing [T, F, T, T], seed 42,
 #                 with the generator state after them
 #   DICE / PERM   2d6+1 and a Fisher–Yates permutation of 5, seed 5
@@ -54,23 +57,52 @@ const EXPRESSIONS: Array = [
 	["int mul big", "{\"k\":\"mul\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":123456},\"b\":{\"k\":\"int\",\"v\":1000}}", "int:123456000"],
 	["random_int bad range", "{\"k\":\"random_int\",\"min\":{\"k\":\"int\",\"v\":3},\"max\":{\"k\":\"int\",\"v\":1}}", "fail:eval.bad_range"],
 	["random_int seed1", "{\"k\":\"random_int\",\"min\":{\"k\":\"int\",\"v\":1},\"max\":{\"k\":\"int\",\"v\":6}}", "int:2"],
-	["random seed1 (after one draw)", "{\"k\":\"random\"}", "float:0.3692706737201661"],
+	["random seed1 (after one draw)", "{\"k\":\"random\"}", "float:0.3693"],
 	["unknown var", "{\"k\":\"var\",\"name\":\"nope\"}", "fail:eval.unresolved"],
 	["unknown node", "{\"k\":\"bogus\"}", "fail:eval.unresolved"],
 ]
 
 const NUMBERS: Array = [
-	[20, "20"], [2.5, "2.5"], [2.0, "2"], [-0.0, "0"], [0.30000000000000004, "0.30000000000000004"],
-	[1e21, "1e+21"], [1.5e-7, "1.5e-7"], [123456.789, "123456.789"], [0.3333333333333333, "0.3333333333333333"],
-	[-7.25, "-7.25"], [0.000001, "0.000001"], [5e-7, "5e-7"], [1e20, "100000000000000000000"],
-	[4294967295, "4294967295"], [0.000025, "0.000025"], [-1e-7, "-1e-7"],
-	[1.7976931348623157e308, "1.7976931348623157e+308"],
+	["0", 0, "0"],
+	["-0", -9223372036854775807 - 1, "0"],
+	["20", 4626322717216342016, "20"],
+	["2.5", 4612811918334230528, "2.5"],
+	["-7.25", -4603523244102778880, "-7.25"],
+	["0.1 + 0.2", 4599075939470750516, "0.3"],
+	["1 / 3", 4599676419421066581, "0.3333"],
+	["2 / 3", 4604180019048437077, "0.6667"],
+	["0.00005", 4542503522391573293, "0.0001"],
+	["0.00004999", 4542502046652047396, "0"],
+	["-0.00004", -4682344253989099279, "0"],
+	["-0.00005", -4680868514463202515, "-0.0001"],
+	["1e-7", 4502148214488346440, "0"],
+	["123456.789", 4683220299150161609, "123456.789"],
+	["1.23456789", 4608238818662014491, "1.2346"],
+	["0.99995", 4607181968440054671, "1"],
+	["9.99999", 4621819111959471986, "10"],
+	["2.675", 4613205983301625446, "2.675"],
+	["1.00005", 4607182643979998777, "1.0001"],
+	["0.3692706737201661", 4600323808992165888, "0.3693"],
+	["4294967295.5", 4751297606874824704, "4294967295.5"],
+	["1e11", 4771362005757984768, "100000000000"],
+	["900719925474.0991", 4785697902269580076, "900719925474.0992"],
+	["-900719925474.099", -4437674134585195733, "-900719925474.099"],
+	["2^53 / 10000", 4785697902269580077, null],
+	["-(2^53 / 10000)", -4437674134585195731, null],
+	["1e12", 4786511204640096256, null],
+	["1.7976931348623157e308", 9218868437227405311, null],
+	["NaN", 9221120237041090560, null],
+	["Infinity", 9218868437227405312, null],
+	["-Infinity", -4503599627370496, null],
 ]
 
+## ints print as plain decimal integers
+const INTS: Array = [[0, "0"], [-7, "-7"], [20, "20"], [4294967296, "4294967296"], [9007199254740991, "9007199254740991"], [-9007199254740991, "-9007199254740991"]]
+
 const RNG: Array = [
-	[1, [1015568748, 1586005467, 2165703038, 3027450565, 217083232], ["0.23645552527159452", "0.3692706737201661", "0.5042420323006809", "0.7048832636792213", "0.05054362863302231"]],
-	[7, [1025555898, 3923423697, 2630631676, 3981355051, 211918734], ["0.23878083983436227", "0.9134932646993548", "0.6124916663393378", "0.9269814591389149", "0.049341175239533186"]],
-	[4294967295, [1012239698, 806866057, 579071060, 2709482403, 3082116262], ["0.2356804204173386", "0.18786314339376986", "0.13482548762112856", "0.6308505318593234", "0.7176111130975187"]],
+	[1, [1015568748, 1586005467, 2165703038, 3027450565, 217083232]],
+	[7, [1025555898, 3923423697, 2630631676, 3981355051, 211918734]],
+	[4294967295, [1012239698, 806866057, 579071060, 2709482403, 3082116262]],
 ]
 
 ## mode, weights, the eight indexes, the generator state after, the final pick state
@@ -94,6 +126,7 @@ const TEXTS: Array = [
 	["select wary", "{\"parts\":[{\"k\":\"select\",\"e\":{\"k\":\"enum\",\"enum\":\"Rep\",\"member\":\"wary\",\"index\":1},\"cases\":{\"friend\":[{\"k\":\"lit\",\"v\":\"Welcome back, friend.\"}],\"other\":[{\"k\":\"lit\",\"v\":\"Hm. \"},{\"k\":\"value\",\"e\":{\"k\":\"enum\",\"enum\":\"Rep\",\"member\":\"wary\",\"index\":1}}]}}]}", "Hm. wary", []],
 	["select string other", "{\"parts\":[{\"k\":\"select\",\"e\":{\"k\":\"str\",\"v\":\"other\"},\"cases\":{\"friend\":[{\"k\":\"lit\",\"v\":\"Welcome back, friend.\"}],\"other\":[{\"k\":\"lit\",\"v\":\"Hm. \"},{\"k\":\"value\",\"e\":{\"k\":\"str\",\"v\":\"other\"}}]}}]}", "Hm. other", []],
 	["failed placeholder", "{\"parts\":[{\"k\":\"lit\",\"v\":\"[\"},{\"k\":\"value\",\"e\":{\"k\":\"div\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":1},\"b\":{\"k\":\"int\",\"v\":0}}},{\"k\":\"lit\",\"v\":\"]\"}]}", "[]", ["eval.division_by_zero"]],
+	["unprintable float placeholder", "{\"parts\":[{\"k\":\"lit\",\"v\":\"[\"},{\"k\":\"value\",\"e\":{\"k\":\"float\",\"v\":1000000000000}},{\"k\":\"lit\",\"v\":\"]\"}]}", "[]", ["eval.out_of_range"]],
 	["hash outside plural", "{\"parts\":[{\"k\":\"hash\"},{\"k\":\"lit\",\"v\":\"!\"}]}", "#!", []],
 	["nested plural in select", "{\"parts\":[{\"k\":\"select\",\"e\":{\"k\":\"str\",\"v\":\"x\"},\"cases\":{\"other\":[{\"k\":\"plural\",\"e\":{\"k\":\"int\",\"v\":3},\"cases\":{\"other\":[{\"k\":\"hash\"},{\"k\":\"lit\",\"v\":\" rats\"}]}}]}}]}", "3 rats", []],
 ]
@@ -144,10 +177,15 @@ func _run(program: RefCounted) -> void:
 		var v: Variant = Eval.evaluate(JSON.parse_string(item[1]), env)
 		var got: String = ("fail:" + env.fail_code) if env.failed else "%s:%s" % [v["t"], V.format_value(v)]
 		_check("expression " + item[0], got == item[2], "expected %s, got %s" % [item[2], got])
-	# numbers
+	# the canonical printer
+	var bytes: PackedByteArray = PackedByteArray()
+	bytes.resize(8)
 	for item in NUMBERS:
-		var got: String = V.format_number(item[0])
-		_check("format_number(%s)" % str(item[0]), got == item[1], "expected %s, got %s" % [item[1], got])
+		bytes.encode_s64(0, item[1])
+		var got: Variant = V.format_float(bytes.decode_double(0))
+		_check("format_float(%s)" % item[0], got == item[2], "expected %s, got %s" % [str(item[2]), str(got)])
+	for item in INTS:
+		_check("format_int(%d)" % item[0], V.format_int(item[0]) == item[1], "got " + V.format_int(item[0]))
 	# int vs float literals stay apart even though JSON gives both as floats
 	var lit: Variant = Eval.evaluate(JSON.parse_string("{\"k\":\"int\",\"v\":5}"), UnitEnv.new(Rng.new(1)))
 	_check("int literal from JSON", lit["t"] == "int" and typeof(lit["v"]) == TYPE_INT, str(lit))
@@ -162,12 +200,10 @@ func _run(program: RefCounted) -> void:
 			values.append(g.next())
 			states.append(g.state)
 		_check("rng seed %d states" % item[0], states == item[1], "expected %s, got %s" % [str(item[1]), str(states)])
-		# values compared as printed (shortest round trip): GDScript float literals with 17
-		# significant digits do not always parse to the nearest double, so none are used here
-		var printed: Array = []
-		for x in values:
-			printed.append(V.format_number(x))
-		_check("rng seed %d values" % item[0], printed == item[2], "expected %s, got %s" % [str(item[2]), str(printed)])
+		var exact: bool = true
+		for i in 5:
+			exact = exact and values[i] == float(states[i]) / 4294967296.0
+		_check("rng seed %d values" % item[0], exact, "values are not state / 2^32: %s" % str(values))
 	# pick modes
 	var passing: Array = [true, false, true, true]
 	for item in PICKS:

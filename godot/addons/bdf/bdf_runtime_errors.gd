@@ -16,6 +16,7 @@ const CODES: Dictionary = {
 	# ── expressions (eval.ts) ──
 	"eval.division_by_zero": "/ or % with a zero divisor.",
 	"eval.bad_range": "random(min, max) with max below min.",
+	"eval.out_of_range": "An int result outside ±(2^53 − 1), a float result that is NaN or infinite, or a float the canonical printer refuses (§10.6).",
 	"eval.unresolved": "A name or function does not resolve in the pack (a stale or hand-edited pack).",
 	"eval.type": "An operator met values of the wrong kind (a stale pack or a misbehaving host).",
 	# ── state and host ──

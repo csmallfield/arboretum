@@ -16,9 +16,13 @@
  * are converted here against a declared type: fromJson() refuses a value
  * that does not fit, coerce() is the single widening rule (int → float).
  *
- * formatNumber() is the one way numbers print, in text and transcripts:
- * the shortest decimal that round-trips (20 → "20", 2.5 → "2.5", a float
- * 2.0 → "2"), as JavaScript's Number#toString writes it; -0 prints "0".
+ * formatValue() is the one way a value becomes text — in rendered text,
+ * transcripts, call keys and messages (spec §10.6): an int as a plain
+ * decimal integer; a float in fixed point with at most four fractional
+ * digits (formatFloat, the canonical float printer), which refuses NaN,
+ * infinities and magnitudes from 2^53 / 10000 up (undefined: the caller
+ * fails, §10.5); bools true / false; enums and refs as member name and
+ * entity id.
  */
 
 import type { EntityView, Ty, TypeSchema } from './ty'
@@ -104,14 +108,39 @@ export function sameValue(a: Value, b: Value): boolean {
   return a.v === b.v
 }
 
-export function formatNumber(n: number): string {
+/** An int as text: a plain decimal integer (ints are within ±(2^53 − 1), so never an exponent). */
+export function formatInt(n: number): string {
   return n === 0 ? '0' : String(n)
 }
 
-/** A value as transcripts and save dumps print it: refs as entity ids, enums as member names. */
-export function formatValue(v: Value): string {
+/** Below this magnitude formatFloat is exact: |x| · 10000 stays under 2^53. */
+export const FLOAT_PRINT_LIMIT = 2 ** 53 / 10000
+
+/**
+ * The canonical float printer (spec §10.6), in IEEE-754 double operations every language
+ * performs identically: n = floor(|x| · 10000 + 0.5); frac = n mod 10000; whole = (n − frac) /
+ * 10000; then whole, and if frac > 0 a point and frac as four digits with trailing zeros
+ * removed; a minus sign only when x < 0 and n > 0 (so -0 and -0.00001 print "0"). undefined
+ * (refused) for NaN, infinities and |x| ≥ 2^53 / 10000.
+ */
+export function formatFloat(x: number): string | undefined {
+  if (!(Math.abs(x) < FLOAT_PRINT_LIMIT)) return undefined
+  const n = Math.floor(Math.abs(x) * 10000 + 0.5)
+  const frac = n % 10000
+  const whole = (n - frac) / 10000
+  let out = String(whole)
+  if (frac > 0) out += '.' + String(frac).padStart(4, '0').replace(/0+$/, '')
+  return x < 0 && n > 0 ? '-' + out : out
+}
+
+/**
+ * A value as text (spec §10.6): ints plain, floats by formatFloat, bools true / false, enums as
+ * member names, refs as entity ids. undefined when the printer refuses a float.
+ */
+export function formatValue(v: Value): string | undefined {
   switch (v.t) {
-    case 'int': case 'float': return formatNumber(v.v)
+    case 'int': return formatInt(v.v)
+    case 'float': return formatFloat(v.v)
     case 'bool': return v.v ? 'true' : 'false'
     default: return v.v
   }

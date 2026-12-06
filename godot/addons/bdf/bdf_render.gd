@@ -44,20 +44,28 @@ static func _parts(parts: Array, env: RefCounted, report: Callable, plural: Call
 			out += p["v"]
 			continue
 		if k == "hash":
-			out += "#" if hash == null else V.format_number(hash)
+			out += "#" if hash == null else String(hash)
 			continue
 		var v: Variant = Eval.eval_value(p["e"], env, report)
 		if v == null:
 			continue
 		if k == "value":
-			out += display_value(v, program, entities)
+			var shown: Variant = display_value(v, program, entities)
+			if shown == null:
+				report.call("eval.out_of_range", "a float that cannot be printed")
+				continue
+			out += shown
 			continue
 		var cases: Dictionary = p["cases"]
 		if k == "plural":
 			if not V.is_num(v):
 				report.call("eval.type", "plural needs a number, found %s" % v["t"])
 				continue
-			var exact: String = "=" + V.format_number(v["v"])
+			var printed: Variant = V.format_value(v)
+			if printed == null:
+				report.call("eval.out_of_range", "a float that cannot be printed")
+				continue
+			var exact: String = "=" + String(printed)
 			var category: String = plural.call(v["v"])
 			var chosen: Variant = null
 			if cases.has(exact):
@@ -67,7 +75,7 @@ static func _parts(parts: Array, env: RefCounted, report: Callable, plural: Call
 			elif cases.has("other"):
 				chosen = cases["other"]
 			if chosen != null:
-				out += _parts(chosen, env, report, plural, program, entities, v["v"])
+				out += _parts(chosen, env, report, plural, program, entities, printed)
 			continue
 		var key: Variant = v["v"] if (v["t"] == "enum" or v["t"] == "string") else null
 		var picked: Variant = null
@@ -80,13 +88,9 @@ static func _parts(parts: Array, env: RefCounted, report: Callable, plural: Call
 	return out
 
 
-## A value as players see it.
-static func display_value(v: Dictionary, program: RefCounted, entities: RefCounted) -> String:
+## A value as players see it; null when the float printer refuses it (§10.6).
+static func display_value(v: Dictionary, program: RefCounted, entities: RefCounted) -> Variant:
 	match v["t"]:
-		"int", "float":
-			return V.format_number(v["v"])
-		"bool":
-			return "true" if v["v"] else "false"
 		"ref":
 			var entry: Variant = entities.entries.get(v["v"], null)
 			if entry != null:
@@ -96,4 +100,4 @@ static func display_value(v: Dictionary, program: RefCounted, entities: RefCount
 					if typeof(shown) == TYPE_STRING:
 						return shown
 			return v["v"]
-	return String(v["v"])
+	return V.format_value(v)

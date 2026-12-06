@@ -1,6 +1,6 @@
 {
   "format": "bdf-conformance",
-  "version": 5,
+  "version": 6,
   "bdf": "0.4",
   "pack": "wayside.bdfpack",
   "content": "43987cb5faab3fe10a861e6d9f23df73c27b197b7ca885390a854403e242240e",
@@ -13646,11 +13646,12 @@
       ]
     },
     {
-      "name": "inn/room_for_night from Marta's hub (late, short of coin) [0,1,success,1,0]",
+      "name": "inn/room_for_night from Marta's hub (late, short of coin, a tab of 1) [0,1,success,1,0]",
       "setup": {
         "variables": {
           "world.hour": 23,
-          "coins": 5
+          "coins": 5,
+          "inn.tab": 1
         }
       },
       "runs": [
@@ -13709,6 +13710,7 @@
         "? 1 l_yc87ev78qb Too rich for me.",
         "= END cut",
         "errors=0",
+        "var inn.tab=0.3333",
         "var marta.met=true",
         "seen l_78gf8jkpyk=1",
         "seen l_bv48xesk7j=1",
@@ -13738,11 +13740,12 @@
       ]
     },
     {
-      "name": "inn/room_for_night from Marta's hub (late, short of coin) [0,1,success,1,1]",
+      "name": "inn/room_for_night from Marta's hub (late, short of coin, a tab of 1) [0,1,success,1,1]",
       "setup": {
         "variables": {
           "world.hour": 23,
-          "coins": 5
+          "coins": 5,
+          "inn.tab": 1
         }
       },
       "runs": [
@@ -13810,7 +13813,7 @@
         "= END cut",
         "errors=0",
         "var inn.rounds=1",
-        "var inn.tab=0.5",
+        "var inn.tab=0.8333",
         "var marta.last_served_day=1",
         "var marta.met=true",
         "var talk.asked=1",
@@ -13848,11 +13851,12 @@
       ]
     },
     {
-      "name": "inn/room_for_night from Marta's hub (late, short of coin) [0,1,success,1,2]",
+      "name": "inn/room_for_night from Marta's hub (late, short of coin, a tab of 1) [0,1,success,1,2]",
       "setup": {
         "variables": {
           "world.hour": 23,
-          "coins": 5
+          "coins": 5,
+          "inn.tab": 1
         }
       },
       "runs": [
@@ -13917,6 +13921,7 @@
         "? 6 l_8vskpqq48q I'll be on my way.",
         "= END cut",
         "errors=0",
+        "var inn.tab=0.3333",
         "var marta.met=true",
         "var quest.ledger=offered",
         "seen l_5kekc5cggj=1",
@@ -13953,11 +13958,12 @@
       ]
     },
     {
-      "name": "inn/room_for_night from Marta's hub (late, short of coin) [0,1,success,1,4]",
+      "name": "inn/room_for_night from Marta's hub (late, short of coin, a tab of 1) [0,1,success,1,4]",
       "setup": {
         "variables": {
           "world.hour": 23,
-          "coins": 5
+          "coins": 5,
+          "inn.tab": 1
         }
       },
       "runs": [
@@ -14018,6 +14024,7 @@
         "? 3 l_npeey98j60 Nothing today.",
         "= END cut",
         "errors=0",
+        "var inn.tab=0.3333",
         "var marta.met=true",
         "seen l_78gf8jkpyk=1",
         "seen l_bv48xesk7j=1",
@@ -14054,11 +14061,12 @@
       ]
     },
     {
-      "name": "inn/room_for_night from Marta's hub (late, short of coin) [0,1,success,1,5]",
+      "name": "inn/room_for_night from Marta's hub (late, short of coin, a tab of 1) [0,1,success,1,5]",
       "setup": {
         "variables": {
           "world.hour": 23,
-          "coins": 5
+          "coins": 5,
+          "inn.tab": 1
         }
       },
       "runs": [
@@ -14124,6 +14132,7 @@
         "? 7 l_8vskpqq48q I'll be on my way.",
         "= END cut",
         "errors=0",
+        "var inn.tab=0.3333",
         "var marta.met=true",
         "var talk.asked=1",
         "seen l_78gf8jkpyk=1",
@@ -14158,11 +14167,12 @@
       ]
     },
     {
-      "name": "inn/room_for_night from Marta's hub (late, short of coin) [0,1,success,1,6]",
+      "name": "inn/room_for_night from Marta's hub (late, short of coin, a tab of 1) [0,1,success,1,6]",
       "setup": {
         "variables": {
           "world.hour": 23,
-          "coins": 5
+          "coins": 5,
+          "inn.tab": 1
         }
       },
       "runs": [
@@ -14228,6 +14238,7 @@
         "? 6 l_8vskpqq48q I'll be on my way.",
         "= END cut",
         "errors=0",
+        "var inn.tab=0.3333",
         "var marta.met=true",
         "seen l_3v89yxe976@marta=1",
         "seen l_78gf8jkpyk=1",
@@ -14261,11 +14272,12 @@
       ]
     },
     {
-      "name": "inn/room_for_night from Marta's hub (late, short of coin) [0,1,success,1,7]",
+      "name": "inn/room_for_night from Marta's hub (late, short of coin, a tab of 1) [0,1,success,1,7]",
       "setup": {
         "variables": {
           "world.hour": 23,
-          "coins": 5
+          "coins": 5,
+          "inn.tab": 1
         }
       },
       "runs": [
@@ -14321,6 +14333,7 @@
         "> marta l_8bv6baa6fa: Don't let the pedlar fleece you.",
         "= END left",
         "errors=0",
+        "var inn.tab=0.3333",
         "var marta.met=true",
         "seen l_78gf8jkpyk=1",
         "seen l_8bv6baa6fa=1",
@@ -14354,11 +14367,12 @@
       ]
     },
     {
-      "name": "inn/room_for_night from Marta's hub (late, short of coin) [0,1,failure,1,0]",
+      "name": "inn/room_for_night from Marta's hub (late, short of coin, a tab of 1) [0,1,failure,1,0]",
       "setup": {
         "variables": {
           "world.hour": 23,
-          "coins": 5
+          "coins": 5,
+          "inn.tab": 1
         }
       },
       "runs": [
@@ -14446,11 +14460,12 @@
       ]
     },
     {
-      "name": "inn/room_for_night from Marta's hub (late, short of coin) [0,1,failure,1,1]",
+      "name": "inn/room_for_night from Marta's hub (late, short of coin, a tab of 1) [0,1,failure,1,1]",
       "setup": {
         "variables": {
           "world.hour": 23,
-          "coins": 5
+          "coins": 5,
+          "inn.tab": 1
         }
       },
       "runs": [
@@ -14518,7 +14533,7 @@
         "= END cut",
         "errors=0",
         "var inn.rounds=1",
-        "var inn.tab=0.5",
+        "var inn.tab=1.5",
         "var marta.last_served_day=1",
         "var marta.met=true",
         "var talk.asked=1",
@@ -14556,11 +14571,12 @@
       ]
     },
     {
-      "name": "inn/room_for_night from Marta's hub (late, short of coin) [0,1,failure,1,2]",
+      "name": "inn/room_for_night from Marta's hub (late, short of coin, a tab of 1) [0,1,failure,1,2]",
       "setup": {
         "variables": {
           "world.hour": 23,
-          "coins": 5
+          "coins": 5,
+          "inn.tab": 1
         }
       },
       "runs": [
@@ -14661,11 +14677,12 @@
       ]
     },
     {
-      "name": "inn/room_for_night from Marta's hub (late, short of coin) [0,1,failure,1,4]",
+      "name": "inn/room_for_night from Marta's hub (late, short of coin, a tab of 1) [0,1,failure,1,4]",
       "setup": {
         "variables": {
           "world.hour": 23,
-          "coins": 5
+          "coins": 5,
+          "inn.tab": 1
         }
       },
       "runs": [
@@ -14762,11 +14779,12 @@
       ]
     },
     {
-      "name": "inn/room_for_night from Marta's hub (late, short of coin) [0,1,failure,1,5]",
+      "name": "inn/room_for_night from Marta's hub (late, short of coin, a tab of 1) [0,1,failure,1,5]",
       "setup": {
         "variables": {
           "world.hour": 23,
-          "coins": 5
+          "coins": 5,
+          "inn.tab": 1
         }
       },
       "runs": [
@@ -14866,11 +14884,12 @@
       ]
     },
     {
-      "name": "inn/room_for_night from Marta's hub (late, short of coin) [0,1,failure,1,6]",
+      "name": "inn/room_for_night from Marta's hub (late, short of coin, a tab of 1) [0,1,failure,1,6]",
       "setup": {
         "variables": {
           "world.hour": 23,
-          "coins": 5
+          "coins": 5,
+          "inn.tab": 1
         }
       },
       "runs": [
@@ -14969,11 +14988,12 @@
       ]
     },
     {
-      "name": "inn/room_for_night from Marta's hub (late, short of coin) [0,1,failure,1,7]",
+      "name": "inn/room_for_night from Marta's hub (late, short of coin, a tab of 1) [0,1,failure,1,7]",
       "setup": {
         "variables": {
           "world.hour": 23,
-          "coins": 5
+          "coins": 5,
+          "inn.tab": 1
         }
       },
       "runs": [
@@ -15062,11 +15082,12 @@
       ]
     },
     {
-      "name": "inn/room_for_night from Marta's hub (late, short of coin) [0,1,roll,1,0]",
+      "name": "inn/room_for_night from Marta's hub (late, short of coin, a tab of 1) [0,1,roll,1,0]",
       "setup": {
         "variables": {
           "world.hour": 23,
-          "coins": 5
+          "coins": 5,
+          "inn.tab": 1
         }
       },
       "runs": [
@@ -15154,11 +15175,12 @@
       ]
     },
     {
-      "name": "inn/room_for_night from Marta's hub (late, short of coin) [0,1,roll,1,1]",
+      "name": "inn/room_for_night from Marta's hub (late, short of coin, a tab of 1) [0,1,roll,1,1]",
       "setup": {
         "variables": {
           "world.hour": 23,
-          "coins": 5
+          "coins": 5,
+          "inn.tab": 1
         }
       },
       "runs": [
@@ -15226,7 +15248,7 @@
         "= END cut",
         "errors=0",
         "var inn.rounds=1",
-        "var inn.tab=0.5",
+        "var inn.tab=1.5",
         "var marta.last_served_day=1",
         "var marta.met=true",
         "var talk.asked=1",

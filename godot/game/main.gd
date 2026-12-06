@@ -445,7 +445,10 @@ func evaluate_rule(rule: String, args: Dictionary) -> String:
 	var call_text: String = "%s(%s)" % [rule, ", ".join(shown)]
 	refresh()
 	if r["ok"]:
-		return "%s = [b]%s[/b]" % [call_text, BdfValueScript.format_scalar(r["value"])]
+		var returns: String = program.schema_rules.get(rule, {}).get("returns", "?")
+		var v: Variant = BdfValueScript.from_json(program.type(returns), r["value"], program, runtime.entities)
+		var printed: Variant = BdfValueScript.format_value(v) if v != null else null
+		return "%s = [b]%s[/b]" % [call_text, printed if printed != null else str(r["value"])]
 	return "%s → error %s" % [call_text, r["error"]["code"]]
 
 

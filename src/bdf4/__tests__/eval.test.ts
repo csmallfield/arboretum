@@ -11,7 +11,7 @@ import { memoryFs } from '../fs'
 import { loadProject } from '../load'
 import { conversationScopes } from '../model'
 import { englishPlural, renderText, type PluralRule } from '../render'
-import { float, formatValue, int, str, type Value } from '../value'
+import { float, formatFloat, formatInt, formatValue, int, str, type Value } from '../value'
 import { end, testFiles, testProgram, type TestProject } from './helpers'
 
 const P: TestProject = {
@@ -97,6 +97,44 @@ describe('evaluation', () => {
     expect(failure('1.5 % 0')).toBe('eval.division_by_zero')
     expect(failure('random(3, 1)')).toBe('eval.bad_range')
     expect(failure('pc.rep')).toBe('eval.unresolved')
+  })
+})
+
+/**
+ * The canonical printer's shared vectors (spec §10.6). godot/tests/unit_checks.gd embeds the same
+ * list (each double as its IEEE-754 bit pattern, since GDScript float literals are not always
+ * correctly rounded); change both together. null: the printer refuses (a runtime failure).
+ */
+const FLOAT_VECTORS: [string, number, string | null][] = [
+  ['0', 0, '0'], ['-0', -0, '0'], ['20', 20, '20'], ['2.5', 2.5, '2.5'], ['-7.25', -7.25, '-7.25'],
+  ['0.1 + 0.2', 0.1 + 0.2, '0.3'], ['1 / 3', 1 / 3, '0.3333'], ['2 / 3', 2 / 3, '0.6667'],
+  ['0.00005', 0.00005, '0.0001'], ['0.00004999', 0.00004999, '0'], ['-0.00004', -0.00004, '0'], ['-0.00005', -0.00005, '-0.0001'],
+  ['1e-7', 1e-7, '0'], ['123456.789', 123456.789, '123456.789'], ['1.23456789', 1.23456789, '1.2346'], ['0.99995', 0.99995, '1'],
+  ['9.99999', 9.99999, '10'], ['2.675', 2.675, '2.675'], ['1.00005', 1.00005, '1.0001'], ['0.3692706737201661', 0.3692706737201661, '0.3693'],
+  ['4294967295.5', 4294967295.5, '4294967295.5'], ['1e11', 1e11, '100000000000'],
+  ['900719925474.0991', 900719925474.0991, '900719925474.0992'], ['-900719925474.099', -900719925474.099, '-900719925474.099'],
+  ['2^53 / 10000', 2 ** 53 / 10000, null], ['-(2^53 / 10000)', -(2 ** 53 / 10000), null], ['1e12', 1e12, null],
+  ['1.7976931348623157e308', 1.7976931348623157e308, null], ['NaN', NaN, null], ['Infinity', Infinity, null], ['-Infinity', -Infinity, null],
+]
+const INT_VECTORS: [number, string][] = [
+  [0, '0'], [-7, '-7'], [20, '20'], [4294967296, '4294967296'], [9007199254740991, '9007199254740991'], [-9007199254740991, '-9007199254740991'],
+]
+
+describe('the canonical printer (§10.6)', () => {
+  it('prints floats in fixed point with at most four fractional digits, half away from zero, refusing what it cannot print exactly', () => {
+    for (const [label, x, want] of FLOAT_VECTORS) expect(formatFloat(x) ?? null, label).toBe(want)
+  })
+
+  it('prints ints as plain decimal integers', () => {
+    for (const [n, want] of INT_VECTORS) expect(formatInt(n)).toBe(want)
+  })
+
+  it('a float the printer refuses fails its placeholder', () => {
+    const errors: string[] = []
+    const out = renderText(compileText('[{f}]', cenv), {
+      env: env({ f: float(1e12) }), report: code => errors.push(code), plural: englishPlural, schema: program.schema, entities: program.entities,
+    })
+    expect([out, errors]).toEqual(['[]', ['eval.out_of_range']])
   })
 })
 

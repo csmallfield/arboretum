@@ -74,18 +74,21 @@
  *                            of calls, sorted
  *   write <name>=<value>     every variable write through the host, in the order written
  *
- * Values print as value.ts formatValue does: numbers without decimal noise,
- * true/false, enum member names, entity ids, strings as they are. Command
- * arguments print in the order the action wrote them; roles and args in the
- * order given.
+ * Values print as value.ts formatValue does (spec §10.6): ints as plain
+ * integers, floats in fixed point with at most four fractional digits,
+ * true/false, enum member names, entity ids, strings as they are; a JSON
+ * scalar prints as a value of its declared type, and a float the printer
+ * refuses prints as `?`. Command arguments print in the order the action
+ * wrote them; roles and args in the order given.
  */
 
 import type { CheckStep, CommandCall, LineStep, Step, TraceEvent } from './host'
 import { MockHost, applySetup, type EntitySpec, type Setup } from './mock-host'
 import type { Program } from './program'
 import { Runtime, type StartOptions } from './runtime'
-import type { JsonScalar } from './types'
-import { formatNumber, formatValue } from './value'
+import type { EntityView } from './ty'
+import type { JsonScalar, TypeName } from './types'
+import { formatFloat, formatInt, formatValue, fromJson, type Value } from './value'
 
 export type Input = number | string
 
@@ -120,9 +123,20 @@ const MAX_STEPS = 400
 /** Inputs that act on the runtime rather than answer the decision. */
 const CONTROL: ReadonlySet<Input> = new Set(['reload', 'stop', 'leave', 'interrupt'])
 
-const scalar = (v: JsonScalar): string => (typeof v === 'number' ? formatNumber(v) : String(v))
-const command = (c: CommandCall): string =>
-  `${c.deferred ? (c.wait ? '!!>' : '!>') : c.wait ? '!!' : '!'} ${c.cmd}${Object.entries(c.args).map(([k, v]) => ` ${k}=${scalar(v)}`).join('')}`
+/** A value as a transcript prints it: formatValue, or `?` for a float the printer refuses (§17). */
+export const shown = (v: Value): string => formatValue(v) ?? '?'
+
+/**
+ * A JSON scalar as a transcript prints it: as a value of its declared type when that is known and
+ * the scalar fits it; otherwise a number prints as an int when it is an integer within ±(2^53 − 1),
+ * else as a float.
+ */
+export function scalarText(program: Program, entities: EntityView, j: JsonScalar, type: TypeName | undefined): string {
+  const v = type === undefined ? null : fromJson(program.type(type), j, program.schema, entities)
+  if (v) return shown(v)
+  if (typeof j === 'number') return Number.isSafeInteger(j) ? formatInt(j) : formatFloat(j) ?? '?'
+  return String(j)
+}
 
 function traceLine(e: TraceEvent): string {
   switch (e.kind) {
@@ -136,13 +150,9 @@ function traceLine(e: TraceEvent): string {
 }
 
 /** A check's proposal: `<node> <model> input=… difficulty=…[ roll=… dice=…][ remembered] -> <outcome>`. */
-const checkText = (s: CheckStep) => `${s.node} ${s.model} input=${formatNumber(s.input)} difficulty=${formatNumber(s.difficulty)}`
+const checkText = (s: CheckStep) => `${s.node} ${s.model} input=${formatFloat(s.input) ?? '?'} difficulty=${formatFloat(s.difficulty) ?? '?'}`
   + `${s.roll !== undefined ? ` roll=${s.roll} dice=${(s.dice ?? []).join(',')}` : ''}${s.remembered ? ' remembered' : ''} -> ${s.outcome}`
 
-const startText = (s: Partial<StartSpec>) => `${s.conversation}${s.entry ? ` entry=${s.entry}` : ''}${s.node ? ` node=${s.node}` : ''}`
-  + `${s.partner ? ` partner=${s.partner}` : ''}`
-  + Object.entries(s.roles ?? {}).map(([k, v]) => ` role.${k}=${v}`).join('')
-  + Object.entries(s.args ?? {}).map(([k, v]) => ` arg.${k}=${scalar(v)}`).join('')
 
 const lineText = (s: LineStep) => `> ${s.speaker ?? '?'} ${s.uid}: ${s.text}`
 
@@ -184,14 +194,14 @@ export class Runner {
     this.c = c
     this.host = snapshot ? snapshot.host : new MockHost(program)
     this.rt = this.runtime()
-    this.host.onCommand = cmd => this.out.push(command(cmd))
+    this.host.onCommand = cmd => this.out.push(this.command(cmd))
     this.host.onEnded = e => { if (e.abandoned) this.out.push('= ABANDONED') }
     if (snapshot) {
       Object.assign(this, { out: [...snapshot.out], run: snapshot.run, input: snapshot.input, started: snapshot.started, baseline: new Map(snapshot.baseline) })
       this.step = this.rt.restore(snapshot.blob).step
     } else {
       applySetup(this.rt, this.host, c.setup ?? {})
-      this.baseline = new Map(this.rt.vars.dump().map(([name, v]) => [name, v ? formatValue(v) : '-']))
+      this.baseline = new Map(this.rt.vars.dump().map(([name, v]) => [name, v ? shown(v) : '-']))
     }
   }
 
@@ -201,6 +211,27 @@ export class Runner {
     for (const e of this.host.ephemeral.values()) rt.register(e.id, e.type, e.fields, e.variables, { ephemeral: true })
     this.host.entities = rt.entities
     return rt
+  }
+
+  /** A JSON scalar of a declared type, as printed. */
+  private scalar(j: JsonScalar, type: TypeName | undefined): string {
+    return scalarText(this.program, this.rt.entities, j, type)
+  }
+
+  /** `! cmd a=1 …`: a delivered (or returned) command, its arguments printed by their declared types. */
+  private command(c: CommandCall): string {
+    const decl = this.program.schema.commands.get(c.cmd)?.decl
+    return `${c.deferred ? (c.wait ? '!!>' : '!>') : c.wait ? '!!' : '!'} ${c.cmd}${Object.entries(c.args).map(([k, v]) => ` ${k}=${this.scalar(v, decl?.args?.[k])}`).join('')}`
+  }
+
+  /** `<address>[ entry=…][ node=…][ partner=…][ role.r=…][ arg.p=…]` of a start or run run. */
+  private startText(s: Partial<StartSpec>): string {
+    const uid = s.conversation === undefined ? undefined : this.program.conversationUid(s.conversation)
+    const params = uid === undefined ? undefined : this.program.conversation(uid)?.chunk.params
+    return `${s.conversation}${s.entry ? ` entry=${s.entry}` : ''}${s.node ? ` node=${s.node}` : ''}`
+      + `${s.partner ? ` partner=${s.partner}` : ''}`
+      + Object.entries(s.roles ?? {}).map(([k, v]) => ` role.${k}=${v}`).join('')
+      + Object.entries(s.args ?? {}).map(([k, v]) => ` arg.${k}=${this.scalar(v, params?.[k]?.type)}`).join('')
   }
 
   snapshot(): Snapshot {
@@ -295,9 +326,10 @@ export class Runner {
     this.steps = 0
     if ('evaluate' in run) {
       const { rule, args = {} } = run.evaluate
-      this.out.push(`@ evaluate ${rule}${Object.entries(args).map(([k, v]) => ` ${k}=${scalar(v)}`).join('')}`)
+      const decl = this.program.schema.rules.get(rule)?.decl
+      this.out.push(`@ evaluate ${rule}${Object.entries(args).map(([k, v]) => ` ${k}=${this.scalar(v, decl?.params?.[k])}`).join('')}`)
       const r = this.rt.evaluate(rule, args)
-      this.out.push(r.ok ? `= VALUE ${scalar(r.value)}` : `= ERROR ${r.error.code}`)
+      this.out.push(r.ok ? `= VALUE ${this.scalar(r.value, decl?.returns)}` : `= ERROR ${r.error.code}`)
       this.nextRun()
       return
     }
@@ -337,9 +369,9 @@ export class Runner {
     }
     if ('run' in run) {
       const { conversation, ...opts } = run.run
-      this.out.push(`@ run ${startText(run.run)}`)
+      this.out.push(`@ run ${this.startText(run.run)}`)
       const r = this.rt.run(conversation, opts)
-      for (const c of r.commands) this.out.push(command(c))
+      for (const c of r.commands) this.out.push(this.command(c))
       this.out.push(`= END${r.result !== undefined ? ` ${r.result}` : ''}`)
       this.nextRun()
       return
@@ -352,7 +384,7 @@ export class Runner {
       start = { conversation: found.conversation, partner: run.find.entity }
     } else {
       start = run.start
-      this.out.push(`@ start ${startText(start)}`)
+      this.out.push(`@ start ${this.startText(start)}`)
     }
     const { conversation, ...opts } = start
     this.step = this.rt.start(conversation, opts)
@@ -379,7 +411,7 @@ export class Runner {
     for (const [uid, c] of sortedKeys(this.rt.checks)) this.out.push(`check ${uid}=${c.outcome}`)
     for (const [name, n] of sortedKeys(this.host.reads)) this.out.push(`read ${name}=${n}`)
     for (const [key, n] of sortedKeys(this.host.calls)) this.out.push(`call ${key}=${n}`)
-    for (const [name, v] of this.host.writeLog) this.out.push(`write ${name}=${scalar(v)}`)
+    for (const [name, v, type] of this.host.writeLog) this.out.push(`write ${name}=${this.scalar(v, type)}`)
   }
 }
 
@@ -393,12 +425,12 @@ export class Runner {
 export function changedVariables(rt: Runtime, baseline: ReadonlyMap<string, string>): [string, string][] {
   const out: [string, string][] = []
   for (const [name, v] of rt.vars.dump()) {
-    const now = v ? formatValue(v) : '-'
+    const now = v ? shown(v) : '-'
     let before = baseline.get(name)
     if (before === undefined) {
       const r = rt.vars.ref(name)
       const start = r ? rt.vars.start(r) : null
-      before = start ? formatValue(start) : '-'
+      before = start ? shown(start) : '-'
     }
     if (now !== before) out.push([name, now])
   }

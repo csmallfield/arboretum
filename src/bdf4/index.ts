@@ -40,4 +40,4 @@ export { MockHost, applySetup, canonicalCall, playtest, scenarioStart, type Enti
 export type { SaveBlob, SavedEntity, RestoreReport } from './save'
 export { runScript, explore, Runner, type ConformanceCase, type Run, type Input, type StartSpec } from './conformance'
 export { englishPlural, type PluralRule } from './render'
-export { formatValue, formatNumber, type Value } from './value'
+export { formatValue, formatInt, formatFloat, type Value } from './value'

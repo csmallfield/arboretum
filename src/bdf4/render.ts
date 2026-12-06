@@ -6,7 +6,8 @@
  *
  *   lit                         the run as written
  *   value                       the value, printed for players:
- *                                 numbers   without decimal noise (20, 2.5)
+ *                                 numbers   as value.ts formatValue prints them (20, 2.5);
+ *                                           a float the printer refuses fails the placeholder
  *                                 bool      true / false
  *                                 enum      the member name
  *                                 ref       the entity's `name` field if its type
@@ -28,7 +29,7 @@
 import type { CText, CTextPart } from './compiled'
 import { EvalFailure, evaluate, type EvalEnv, type Report } from './eval'
 import type { EntityView, TypeSchema } from './ty'
-import { formatNumber, isNum, type Value } from './value'
+import { formatValue, isNum, type Value } from './value'
 
 export type PluralCategory = 'zero' | 'one' | 'two' | 'few' | 'many' | 'other'
 export type PluralRule = (n: number) => PluralCategory
@@ -47,20 +48,28 @@ export function renderText(t: CText, ctx: RenderContext): string {
   return renderParts(t.parts, ctx, undefined)
 }
 
-function renderParts(parts: readonly CTextPart[], ctx: RenderContext, hash: number | undefined): string {
+/** `hash` is the innermost plural's number, already printed. */
+function renderParts(parts: readonly CTextPart[], ctx: RenderContext, hash: string | undefined): string {
   let out = ''
   for (const p of parts) {
     if (p.k === 'lit') { out += p.v; continue }
-    if (p.k === 'hash') { out += hash === undefined ? '#' : formatNumber(hash); continue }
+    if (p.k === 'hash') { out += hash ?? '#'; continue }
     const v = read(p, ctx)
     if (v === undefined) continue
-    if (p.k === 'value') { out += displayValue(v, ctx); continue }
+    if (p.k === 'value') {
+      const shown = displayValue(v, ctx)
+      if (shown === undefined) { ctx.report('eval.out_of_range', `${v.v} cannot be printed`); continue }
+      out += shown
+      continue
+    }
     const cases = p.cases
     const pick = (key: string | undefined) => (key !== undefined && Object.hasOwn(cases, key) ? cases[key] : undefined)
     if (p.k === 'plural') {
       if (!isNum(v)) { ctx.report('eval.type', `plural needs a number, found ${v.t}`); continue }
-      const chosen = pick(`=${formatNumber(v.v)}`) ?? pick(ctx.plural(v.v)) ?? pick('other')
-      if (chosen) out += renderParts(chosen, ctx, v.v)
+      const printed = formatValue(v)
+      if (printed === undefined) { ctx.report('eval.out_of_range', `${v.v} cannot be printed`); continue }
+      const chosen = pick(`=${printed}`) ?? pick(ctx.plural(v.v)) ?? pick('other')
+      if (chosen) out += renderParts(chosen, ctx, printed)
       continue
     }
     const key = v.t === 'enum' || v.t === 'string' ? v.v : undefined
@@ -79,17 +88,15 @@ function read(p: Extract<CTextPart, { e: unknown }>, ctx: RenderContext): Value 
   }
 }
 
-/** A value as players see it. */
-export function displayValue(v: Value, ctx: Pick<RenderContext, 'schema' | 'entities'>): string {
+/** A value as players see it; undefined when the float printer refuses it (§10.6). */
+export function displayValue(v: Value, ctx: Pick<RenderContext, 'schema' | 'entities'>): string | undefined {
   switch (v.t) {
-    case 'int': case 'float': return formatNumber(v.v)
-    case 'bool': return v.v ? 'true' : 'false'
     case 'ref': {
       const entry = ctx.entities.entries.get(v.v)?.decl
       const hasName = entry && ctx.schema.types.get(entry.type)?.decl.fields?.name === 'string'
       const name = hasName ? entry.fields?.name : undefined
       return typeof name === 'string' ? name : v.v
     }
-    default: return v.v
+    default: return formatValue(v)
   }
 }

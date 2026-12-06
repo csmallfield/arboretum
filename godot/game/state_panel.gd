@@ -159,7 +159,8 @@ func refresh() -> void:
 	var editing: bool = _edit_toggle.button_pressed
 	for pair in controller.runtime.vars.dump():
 		var key: String = pair[0]
-		var shown: String = Value.format_value(pair[1]) if pair[1] != null else "-"
+		var printed: Variant = Value.format_value(pair[1]) if pair[1] != null else "-"
+		var shown: String = printed if printed != null else "?"
 		var changed: bool = controller.runtime.vars.values.has(key)
 		var k: Label = _key_label(key)
 		if changed:
