@@ -1,0 +1,51 @@
+/*
+ * bdf4/runtime-errors.ts — the catalog of runtime errors (spec §10.5).
+ *
+ * The runtime never throws. Anything that goes wrong while a conversation
+ * runs — a division by zero, a host value of the wrong type, a stale pack or
+ * save, a host calling the wrong method — is recorded as a RuntimeError with
+ * a stable code from this table, and the runtime takes the defined fallback
+ * (eval.ts states the fallbacks for expressions; runtime.ts and save.ts for
+ * flow and restore). Codes are for tools and conformance transcripts;
+ * messages are for humans and may change.
+ */
+
+export const RUNTIME_ERRORS = {
+  // ── expressions (eval.ts) ──
+  'eval.division_by_zero': '/ or % with a zero divisor.',
+  'eval.bad_range': 'random(min, max) with max below min.',
+  'eval.unresolved': 'A name or function does not resolve in the pack (a stale or hand-edited pack).',
+  'eval.type': 'An operator met values of the wrong kind (a stale pack or a misbehaving host).',
+  // ── state and host ──
+  'host.bad_value': 'The host returned no value, or a value that does not fit the declared type.',
+  'state.unbound': 'partner, a role or a ref value has no actor bound.',
+  'state.unknown_actor': 'A cast id is not in the pack.',
+  'state.not_writable': 'A set targets something that cannot be written.',
+  // ── flow ──
+  'flow.missing_node': 'A route, entry or start names a node the conversation does not have.',
+  'flow.missing_conversation': 'A call, jump, include or start names a conversation the pack does not have.',
+  'flow.dead_end': 'A Select had no passing case, or a Choice no open option and no otherwise; the conversation ends.',
+  'flow.loop_guard': 'Too many nodes ran without presenting anything; the dialogue was ended.',
+  'flow.stack_overflow': 'Calls nested deeper than the runtime allows; the call was skipped.',
+  'command.unknown': 'An action runs a command the pack does not declare; it was skipped.',
+  'check.unknown_model': 'A Check names a model the pack does not declare.',
+  'check.bad_outcome': 'An outcome given by the host is not one of the model\'s outcomes.',
+  // ── host input ──
+  'input.invalid': 'The host called a method that does not fit the current step, or with a bad argument.',
+  // ── restore (save.ts) ──
+  'save.bad_format': 'The blob is not a bdf-save version 1 blob; nothing was restored.',
+  'save.unknown_uid': 'A uid in the save no longer exists; its entry was dropped.',
+  'save.unknown_variable': 'A variable in the save is no longer declared (or no longer dialogue-owned); it was dropped.',
+  'save.unknown_command': 'A deferred command in the save is no longer declared; it was dropped.',
+  'save.bad_value': 'A saved value does not fit its declared type any more; it was dropped.',
+  'save.stale_frame': 'A saved call-stack frame points at content that no longer exists; the stack was unwound.',
+} as const
+
+export type RuntimeErrorCode = keyof typeof RUNTIME_ERRORS
+
+export interface RuntimeError {
+  code: RuntimeErrorCode
+  message: string
+  /** the node (or line) concerned, when there is one */
+  uid?: string
+}
