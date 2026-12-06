@@ -54,7 +54,7 @@ export default async function ({ page, ed, shot }) {
     ],
   })
   // a generic topic with a role
-  const r1 = await newConversation(ed, R, 'Thanks', 'topic')
+  await newConversation(ed, R, 'Thanks', 'topic')
   await ed.clickEmpty()
   await page.fill(`${INSPECTOR} [data-testid="add-role"]`, 'helper'); await page.click(`${INSPECTOR} [data-testid="add-role-go"]`); await ed.wait(300)
   const rc = await ed.conv(R)

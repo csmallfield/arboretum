@@ -50,7 +50,7 @@ export default async function ({ page, ed, shot }) {
   const dir = mkdtempSync(join(tmpdir(), 'arb-csv-'))
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-testid="export-shown"]')])
   const path = join(dir, 'lines.csv'); await dl.saveAs(path)
-  const csv = readFileSync(path, 'utf8').replace(/^﻿/, '')
+  const csv = readFileSync(path, 'utf8').replace(/^\uFEFF/, '')
   const rowsCsv = csv.split('\r\n'); const hdr = rowsCsv[0].split(',')
   const i = rowsCsv.findIndex(r => r.startsWith(u3 + ','))
   const cells = rowsCsv[i].split(','); cells[hdr.indexOf('fr')] = 'Tenez la rampe. On pousse.'; rowsCsv[i] = cells.join(',')

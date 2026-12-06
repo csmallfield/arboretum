@@ -3,7 +3,7 @@
  * shortcut on the page pressed in the editor and its effect checked; the
  * page lists only what this script verified.
  */
-import { CANVAS, PLAY, ferryProject, newConversation, writeLine, lineAfter, addAfter, rows, playStart } from './lib/ferry.mjs'
+import { CANVAS, PLAY, ferryProject, newConversation, writeLine, addAfter, rows, playStart } from './lib/ferry.mjs'
 
 export const meta = { page: 'reference/shortcuts' }
 const A = 'ferry/keys', B = 'ferry/other'

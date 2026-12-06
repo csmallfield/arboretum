@@ -4,7 +4,7 @@
  * on the canvas), played from the card, and replay to the same point after
  * an edit.
  */
-import { CANVAS, INSPECTOR, TRANSCRIPT, PROMPT, PLAY, ferryProject, newConversation, writeLine, lineAfter, addAfter, rows, addVariable, playStart, setState, dialogueTab } from './lib/ferry.mjs'
+import { CANVAS, INSPECTOR, TRANSCRIPT, PLAY, ferryProject, newConversation, writeLine, lineAfter, addAfter, rows, addVariable, playStart, setState, dialogueTab } from './lib/ferry.mjs'
 
 export const meta = { page: 'features/playtest' }
 const A = 'ferry/tickets'
