@@ -31,7 +31,7 @@ export function ArgsEditor({ args, onApply, what, testId = 'args' }: { args: rea
       {draft.map((a, i) => (
         <div key={i} className={styles.listRow} data-testid={`${testId}-${i}`}>
           <input className={styles.select} value={a.name} onChange={e => set(i, { name: e.target.value })} aria-label={`${what} ${i + 1} name`} data-testid={`${testId}-${i}-name`} onKeyDown={e => e.stopPropagation()} style={{ fontFamily: 'var(--font-mono)' }} />
-          <TypeSelect value={a.type} onChange={t => set(i, { type: t })} testId={`${testId}-${i}-type`} label={`${what} ${i + 1} type`} />
+          <TypeSelect value={a.type} onChange={t => set(i, { type: t })} testId={`${testId}-${i}-type`} label={`${what} ${i + 1} type`} commit="now" />
           <input className={styles.select} value={a.doc ?? ''} placeholder="doc" onChange={e => set(i, { doc: e.target.value || undefined })} aria-label={`${what} ${i + 1} doc`} onKeyDown={e => e.stopPropagation()} />
           <button className={styles.mini} disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${a.name} up`}>↑</button>
           <button className={styles.mini} disabled={i === draft.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${a.name} down`}>↓</button>

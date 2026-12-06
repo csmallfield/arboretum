@@ -8,7 +8,7 @@
  * workspace objects.
  */
 
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { findUsages, parseTypeName, type Diagnostic, type Place, type Project, type UsageTarget } from '@/bdf4'
 import type { EditResult } from '@/editor/doc/edits'
 import { declFileName, filesOf, newFile, type DeclFileKind } from '@/editor/doc/declEdits'
@@ -71,13 +71,54 @@ export function goToPlace(p: Place): void {
 /** Where a usage is, as the author reads it. */
 export const placeLabel = (p: Place) => p.conversation ?? (p.rule ? `rule ${p.rule}` : p.file)
 
-/** The usages of a declaration (recomputed on every revision of the project). */
-export function useUsages(target: UsageTarget | null): Place[] {
+/**
+ * The usages of a declaration, as of the current revision once found. Finding them walks every file that
+ * may name it (100 ms at 2,000 conversations), so it never runs while rendering: it runs once per
+ * revision and target in idle time, shared by every component asking, and until then the previous
+ * revision's list is returned (`pending` says so).
+ */
+export function useUsagesState(target: UsageTarget | null): { list: Place[]; pending: boolean } {
   const doc = useDoc()
-  const rev = doc?.revision
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the doc mutates in place; `rev` is what changes
-  return useMemo(() => (doc && target ? findUsages(doc.project, filesOf(doc), target) : []), [rev, JSON.stringify(target)])
+  const rev = doc?.revision ?? -1
+  const key = target ? JSON.stringify(target) : ''
+  const [, bump] = useState(0)
+  const entry = doc && target ? usageCache(doc).get(key) : undefined
+  const fresh = entry?.rev === rev
+  useEffect(() => {
+    if (!doc || !target || fresh) return
+    const cache = usageCache(doc)
+    const e = cache.get(key) ?? { rev: -1, list: [], waiting: new Set<() => void>() }
+    cache.set(key, e)
+    const done = () => bump(n => n + 1)
+    e.waiting.add(done)
+    if (e.waiting.size === 1) {
+      const t = target
+      runWhenIdle(() => {
+        if (doc.revision !== e.rev) { e.list = findUsages(doc.project, filesOf(doc), t); e.rev = doc.revision }
+        const waiting = [...e.waiting]
+        e.waiting.clear()
+        for (const f of waiting) f()
+      })
+    }
+    return () => { e.waiting.delete(done) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `rev` and `key` identify the target and the doc state
+  }, [doc, rev, key, fresh])
+  return { list: entry?.list ?? [], pending: !fresh }
 }
+
+/** The usages of a declaration (see useUsagesState; the previous revision's until found). */
+export function useUsages(target: UsageTarget | null): Place[] {
+  return useUsagesState(target).list
+}
+
+interface UsageEntry { rev: number; list: Place[]; waiting: Set<() => void> }
+const usageCaches = new WeakMap<object, Map<string, UsageEntry>>()
+function usageCache(doc: object): Map<string, UsageEntry> {
+  let m = usageCaches.get(doc)
+  if (!m) usageCaches.set(doc, (m = new Map()))
+  return m
+}
+const runWhenIdle = (f: () => void) => { if (typeof requestIdleCallback === 'function') requestIdleCallback(f, { timeout: 300 }); else setTimeout(f, 0) }
 
 /** Ask which file a new declaration goes into: an existing one, or a new file named here. Returns its path. */
 export async function chooseFile(kind: DeclFileKind, title: string, extra: { key: string; label: string; value?: string; options?: string[]; validate?: (v: string) => string | null }[] = []): Promise<{ path: string; values: Record<string, string> } | null> {

@@ -116,3 +116,5 @@
 }
 .fix:hover { background: var(--color-accent-hover); }
 .fix:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 1px; }
+.toggle[data-stale] { opacity: 0.55; }
+.checking { font-size: var(--text-2xs); color: var(--color-text-muted); }

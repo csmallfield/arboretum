@@ -11,6 +11,7 @@ import type { Severity } from '@/bdf4'
 import { useDiagnosticIndex, useDoc, useProject } from '@/hooks/useProject'
 import { edits, quickFix } from '@/store/editActions'
 import { useViewStore } from '@/store/viewStore'
+import { useProjectStore } from '@/store/projectStore'
 import { navigateTo } from './navigate'
 import styles from './ProblemsPanel.module.css'
 
@@ -21,6 +22,7 @@ export function ProblemsPanel() {
   const project = useProject()
   const doc = useDoc()
   const [show, setShow] = useState<Record<Severity, boolean>>({ error: true, warning: true, info: false })
+  const checking = useProjectStore(s => s.checking)
   const [file, setFile] = useState('')
   const all = useMemo(() => diag?.diagnostics ?? [], [diag?.diagnostics])
   const counts = { error: 0, warning: 0, info: 0 }
@@ -33,8 +35,9 @@ export function ProblemsPanel() {
     <section className={styles.panel} aria-label="Problems" data-no-wheel="">
       <header className={styles.head}>
         <span className={styles.title}>Problems</span>
+        {checking && <span className={styles.checking} role="status" title="Re-checking the conversations a declaration edit affects; the list updates when done">checking…</span>}
         {(['error', 'warning', 'info'] as const).map(s => (
-          <button key={s} className={styles.toggle} data-severity={s} aria-pressed={show[s]} onClick={() => setShow(v => ({ ...v, [s]: !v[s] }))}>
+          <button key={s} className={styles.toggle} data-stale={checking || undefined} data-severity={s} aria-pressed={show[s]} onClick={() => setShow(v => ({ ...v, [s]: !v[s] }))}>
             {counts[s]} {s === 'info' ? 'info' : `${s}${counts[s] === 1 ? '' : 's'}`}
           </button>
         ))}

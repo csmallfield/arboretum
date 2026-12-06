@@ -25,6 +25,14 @@
  *   markSaved(paths)        after a save wrote them
  *   trial(changes)          the diagnostics a change would produce, applied
  *                           to the workspace and taken back (nothing else moves)
+ *   deferChecks(ms)         a declaration edit whose re-check is larger than
+ *                           that re-checks the rest later: `pendingChecks`
+ *                           counts what is queued, runPendingChecks(budget)
+ *                           drains it in slices (the store does, in idle
+ *                           time), settleChecks() at once. Until then
+ *                           `diagnostics` may be stale for the queued
+ *                           conversations (the status line says "checking…");
+ *                           Playtest and Save settle first.
  *
  * Files that do not parse as JSON stay as text (they cannot be edited here;
  * the Problems panel says why) and are passed to the workspace as text.
@@ -80,6 +88,7 @@ export class ProjectDoc {
   private readonly undoStack: HistoryStep[] = []
   private readonly redoStack: HistoryStep[] = []
   private readonly listeners = new Set<() => void>()
+  private readonly checkListeners = new Set<() => void>()
   /** counts changes (apply, undo, redo, markSaved) */
   revision = 0
   /** the refresh report of the last change (for the status line and the performance test) */
@@ -122,8 +131,29 @@ export class ProjectDoc {
     return this.workspace.project
   }
 
+  /** The diagnostics as they stand: exact unless checks are pending (deferChecks), then stale for the queued conversations. */
   get diagnostics(): Diagnostic[] {
-    return this.workspace.diagnostics
+    return this.workspace.currentDiagnostics
+  }
+
+  /** Re-check large declaration edits beyond `ms` later (null: always at once, the default). */
+  deferChecks(ms: number | null): void {
+    this.workspace.deferMs = ms
+  }
+
+  /** Conversations still to re-check after a deferred declaration edit. */
+  get pendingChecks(): number {
+    return this.workspace.pending
+  }
+
+  /** Re-check queued conversations for about `budgetMs`; returns how many remain. */
+  runPendingChecks(budgetMs: number): number {
+    return this.workspace.runPending(budgetMs)
+  }
+
+  /** Run every queued re-check now (before Playtest, Save, anything that must not see stale diagnostics). */
+  settleChecks(): void {
+    this.workspace.settle()
   }
 
   /** The current parsed value of a file, or undefined (no such file, or it does not parse). */
@@ -241,10 +271,26 @@ export class ProjectDoc {
    */
   trial(changes: readonly FileChange[]): Diagnostic[] {
     const before = changes.map(c => ({ path: c.path, input: this.unreadable.has(c.path) ? this.unreadable.get(c.path)! : this.current.has(c.path) ? { value: this.current.get(c.path) } : null }))
-    for (const c of changes) this.workspace.set(c.path, c.value === null ? null : { value: c.value })
-    const out = [...this.workspace.diagnostics]
+    // forward at once (the trial reads exact diagnostics); back deferred like any edit: the conversations
+    // it re-checked are queued again and drained in idle time
+    const defer = this.workspace.deferMs
+    this.workspace.deferMs = null
+    let out: Diagnostic[]
+    try {
+      for (const c of changes) this.workspace.set(c.path, c.value === null ? null : { value: c.value })
+      out = [...this.workspace.diagnostics]
+    } finally {
+      this.workspace.deferMs = defer
+    }
     for (const b of before.reverse()) this.workspace.set(b.path, b.input)
+    if (this.workspace.pending) for (const fn of this.checkListeners) fn()
     return out
+  }
+
+  /** Be told when checks were queued without a change (a trial taken back): the store drains them. */
+  subscribeChecks(fn: () => void): () => void {
+    this.checkListeners.add(fn)
+    return () => this.checkListeners.delete(fn)
   }
 
   // ───────────────────────── dirty state ─────────────────────────

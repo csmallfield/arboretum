@@ -50,7 +50,7 @@ export function ConversationDialog({ mode, onClose }: { mode: DialogMode; onClos
         </label>
         {mode.kind === 'new' && (
           <>
-            <label className={styles.modalField}><span>kind</span><Choice value={kind} options={['scene', 'topic', 'bark', 'logic'] as const} onChange={v => setKind(v ?? 'scene')} testId="dialog-kind" /></label>
+            <label className={styles.modalField}><span>kind</span><Choice value={kind} options={['scene', 'topic', 'bark', 'logic'] as const} onChange={v => setKind(v ?? 'scene')} testId="dialog-kind" commit="now" /></label>
             <label className={styles.modalField}><span>title</span><input value={title} onChange={e => setTitle(e.target.value)} data-testid="dialog-title" onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') go() }} /></label>
           </>
         )}

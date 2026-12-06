@@ -3,7 +3,8 @@
  *
  * Components select `revision` so they re-render after any change, then read
  * the doc's derived data (project, index, diagnostics), which the Workspace
- * keeps current incrementally. Values are the library's types.
+ * keeps current incrementally (`checkRevision` too: deferred re-checks that
+ * finished). Values are the library's types.
  */
 
 import { useProjectStore } from '@/store/projectStore'
@@ -13,6 +14,7 @@ import { indexDiagnostics, type DiagnosticIndex } from '@/editor/graph/diagnosti
 
 export function useDoc(): ProjectDoc | null {
   useProjectStore(s => s.revision)
+  useProjectStore(s => s.checkRevision)
   return useProjectStore(s => s.doc)
 }
 

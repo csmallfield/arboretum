@@ -12,12 +12,11 @@
  * to each.
  */
 
-import { flushPendingEdits } from '@/lib/pendingEdits'
 import { create } from 'zustand'
 import type { Diagnostic } from '@/bdf4'
 import { fitOptions } from '@/editor/play/defaults'
 import { PlayController, type Input, type RunOptions, type StartPoint } from '@/editor/play/PlayController'
-import { useProjectStore } from './projectStore'
+import { settleChecks, useProjectStore } from './projectStore'
 
 export type PlayTab = 'dialogue' | 'state' | 'tools'
 
@@ -61,7 +60,7 @@ export const usePlayStore = create<PlayState>((set, get) => ({
   setSavedBlob: text => set({ savedBlob: text }),
 
   play(point, options, fresh = false) {
-    flushPendingEdits()
+    settleChecks()
     const doc = useProjectStore.getState().doc
     if (!doc) return
     const merged = { ...get().options, ...options }

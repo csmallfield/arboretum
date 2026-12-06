@@ -14,6 +14,12 @@
  * flushWorkingCopy() saves the working copy at once (on pagehide and when
  * the tab is hidden), so a reload right after an edit loses nothing.
  *
+ * Re-checks: the doc re-checks at most CHECK_NOW_MS of a declaration edit at
+ * once (ProjectDoc.deferChecks); the rest runs here in idle time, in slices
+ * of a few milliseconds, with `checking` set meanwhile (the status line says
+ * "checking…", problem counts show as stale) and `checkRevision` bumped when
+ * it is done. settleChecks() runs it all at once (Playtest, Save).
+ *
  * Sources (persistence/session.ts):
  *   example   Wayside, embedded at build time — the first launch
  *   folder    a directory opened with the File System Access API; Save
@@ -43,6 +49,10 @@ interface ProjectState {
   doc: ProjectDoc | null
   /** bumped on every change of the doc (components select it to re-render) */
   revision: number
+  /** bumped when deferred re-checks finish (diagnostics changed without an edit) */
+  checkRevision: number
+  /** re-checks of a declaration edit are still running in idle time: diagnostics may be stale */
+  checking: boolean
   source: ProjectSource | null
   /** the folder behind a `folder` source (null until reopened after a reload) */
   directory: ProjectDirectory | null
@@ -76,25 +86,72 @@ export function flushWorkingCopy(): void {
   flushPendingEdits()
   const { doc, source } = useProjectStore.getState()
   if (autosaveTimer) { clearTimeout(autosaveTimer); autosaveTimer = null }
-  if (doc && source) void workingCopies.save(doc, source)
+  if (doc && source && persisting) void workingCopies.save(doc, source)
 }
 
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null
+/** whether the open doc has a working copy (not the dev-only synthetic project) */
+let persisting = true
 let unsubscribe: (() => void) | null = null
+
+/** A declaration edit re-checks this many milliseconds at once; the rest waits for idle time. */
+export const CHECK_NOW_MS = 20
+/** One idle slice of queued re-checks, at most (ms). */
+const CHECK_SLICE_MS = 10
+
+let checkHandle: number | null = null
+const idle = (f: (deadline?: IdleDeadline) => void): number =>
+  typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 120 }) : (setTimeout(f, 0) as unknown as number)
+
+/** Drain the open doc's queued re-checks in idle slices; `checking` while any remain. */
+function scheduleChecks(): void {
+  const { doc, checking } = useProjectStore.getState()
+  if (!doc) return
+  if (!doc.pendingChecks) {
+    if (checking) useProjectStore.setState(s => ({ checking: false, checkRevision: s.checkRevision + 1 }))
+    return
+  }
+  if (!checking) useProjectStore.setState({ checking: true })
+  if (checkHandle !== null) return
+  const step = (deadline?: IdleDeadline) => {
+    checkHandle = null
+    const current = useProjectStore.getState().doc
+    if (current !== doc) return
+    const budget = deadline && !deadline.didTimeout ? Math.max(3, Math.min(deadline.timeRemaining() - 1, CHECK_SLICE_MS)) : CHECK_SLICE_MS
+    if (doc.runPendingChecks(budget)) checkHandle = idle(step)
+    else useProjectStore.setState(s => ({ checking: false, checkRevision: s.checkRevision + 1 }))
+  }
+  checkHandle = idle(step)
+}
+
+/** Commit field drafts and run every queued re-check now: what Playtest and Save read must not be stale. */
+export function settleChecks(): void {
+  flushPendingEdits()
+  const { doc, checking } = useProjectStore.getState()
+  if (!doc) return
+  doc.settleChecks()
+  if (checking) useProjectStore.setState(s => ({ checking: false, checkRevision: s.checkRevision + 1 }))
+}
 
 export const useProjectStore = create<ProjectState>((set, get) => {
   /** Install a doc as the open project. */
-  const install = (doc: ProjectDoc, source: ProjectSource, directory: ProjectDirectory | null) => {
+  const install = (doc: ProjectDoc, source: ProjectSource, directory: ProjectDirectory | null, persist = true) => {
     unsubscribe?.()
+    persisting = persist
     stamps.clear()
     if (directory) void stamps.record(directory, doc.paths())
-    unsubscribe = doc.subscribe(() => {
+    doc.deferChecks(CHECK_NOW_MS)
+    const unsubscribeChecks = doc.subscribeChecks(scheduleChecks)
+    const unsubscribeDoc = doc.subscribe(() => {
       set({ revision: doc.revision })
+      scheduleChecks()
+      if (!persist) return
       if (autosaveTimer) clearTimeout(autosaveTimer)
       autosaveTimer = setTimeout(() => { void workingCopies.save(doc, source) }, 600)
     })
-    set({ doc, source, directory, revision: doc.revision, status: 'ready' })
-    void workingCopies.save(doc, source)
+    unsubscribe = () => { unsubscribeDoc(); unsubscribeChecks() }
+    set({ doc, source, directory, revision: doc.revision, status: 'ready', checking: false })
+    if (persist) void workingCopies.save(doc, source)
   }
 
   const exampleDoc = () => ProjectDoc.fromTexts(exampleFiles())
@@ -108,6 +165,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
   return {
     doc: null,
     revision: 0,
+    checkRevision: 0,
+    checking: false,
     source: null,
     directory: null,
     lastFolder: null,
@@ -115,6 +174,16 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     storageNote: canOpenFolders() ? null : 'This browser cannot open project folders (the File System Access API is Chromium-only). Changes are kept in browser storage only.',
 
     async init() {
+      // dev builds only (and measurement builds made with VITE_ARBORETUM_SYNTHETIC=1): ?synthetic=<conversations> opens the
+      // scale test's generated project, for measuring at scale in a browser; a normal production build drops this code
+      if (import.meta.env.DEV || import.meta.env.VITE_ARBORETUM_SYNTHETIC) {
+        const n = Number(new URLSearchParams(location.search).get('synthetic'))
+        if (n > 0) {
+          const { syntheticProject } = await import('@/editor/dev/synthetic')
+          install(ProjectDoc.fromTexts(syntheticProject(exampleFiles(), n).texts), { kind: 'browser', name: `synthetic-${n}` }, null, false)
+          return
+        }
+      }
       const handle = await workingCopies.lastHandle<FileSystemDirectoryHandle>().catch(() => undefined)
       if (handle) set({ lastFolder: handle.name })
       const restored = await workingCopies.load().catch(() => null)
@@ -177,7 +246,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     },
 
     async save(all = false) {
-      flushPendingEdits()
+      settleChecks()
       const { doc, source } = get()
       let { directory } = get()
       if (!doc || !source) return
@@ -225,7 +294,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     },
 
     async saveInto(handle) {
-      flushPendingEdits()
+      settleChecks()
       const doc = get().doc
       if (!doc) return
       const dir = handleDirectory(handle)
@@ -295,5 +364,6 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 /** Diagnostics of the open project (empty while booting). */
 export const useDiagnostics = (): Diagnostic[] => {
   useProjectStore(s => s.revision)
+  useProjectStore(s => s.checkRevision)
   return useProjectStore.getState().doc?.diagnostics ?? []
 }

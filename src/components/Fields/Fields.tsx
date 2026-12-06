@@ -8,8 +8,10 @@
  * into one edit (store/editActions.ts → editor/doc/edits.ts).
  *
  * Typing is committed when it pauses (and on blur, undo, save, playtest:
- * lib/pendingEdits) and coalesced into one undo step per field (the caller
- * passes a coalescing key); leaving the field ends the burst.
+ * lib/pendingEdits, through hooks/useDraft) and coalesced into one undo step
+ * per field (the caller passes a coalescing key); leaving the field ends the
+ * burst. Numbers, selects and toggles commit when a burst pauses too
+ * (CommitMode 'pause'); 'now' is for local form state.
  */
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
@@ -18,7 +20,7 @@ import { expectedAt, fieldScope, previewText, type Diagnostic, type EntityView, 
 import { useDiagnosticIndex, useDoc } from '@/hooks/useProject'
 import { usePlayStore } from '@/store/playStore'
 import { useProjectStore } from '@/store/projectStore'
-import { registerPendingEdit } from '@/lib/pendingEdits'
+import { PICK_PAUSE_MS, TYPING_PAUSE_MS, useDraft } from '@/hooks/useDraft'
 import { CodeField } from './CodeField'
 import styles from './Fields.module.css'
 
@@ -94,41 +96,16 @@ export function TextInput({ value, onCommit, placeholder, mono, label, autoFocus
   value: string | undefined; onCommit: (v: string) => void; placeholder?: string; mono?: boolean; label?: string; autoFocus?: boolean
   onEnter?: () => void; testId?: string; validate?: (v: string) => string | null
 }) {
-  const [draft, setDraft] = useState(value ?? '')
-  const last = useRef(value ?? '')
-  const pending = useRef<{ v: string; timer: ReturnType<typeof setTimeout>; unregister: () => void } | null>(null)
-  const commitRef = useRef(onCommit)
-  commitRef.current = onCommit
-  const flushRef = useRef(() => {
-    const q = pending.current
-    if (!q) return
-    pending.current = null; clearTimeout(q.timer); q.unregister()
-    last.current = q.v
-    commitRef.current(q.v)
-  })
-  const flush = flushRef.current
-  useEffect(() => flush, [flush])
-  const schedule = (v: string) => {
-    const q = pending.current
-    if (q) { clearTimeout(q.timer); q.v = v; q.timer = setTimeout(flush, 250); return }
-    pending.current = { v, timer: setTimeout(flush, 250), unregister: registerPendingEdit(flush) }
-  }
-  useEffect(() => {
-    if ((value ?? '') !== last.current) {
-      const q = pending.current
-      if (q) { pending.current = null; clearTimeout(q.timer); q.unregister() }
-      last.current = value ?? ''; setDraft(value ?? '')
-    }
-  }, [value])
+  const { draft, change, flush } = useDraft(value ?? '', onCommit)
   const problem = validate?.(draft) ?? null
   return (
     <span className={styles.inputWrap}>
       <input
         className={`${styles.input} ${mono ? styles.mono : ''}`} value={draft} placeholder={placeholder} aria-label={label} autoFocus={autoFocus}
         data-testid={testId} aria-invalid={!!problem} data-error={problem ? '' : undefined}
-        onChange={e => { setDraft(e.target.value); if (!validate?.(e.target.value)) schedule(e.target.value) }}
+        onChange={e => change(e.target.value, !validate?.(e.target.value))}
         onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') { flush(); onEnter?.() } if (e.key === 'Escape') e.currentTarget.blur() }}
-        onBlur={() => { flush(); useProjectStore.getState().doc?.breakCoalescing() }}
+        onBlur={() => { flush(); endBurst() }}
       />
       {problem && <span className={styles.problem}>{problem}</span>}
     </span>
@@ -147,33 +124,51 @@ export function RenameInput({ value, onRename, label, testId, mono = true }: { v
   )
 }
 
+/** A number, committed when typing pauses (empty commits undefined; text that is not a number is shown, not committed). */
 export function NumberInput({ value, onCommit, placeholder, int = true, label, testId }: { value: number | undefined; onCommit: (v: number | undefined) => void; placeholder?: string; int?: boolean; label?: string; testId?: string }) {
-  const [draft, setDraft] = useState(value === undefined ? '' : String(value))
-  useEffect(() => setDraft(value === undefined ? '' : String(value)), [value])
-  const bad = draft !== '' && (int ? !/^-?\d+$/.test(draft) : !Number.isFinite(Number(draft)))
+  const parse = (v: string): number | undefined => (v === '' ? undefined : Number(v))
+  const { draft, change, flush } = useDraft(value === undefined ? '' : String(value), v => onCommit(parse(v)), TYPING_PAUSE_MS, sameNumberText)
+  const ok = (v: string) => v === '' || (int ? /^-?\d+$/.test(v) : Number.isFinite(Number(v)))
   return (
-    <input className={`${styles.input} ${styles.number}`} value={draft} placeholder={placeholder} inputMode="decimal" aria-label={label} data-testid={testId} data-error={bad ? '' : undefined}
-      onChange={e => { setDraft(e.target.value); const v = e.target.value; if (v === '') onCommit(undefined); else if (int ? /^-?\d+$/.test(v) : Number.isFinite(Number(v))) onCommit(Number(v)) }}
-      onKeyDown={e => e.stopPropagation()} />
+    <input className={`${styles.input} ${styles.number}`} value={draft} placeholder={placeholder} inputMode="decimal" aria-label={label} data-testid={testId} data-error={ok(draft) ? undefined : ''}
+      onChange={e => change(e.target.value, ok(e.target.value))}
+      onBlur={() => { flush(); endBurst() }}
+      onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') flush() }} />
   )
 }
 
+/** Two number texts are the same value ("1.0" and "1": the echo of a commit does not replace what was typed). */
+const sameNumberText = (a: string, b: string) => a === b || (a !== '' && b !== '' && Number(a) === Number(b))
+
+/**
+ * How a select or toggle commits: 'pause' (the default) shows the pick at once and commits when picking
+ * pauses — arrowing through a select's options is one commit, not one per option; 'now' commits each
+ * pick (local form state, e.g. inside a dialog or a draft with its own Apply).
+ */
+export type CommitMode = 'pause' | 'now'
+
 /** One of a few values; `undefined` value means the member's default (shown first). */
-export function Choice<T extends string>({ value, options, onChange, defaultLabel, label, testId }: {
+export function Choice<T extends string>({ value, options, onChange, defaultLabel, label, testId, commit = 'pause' }: {
   value: T | undefined; options: readonly (T | { value: T; label: string })[]; onChange: (v: T | undefined) => void; defaultLabel?: string; label?: string; testId?: string
+  commit?: CommitMode
 }) {
+  const d = useDraft<T | undefined>(value, onChange, PICK_PAUSE_MS)
+  const pick = (v: T | undefined) => { if (commit === 'now') onChange(v); else d.change(v) }
   return (
-    <select className={styles.select} value={value ?? ''} aria-label={label} data-testid={testId} onChange={e => onChange((e.target.value || undefined) as T | undefined)} onKeyDown={e => e.stopPropagation()}>
+    <select className={styles.select} value={(commit === 'now' ? value : d.draft) ?? ''} aria-label={label} data-testid={testId}
+      onChange={e => pick((e.target.value || undefined) as T | undefined)} onBlur={d.flush} onKeyDown={e => e.stopPropagation()}>
       {defaultLabel !== undefined && <option value="">{defaultLabel}</option>}
       {options.map(o => (typeof o === 'string' ? <option key={o} value={o}>{o}</option> : <option key={o.value} value={o.value}>{o.label}</option>))}
     </select>
   )
 }
 
-export function Toggle({ checked, onChange, label, testId }: { checked: boolean; onChange: (v: boolean) => void; label: string; testId?: string }) {
+export function Toggle({ checked, onChange, label, testId, commit = 'pause' }: { checked: boolean; onChange: (v: boolean) => void; label: string; testId?: string; commit?: CommitMode }) {
+  const d = useDraft(checked, onChange, PICK_PAUSE_MS)
+  const on = commit === 'now' ? checked : d.draft
   return (
     <label className={styles.toggle}>
-      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} data-testid={testId} onKeyDown={e => e.stopPropagation()} />
+      <input type="checkbox" checked={on} onChange={e => { if (commit === 'now') onChange(e.target.checked); else d.change(e.target.checked) }} onBlur={d.flush} data-testid={testId} onKeyDown={e => e.stopPropagation()} />
       <span>{label}</span>
     </label>
   )
@@ -305,14 +300,8 @@ export function ScalarInput({ type, value, entities, enums, onCommit, label, tes
   type: string; value: JsonScalar | undefined; entities: EntityView; enums: ReadonlyMap<string, { decl: { members: string[] } }>
   onCommit: (v: JsonScalar) => void; label?: string; testId?: string
 }) {
-  const [draft, setDraft] = useState(value === undefined ? '' : String(value))
-  useEffect(() => setDraft(value === undefined ? '' : String(value)), [value])
   if (type === 'bool') return <Toggle checked={value === true} onChange={onCommit} label={value === true ? 'true' : 'false'} testId={testId} />
-  if (type === 'int' || type === 'float') {
-    const ok = (s: string) => s.trim() !== '' && Number.isFinite(Number(s)) && (type === 'float' || Number.isInteger(Number(s)))
-    return <input className={`${styles.input} ${styles.number}`} aria-label={label} value={draft} inputMode="decimal" data-testid={testId} data-error={draft && !ok(draft) ? '' : undefined}
-      onChange={e => { setDraft(e.target.value); if (ok(e.target.value)) onCommit(Number(e.target.value)) }} onKeyDown={e => e.stopPropagation()} />
-  }
+  if (type === 'int' || type === 'float') return <NumberInput value={typeof value === 'number' ? value : undefined} int={type === 'int'} onCommit={v => { if (v !== undefined) onCommit(v) }} label={label} testId={testId} />
   const en = enums.get(type)?.decl
   if (en) return <Choice value={typeof value === 'string' ? value : undefined} options={en.members.map(m => ({ value: m, label: `${type}.${m}` }))} defaultLabel={value === undefined ? '—' : undefined} onChange={v => v && onCommit(v)} label={label} testId={testId} />
   if (type.startsWith('ref:')) {
@@ -320,5 +309,5 @@ export function ScalarInput({ type, value, entities, enums, onCommit, label, tes
     const ids = [...entities.entries].filter(([, e]) => e.decl.type === t).map(([id]) => id).sort()
     return <Choice value={typeof value === 'string' ? value : undefined} options={ids} defaultLabel={value === undefined ? '— none —' : undefined} onChange={v => v && onCommit(v)} label={label} testId={testId} />
   }
-  return <input className={styles.input} aria-label={label} value={draft} data-testid={testId} onChange={e => { setDraft(e.target.value); onCommit(e.target.value) }} onKeyDown={e => e.stopPropagation()} />
+  return <TextInput value={typeof value === 'string' ? value : value === undefined ? '' : String(value)} onCommit={onCommit} label={label} testId={testId} />
 }

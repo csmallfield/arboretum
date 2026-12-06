@@ -8,8 +8,10 @@
 import { useState } from 'react'
 import type { Diagnostic, UsageTarget } from '@/bdf4'
 import { useDoc } from '@/hooks/useProject'
+import { PICK_PAUSE_MS, useDraft } from '@/hooks/useDraft'
+import type { CommitMode } from '@/components/Fields/Fields'
 import { useViewStore, type DocKind } from '@/store/viewStore'
-import { goToPlace, placeLabel, typeOptions, useUsages, type ListItem } from './common'
+import { goToPlace, placeLabel, typeOptions, useUsagesState, type ListItem } from './common'
 import styles from './Docs.module.css'
 
 export function DocShell({ kind, title, sub, actions, items, selected, onSelect, children, testId }: {
@@ -70,13 +72,17 @@ export function Sect({ title, count, children }: { title: string; count?: number
   return <><h3 className={styles.section}>{title}{count !== undefined && <span className={styles.count}>{count}</span>}</h3>{children}</>
 }
 
-export function TypeSelect({ value, onChange, refs = true, testId, label }: { value: string; onChange: (t: string) => void; refs?: boolean; testId?: string; label?: string }) {
+/** A declared type (bool, int, …, enums, ref:<EntityType>); commits when picking pauses unless `commit` is 'now' (a local draft). */
+export function TypeSelect({ value, onChange, refs = true, testId, label, commit = 'pause' }: { value: string; onChange: (t: string) => void; refs?: boolean; testId?: string; label?: string; commit?: CommitMode }) {
   const doc = useDoc()
+  const d = useDraft(value, onChange, PICK_PAUSE_MS)
   if (!doc) return null
   const opts = typeOptions(doc.project, refs)
+  const shown = commit === 'now' ? value : d.draft
   return (
-    <select className={styles.select} value={value} onChange={e => onChange(e.target.value)} data-testid={testId} aria-label={label ?? 'type'} onKeyDown={e => e.stopPropagation()}>
-      {!opts.includes(value) && <option value={value}>{value} (unknown)</option>}
+    <select className={styles.select} value={shown} onChange={e => { if (commit === 'now') onChange(e.target.value); else d.change(e.target.value) }} onBlur={d.flush}
+      data-testid={testId} aria-label={label ?? 'type'} onKeyDown={e => e.stopPropagation()}>
+      {!opts.includes(shown) && <option value={shown}>{shown} (unknown)</option>}
       {opts.map(t => <option key={t} value={t}>{t}</option>)}
     </select>
   )
@@ -88,11 +94,12 @@ export function Diagnostics({ list }: { list: readonly Diagnostic[] }) {
 }
 
 export function Usages({ target, title = 'Used by' }: { target: UsageTarget; title?: string }) {
-  const list = useUsages(target)
+  const { list, pending } = useUsagesState(target)
   return (
     <>
       <Sect title={title} count={list.length} />
-      {list.length === 0 ? <span className={styles.hint}>Not used anywhere.</span> : (
+      {pending && <span className={styles.hint} data-testid="usages-pending">finding usages…</span>}
+      {pending && list.length === 0 ? null : list.length === 0 ? <span className={styles.hint}>Not used anywhere.</span> : (
         <div className={styles.usages} data-testid="usages">
           {list.slice(0, 300).map((p, i) => (
             <button key={i} className={styles.usage} onClick={() => goToPlace(p)} title={`${p.file} ${p.path}`}>

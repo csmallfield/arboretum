@@ -9,7 +9,7 @@
 
 import { useState } from 'react'
 import { findUsages, renameEntity, type EntityDecl, type EntityTypeDecl, type JsonScalar } from '@/bdf4'
-import { RenameInput, ScalarInput, TextInput } from '@/components/Fields/Fields'
+import { Choice, RenameInput, ScalarInput, TextInput } from '@/components/Fields/Fields'
 import { addEntity, filesOf, refactor, removeEntity, setEntity, setPlayer } from '@/editor/doc/declEdits'
 import { useDiagnosticIndex, useDoc } from '@/hooks/useProject'
 import { useViewStore } from '@/store/viewStore'
@@ -113,13 +113,14 @@ function EntityForm({ id, onRename }: { id: string; onRename: (to: string) => bo
       <div className={styles.detailHead}><span className={styles.detailTitle}>{id}</span><span className={styles.file}>{d.file}</span></div>
       <Row label="id"><RenameInput value={id} label="entity id" testId="entity-id" onRename={onRename} /></Row>
       <Row label="type">
-        <select className={styles.select} value={e.type} aria-label="type" onKeyDown={x => x.stopPropagation()} onChange={x => {
-          const nt = doc.project.schema.types.get(x.target.value)?.decl
+        <Choice value={e.type} options={[...doc.project.schema.types.keys()].sort()} label="type" testId="entity-type" onChange={nt => {
+          if (!nt || nt === e.type) return
+          const ntd = doc.project.schema.types.get(nt)?.decl
           const fields: Record<string, JsonScalar> = {}
-          for (const [f, ft] of Object.entries(nt?.fields ?? {})) fields[f] = t?.fields?.[f] === ft && e.fields?.[f] !== undefined ? e.fields[f] : ft === 'string' ? '' : ft === 'bool' ? false : ft === 'int' || ft === 'float' ? 0 : ''
+          for (const [f, ft] of Object.entries(ntd?.fields ?? {})) fields[f] = t?.fields?.[f] === ft && e.fields?.[f] !== undefined ? e.fields[f] : ft === 'string' ? '' : ft === 'bool' ? false : ft === 'int' || ft === 'float' ? 0 : ''
           const { variables: _v, ...rest } = e
-          set({ ...rest, type: x.target.value, fields }, `${id} is a ${x.target.value}`)
-        }}>{[...doc.project.schema.types.keys()].sort().map(k => <option key={k}>{k}</option>)}</select>
+          set({ ...rest, type: nt, fields }, `${id} is a ${nt}`)
+        }} />
       </Row>
       <Row label="player"><label className={styles.hint}><input type="radio" checked={!!e.player} onChange={() => run(setPlayer(doc, id))} data-testid="entity-player" /> {e.player ? 'this entity is the player (pc)' : 'make this the player'}</label></Row>
       <Sect title="Fields" />

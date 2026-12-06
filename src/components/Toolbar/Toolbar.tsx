@@ -41,6 +41,7 @@ export function Toolbar() {
 
   const name = doc?.project.config?.name ?? source?.name ?? 'Arboretum'
   const dirty = doc?.dirtyPaths() ?? []
+  const checking = useProjectStore(s => s.checking)
   const errors = diag?.diagnostics.filter(d => d.severity === 'error').length ?? 0
   const warnings = diag?.diagnostics.filter(d => d.severity === 'warning').length ?? 0
   const where = source?.kind === 'folder' ? `folder ${source.name}` : source?.kind === 'example' ? 'built-in example (browser copy)' : 'browser storage'
@@ -114,7 +115,7 @@ export function Toolbar() {
       </div>
 
       <div className={styles.right}>
-        <button className={styles.problemsBtn} onClick={() => view.setPanel('problemsOpen', !view.problemsOpen)} aria-pressed={view.problemsOpen} title="Toggle the problems panel">
+        <button className={styles.problemsBtn} onClick={() => view.setPanel('problemsOpen', !view.problemsOpen)} aria-pressed={view.problemsOpen} title={checking ? 'Toggle the problems panel (counts are being re-checked)' : 'Toggle the problems panel'} data-stale={checking || undefined}>
           Problems
           {errors > 0 && <span className={`${styles.badge} ${styles.badgeErr}`}>{errors}</span>}
           {warnings > 0 && <span className={`${styles.badge} ${styles.badgeWarn}`}>{warnings}</span>}

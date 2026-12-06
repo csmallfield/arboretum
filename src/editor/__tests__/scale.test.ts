@@ -3,11 +3,12 @@
  * conversations). A synthetic project of 2,000 conversations is loaded
  * through the same ProjectDoc the editor uses; the test reports load time,
  * validation time and the refresh time of one layout edit and one content
- * edit, and requires a per-edit refresh to stay interactive. Numbers are
- * printed so the run log records them.
+ * edit, and requires a per-edit refresh to stay interactive — declaration
+ * edits too (re-checked at once, and deferred the editor's way: ~30 ms at
+ * once, the rest in slices). Numbers are printed so the run log records them.
  */
 
-import { lineRows, renameVariable, TextIndex } from '@/bdf4'
+import { lineRows, renameEnumMember, renameVariable, TextIndex } from '@/bdf4'
 import { withoutExampleLocaleInfo } from '@/bdf4/__tests__/helpers'
 import { describe, expect, it } from 'vitest'
 import { loadProject, memoryFs, validateProject, type ConversationFile } from '@/bdf4'
@@ -101,9 +102,40 @@ describe('scale', () => {
       docTimes.push(ms(t))
     }
     const docReport = doc.lastRefresh!.reports[0]
+    // a declaration edit re-checks only the conversations that read what changed (bdf4/deps.ts)
     let t1 = performance.now()
     doc.apply([{ path: schemaPath, value: { ...sv, variables: { ...sv.variables, 'inn.tab': { ...sv.variables['inn.tab'], default: 1 } } } }], 'Change default')
     const declEdit = ms(t1)
+    const declReport = doc.lastRefresh!.reports[0]
+    expect(doc.diagnostics).toEqual(validateProject(loadProject(memoryFs(Object.fromEntries(doc.paths().map(p => [p, doc.textOf(p)!]))))))
+
+    // the editor's way: at most ~30 ms at once, the rest drained in slices (idle time), then exact
+    doc.deferChecks(30)
+    const deferred = (label: string, f: () => void) => {
+      const t = performance.now()
+      f()
+      const interactive = ms(t)
+      const report = doc.lastRefresh!.reports[0]
+      let slices = 0, worstSlice = 0
+      while (doc.pendingChecks) { const s0 = performance.now(); doc.runPendingChecks(10); worstSlice = Math.max(worstSlice, ms(s0)); slices++ }
+      return { label, interactive, settled: ms(t), rechecked: report.revalidated.length, slices, worstSlice }
+    }
+    const sv2 = doc.value<Record<string, Record<string, Record<string, unknown>>>>(schemaPath)!
+    const decls = [
+      deferred('default of inn.tab', () => doc.apply([{ path: schemaPath, value: { ...sv2, variables: { ...sv2.variables, 'inn.tab': { ...sv2.variables['inn.tab'], default: 3 } } } }], 'Change default')),
+      deferred('type of inn.tab int → float', () => doc.apply([{ path: schemaPath, value: { ...sv2, variables: { ...sv2.variables, 'inn.tab': { ...sv2.variables['inn.tab'], type: 'float', default: 0 } } } }], 'Change type')),
+      deferred('type back', () => doc.undo()),
+    ]
+    const rep = doc.value<Record<string, Record<string, { members: string[] }>>>(schemaPath)!.enums.Rep
+    const tRefactor = performance.now()
+    const rm = renameEnumMember(doc.project, Object.fromEntries(doc.paths().map(p => [p, doc.value(p)])), 'Rep', 'friend', 'pal')
+    const renameRefactor = ms(tRefactor)
+    if (!rm.ok) throw new Error(rm.error)
+    const renameFiles = Object.keys(rm.changes).length
+    decls.push(deferred('rename enum member Rep.friend → Rep.pal, applying', () => doc.apply(Object.entries(rm.changes).map(([path, value]) => ({ path, value })), 'Rename member')))
+    expect(doc.value<Record<string, Record<string, { members: string[] }>>>(schemaPath)!.enums.Rep.members).not.toEqual(rep.members)
+    expect(doc.diagnostics).toEqual(validateProject(loadProject(memoryFs(Object.fromEntries(doc.paths().map(p => [p, doc.textOf(p)!]))))))
+    doc.deferChecks(null)
     // a rename touching many files, the text index, the line rows
     t1 = performance.now()
     const rr = renameVariable(doc.project, Object.fromEntries(doc.paths().map(p => [p, doc.value(p)])), 'inn.rounds', 'inn.drinks')
@@ -123,11 +155,15 @@ describe('scale', () => {
     const rowsMs = ms(t1)
     console.log(['declarations, search and lines on the 2,000-conversation project:',
       `  typing a variable's doc string: worst ${Math.max(...docTimes)} ms over 10 keystrokes (refresh scope ${docReport.scope})`,
-      `  changing a variable's default (full re-check): ${declEdit} ms`,
+      `  changing a variable's default, at once: ${declEdit} ms (re-checked ${declReport.revalidated.length} of ${doc.project.conversations.length})`,
+      ...decls.map(d => `  deferred, ${d.label}: interactive after ${d.interactive} ms, settled after ${d.settled} ms (${d.rechecked} conversations re-checked, ${d.slices} slices, worst slice ${d.worstSlice} ms)${d.label.startsWith('rename') ? `; ${renameFiles} files changed, the refactoring itself ${renameRefactor} ms` : ''}`),
       `  rename a variable: refactoring ${renameMs} ms, ${Object.keys(rr.changes).length} files changed, applying ${renameApply} ms`,
       `  text index: built in ${indexBuild} ms (${ix.size} entries); queries ${queries.join(' / ')} ms (last one a regex)`,
       `  line rows: ${rowsN} lines in ${rowsMs} ms`].join('\n'))
     expect(Math.max(...docTimes)).toBeLessThan(50)
+    expect(declReport.revalidated.length).toBeLessThan(doc.project.conversations.length / 2)
+    for (const d of decls.filter(x => !x.label.startsWith('rename'))) expect(d.interactive, d.label).toBeLessThan(80)
+    for (const d of decls) expect(d.worstSlice, d.label).toBeLessThan(25)
     expect(docReport.scope).toBe('none')
     expect(Math.max(...queries)).toBeLessThan(100)
     expect(doc.diagnostics).toEqual(validateProject(loadProject(memoryFs(Object.fromEntries(doc.paths().map(p => [p, doc.textOf(p)!]))))))

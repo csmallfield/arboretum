@@ -48,27 +48,49 @@ changed file. A layout edit re-runs that conversation's layout checks; a
 conversation edit swaps its contribution to the index and re-checks it,
 plus its callers when its *surface* changed (uid, kind, partner, memory,
 entries, roles, params, the shape of its start Choice) and whoever names a
-uid that appeared or disappeared (`index.uidRefs`). Schema, entities and
-rules re-merge and re-check everything, without re-parsing — except an
-edit that only changes docs or notes, which swaps the declarations in place
-and re-runs the project-wide declaration checks (1.4 ms per keystroke at
-2,000 conversations, against ~1 s). A strings file (translations) re-checks
-only its conversation. A change touching more than twelve files (a rename)
-re-reads them and refreshes once (`setMany`: 0.9 s for 311 files). A test proves
-the diagnostics always equal a full `validateProject(loadProject())` after
-every kind of edit and every negative fixture applied and reverted.
-Measured on 2,000 conversations / 41,500 nodes
-(`src/editor/__tests__/scale.test.ts`): a layout edit ~8 ms, a content edit
-~5 ms, a keystroke in a field ~5 ms, creating a wired node ~15–35 ms,
-copy + paste ~25–35 ms, delete ~13 ms, undo / redo ~10 ms — each asserted
-under 50 ms, with incremental diagnostics asserted equal to a full
-recompute.
+uid that appeared or disappeared (`index.uidRefs`). A strings file
+(translations) re-checks only its conversation.
 
-Fields commit when typing pauses (250 ms), on blur, and before undo, save,
-the working-copy flush and Playtest (`lib/pendingEdits.ts`): a commit
-re-validates the conversation and re-renders the canvas, which in a
-300-node conversation costs more than a frame, so it is not done per
-keystroke.
+Declarations (schema, entities, rules) are bounded by what each check
+*read*: the merged declaration maps record every lookup while a
+conversation is indexed and checked (`src/bdf4/deps.ts`: `get`/`has` of a
+name, found or not; iterating a section records the whole section), so a
+declaration edit re-merges the declarations, works out which keys changed
+and re-indexes and re-checks only the conversations that read one, plus the
+rules and the project-wide declaration checks. A docs-only edit swaps the
+declarations in place and re-checks nothing (1 ms per keystroke at 2,000
+conversations). A change of a command's argument order or a model's
+outcome order (the canonical form) re-checks the canonical form of the
+files naming it. A full re-check remains only for project.json, a file
+outside its folder, a conversation added or deleted (or moved), and a uid
+collision. Several files at once (a refactoring) go file by file, with
+declarations first and the re-checks queued and run once, while they are
+fewer than a quarter of the conversations; beyond that, one full refresh.
+Tests prove the diagnostics and the index always equal a full
+`validateProject(loadProject())` after every kind of edit — each kind of
+declaration edit, random sequences of them, refactorings, and every
+negative fixture applied and reverted.
+
+Deferring: the editor sets `ProjectDoc.deferChecks(20)`, so an edit
+re-checks at most ~20 ms at once and queues the rest; the store drains the
+queue in idle slices of ≤10 ms (`projectStore.ts`), the status line says
+"checking…" and problem counts show stale until it is done, and Playtest
+and Save settle it first. Measured on 2,000 conversations / 41,500 nodes
+(`src/editor/__tests__/scale.test.ts`; in the browser with
+`?synthetic=2000`, a dev-only flag): a layout edit ~3 ms, a content edit
+~2 ms, a keystroke in a field ~2 ms, creating a wired node ~10 ms, copy +
+paste ~10 ms, delete ~8 ms, undo / redo ~3 ms; a variable's default or
+type changed: 308 of 2,000 conversations re-checked, ~35 ms until
+interactive and ~120 ms until settled (was ~900 ms blocking) — each
+asserted, with incremental diagnostics asserted equal to a full recompute.
+
+Every editor field outside the graph (text, numbers, selects, toggles)
+holds a draft and commits when editing pauses (250 ms for typing, 200 ms
+for a burst of picks), on blur, and before undo, save, the working-copy
+flush and Playtest (`hooks/useDraft.ts` over `lib/pendingEdits.ts`): a
+commit re-validates what the edit reaches and re-renders, so it is not
+done per keystroke. A declaration's usages are found in idle time, once
+per revision.
 
 ## Layout
 
@@ -97,6 +119,7 @@ src/
       PlayController.ts     Playtest: start points, transcript, inputs, replay, state, tools, save-as-scenario, locale
       tryRule.ts            "try it" for a rule: against the running Playtest, else the defaults
     search/textIndex.ts     the open project's text index (bdf4 search.ts), synced lazily
+    dev/synthetic.ts        the scale test's generated project (also ?synthetic=<n> in dev builds; never shipped)
       defaults.ts           a sensible partner and roles for a start
     __tests__/              doc, persistence, play, scale (+ synthetic project generator)
   store/                    Zustand bindings
@@ -109,7 +132,7 @@ src/
     canvasActions.ts        canvas gestures → layout edits (one undo step each)
     editActions.ts          editing gestures → edits.ts (auto-connect, clipboard, delete with Undo toast, nudge, reorder, quick fix)
     viewerStore · themeStore · toastStore    (salvaged)
-  hooks/                    useProject (revision-aware reads), useItemDrag, useSpeakerLabel, useLongPress
+  hooks/                    useProject (revision-aware reads), useDraft (field drafts, commit on pause), useItemDrag, useSpeakerLabel, useLongPress
   lib/                      viewportMath, geometry (wire beziers, backward U loops), canvasRegistry (gesture geometry),
                             wireDrag (port-to-node wiring), exprTokens (syntax colouring), pendingEdits (field drafts),
                             drafts (a line's text as typed, shown on the canvas before the commit)

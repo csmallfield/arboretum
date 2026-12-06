@@ -1,7 +1,8 @@
 /*
  * components/StatusLine/StatusLine.tsx — the bar under the canvas: what is
  * selected (its file and uid; click the uid to copy it), the project's
- * problem counts, and the last operation with Undo (and Redo).
+ * problem counts ("checking…" and dimmed while deferred re-checks run), and
+ * the last operation with Undo (and Redo).
  */
 
 import { useDiagnosticIndex, useDoc } from '@/hooks/useProject'
@@ -16,6 +17,7 @@ export function StatusLine() {
   const selected = useViewStore(s => s.selected)
   const address = useViewStore(s => s.address)
   const wire = useViewStore(s => s.wire)
+  const checking = useProjectStore(s => s.checking)
   if (!doc) return null
   const conv = address ? doc.project.index.conversationByAddress.get(address) : undefined
   const ids = [...selected]
@@ -33,7 +35,8 @@ export function StatusLine() {
         {ids.length > 1 && <span className={styles.muted}>{ids.length} selected</span>}
         {!file && !wire && ids.length === 0 && conv && <span className={styles.file}>{conv.path}</span>}
       </span>
-      <span className={styles.counts}>
+      <span className={styles.counts} data-stale={checking || undefined} title={checking ? 'Re-checking the conversations a declaration edit affects; counts update when done' : undefined}>
+        {checking && <span className={styles.checking} data-testid="checking" role="status">checking…</span>}
         <span data-severity="error">{counts.error} error{counts.error === 1 ? '' : 's'}</span>
         <span data-severity="warning">{counts.warning} warning{counts.warning === 1 ? '' : 's'}</span>
       </span>

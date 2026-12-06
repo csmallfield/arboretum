@@ -4,7 +4,8 @@
  * owner with the members valid for it (scope and default for dialogue-owned,
  * access and mock for game-owned), doc. A type change is previewed first:
  * the change is tried on the workspace (ProjectDoc.trial) and the problems
- * it would add are listed before Apply.
+ * it would add are listed before Apply. Every field commits when editing
+ * pauses (hooks/useDraft): typing a default re-checks nothing until then.
  */
 
 import { useState } from 'react'
@@ -13,6 +14,7 @@ import { Choice, RenameInput, ScalarInput, TextInput } from '@/components/Fields
 import { withOwner, withType } from '@/editor/doc/declEdits'
 import type { FileChange } from '@/editor/doc/ProjectDoc'
 import { useDoc } from '@/hooks/useProject'
+import { settleChecks } from '@/store/projectStore'
 import { Diagnostics, Row, styles, TypeSelect, useDiagnosticsUnder } from './common'
 
 const key = (d: Diagnostic) => `${d.code}|${d.file}|${d.path ?? ''}|${d.message}`
@@ -37,6 +39,7 @@ export function VariableForm({ name, decl, file, path, onDecl, onRename, changes
   const tryType = (t: string) => {
     if (t === decl.type) return
     const next = withType(doc, decl, t)
+    settleChecks()
     const before = new Set(doc.diagnostics.map(key))
     const added = doc.trial(changesFor(next)).filter(d => !before.has(key(d)) && d.severity !== 'info')
     if (!added.length) { onDecl(next, `Change ${name} to ${t}`); return }
@@ -45,7 +48,7 @@ export function VariableForm({ name, decl, file, path, onDecl, onRename, changes
   return (
     <>
       <Row label="name"><RenameInput value={name} onRename={onRename} label="variable name" testId={`${testId}-name`} /></Row>
-      <Row label="type"><TypeSelect value={decl.type} onChange={tryType} testId={`${testId}-type`} /></Row>
+      <Row label="type"><TypeSelect key={pending ? 'previewing' : 'type'} value={decl.type} onChange={tryType} testId={`${testId}-type`} /></Row>
       {pending && (
         <div className={styles.preview} data-testid="type-preview">
           <strong>Changing {name} to {pending.decl.type} would add {pending.added.length} problem{pending.added.length === 1 ? '' : 's'}:</strong>

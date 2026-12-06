@@ -172,8 +172,6 @@ points in `godot/data/`; a test fails if those copies drift.
 - **A minimap** (skipped).
 - **Diagnostics inside pickers** (field diagnostics are shown under the
   field; pickers do not mark invalid choices).
-- **Declaration edits other than docs re-check the whole project** (~1 s at
-  2,000 conversations); a number typed into a default commits per keystroke.
 - **Script view** (spec §13), recorded playthroughs as regression tests.
 - **Engines other than Godot.**
 
