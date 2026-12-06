@@ -66,7 +66,7 @@
   position: fixed;
   z-index: 1000;
   list-style: none;
-  width: 370px;
+  width: 420px;
   max-height: 250px;
   overflow-y: auto;
   padding: 4px;
@@ -78,7 +78,7 @@
 }
 .completions li {
   display: grid;
-  grid-template-columns: 58px minmax(0, auto) minmax(0, 1fr);
+  grid-template-columns: 54px minmax(0, 3fr) minmax(0, 2fr);
   align-items: baseline;
   gap: 8px;
   padding: 4px 6px;
@@ -95,3 +95,17 @@
 .kind[data-kind="uid"] { color: var(--swatch-rust); }
 .itemLabel { font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .detail { color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--text-2xs); text-align: right; }
+.insertWrap { position: absolute; right: 3px; top: 3px; z-index: 2; }
+.insertBtn {
+  font-family: var(--font-mono); font-size: 10px; line-height: 16px; height: 18px; padding: 0 5px;
+  color: var(--color-text-muted); background: var(--color-surface-raised); border: 1px solid var(--color-border); border-radius: var(--radius-xs);
+}
+.insertBtn:hover, .insertBtn[aria-expanded="true"] { color: var(--swatch-amber); border-color: var(--swatch-amber); }
+.insertBtn:focus-visible { outline: 2px solid var(--color-border-focus); }
+.insertMenu {
+  position: absolute; right: 0; top: 22px; display: flex; flex-direction: column; min-width: 190px; padding: 4px;
+  background: var(--color-surface-overlay); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-lg);
+}
+.insertMenu button { text-align: left; font-family: var(--font-mono); font-size: 11px; padding: 5px 8px; border-radius: var(--radius-sm); color: var(--color-text-primary); white-space: pre; }
+.insertMenu button:hover, .insertMenu button:focus-visible { background: var(--color-accent-muted); outline: none; }
+.wrap[data-kind="text"] .input, .wrap[data-kind="text"] .mirror { padding-right: 38px; }

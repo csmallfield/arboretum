@@ -162,3 +162,5 @@
 .dangerButton:hover { background: var(--color-status-error-surface); }
 .headDot[data-swatch="sand"] { background: var(--swatch-sand); }
 .editValue > .uid { align-self: flex-start; }
+.nameRow { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--space-2); align-items: start; min-width: 0; }
+.nameRow > .label { padding-top: 6px; }

@@ -303,9 +303,9 @@ export function deleteNodes(project: Project, files: Files, address: string, uid
   next.nodes.forEach((n, i) => {
     for (const r of routesOf(n, nodePath(i))) {
       if (r.target === undefined || !gone.has(r.target)) continue
-      if (r.kind === 'jump') { e.report.push(`left: the #jump of ${n.uid} still names ${r.target}`); continue }
+      if (r.kind === 'jump') { e.report.push(`left: the #jump ${n.uid} still names ${r.target}`); continue }
       next = setAt(next, r.path, undefined)
-      e.report.push(`cleared ${describeRoute(r.path)} of ${n.uid}`)
+      e.report.push(`cleared ${describeRoute(r.path)} of ${describeNode(n)}`)
     }
   })
   for (const [name, target] of Object.entries(next.entries)) {
@@ -340,6 +340,12 @@ export function deleteNodes(project: Project, files: Files, address: string, uid
     }
   }
   return e.done()
+}
+
+/** A node as a reader recognises it: its type and the start of its text (or its uid). */
+function describeNode(n: Node): string {
+  const text = n.type === 'line' ? n.variants[0]?.text : n.type === 'choice' ? n.options.find(o => !('include' in o) && o.text) && (n.options.find(o => !('include' in o)) as { text: string }).text : undefined
+  return text ? `${n.type} “${text.length > 32 ? `${text.slice(0, 30)}…` : text}”` : `${n.type} ${n.uid}`
 }
 
 function describeRoute(path: string): string {

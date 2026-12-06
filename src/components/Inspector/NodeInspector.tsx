@@ -18,7 +18,7 @@
  * (it is updated in place): everything is read from `conv.file` each render.
  */
 
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   isOption, literalFor, newCase, newOption, newVariant, parseExpr, portsOf, walkExpr,
   type ChoiceNode, type ConversationFile, type LoadedConversation, type Node, type Project,
@@ -55,13 +55,15 @@ export function NodeInspector({ conv, node }: { conv: LoadedConversation; node: 
   const entries = Object.entries(file.entries).filter(([, u]) => u === node.uid).map(([n]) => n)
   const list = diag?.index.byNode.get(node.uid) ?? []
   const roles = Object.keys(file.roles ?? {})
+  const [allDiags, setAllDiags] = useState(false)
   if (!doc) return null
+  const shown = allDiags ? list : list.slice(0, 3)
   return (
     <div data-testid="node-inspector" data-node-type={node.type}>
       <Head swatch={meta.swatch} kicker={`${meta.label} node`} title={summary(node)} sub={<>{a}{entries.length ? ` · entry ${entries.join(', ')}` : ''}</>} />
       {list.length > 0 && (
         <div className={styles.diags} data-testid="node-diagnostics">
-          {list.map((d, i) => (
+          {shown.map((d, i) => (
             <div key={i} className={styles.diag} data-severity={d.severity}>
               <span className={styles.diagCode}>{d.code}</span>
               <span>{d.message}</span>
@@ -71,6 +73,7 @@ export function NodeInspector({ conv, node }: { conv: LoadedConversation; node: 
               </span>
             </div>
           ))}
+          {list.length > shown.length && <button className={styles.linkSmall} onClick={() => setAllDiags(true)}>show {list.length - shown.length} more</button>}
         </div>
       )}
       <div className={styles.actionsRow}>
@@ -106,6 +109,8 @@ function Row({ label, children, path, required }: { label: string; children: Rea
   )
 }
 
+const trim = (s: string) => (s.length > 28 ? `${s.slice(0, 26)}…` : s)
+
 /** Inbound wires (which port of which node), entries and scenarios that start here; each a link. */
 function ReachedFrom({ file, uid, address, entries }: { file: ConversationFile; uid: string; address: string; entries: string[] }) {
   const doc = useDoc()
@@ -113,7 +118,10 @@ function ReachedFrom({ file, uid, address, entries }: { file: ConversationFile; 
     const out: { from: string; label: string }[] = []
     for (const n of file.nodes) {
       for (const p of portsOf(n, n.type === 'check' ? doc?.project.schema.checkModels.get(n.model)?.decl.outcomes : undefined)) {
-        if (p.target === uid) out.push({ from: n.uid, label: `${NODE_META[n.type].label}${p.kind === 'next' ? '' : ` · ${p.kind === 'option' ? `“${p.label}”` : p.label}`}` })
+        if (p.target === uid) {
+          const what = p.kind === 'next' ? (n.type === 'line' ? `“${trim(n.variants[0]?.text ?? '')}”` : summary(n)) : p.kind === 'option' ? `“${trim(p.label)}”` : p.label
+          out.push({ from: n.uid, label: `${NODE_META[n.type].label} · ${what}` })
+        }
       }
     }
     return out
@@ -149,6 +157,9 @@ function TypeEditor({ conv, node, base, set, project }: { conv: LoadedConversati
   const file = conv.file
   const doc = useDoc()!
   const gen = () => uidsFor(doc)
+  // drag a row by its handle onto another row to move it there (Line variants, Select cases)
+  const [drag, setDrag] = useState<number | null>(null)
+  const dropOn = (list: string) => (i: number) => { if (drag !== null && drag !== i) edits.moveNodeRow(doc, a, node.uid, list, drag, i); setDrag(null) }
   switch (node.type) {
     case 'line': {
       const speakers = speakerItems(project, file)
@@ -158,7 +169,7 @@ function TypeEditor({ conv, node, base, set, project }: { conv: LoadedConversati
           <Row label="pick"><Choice value={node.pick} options={['first', 'sequence', 'cycle', 'shuffle', 'random']} defaultLabel="first (default)" onChange={v => set('pick', v === 'first' ? undefined : v, 'Change pick')} label="pick" testId="field-pick" /></Row>
           <div className={styles.list}>
             {node.variants.map((v, i) => (
-              <RowShell key={v.uid} index={i} testId={`variant-${i}`}
+              <RowShell key={v.uid} index={i} testId={`variant-${i}`} onDragStart={setDrag} onDropAt={dropOn('variants')}
                 title={<><span>variant {i + 1}</span><Uid uid={v.uid} /></>}
                 onUp={i > 0 ? () => edits.moveNodeRow(doc, a, node.uid, 'variants', i, i - 1) : undefined}
                 onDown={i < node.variants.length - 1 ? () => edits.moveNodeRow(doc, a, node.uid, 'variants', i, i + 1) : undefined}
@@ -184,7 +195,7 @@ function TypeEditor({ conv, node, base, set, project }: { conv: LoadedConversati
           <Row label="pick"><Choice value={node.pick} options={['first', 'sequence', 'cycle', 'shuffle', 'random']} defaultLabel="first (default)" onChange={v => set('pick', v === 'first' ? undefined : v, 'Change pick')} testId="field-select-pick" /></Row>
           <div className={styles.list}>
             {node.cases.map((c, i) => (
-              <RowShell key={c.uid} index={i} testId={`case-${i}`}
+              <RowShell key={c.uid} index={i} testId={`case-${i}`} onDragStart={setDrag} onDropAt={dropOn('cases')}
                 title={<span>case {i + 1}{c.when === undefined ? ((node.pick ?? 'first') === 'first' ? ' · default' : ' · always') : ''}</span>}
                 onUp={i > 0 ? () => edits.moveNodeRow(doc, a, node.uid, 'cases', i, i - 1) : undefined}
                 onDown={i < node.cases.length - 1 ? () => edits.moveNodeRow(doc, a, node.uid, 'cases', i, i + 1) : undefined}
@@ -288,6 +299,8 @@ function ChoiceEditor({ conv, node, base, set, project }: { conv: LoadedConversa
   const file = conv.file
   const doc = useDoc()!
   const port = useViewStore(s => s.port)
+  const [drag, setDrag] = useState<number | null>(null)
+  const dropOn = (i: number) => { if (drag !== null && drag !== i) edits.moveNodeRow(doc, a, node.uid, 'options', drag, i); setDrag(null) }
   const topics: PickItem[] = useMemo(() => project.conversations.filter(c => {
     const f = c.file
     const start = f.nodes.find(n => n.uid === f.entries.start)
@@ -305,7 +318,7 @@ function ChoiceEditor({ conv, node, base, set, project }: { conv: LoadedConversa
             const target = project.index.conversationByAddress.get(o.include)?.file
             const start = target?.nodes.find(n => n.uid === target.entries.start)
             return (
-              <RowShell key={o.uid} index={i} onUp={up} onDown={down} onRemove={remove} testId={`option-${i}`} title={<span>row {i + 1} · include</span>}>
+              <RowShell key={o.uid} index={i} onUp={up} onDown={down} onRemove={remove} testId={`option-${i}`} title={<span>row {i + 1} · include</span>} onDragStart={setDrag} onDropAt={dropOn}>
                 <Row label="topic" path={`${op}.include`} required><Picker items={topics} value={o.include} onPick={t => set(`options[${i}].include`, t.key, 'Change include')} testId={`include-${i}-topic`} placeholder="choose a topic set" /></Row>
                 <Row label="when" path={`${op}.when`}><ExprField address={a} path={`${op}.when`} value={o.when} optional onCommit={w => set(`options[${i}].when`, w, 'Edit when', `${o.uid}:when`)} placeholder="always" /></Row>
                 {start?.type === 'choice' && <div className={styles.preview} data-testid={`include-${i}-preview`}>{start.options.filter(isOption).map(x => <span key={x.uid}>• {x.text || '(empty)'}{x.once ? ' · once' : ''}</span>)}</div>}
@@ -313,7 +326,7 @@ function ChoiceEditor({ conv, node, base, set, project }: { conv: LoadedConversa
             )
           }
           return (
-            <RowShell key={o.uid} index={i} onUp={up} onDown={down} onRemove={remove} testId={`option-${i}`} selected={port?.port === `option:${o.uid}`}
+            <RowShell key={o.uid} index={i} onUp={up} onDown={down} onRemove={remove} testId={`option-${i}`} selected={port?.port === `option:${o.uid}`} onDragStart={setDrag} onDropAt={dropOn}
               title={<><span>option {i + 1}</span><Uid uid={o.uid} /></>}>
               <div data-path={`${op}.text`}><TextField address={a} path={`${op}.text`} value={o.text} onCommit={t => set(`options[${i}].text`, t ?? '', 'Edit option', `${o.uid}:text`)} label={`option ${i + 1} text`} testId={`option-${i}-text`} /></div>
               <Row label="when" path={`${op}.when`}><ExprField address={a} path={`${op}.when`} value={o.when} optional onCommit={w => set(`options[${i}].when`, w, 'Edit when', `${o.uid}:when`)} placeholder="always offered" testId={`option-${i}-when`} /></Row>

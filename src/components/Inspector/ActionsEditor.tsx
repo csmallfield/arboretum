@@ -10,6 +10,7 @@
  * an option's); every change goes through `onChange` as one edit.
  */
 
+import { useState } from 'react'
 import { commandArgs, isNumeric, newAction, parseTypeName, type Action, type Project, type SetOp } from '@/bdf4'
 import { Choice, ExprField, Picker, RowShell, Toggle, type PickItem } from '@/components/Fields/Fields'
 import { useDoc } from '@/hooks/useProject'
@@ -45,6 +46,7 @@ export function ActionsEditor({ address, path, actions, onChange, roles = [], pa
   required?: boolean
 }) {
   const doc = useDoc()
+  const [drag, setDrag] = useState<number | null>(null)
   if (!doc) return null
   const project = doc.project
   const list = actions ?? []
@@ -63,7 +65,7 @@ export function ActionsEditor({ address, path, actions, onChange, roles = [], pa
           const ops = t && isNumeric(t) ? OPS.number : t?.k === 'string' ? OPS.string : OPS.other
           return (
             <RowShell key={i} index={i} title={<><span className={styles.kindBadge} data-kind="set">set</span>{target && <span className={styles.typeHint}>{target}</span>}</>}
-              onUp={i > 0 ? () => move(i, i - 1) : undefined} onDown={i < list.length - 1 ? () => move(i, i + 1) : undefined} onRemove={() => remove(i)} testId={`action-${i}`}>
+              onUp={i > 0 ? () => move(i, i - 1) : undefined} onDown={i < list.length - 1 ? () => move(i, i + 1) : undefined} onRemove={() => remove(i)} testId={`action-${i}`} onDragStart={setDrag} onDropAt={to => { if (drag !== null) move(drag, to); setDrag(null) }}>
               <div className={styles.inline}>
                 <Picker items={vars} value={a.set} onPick={it => setAt(i, { ...a, set: it.key })} placeholder="variable" testId={`action-${i}-target`} label="variable to set" />
                 <Choice value={a.op ?? '='} options={ops} onChange={op => setAt(i, op === '=' || !op ? withoutKey({ ...a }, 'op') : { ...a, op })} label="operator" testId={`action-${i}-op`} />
@@ -76,7 +78,7 @@ export function ActionsEditor({ address, path, actions, onChange, roles = [], pa
         const blocking = decl?.blocking === true
         return (
           <RowShell key={i} index={i} title={<><span className={styles.kindBadge} data-kind="cmd">cmd</span>{blocking && <span className={styles.typeHint}>{a.at === 'end' ? 'deferred' : a.wait === false ? 'blocking · no wait' : 'blocking · waits'}</span>}</>}
-            onUp={i > 0 ? () => move(i, i - 1) : undefined} onDown={i < list.length - 1 ? () => move(i, i + 1) : undefined} onRemove={() => remove(i)} testId={`action-${i}`}>
+            onUp={i > 0 ? () => move(i, i - 1) : undefined} onDown={i < list.length - 1 ? () => move(i, i + 1) : undefined} onRemove={() => remove(i)} testId={`action-${i}`} onDragStart={setDrag} onDropAt={to => { if (drag !== null) move(drag, to); setDrag(null) }}>
             <Picker items={cmds} value={a.cmd} onPick={it => setAt(i, { cmd: it.key, ...commandArgs(it.key, project), ...(a.at ? { at: a.at } : {}) })} placeholder="command" testId={`action-${i}-cmd`} label="command" />
             {(decl?.args ?? []).map(arg => (
               <div key={arg.name} className={styles.argRow}>

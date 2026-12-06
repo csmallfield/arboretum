@@ -68,7 +68,7 @@ export function ConversationEditor({ conv, project }: { conv: LoadedConversation
 
       <Section title="Entries" count={Object.keys(f.entries).length}>
         {Object.entries(f.entries).sort(([x], [y]) => (x === 'start' ? -1 : y === 'start' ? 1 : x < y ? -1 : 1)).map(([n, u]) => (
-          <div key={n} className={styles.editRow} data-testid={`entry-${n}`}>
+          <div key={n} className={styles.nameRow} data-testid={`entry-${n}`}>
             {n === 'start' ? <span className={styles.label}>start</span> : <RenameInput value={n} onRename={to => { const r = edits.renameEntryEdit(doc, a, n, to); report(r, `Renamed entry ${n} → ${to}`); return r.ok }} label={`entry ${n}`} testId={`entry-${n}-name`} />}
             <div className={styles.inline}>
               <Target uid={u} address={a} label={nodeItems(f).find(i => i.key === u)?.label ?? u} />
@@ -82,7 +82,7 @@ export function ConversationEditor({ conv, project }: { conv: LoadedConversation
 
       <Section title="Roles and params">
         {Object.entries(f.roles ?? {}).map(([r, t]) => (
-          <div key={`r:${r}`} className={styles.editRow} data-testid={`role-${r}`}>
+          <div key={`r:${r}`} className={styles.nameRow} data-testid={`role-${r}`}>
             <RenameInput value={r} onRename={to => { const res = edits.renameRoleEdit(doc, a, r, to); report(res, `Renamed role ${r} → ${to}`); return res.ok }} label={`role ${r}`} testId={`role-${r}-name`} />
             <div className={styles.inline}>
               <span className={styles.typeHint}>role</span>
@@ -92,7 +92,7 @@ export function ConversationEditor({ conv, project }: { conv: LoadedConversation
           </div>
         ))}
         {Object.entries(f.params ?? {}).map(([p, d]) => (
-          <div key={`p:${p}`} className={styles.editRow} data-testid={`param-${p}`}>
+          <div key={`p:${p}`} className={styles.nameRow} data-testid={`param-${p}`}>
             <RenameInput value={p} onRename={to => { const res = edits.renameParamEdit(doc, a, p, to); report(res, `Renamed param ${p} → ${to}`); return res.ok }} label={`param ${p}`} testId={`param-${p}-name`} />
             <div className={styles.inline}>
               <span className={styles.typeHint}>param</span>
@@ -115,7 +115,7 @@ export function ConversationEditor({ conv, project }: { conv: LoadedConversation
         ) : (
           <>
             <Row label="entity"><Picker items={entities} value={f.dispatch.entity} onPick={i => set('dispatch.entity', i.key, 'Change dispatch entity')} placeholder="any entity" testId="dispatch-entity" />{f.dispatch.entity && <button className={styles.linkSmall} onClick={() => set('dispatch.entity', undefined, 'Any entity')}>any</button>}</Row>
-            <Row label="tags" path="dispatch.tags"><TagsField dispatch tags={f.dispatch.tags} onChange={t => set('dispatch.tags', t ?? [], 'Edit dispatch tags')} /></Row>
+            <Row label="tags" path="dispatch.tags"><TagsField dispatch tags={f.dispatch.tags} onChange={t => { if (t?.length) set('dispatch.tags', t, 'Edit dispatch tags'); else toast.warning('A dispatch block needs at least one tag — remove the block instead') }} /></Row>
             <Row label="when" path="dispatch.when"><ExprField address={a} path="dispatch.when" value={f.dispatch.when} optional onCommit={v => set('dispatch.when', v, 'Edit dispatch when', `${f.uid}:dwhen`)} placeholder="always" /></Row>
             <Row label="priority"><NumberInput value={f.dispatch.priority} onCommit={v => set('dispatch.priority', v, 'Edit priority')} placeholder="0" /></Row>
             <button className={styles.linkSmall} onClick={() => set('dispatch', undefined, 'Remove dispatch')}>remove dispatch block</button>

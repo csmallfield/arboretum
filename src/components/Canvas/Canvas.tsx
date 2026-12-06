@@ -278,8 +278,8 @@ export function Canvas() {
     const typing = (t: EventTarget | null) => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable)
     const down = (e: KeyboardEvent) => {
       if (typing(e.target)) return
-      // keys belong to the canvas unless focus is in another panel's control
-      const inPanel = (e.target as HTMLElement)?.closest?.('aside, [role="dialog"]')
+      // keys belong to the canvas unless focus is in the inspector, Playtest or a dialog (the project tree hands them on)
+      const inPanel = (e.target as HTMLElement)?.closest?.('aside[aria-label="Inspector"], aside[aria-label="Playtest"], [role="dialog"], [role="menu"]')
       if (inPanel) return
       const mod = e.ctrlKey || e.metaKey
       const v = useViewStore.getState()

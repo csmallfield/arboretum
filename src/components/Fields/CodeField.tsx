@@ -23,7 +23,18 @@
  *              until it does
  *   explicit   (in place on the canvas) Enter commits, Escape cancels, Tab
  *              commits and asks for the next row
+ *
+ * A text field has a small insert menu ({…}) that writes the skeleton of a
+ * value, plural or select placeholder at the caret — ICU's syntax, so
+ * nobody has to remember it — and selects the part to fill in first.
  */
+
+/** Placeholder skeletons for the text insert menu: the text, and the range to select after inserting. */
+const SKELETONS: { key: string; label: string; text: string; select: [number, number] }[] = [
+  { key: 'value', label: 'Value  {name}', text: '{name}', select: [1, 5] },
+  { key: 'plural', label: 'Plural  {n, plural, …}', text: '{n, plural, one {# thing} other {# things}}', select: [1, 2] },
+  { key: 'select', label: 'Select  {x, select, …}', text: '{x, select, other {…}}', select: [1, 2] },
+]
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -98,7 +109,17 @@ export const CodeField = memo(function CodeField(p: CodeFieldProps) {
   const caretRef = useRef<HTMLSpanElement>(null)
   const [caret, setCaret] = useState(0)
   const [popAt, setPopAt] = useState<{ x: number; y: number; up: boolean } | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
   const committed = useRef(value)
+  const insert = (sk: typeof SKELETONS[number]) => {
+    const ta = taRef.current
+    const at = ta ? ta.selectionStart : draft.length
+    const end = ta ? ta.selectionEnd : draft.length
+    const src = draft.slice(0, at) + sk.text + draft.slice(end)
+    setMenuOpen(false)
+    change(src, at + sk.select[1])
+    requestAnimationFrame(() => { const t = taRef.current; if (t) { t.focus(); t.setSelectionRange(at + sk.select[0], at + sk.select[1]) } })
+  }
 
   // a change from outside (undo, another view) replaces the draft unless the author is mid-edit with an unparsed draft
   useEffect(() => {
@@ -161,7 +182,7 @@ export const CodeField = memo(function CodeField(p: CodeFieldProps) {
     if (!completion || !caretRef.current) { setPopAt(null); return }
     const r = caretRef.current.getBoundingClientRect()
     const up = r.bottom + 260 > window.innerHeight
-    setPopAt({ x: Math.min(r.left, window.innerWidth - 380), y: up ? r.top - 4 : r.bottom + 4, up })
+    setPopAt({ x: Math.max(4, Math.min(r.left, window.innerWidth - 430)), y: up ? r.top - 4 : r.bottom + 4, up })
   }, [completion, caret, draft])
 
   useEffect(() => { if (p.autoFocus) requestAnimationFrame(() => { const ta = taRef.current; if (!ta) return; ta.focus(); if (p.selectOnFocus) ta.select(); else ta.setSelectionRange(ta.value.length, ta.value.length) }) }, [p.autoFocus, p.selectOnFocus])
@@ -193,6 +214,16 @@ export const CodeField = memo(function CodeField(p: CodeFieldProps) {
   return (
     <div className={styles.wrap} data-kind={kind} data-focused={focused || undefined} data-error={errs.length > 0 || (p.external?.length ?? 0) > 0 || undefined} data-testid={p.testId}>
       <div className={styles.box}>
+        {kind === 'text' && mode === 'live' && (
+          <span className={styles.insertWrap}>
+            <button type="button" className={styles.insertBtn} onClick={() => setMenuOpen(o => !o)} title="Insert a placeholder (value, plural, select)" aria-label="Insert a placeholder" aria-expanded={menuOpen} data-testid="insert-placeholder">{'{…}'}</button>
+            {menuOpen && (
+              <span className={styles.insertMenu} role="menu" onPointerDown={e => e.preventDefault()}>
+                {SKELETONS.map(sk => <button type="button" key={sk.key} role="menuitem" onClick={() => insert(sk)} data-testid={`insert-${sk.key}`}>{sk.label}</button>)}
+              </span>
+            )}
+          </span>
+        )}
         {focused && <pre className={`${styles.mirror} ${styles.probe} ${kind === 'expr' ? styles.code : styles.prose}`} aria-hidden="true">{before}<span ref={caretRef}>|</span></pre>}
         <pre ref={mirrorRef} className={`${styles.mirror} ${kind === 'expr' ? styles.code : styles.prose}`} aria-hidden="true">
           {segs.map((s, i) => <span key={i} className={`${styles[s.k] ?? ''} ${s.err ? styles.err : ''}`}>{s.t}</span>)}
