@@ -10,6 +10,7 @@ import { CallablesDoc } from './CallablesDoc'
 import { CheckModelsDoc } from './CheckModelsDoc'
 import { EntitiesDoc } from './EntitiesDoc'
 import { EnumsDoc } from './EnumsDoc'
+import { LineSheet } from './LineSheet'
 import { RulesDoc } from './RulesDoc'
 import { SettingsDoc } from './SettingsDoc'
 import { TagsDoc } from './TagsDoc'
@@ -50,6 +51,6 @@ export function DocView({ kind }: { kind: DocKind }) {
     case 'entities': return <EntitiesDoc />
     case 'rules': return <RulesDoc />
     case 'project': return <SettingsDoc />
-    case 'lines': return null
+    case 'lines': return <LineSheet />
   }
 }

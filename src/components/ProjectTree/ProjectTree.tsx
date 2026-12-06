@@ -79,7 +79,8 @@ export function ProjectTree() {
         {section('entities', 'Entities', project.entities.entries.size, 'amber', <Entities project={project} q={q} open={open} toggle={toggle} />, undefined, 'entities')}
         {section('schema', 'Schema', project.schema.variables.size, 'violet', <Schema project={project} q={q} open={open} toggle={toggle} />, undefined, 'variables')}
         {section('rules', 'Rules', project.schema.rules.size, 'sage', <Items q={q} items={[...project.schema.rules.keys()].sort().map(n => ({ id: n, label: n, meta: project.schema.rules.get(n)!.decl.returns, target: { kind: 'rule', name: n } as InspectorTarget, glyph: 'ƒ' }))} />, undefined, 'rules')}
-        <button className={styles.folder} style={{ paddingLeft: 12, marginTop: 8 }} onClick={() => useViewStore.getState().openDoc('project')} data-testid="open-project-settings">⚙ Project settings</button>
+        <button className={styles.folder} style={{ paddingLeft: 12, marginTop: 8 }} onClick={() => useViewStore.getState().openDoc('lines')} data-testid="open-line-sheet">☰ Line sheet</button>
+        <button className={styles.folder} style={{ paddingLeft: 12 }} onClick={() => useViewStore.getState().openDoc('project')} data-testid="open-project-settings">⚙ Project settings</button>
       </div>
       {dialog && <ConversationDialog mode={dialog} onClose={() => setDialog(null)} />}
     </aside>

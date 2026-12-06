@@ -12,6 +12,7 @@
  */
 
 import { useEffect, useState } from 'react'
+import { targetLocales } from '@/bdf4'
 import { startDefaults } from '@/editor/play/defaults'
 import { useConversation, useProject } from '@/hooks/useProject'
 import { navigateTo } from '@/components/ProblemsPanel/navigate'
@@ -26,6 +27,7 @@ import styles from './PlayPanel.module.css'
 
 export function PlayPanel() {
   const project = useProject()
+  const locales = project ? [project.config?.source_locale ?? 'en', ...targetLocales(project)] : []
   const address = useViewStore(s => s.address)
   const conv = useConversation(address)
   const selected = useViewStore(s => s.selected)
@@ -73,6 +75,12 @@ export function PlayPanel() {
             <button key={t} role="tab" aria-selected={st.tab === t} className={st.tab === t ? styles.tabOn : styles.tab} onClick={() => st.setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>
           ))}
         </div>
+        {locales.length > 1 && (
+          <select className={styles.selSmall} value={st.options.locale ?? locales[0]} aria-label="Locale" data-testid="play-locale" title="The locale lines are shown in (untranslated lines fall back to the source)"
+            onChange={e => { st.setOptions({ locale: e.target.value === locales[0] ? undefined : e.target.value }); const c = usePlayStore.getState().controller; if (c?.point) usePlayStore.getState().play(c.point, { ...c.options, locale: e.target.value === locales[0] ? undefined : e.target.value }) }}>
+            {locales.map(l => <option key={l}>{l}</option>)}
+          </select>
+        )}
         <button className={styles.closeBtn} onClick={() => useViewStore.getState().setPanel('playOpen', false)} aria-label="Close Playtest">×</button>
       </header>
 

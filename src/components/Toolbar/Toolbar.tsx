@@ -74,6 +74,7 @@ export function Toolbar() {
     { label: source?.kind === 'folder' ? 'Revert to disk' : 'Reset example', danger: true, onClick: () => void project.revert() },
     { label: 'Open example (Wayside)', divider: true, onClick: () => void project.openExample() },
     { label: 'Project settings', divider: true, onClick: () => view.openDoc('project') },
+    { label: 'Line sheet', onClick: () => view.openDoc('lines') },
   ]
 
   return (

@@ -44,6 +44,8 @@ export interface RunOptions {
   /** the entity the conversation is with (entry and node starts) */
   partner?: string
   roles?: Record<string, string>
+  /** the locale lines are rendered in (a translation, falling back to the source per line); default the source */
+  locale?: string
 }
 
 /** Where a transcript item happened, to select it on the canvas. */
@@ -161,7 +163,7 @@ export class PlayController {
     const host = new MockHost(this.program)
     host.onCommand = c => this.onCommand(c)
     this.host = host
-    const rt = new Runtime(this.program, { host, seed, trace: e => this.onTrace(e) })
+    const rt = new Runtime(this.program, { host, seed, trace: e => this.onTrace(e), ...(this.options.locale ? { locale: this.options.locale } : {}) })
     host.entities = rt.entities
     this.rt = rt
     return rt
