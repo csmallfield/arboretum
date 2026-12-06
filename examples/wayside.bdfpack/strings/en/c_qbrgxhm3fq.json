@@ -25,6 +25,14 @@
       }
     ]
   },
+  "l_4p0tjbe5ct": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Back already? Same as before, then."
+      }
+    ]
+  },
   "l_5ac6ezvwew": {
     "parts": [
       {
@@ -97,6 +105,14 @@
       {
         "k": "lit",
         "v": "Show me what you're selling."
+      }
+    ]
+  },
+  "l_jpbvgfgd1e": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "They say raiders are on the east road."
       }
     ]
   },
@@ -246,6 +262,52 @@
       {
         "k": "lit",
         "v": "Come back dry next time."
+      }
+    ]
+  },
+  "l_5vshyehbbz": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "At the gates? Then stop talking and help me with the shutters!"
+      }
+    ]
+  },
+  "l_d3wdr0z6gw": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Raiders have come before. The Wayside is still standing."
+      }
+    ]
+  },
+  "l_h7sv05932p": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Raiders. I'll keep the cellar door unbarred, then."
+      }
+    ]
+  },
+  "l_1vd0wsfx51": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Where was I? Right. What'll it be, "
+      },
+      {
+        "k": "value",
+        "e": {
+          "k": "field",
+          "of": {
+            "k": "pc"
+          },
+          "name": "name"
+        }
+      },
+      {
+        "k": "lit",
+        "v": "?"
       }
     ]
   }

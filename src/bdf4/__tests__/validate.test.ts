@@ -103,8 +103,8 @@ describe('topics', () => {
 
 describe('names', () => {
   it('rejects a role that shadows an entity id, and a variable a role would shadow', () => {
-    // the new role is also unbound at both call sites
-    expect(withChanges({ [BARTER]: o => { o.roles.marta = 'ref:Character' } })).toEqual(['binding.missing @ nodes[11]', 'binding.missing @ nodes[2]', 'name.ambiguous @ roles.marta'])
+    // the new role is also unbound at all three call sites
+    expect(withChanges({ [BARTER]: o => { o.roles.marta = 'ref:Character' } })).toEqual(['binding.missing @ nodes[11]', 'binding.missing @ nodes[2]', 'binding.missing @ nodes[2]', 'name.ambiguous @ roles.marta'])
     expect(withChanges({
       'schema/core.schema.json': o => { o.variables['merchant.rep'] = { type: 'int' } },
     // rule (a) then reads merchant.rep as the int variable, so the barter gate no longer type-checks either
@@ -154,7 +154,7 @@ describe('nodes', () => {
   })
 
   it('accepts wait on a blocking command and at: end on any command', () => {
-    expect(withChanges({ [MARTA]: o => { node(o, 'do').do[3].wait = true; node(o, 'do').do[4].at = 'end' } })).toEqual([])
+    expect(withChanges({ [MARTA]: o => { node(o, 'do').do[4].wait = true; node(o, 'do').do[5].at = 'end' } })).toEqual([])
   })
 
   it('rejects a when on a Choice without otherwise', () => {

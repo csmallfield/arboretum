@@ -33,15 +33,17 @@ describe('Wayside fixture', () => {
     const p = wayside()
     const nodes = p.conversations.flatMap(c => c.file.nodes)
     expect(p.conversations.length).toBeGreaterThanOrEqual(8)
-    expect(p.conversations.length).toBeLessThanOrEqual(12)
+    expect(p.conversations.length).toBeLessThanOrEqual(14)
     expect(nodes.length).toBeGreaterThanOrEqual(60)
-    expect(nodes.length).toBeLessThanOrEqual(100)
+    expect(nodes.length).toBeLessThanOrEqual(120)
     expect(new Set(nodes.map(n => n.type))).toEqual(new Set(['line', 'choice', 'do', 'select', 'check', 'call', 'jump', 'end']))
     const picks = new Set(nodes.flatMap(n => (n.type === 'line' ? [n.pick ?? 'first'] : [])))
     expect(picks).toEqual(new Set(['first', 'sequence', 'cycle', 'shuffle', 'random']))
     const retries = new Set(nodes.flatMap(n => (n.type === 'check' ? [n.retry ?? 'never'] : [])))
     expect(retries).toEqual(new Set(['never', 'always', 'after_change']))
-    expect(new Set(p.conversations.map(c => c.file.kind))).toEqual(new Set(['scene', 'topic', 'bark']))
+    expect(new Set(p.conversations.map(c => c.file.kind))).toEqual(new Set(['scene', 'topic', 'bark', 'logic']))
+    expect(new Set(p.conversations.map(c => c.file.interrupt ?? 'abandon'))).toEqual(new Set(['abandon', 'suspend', 'never']))
+    expect(p.schema.rules.size).toBeGreaterThan(0)
   })
 
   it('round-trips every file byte for byte through the canonical writer', () => {
@@ -75,7 +77,7 @@ describe('indexes', () => {
   })
 
   it('records callers of a conversation', () => {
-    expect(p.index.callers.get('shared/barter')?.map(r => `${r.kind}:${r.conversation}`).sort()).toEqual(['call:inn/marta_greeting', 'call:road/bryn_pedlar'])
+    expect(p.index.callers.get('shared/barter')?.map(r => `${r.kind}:${r.conversation}`).sort()).toEqual(['call:inn/marta_greeting', 'call:road/bryn_pedlar', 'call:road/wandering_pedlar'])
     expect(p.index.callers.get('shared/common_topics')?.map(r => r.kind)).toEqual(['include', 'include'])
     expect(p.index.callers.get('road/bryn_farewell')?.every(r => r.kind === 'jump')).toBe(true)
   })
@@ -90,7 +92,7 @@ describe('indexes', () => {
 
   it('orders dispatch candidates by priority, then specificity', () => {
     const talk = p.index.dispatch.get('talk')!.map(c => `${c.conversation.address}:${c.specificity}`)
-    expect(talk).toEqual(['inn/marta_greeting:entity', 'road/bryn_pedlar:entity', 'inn/patron_greeting:type'])
+    expect(talk).toEqual(['inn/marta_greeting:entity', 'road/bryn_pedlar:entity', 'road/wandering_pedlar:type', 'inn/patron_greeting:type'])
     expect(p.index.dispatch.get('bark')!.map(c => c.priority)).toEqual([5, 0])
   })
 })

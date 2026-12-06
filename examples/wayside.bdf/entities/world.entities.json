@@ -1,0 +1,10 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "entities": {
+    "raid": {
+      "type": "Event",
+      "note": "Raiders on the east road; the event system owns its stage."
+    }
+  }
+}

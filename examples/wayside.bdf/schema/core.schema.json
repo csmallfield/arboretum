@@ -27,6 +27,16 @@
         "sharp"
       ],
       "doc": "The tone the traveller last took."
+    },
+    "EventStage": {
+      "members": [
+        "quiet",
+        "rumoured",
+        "spotted",
+        "at_gates"
+      ],
+      "ordered": true,
+      "doc": "How far along a world event is; the event system advances it."
     }
   },
   "variables": {
@@ -88,6 +98,12 @@
     "last.tone": {
       "type": "Tone",
       "default": "warm"
+    },
+    "world.day": {
+      "type": "int",
+      "owner": "game",
+      "mock": 1,
+      "doc": "Days since the game began. Game time is the game's: dialogue compares against it."
     }
   },
   "functions": {
@@ -221,6 +237,16 @@
         "met": {
           "type": "bool",
           "default": false
+        },
+        "sells": {
+          "type": "bool",
+          "default": false,
+          "doc": "A travelling seller; generated pedlars are registered with it set."
+        },
+        "last_served_day": {
+          "type": "int",
+          "default": 0,
+          "doc": "The world.day this character last served the traveller (game time idiom: a stored day, compared with world.day)."
         }
       }
     },
@@ -229,6 +255,16 @@
         "name": "string",
         "price": "int"
       }
+    },
+    "Event": {
+      "variables": {
+        "stage": {
+          "type": "EventStage",
+          "owner": "game",
+          "mock": "quiet"
+        }
+      },
+      "doc": "A world event the event system runs; dialogue reads its state through the host."
     }
   },
   "tags": {

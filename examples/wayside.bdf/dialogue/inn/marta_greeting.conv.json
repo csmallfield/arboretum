@@ -5,6 +5,8 @@
   "title": "Marta at the bar",
   "kind": "scene",
   "partner": "ref:Character",
+  "interrupt": "suspend",
+  "on_resume": "resumed",
   "dispatch": {
     "entity": "marta",
     "tags": [
@@ -14,7 +16,8 @@
   },
   "entries": {
     "start": "n_g096tvs85b",
-    "after_cellar": "n_qm4aps4cev"
+    "after_cellar": "n_qm4aps4cev",
+    "resumed": "n_gfs31c5x8t"
   },
   "nodes": [
     {
@@ -33,6 +36,11 @@
           "uid": "l_5dcww252jj",
           "when": "marta.rep >= Rep.friend",
           "text": "{pc.name}! Your stool's still warm."
+        },
+        {
+          "uid": "l_4p0tjbe5ct",
+          "when": "served_today(marta)",
+          "text": "Back already? Same as before, then."
         },
         {
           "uid": "l_5ac6ezvwew",
@@ -97,6 +105,15 @@
         },
         {
           "include": "shared/common_topics"
+        },
+        {
+          "uid": "l_jpbvgfgd1e",
+          "when": "raid_news()",
+          "text": "They say raiders are on the east road.",
+          "next": "n_2wk02dzmfr",
+          "tags": [
+            "tone:sharp"
+          ]
         },
         {
           "uid": "l_8vskpqq48q",
@@ -172,6 +189,10 @@
           "set": "inn.tab",
           "op": "+=",
           "to": "0.5"
+        },
+        {
+          "set": "marta.last_served_day",
+          "to": "world.day"
         },
         {
           "cmd": "play_anim",
@@ -270,7 +291,7 @@
       "target": "shared/barter",
       "args": {
         "merchant": "marta",
-        "discount": "marta.rep >= Rep.friend ? 2 : 0"
+        "discount": "haggle_bonus(marta)"
       },
       "next": "n_q7d9yb9jgv"
     },
@@ -335,6 +356,85 @@
       "uid": "n_3as0zg1p4c",
       "type": "end",
       "result": "left"
+    },
+    {
+      "uid": "n_2wk02dzmfr",
+      "type": "call",
+      "target": "inn/raid_reaction",
+      "next": "n_p5yj04vdd3"
+    },
+    {
+      "uid": "n_p5yj04vdd3",
+      "type": "select",
+      "pick": "first",
+      "cases": [
+        {
+          "when": "result == 'bar_the_door'",
+          "next": "n_6hkk0qw0am"
+        },
+        {
+          "when": "result == 'steady'",
+          "next": "n_4vw2m4y2ds"
+        },
+        {
+          "next": "n_mtrybh54dg"
+        }
+      ]
+    },
+    {
+      "uid": "n_6hkk0qw0am",
+      "type": "line",
+      "speaker": "marta",
+      "variants": [
+        {
+          "uid": "l_5vshyehbbz",
+          "text": "At the gates? Then stop talking and help me with the shutters!"
+        }
+      ],
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_4vw2m4y2ds",
+      "type": "line",
+      "speaker": "marta",
+      "variants": [
+        {
+          "uid": "l_d3wdr0z6gw",
+          "text": "Raiders have come before. The Wayside is still standing."
+        }
+      ],
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_mtrybh54dg",
+      "type": "line",
+      "speaker": "marta",
+      "variants": [
+        {
+          "uid": "l_h7sv05932p",
+          "text": "Raiders. I'll keep the cellar door unbarred, then.",
+          "direction": "quiet, worried"
+        }
+      ],
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_gfs31c5x8t",
+      "type": "line",
+      "speaker": "marta",
+      "variants": [
+        {
+          "uid": "l_1vd0wsfx51",
+          "text": "Where was I? Right. What'll it be, {pc.name}?",
+          "direction": "catching her breath after the interruption"
+        }
+      ],
+      "next": "n_cbc7pwv6st"
+    },
+    {
+      "uid": "n_cbc7pwv6st",
+      "type": "end",
+      "note": "Played as a call when the suspended greeting resumes; the hub is then presented again."
     }
   ]
 }

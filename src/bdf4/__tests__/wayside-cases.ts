@@ -5,9 +5,10 @@
  * The cases are generated, not hand-written (examples.test.ts runs them
  * through the reference runtime):
  *
- *   1. every conversation that can be started (not a topic: topics are
- *      reached through their callers) explored from the default state,
- *      started with the partner / roles in START_DEFAULTS;
+ *   1. every conversation that can be started (not a topic or a logic graph:
+ *      topics are reached through their callers, logic graphs by a call or
+ *      run()) explored from the default state, started with the partner /
+ *      roles in START_DEFAULTS, after the runs in BEFORE;
  *   2. every scenario in Wayside's layout files, explored;
  *   3. every dispatch query an NPC can make: find(entity, "talk") explored,
  *      bark(entity, "bark") played;
@@ -30,6 +31,16 @@ export const START_DEFAULTS: Record<string, Omit<StartSpec, 'conversation'>> = {
   'inn/patron_greeting': { partner: 'oskar' },
   'road/bryn_farewell': { partner: 'bryn' },
   'road/bryn_pedlar': { partner: 'bryn' },
+  'road/wandering_pedlar': { partner: 'gen:pedlar_ansel' },
+}
+
+/** Generated pedlars the game registers: one it keeps track of (persistent), one it regenerates on arrival (ephemeral). */
+const ANSEL: Run = { register: { id: 'gen:pedlar_ansel', type: 'Character', fields: { name: 'Ansel the pedlar', voice: 'gen_m2' }, variables: { sells: true } } }
+const WREN: Run = { register: { id: 'gen:pedlar_wren', type: 'Character', fields: { name: 'Wren the pedlar', voice: 'gen_f1' }, variables: { sells: true }, ephemeral: true } }
+
+/** Runs played before a conversation is started by the default exploration. */
+export const BEFORE: Record<string, Run[]> = {
+  'road/wandering_pedlar': [ANSEL],
 }
 
 const start = (conversation: string, inputs: (number | string)[], over: Omit<StartSpec, 'conversation'> = {}): Run =>
@@ -117,6 +128,57 @@ export const CASES: Omit<ConformanceCase, 'transcript'>[] = [
     start('inn/marta_greeting', [], { partner: undefined }),
     start('inn/marta_greeting', [], { partner: 'ale' }),
   ] },
+  // ── game integration (§6.6 entities, §9.3 rules, §7.1 logic graphs, §10.10–§10.11) ──
+  { name: 'raid news: a rule over a game-owned event stage offers Marta a topic; a logic graph decides how she takes it', setup: { variables: { 'raid.stage': 'rumoured' } }, runs: [
+    start('inn/marta_greeting', [7, 'roll', 8]),
+  ] },
+  { name: 'raid at the gates: the same logic graph, called from dialogue, bars the door', setup: { variables: { 'raid.stage': 'at_gates' } }, runs: [
+    start('inn/marta_greeting', [7, 8]),
+  ] },
+  { name: 'the event system asks without a dialogue: run() a logic graph, evaluate() rules', setup: { variables: { 'raid.stage': 'at_gates', 'marta.rep': 'friend' } }, runs: [
+    { run: { conversation: 'inn/raid_reaction', partner: 'marta' } },
+    { evaluate: { rule: 'raid_news' } },
+    { evaluate: { rule: 'haggle_bonus', args: { seller: 'marta' } } },
+    { evaluate: { rule: 'served_today', args: { who: 'bryn' } } },
+  ] },
+  { name: 'run() resolves a logic graph\'s check without a step beside a parked dialogue, which resumes with its run scope intact', setup: { variables: { 'raid.stage': 'spotted' } }, runs: [
+    start('inn/marta_greeting', [1, 'interrupt']),
+    { run: { conversation: 'inn/raid_reaction', partner: 'oskar' } },
+    { resume: {}, inputs: [1, 1, 8] },
+  ] },
+  { name: 'generated pedlars through shared/barter: a reload keeps the persistent one\'s memory and forgets the ephemeral one\'s', setup: { seed: 3 }, runs: [
+    ANSEL, WREN,
+    { find: { entity: 'gen:pedlar_ansel', tag: 'talk' }, inputs: [0, 2, 'failure', 3, 1] },
+    { find: { entity: 'gen:pedlar_wren', tag: 'talk' }, inputs: [0, 2, 'failure', 3, 1] },
+    { find: { entity: 'gen:pedlar_ansel', tag: 'talk' }, inputs: ['reload', 0, 2, 'roll', 3, 1] },
+    { find: { entity: 'gen:pedlar_wren', tag: 'talk' }, inputs: [0, 2, 'roll', 3, 1] },
+    { unregister: 'gen:pedlar_wren' },
+  ] },
+  { name: 'no pedlar comes when raiders are near: a rule gates the generic pedlar\'s dispatch', setup: { variables: { 'raid.stage': 'spotted' } }, runs: [
+    ANSEL, { find: { entity: 'gen:pedlar_ansel', tag: 'talk' } },
+  ] },
+  { name: 'an interruption: the cellar brawl suspends Marta\'s greeting, a save is reloaded meanwhile, and she resumes through on_resume', runs: [
+    start('inn/marta_greeting', [1, 'interrupt']),
+    start('inn/cellar_dispute', ['reload', 1, 'reload', 0]),
+    { resume: {}, inputs: [7] },
+  ] },
+  { name: 'a parked greeting abandoned: stop(parked) after another dialogue', runs: [
+    start('inn/marta_greeting', ['interrupt']),
+    start('inn/patron_greeting', []),
+    { stop: 'parked' },
+  ] },
+  { name: 'game time: Marta remembers she served you today (world.day against a stored day)', setup: { variables: { 'world.day': 3 } }, runs: [
+    start('inn/marta_greeting', [1, 7]),
+    start('inn/marta_greeting', [7]),
+  ] },
+  { name: 'ERROR PATH: Bryn will not be interrupted mid-deal (interrupt: never), nor started over; an entity in use cannot be unregistered', runs: [
+    { find: { entity: 'bryn', tag: 'talk' }, inputs: ['interrupt', 'leave'] },
+    start('inn/marta_greeting', [4]),
+    WREN, { find: { entity: 'gen:pedlar_wren', tag: 'talk' }, inputs: ['leave'] },
+    { unregister: 'gen:pedlar_wren' },
+    start('inn/marta_greeting', [7]),
+    { unregister: 'gen:pedlar_wren' },
+  ] },
 ]
 
 /** Cases that exercise an error path on purpose; every other case must end with errors=0. */
@@ -126,14 +188,14 @@ const ENTITIES = ['bryn', 'dov', 'marta', 'oskar']
 
 export function waysideCases(project: Project, program: Program): ConformanceCase[] {
   const out: ConformanceCase[] = []
-  const startable = project.conversations.filter(conv => conv.file.kind !== 'topic')
+  const startable = project.conversations.filter(conv => conv.file.kind !== 'topic' && conv.file.kind !== 'logic')
   for (const conv of startable) {
-    out.push(...explore(program, start(conv.address, []), { label: conv.address, maxDecisions: 5, maxPaths: 24 }))
+    out.push(...explore(program, start(conv.address, []), { label: conv.address, before: BEFORE[conv.address], maxDecisions: 5, maxPaths: 24 }))
   }
   for (const conv of startable) {
     for (const s of conv.layout?.scenarios ?? []) {
       const { setup, start: st } = scenarioStart(s)
-      out.push(...explore(program, start(conv.address, [], st), { label: `${conv.address} (${s.title ?? s.uid})`, setup, maxDecisions: 4, maxPaths: 16 }))
+      out.push(...explore(program, start(conv.address, [], st), { label: `${conv.address} (${s.title ?? s.uid})`, setup, before: BEFORE[conv.address], maxDecisions: 4, maxPaths: 16 }))
     }
   }
   for (const entity of ENTITIES) {

@@ -5,6 +5,7 @@
   "title": "Bryn the pedlar",
   "kind": "scene",
   "partner": "ref:Character",
+  "interrupt": "never",
   "dispatch": {
     "entity": "bryn",
     "tags": [

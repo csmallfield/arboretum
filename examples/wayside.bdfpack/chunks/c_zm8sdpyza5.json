@@ -3,6 +3,7 @@
   "address": "road/bryn_pedlar",
   "kind": "scene",
   "partner": "Character",
+  "interrupt": "never",
   "entries": {
     "start": "n_50zywb4wjc"
   },

@@ -4,6 +4,7 @@
   "uid": "c_7zat6r734n",
   "title": "Bryn packs up",
   "kind": "scene",
+  "interrupt": "never",
   "entries": {
     "start": "n_2dd2c9yw2x",
     "friendly": "n_7npyft92g5"
@@ -49,6 +50,13 @@
           "args": {
             "shot": "'wide_road'"
           }
+        },
+        {
+          "cmd": "fade",
+          "args": {
+            "seconds": "2.5"
+          },
+          "at": "end"
         }
       ],
       "next": "n_29yezdhaj6"

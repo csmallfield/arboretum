@@ -32,7 +32,7 @@ const program = new Program(filesSource(packFiles) as PackSource)
 const cases = waysideCases(project, program)
 const expectedText = JSON.stringify({
   format: 'bdf-conformance',
-  version: 3,
+  version: 4,
   bdf: '0.4',
   pack: 'wayside.bdfpack',
   content: program.contentHash,
@@ -69,15 +69,17 @@ describe('Wayside pack and conformance transcripts', () => {
     expect(existsSync(EXPECTED) && readFileSync(EXPECTED, 'utf8')).toBe(expectedText)
   })
 
-  it('every conversation but a topic is started at top level, and every topic is called or included', () => {
+  it('every scene and bark is started at top level, every topic is called or included, every logic graph is called and run()', () => {
     const all = cases.filter(c => !isErrorPath(c)).flatMap(c => c.transcript)
     const started = new Set(all.flatMap(l => {
       const m = /^@ (?:start (\S+)|(?:find|bark) \S+ \S+ -> (\S+))/.exec(l)
       return m ? [m[1] ?? m[2]] : []
     }))
     const entered = new Set(all.flatMap(l => { const m = /^[+~] (?:call|include|jump) (\S+)/.exec(l); return m ? [m[1]] : [] }))
+    const ran = new Set(all.flatMap(l => { const m = /^@ run (\S+)/.exec(l); return m ? [m[1]] : [] }))
     for (const conv of project.conversations) {
       if (conv.file.kind === 'topic') expect(entered.has(conv.address), conv.address).toBe(true)
+      else if (conv.file.kind === 'logic') expect(entered.has(conv.address) && ran.has(conv.address), conv.address).toBe(true)
       else expect(started.has(conv.address), conv.address).toBe(true)
     }
   })
@@ -123,6 +125,24 @@ describe('Wayside pack and conformance transcripts', () => {
       ['abandoned by start()', /^= ABANDONED$/],
       ['stop()', /^@ stop$/],
       ['leave', /^@ leave$/],
+      // game integration
+      ['a rule gates a topic (raid news)', /^\? \d+ \S+ They say raiders are on the east road\.$/],
+      ['a game-owned per-entity variable read through the host', /^read raid\.stage=\d+$/],
+      ['a logic graph called from dialogue', /^\+ call inn\/raid_reaction start$/],
+      ['a logic graph run()', /^@ run inn\/raid_reaction /],
+      ['a check resolved without a step', /^% auto /],
+      ['evaluate() a rule', /^@ evaluate haggle_bonus seller=marta$/],
+      ['register a persistent entity', /^@ register gen:pedlar_ansel Character$/],
+      ['register an ephemeral entity', /^@ register gen:pedlar_wren Character ephemeral$/],
+      ['a registered entity as partner, through shared/barter', /^> gen:pedlar_\w+ \S+: That's the price/],
+      ['a registered entity\'s per-partner memory survives a reload', /^check n_xzm9sksdda@gen:pedlar_ansel=failure$/],
+      ['unregister', /^@ unregister gen:pedlar_wren$/],
+      ['interrupt suspends', /^= SUSPENDED$/],
+      ['resume through on_resume', /^\+ call inn\/marta_greeting resumed$/],
+      ['stop the parked dialogue', /^@ stop parked$/],
+      ['interrupt: never refuses', /^# interrupt\.refused$/],
+      ['a blocking deferred command awaited at a normal End', /^!!> fade seconds=2\.5$/],
+      ['game time: a stored day compared with world.day', /Back already\? Same as before, then\.$/],
     ]
     for (const [name, re] of features) expect(has(re), name).toBe(true)
   })

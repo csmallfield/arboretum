@@ -31,6 +31,7 @@ describe('the save/restore property', () => {
   it('restoring at every step of every Wayside case continues with the same transcript', () => {
     let restores = 0
     const inOptionDo = new Set<string>()
+    const states = new Set<string>()
     for (const c of cases) {
       const r = new Runner(program, c)
       // a save after the dialogue ended restores to an end step without its result (the host
@@ -47,6 +48,10 @@ describe('the save/restore property', () => {
         expect(hostless(resumed.out), `${c.name} restored after ${s.out.length} lines`).toEqual(hostless(c.transcript))
         restores++
         // where the save rested: a blocking command inside an option's do, in an included or a called conversation
+        const blob = s.blob as { parked?: unknown; closing?: { waiting?: unknown }; entities: unknown[]; stack: unknown[] }
+        if (blob.parked) states.add(blob.stack.length ? 'parked beside a running dialogue' : 'parked')
+        if (blob.closing?.waiting) states.add('waiting on a deferred blocking command')
+        if (blob.entities.length) states.add('registered entities')
         const stack = (s.blob as { stack: { phase: string; option?: string }[] }).stack
         const top = stack[stack.length - 1]
         if (top?.phase === 'command' && top.option !== undefined && stack.length > 1) inOptionDo.add(stack[stack.length - 2].phase)
@@ -54,6 +59,7 @@ describe('the save/restore property', () => {
     }
     expect(restores).toBeGreaterThan(cases.length * 3)
     expect([...inOptionDo].sort()).toEqual(['call', 'include'])
+    expect([...states].sort()).toEqual(['parked', 'parked beside a running dialogue', 'registered entities', 'waiting on a deferred blocking command'])
   })
 })
 

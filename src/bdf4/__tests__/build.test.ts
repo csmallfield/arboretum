@@ -48,7 +48,7 @@ describe('buildPack', () => {
     expect(Object.values(files).join('')).not.toContain('"src"')
     expect(r.pack.index.conversations['inn/marta_greeting']).toBe('c_qbrgxhm3fq')
     expect(r.pack.index.uids.n_j5scyvzeqb).toBe('c_qbrgxhm3fq')
-    expect(r.pack.index.dispatch.talk.map(d => d.conversation)).toEqual(['c_qbrgxhm3fq', 'c_zm8sdpyza5', 'c_5m9pezretd'])
+    expect(r.pack.index.dispatch.talk.map(d => d.conversation)).toEqual(['c_qbrgxhm3fq', 'c_zm8sdpyza5', 'c_4dq0nm1e3n', 'c_5m9pezretd'])
     expect(r.pack.chunks.c_qbrgxhm3fq.partner).toBe('Character')
   })
 

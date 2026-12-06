@@ -32,6 +32,15 @@
           "sharp"
         ]
       },
+      "EventStage": {
+        "members": [
+          "quiet",
+          "rumoured",
+          "spotted",
+          "at_gates"
+        ],
+        "ordered": true
+      },
       "Stage": {
         "members": [
           "none",
@@ -98,6 +107,11 @@
       "last.tone": {
         "type": "Tone",
         "default": "warm"
+      },
+      "world.day": {
+        "type": "int",
+        "owner": "game",
+        "mock": 1
       },
       "quest.ledger": {
         "type": "Stage",
@@ -331,6 +345,14 @@
           "met": {
             "type": "bool",
             "default": false
+          },
+          "sells": {
+            "type": "bool",
+            "default": false
+          },
+          "last_served_day": {
+            "type": "int",
+            "default": 0
           }
         }
       },
@@ -338,6 +360,15 @@
         "fields": {
           "name": "string",
           "price": "int"
+        }
+      },
+      "Event": {
+        "variables": {
+          "stage": {
+            "type": "EventStage",
+            "owner": "game",
+            "mock": "quiet"
+          }
         }
       }
     }
@@ -416,6 +447,9 @@
         "name": "Coil of rope",
         "price": 3
       }
+    },
+    "raid": {
+      "type": "Event"
     }
   },
   "conversations": {
@@ -425,9 +459,11 @@
     "inn/ledger_quest": "c_75gwcvb6vt",
     "inn/marta_greeting": "c_qbrgxhm3fq",
     "inn/patron_greeting": "c_5m9pezretd",
+    "inn/raid_reaction": "c_nf2xc1cbqp",
     "inn/room_for_night": "c_82bgygsfdt",
     "road/bryn_farewell": "c_7zat6r734n",
     "road/bryn_pedlar": "c_zm8sdpyza5",
+    "road/wandering_pedlar": "c_4dq0nm1e3n",
     "shared/barter": "c_6sf4qdwnhb",
     "shared/common_topics": "c_5d127cx2p6"
   },
@@ -489,6 +525,30 @@
         "priority": 10
       },
       {
+        "conversation": "c_4dq0nm1e3n",
+        "entity": "Character",
+        "specificity": "type",
+        "priority": 5,
+        "when": {
+          "k": "and",
+          "a": {
+            "k": "entity_var",
+            "of": {
+              "k": "partner"
+            },
+            "name": "sells"
+          },
+          "b": {
+            "k": "not",
+            "a": {
+              "k": "rule",
+              "name": "raid_news",
+              "args": []
+            }
+          }
+        }
+      },
+      {
         "conversation": "c_5m9pezretd",
         "entity": "Character",
         "specificity": "type",
@@ -497,8 +557,10 @@
     ]
   },
   "uids": {
+    "l_0zzphn0vff": "c_4dq0nm1e3n",
     "l_13hc7ymx6p": "c_6sf4qdwnhb",
     "l_1qvcg0mk5r": "c_8rdppvrbc2",
+    "l_1vd0wsfx51": "c_qbrgxhm3fq",
     "l_1w0sjm67gk": "c_75gwcvb6vt",
     "l_2h5wze68ws": "c_82bgygsfdt",
     "l_2k1xrxnh2a": "c_qbrgxhm3fq",
@@ -512,12 +574,14 @@
     "l_3v89yxe976": "c_5d127cx2p6",
     "l_4f5vp9d7ae": "c_8rdppvrbc2",
     "l_4hmprf1xk3": "c_6sf4qdwnhb",
+    "l_4p0tjbe5ct": "c_qbrgxhm3fq",
     "l_4vm5pjcanp": "c_8rdppvrbc2",
     "l_524nxz33dn": "c_6sf4qdwnhb",
     "l_5ac6ezvwew": "c_qbrgxhm3fq",
     "l_5dcww252jj": "c_qbrgxhm3fq",
     "l_5kekc5cggj": "c_qbrgxhm3fq",
     "l_5q2xmar5kr": "c_5m9pezretd",
+    "l_5vshyehbbz": "c_qbrgxhm3fq",
     "l_60nysnyydw": "c_qbrgxhm3fq",
     "l_61rs5nqce4": "c_75gwcvb6vt",
     "l_6kyswrb119": "c_6sf4qdwnhb",
@@ -538,12 +602,16 @@
     "l_cpd2awd834": "c_qbrgxhm3fq",
     "l_cz1c5samj6": "c_8rdppvrbc2",
     "l_d3sd15njx7": "c_5m9pezretd",
+    "l_d3wdr0z6gw": "c_qbrgxhm3fq",
     "l_dqd5jex7z8": "c_2p4v7tgdgq",
     "l_febcvbmqsr": "c_qbrgxhm3fq",
     "l_gd8g5y16e6": "c_msmkfxs145",
     "l_gr8mrtxxnk": "c_5m9pezretd",
+    "l_h531pgbf0c": "c_4dq0nm1e3n",
+    "l_h7sv05932p": "c_qbrgxhm3fq",
     "l_hjt2pgepha": "c_2p4v7tgdgq",
     "l_jefe3z9zab": "c_zm8sdpyza5",
+    "l_jpbvgfgd1e": "c_qbrgxhm3fq",
     "l_k0z94cs77p": "c_zm8sdpyza5",
     "l_ks50zc93b7": "c_8rdppvrbc2",
     "l_mc3fg3cjyz": "c_8rdppvrbc2",
@@ -562,6 +630,7 @@
     "l_rjvaw2cyyf": "c_82bgygsfdt",
     "l_s6p7jz3fzk": "c_5d127cx2p6",
     "l_sjfnys7m1h": "c_zm8sdpyza5",
+    "l_t547658snm": "c_4dq0nm1e3n",
     "l_t9hq4bv62t": "c_82bgygsfdt",
     "l_tprzxh62qj": "c_8rdppvrbc2",
     "l_tzzrw47fgz": "c_qbrgxhm3fq",
@@ -581,8 +650,10 @@
     "l_zj5a4p0bzp": "c_qbrgxhm3fq",
     "n_03tghmyfvr": "c_qbrgxhm3fq",
     "n_063y10jmwk": "c_5d127cx2p6",
+    "n_0c17xhyc9f": "c_nf2xc1cbqp",
     "n_0m9br532bh": "c_qbrgxhm3fq",
     "n_1mfppw5d4p": "c_8rdppvrbc2",
+    "n_1v8tn2wzkz": "c_nf2xc1cbqp",
     "n_243v2kxb32": "c_qbrgxhm3fq",
     "n_27kc7kgc95": "c_7zat6r734n",
     "n_29yezdhaj6": "c_7zat6r734n",
@@ -590,25 +661,30 @@
     "n_2dd2c9yw2x": "c_7zat6r734n",
     "n_2nphhgkae7": "c_8rdppvrbc2",
     "n_2pgnghbvdq": "c_5m9pezretd",
+    "n_2wk02dzmfr": "c_qbrgxhm3fq",
     "n_2yb38hf1d3": "c_8rdppvrbc2",
     "n_30cs87nr1s": "c_8rdppvrbc2",
     "n_3as0zg1p4c": "c_qbrgxhm3fq",
     "n_3zwwzhzay2": "c_6sf4qdwnhb",
+    "n_429pcgv792": "c_nf2xc1cbqp",
     "n_44fdsz81cz": "c_75gwcvb6vt",
     "n_4dxwr3nb64": "c_qbrgxhm3fq",
     "n_4h8rp0y1eb": "c_6sf4qdwnhb",
     "n_4kx8sfbt9x": "c_8rdppvrbc2",
     "n_4mytctzv0j": "c_qbrgxhm3fq",
+    "n_4vw2m4y2ds": "c_qbrgxhm3fq",
     "n_50zywb4wjc": "c_zm8sdpyza5",
     "n_58zxr8bbsn": "c_8rdppvrbc2",
     "n_5t0k3t39m5": "c_zm8sdpyza5",
     "n_69646p0q06": "c_6sf4qdwnhb",
+    "n_6hkk0qw0am": "c_qbrgxhm3fq",
     "n_6nxd7h36nv": "c_qbrgxhm3fq",
     "n_6vgma0ywyh": "c_qbrgxhm3fq",
     "n_7255qh53kb": "c_82bgygsfdt",
     "n_7bwmdhmyz9": "c_2p4v7tgdgq",
     "n_7d3gd5tasd": "c_qbrgxhm3fq",
     "n_7npyft92g5": "c_7zat6r734n",
+    "n_7xbdeyfq31": "c_4dq0nm1e3n",
     "n_8s9rax1q50": "c_6sf4qdwnhb",
     "n_8xv02g82wn": "c_5m9pezretd",
     "n_945za6t7na": "c_zm8sdpyza5",
@@ -616,16 +692,21 @@
     "n_9kxnzcvext": "c_zm8sdpyza5",
     "n_a5nd9afge6": "c_zm8sdpyza5",
     "n_c8m7kjy083": "c_8rdppvrbc2",
+    "n_cbc7pwv6st": "c_qbrgxhm3fq",
     "n_cq5q117qgg": "c_75gwcvb6vt",
+    "n_cq62jjvbf3": "c_4dq0nm1e3n",
     "n_cyvg2by87f": "c_82bgygsfdt",
     "n_den13ahsm7": "c_75gwcvb6vt",
     "n_dh0vsrr2xw": "c_zm8sdpyza5",
+    "n_dnh84fa4sx": "c_nf2xc1cbqp",
+    "n_dpj3zane6t": "c_4dq0nm1e3n",
     "n_ed5yj1fs20": "c_6sf4qdwnhb",
     "n_emm36bmgk7": "c_qbrgxhm3fq",
     "n_f0gy56dtbs": "c_6sf4qdwnhb",
     "n_fd61n5kt09": "c_zm8sdpyza5",
     "n_ftmgxk5mny": "c_qbrgxhm3fq",
     "n_g096tvs85b": "c_qbrgxhm3fq",
+    "n_gfs31c5x8t": "c_qbrgxhm3fq",
     "n_gfy4nv6qdj": "c_5m9pezretd",
     "n_h2fmg3feaa": "c_75gwcvb6vt",
     "n_hcj4cy457v": "c_6sf4qdwnhb",
@@ -637,8 +718,11 @@
     "n_k67ht58j06": "c_6sf4qdwnhb",
     "n_k96vqxbrm1": "c_zm8sdpyza5",
     "n_mh9znkq67n": "c_zm8sdpyza5",
+    "n_mtrybh54dg": "c_qbrgxhm3fq",
     "n_ngqrq44hb4": "c_5d127cx2p6",
     "n_nqwpyhd6q2": "c_qbrgxhm3fq",
+    "n_p5yj04vdd3": "c_qbrgxhm3fq",
+    "n_pp0cqjaq38": "c_4dq0nm1e3n",
     "n_q47syx4c32": "c_5d127cx2p6",
     "n_q7d9yb9jgv": "c_qbrgxhm3fq",
     "n_qm4aps4cev": "c_qbrgxhm3fq",
@@ -653,13 +737,93 @@
     "n_vt5vjhhtgf": "c_5d127cx2p6",
     "n_w75tg2ccxc": "c_8rdppvrbc2",
     "n_w98mj44vq2": "c_8rdppvrbc2",
+    "n_wh489sdyym": "c_nf2xc1cbqp",
     "n_wsqvg8c3c2": "c_82bgygsfdt",
     "n_x57jc0nfg1": "c_qbrgxhm3fq",
+    "n_xp9a43xx6c": "c_nf2xc1cbqp",
     "n_xsj7sde0dy": "c_8rdppvrbc2",
     "n_xzm9sksdda": "c_6sf4qdwnhb",
     "n_z7ab31hfwf": "c_82bgygsfdt",
     "n_zwefpqmzgc": "c_msmkfxs145",
     "n_zx5v2ks7za": "c_82bgygsfdt"
   },
-  "rules": {}
+  "rules": {
+    "raid_news": {
+      "returns": "bool",
+      "expr": {
+        "k": "ge",
+        "type": "enum",
+        "a": {
+          "k": "entity_game",
+          "of": {
+            "k": "entity",
+            "id": "raid"
+          },
+          "name": "stage"
+        },
+        "b": {
+          "k": "enum",
+          "enum": "EventStage",
+          "member": "rumoured",
+          "index": 1
+        }
+      }
+    },
+    "served_today": {
+      "params": {
+        "who": "ref:Character"
+      },
+      "returns": "bool",
+      "expr": {
+        "k": "eq",
+        "a": {
+          "k": "entity_var",
+          "of": {
+            "k": "param",
+            "name": "who"
+          },
+          "name": "last_served_day"
+        },
+        "b": {
+          "k": "game",
+          "name": "world.day"
+        }
+      }
+    },
+    "haggle_bonus": {
+      "params": {
+        "seller": "ref:Character"
+      },
+      "returns": "int",
+      "expr": {
+        "k": "cond",
+        "test": {
+          "k": "ge",
+          "type": "enum",
+          "a": {
+            "k": "entity_var",
+            "of": {
+              "k": "param",
+              "name": "seller"
+            },
+            "name": "rep"
+          },
+          "b": {
+            "k": "enum",
+            "enum": "Rep",
+            "member": "friend",
+            "index": 3
+          }
+        },
+        "then": {
+          "k": "int",
+          "v": 2
+        },
+        "else": {
+          "k": "int",
+          "v": 0
+        }
+      }
+    }
+  }
 }
