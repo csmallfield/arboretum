@@ -21,6 +21,7 @@ export const RUNTIME_ERRORS = {
   'state.unbound': 'partner, a role or a ref value has no actor bound.',
   'state.unknown_actor': 'A cast id is not in the pack.',
   'state.not_writable': 'A set targets something that cannot be written.',
+  'memory.no_partner': 'Per-partner memory was read or written with no partner (a stale pack); the global key was used.',
   // ── flow ──
   'flow.missing_node': 'A route, entry or start names a node the conversation does not have.',
   'flow.missing_conversation': 'A call, jump, include or start names a conversation the pack does not have.',
@@ -36,6 +37,7 @@ export const RUNTIME_ERRORS = {
   // ── restore (save.ts) ──
   'save.bad_format': 'The blob is not a bdf-save version 1 blob; nothing was restored.',
   'save.unknown_uid': 'A uid in the save no longer exists; its entry was dropped.',
+  'save.bad_key': 'A memory key in the save names an unknown cast id, or no longer fits its conversation\'s memory mode; its entry was dropped.',
   'save.unknown_variable': 'A variable in the save is no longer declared (or no longer dialogue-owned); it was dropped.',
   'save.unknown_command': 'A deferred command in the save is no longer declared; it was dropped.',
   'save.bad_value': 'A saved value does not fit its declared type any more; it was dropped.',

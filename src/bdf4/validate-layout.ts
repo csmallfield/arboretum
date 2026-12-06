@@ -10,7 +10,7 @@
  */
 
 import { at, diag, place, type Diagnostic } from './diagnostics'
-import { conversationScopes, type LoadedConversation, type Project } from './model'
+import { conversationScopes, splitMemoryKey, uidOwner, type LoadedConversation, type Project } from './model'
 import { tyName, tyOf, resolveName } from './scope'
 import { checkExpr } from './typecheck'
 import { checkValue } from './values'
@@ -20,7 +20,7 @@ export function validateLayout(project: Project, conv: LoadedConversation): Diag
   const file = conv.layoutPath
   if (!layout || !file) return []
   const out: Diagnostic[] = []
-  const { schema, cast, index } = project
+  const { schema, cast } = project
   const nodes = new Set(conv.file.nodes.map(n => n.uid))
   const scenarios = new Set((layout.scenarios ?? []).map(s => s.uid))
   const known = (u: string) => nodes.has(u) || scenarios.has(u) || conv.droppedUids.has(u)
@@ -72,8 +72,14 @@ export function validateLayout(project: Project, conv: LoadedConversation): Diag
       const problem = checkValue(r.type, value, schema, cast)
       if (problem) out.push(place({ ...problem, message: `${problem.message} (${r.expr.callee}() returns ${tyName(r.type)})` }, where(p)))
     }
-    ;(s.seen ?? []).forEach((u, i) => {
-      if (!index.lineByUid.has(u) && !index.nodeByUid.has(u)) out.push(diag('ref.unknown_uid', `no line or node has uid ${u}`, where(at(at(sp, 'seen'), i))))
+    ;(s.seen ?? []).forEach((key, i) => {
+      const p = where(at(at(sp, 'seen'), i))
+      const { uid, actor } = splitMemoryKey(key)
+      const owner = uidOwner(project, uid)
+      if (!owner) { out.push(diag('ref.unknown_uid', `no line or node has uid ${uid}`, p)); return }
+      if (actor !== undefined && !cast.entries.has(actor)) { out.push(diag('ref.unknown_actor', `no cast entry "${actor}"`, p)); return }
+      if (owner.memory === 'per_partner' && actor === undefined) out.push(diag('memory.bad_key', `${uid} is remembered per partner: write ${uid}@<cast id>`, p))
+      if (owner.memory === 'global' && actor !== undefined) out.push(diag('memory.bad_key', `${uid} is remembered once for everyone: write it without @${actor}`, p))
     })
   }
   return out

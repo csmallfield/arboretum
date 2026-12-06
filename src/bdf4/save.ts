@@ -7,9 +7,11 @@
  *   format, version   "bdf-save", 1
  *   content           SHA-256 of the pack's index.json the save was made with
  *   variables         dialogue-owned values that were set ("flag.met": true, "marta.rep": "friend")
- *   seen              node and line uid → count
- *   checks            check node uid → { outcome, input, difficulty }
- *   picks             node uid → { cursor, order? }
+ *   seen              memory key → count
+ *   checks            memory key of a check node → { outcome, input, difficulty }
+ *   picks             memory key of a Line or Select → { cursor, order? }
+ *                     (a memory key is the uid, or uid@<cast id> for a uid of a
+ *                     per_partner conversation, §10.4)
  *   random            the generator state
  *   deferred          commands queued with at: "end", with evaluated args
  *   stack             the call stack, bottom first: each frame as runtime.ts keeps it
@@ -20,8 +22,10 @@
  *
  * Restore never throws and tolerates stale content (a newer pack):
  *   - a different `content` hash is reported (contentChanged), not refused;
- *   - unknown uids, undeclared or no-longer-dialogue-owned variables and
- *     values that no longer fit their type are dropped and reported;
+ *   - unknown uids, memory keys whose cast id is unknown or that no longer
+ *     fit their conversation's memory mode, undeclared or
+ *     no-longer-dialogue-owned variables and values that no longer fit their
+ *     type are dropped and reported;
  *   - deferred commands that are no longer declared are dropped;
  *   - the lowest stack frame that points at missing content (conversation,
  *     node, variant, option, role, command, check model) is dropped with
@@ -48,9 +52,10 @@ export interface SaveBlob {
   version: 1
   content: string
   variables: Record<string, JsonScalar>
-  seen: Record<Uid, number>
-  checks: Record<Uid, CheckRecord>
-  picks: Record<Uid, PickState>
+  /** memory key (uid, or uid@<cast id>) → count */
+  seen: Record<string, number>
+  checks: Record<string, CheckRecord>
+  picks: Record<string, PickState>
   random: number
   deferred: { cmd: string; args: Record<string, JsonScalar>; node: Uid }[]
   stack: SavedFrame[]
@@ -98,7 +103,13 @@ export function restoreRuntime(rt: Runtime, blob: unknown): RestoreReport {
     return report(false, false, rt.step)
   }
   const { program } = rt
-  const known = (uid: string) => Object.hasOwn(program.index.uids, uid)
+  /** keep a memory key, or report why it is dropped */
+  const known = (key: string, what: string): boolean => {
+    const k = program.checkMemoryKey(key)
+    if (k === 'unknown_uid') rt.error('save.unknown_uid', `${what}: no uid ${key}`)
+    else if (k === 'bad_key') rt.error('save.bad_key', `${what}: ${key} names no cast entry, or does not fit its conversation's memory`)
+    return k === 'ok'
+  }
 
   rt.vars.values.clear(); rt.seen.clear(); rt.checks.clear(); rt.picks.clear()
   rt.deferred = []; rt.stack = []
@@ -111,19 +122,19 @@ export function restoreRuntime(rt: Runtime, blob: unknown): RestoreReport {
     if (!v) { rt.error('save.bad_value', `${JSON.stringify(j)} does not fit "${key}" (${r.decl.type})`); continue }
     rt.vars.values.set(r.key, v)
   }
-  for (const [uid, n] of Object.entries(isObj(blob.seen) ? blob.seen : {})) {
-    if (!known(uid)) { rt.error('save.unknown_uid', `seen: no uid ${uid}`); continue }
-    if (typeof n === 'number' && Number.isInteger(n) && n > 0) rt.seen.set(uid, n)
+  for (const [key, n] of Object.entries(isObj(blob.seen) ? blob.seen : {})) {
+    if (!known(key, 'seen')) continue
+    if (typeof n === 'number' && Number.isInteger(n) && n > 0) rt.seen.set(key, n)
   }
-  for (const [uid, c] of Object.entries(isObj(blob.checks) ? blob.checks : {})) {
-    if (!known(uid)) { rt.error('save.unknown_uid', `checks: no uid ${uid}`); continue }
+  for (const [key, c] of Object.entries(isObj(blob.checks) ? blob.checks : {})) {
+    if (!known(key, 'checks')) continue
     if (isObj(c) && typeof c.outcome === 'string' && typeof c.input === 'number' && typeof c.difficulty === 'number') {
-      rt.checks.set(uid, { outcome: c.outcome, input: c.input, difficulty: c.difficulty })
+      rt.checks.set(key, { outcome: c.outcome, input: c.input, difficulty: c.difficulty })
     }
   }
-  for (const [uid, p] of Object.entries(isObj(blob.picks) ? blob.picks : {})) {
-    if (!known(uid)) { rt.error('save.unknown_uid', `picks: no uid ${uid}`); continue }
-    if (isObj(p) && typeof p.cursor === 'number') rt.picks.set(uid, { cursor: p.cursor, ...(Array.isArray(p.order) ? { order: p.order.filter(x => typeof x === 'number') } : {}) })
+  for (const [key, p] of Object.entries(isObj(blob.picks) ? blob.picks : {})) {
+    if (!known(key, 'picks')) continue
+    if (isObj(p) && typeof p.cursor === 'number') rt.picks.set(key, { cursor: p.cursor, ...(Array.isArray(p.order) ? { order: p.order.filter(x => typeof x === 'number') } : {}) })
   }
   if (typeof blob.random === 'number') rt.rng.state = blob.random >>> 0
   for (const d of Array.isArray(blob.deferred) ? blob.deferred : []) {

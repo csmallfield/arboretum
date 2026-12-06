@@ -113,6 +113,11 @@ describe('Wayside pack and conformance transcripts', () => {
       ['own bark', /^@ bark marta bark -> barks\/marta_barks$/],
       ['game write', /^game coins=/],
       ['per-actor override', /^var dov\.rep=wary$/],
+      ['per-partner count', /^seen l_\w+@bryn=1$/],
+      ['per-partner check', /^check n_\w+@marta=failure$/],
+      ['blocking command in an included option', /^!! play_anim actor=marta clip=point_east$/],
+      ['blocking command in a called option', /^!! play_anim actor=\w+ clip=measure_rope$/],
+      ['an expression placeholder', /The lantern, \d+ coins?\./],
     ]
     for (const [name, re] of features) expect(has(re), name).toBe(true)
   })

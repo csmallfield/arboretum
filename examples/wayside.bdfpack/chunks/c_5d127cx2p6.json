@@ -3,6 +3,7 @@
   "address": "shared/common_topics",
   "kind": "topic",
   "partner": "Character",
+  "memory": "per_partner",
   "entries": {
     "start": "n_q47syx4c32"
   },
@@ -51,6 +52,21 @@
         {
           "uid": "l_pqx4p1w7cg",
           "once": true,
+          "do": [
+            {
+              "cmd": "play_anim",
+              "args": {
+                "actor": {
+                  "k": "partner"
+                },
+                "clip": {
+                  "k": "str",
+                  "v": "point_east"
+                }
+              },
+              "wait": true
+            }
+          ],
           "next": "n_vt5vjhhtgf"
         }
       ]

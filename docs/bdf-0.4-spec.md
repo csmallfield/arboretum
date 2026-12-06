@@ -240,7 +240,8 @@ There is exactly one gate: `when`.
 - One node, one output per option. A four-way fork is one node and four
   wires instead of five nodes.
 - `once: true` removes the option after it has been picked (the
-  "disappearing topic" of a hub). It is sugar for `when: not seen(<its uid>)`.
+  "disappearing topic" of a hub). It is sugar for `when: not seen(<its uid>)`
+  — so in a `per_partner` conversation it disappears for that partner only.
 - `if_unavailable`: `hide` (default) or `lock` (shown, not selectable).
 - `otherwise` is taken when no option is open, so a menu can never soft-lock.
   The validator requires it unless at least one option has no `when` and no
@@ -345,7 +346,7 @@ in one menu.
   (`critical`, `success`, `failure`, `fumble`), and the node then has one
   output per outcome.
 - `retry: never` remembers the first result for this node for the rest of the
-  save. `after_change` allows a retry once `input` or `difficulty` evaluates
+  save — per partner in a `per_partner` conversation (§7, §10.7). `after_change` allows a retry once `input` or `difficulty` evaluates
   differently.
 - The engine may resolve a check itself (to show a dice animation, to apply
   perks). See the contract, §10.
@@ -545,6 +546,7 @@ actor only.
   "title": "Piper — first meeting at the gate",
   "kind": "scene",                          // scene | topic | bark
   "partner": "ref:Character",               // who `partner` is; required to use it
+  "memory": "global",                       // global | per_partner (§10.7)
   "roles": { "guard": "ref:Character" },    // filled by the engine or a caller
   "params": { "discount": { "type": "int", "default": 0 } },
   "dispatch": {                             // optional, see §8
@@ -588,6 +590,12 @@ actor only.
     another actor with its own `partner` member (§5.7). A conversation with
     no declaration can still be called from one with a partner; the partner
     then simply passes through it unused.
+- **Memory.** `"memory": "per_partner"` makes the conversation remember
+  everything about its own nodes and lines — counts (`seen`/`count`),
+  `once`, check results and pick state — separately for each partner, so a
+  shared topic asked of one NPC is still offered by the next. The default,
+  `global`, remembers once for everyone. A `per_partner` conversation must
+  declare `partner` (`memory.needs_partner`). Defined in §10.7.
 
 ---
 
@@ -891,7 +899,7 @@ and its text `"The lantern, {price_of(lantern) - discount, plural, one {# coin} 
   "format": "bdf-save", "version": 1,
   "content": "sha256 of the pack index",
   "variables": { "flag.met_piper": true, "piper.rep": "friend" },
-  "seen":   { "l_9b4t6y1r8e": 1, "n_5d2a3f8w0p": 3 },
+  "seen":   { "l_9b4t6y1r8e": 1, "n_5d2a3f8w0p": 3, "l_4z7h6m1x8q@piper": 1 },
   "checks": { "n_gg55hh66jj": { "outcome": "failure", "input": 3, "difficulty": 12 } },
   "picks":  { "n_3f8w0p5d2a": { "cursor": 2, "order": [1, 0, 2] } },
   "random": 1015568748,
@@ -906,6 +914,13 @@ and its text `"The lantern, {price_of(lantern) - discount, plural, one {# coin} 
   save.
 - Everything is keyed by uid, so editing or moving content does not
   invalidate a save. A uid that no longer exists is dropped on restore.
+- `seen`, `checks` and `picks` are keyed by **memory key** (§10.7): the uid
+  itself, or `uid@<cast id>` for a uid of a `per_partner` conversation —
+  one flat map, so a per-partner entry is visible at a glance and sorts next
+  to its siblings. On restore a key whose cast id is no longer in the cast,
+  or that no longer fits its conversation's memory mode (a `@` key for a now
+  global conversation, a bare key for a now per-partner one), is dropped and
+  reported (`save.bad_key`); an unknown uid is `save.unknown_uid`.
 - `stack` allows saving mid-conversation, including inside nested calls.
 - `random` is the generator's state, so a reload does not let the player
   re-roll.
@@ -1001,6 +1016,20 @@ picks; a Check evaluates input, then difficulty, then resolves.
   without evaluating its `when`; an include row's `when` (including scope)
   gates the whole set, then each included option is evaluated in the
   included conversation's scope.
+- **Memory keys.** Every piece of memory belongs to the conversation that
+  owns the uid: a node's count, a line's count (and so `once`), a Check's
+  remembered result, a Line's or Select's pick state. All of it is read and
+  written through one **memory key**: the uid if the owning conversation's
+  `memory` is `global`, `uid@<partner cast id>` if it is `per_partner`,
+  where the partner is the one current in the frame doing the reading or
+  writing — for an included option, the including frame's partner, which
+  the included conversation inherits. `seen(uid)` and `count(uid)`,
+  evaluated anywhere, use the memory mode of the conversation that owns the
+  uid (the compiled node carries it, §10.3.1) and the partner current at
+  evaluation time; the validator requires a declared partner of the owner's
+  type wherever a per-partner uid is read (`memory.needs_partner`,
+  `partner.mismatch`). If at run time there is no partner anyway (a stale
+  pack), the global key is used and `memory.no_partner` is reported.
 - **Picks** among the passing candidates P (declared order): `first` takes
   P[0]; `random` takes P[⌊value·|P|⌋], or with weights (Select; default 1,
   ≤ 0 never) the first p whose running weight total exceeds value·total;
@@ -1009,7 +1038,7 @@ picks; a Check evaluates input, then difficulty, then resolves.
   permutation of all n candidates and a cursor: it takes the first passing
   entry at or after the cursor (entries skipped as not passing are used up
   for that round) and, when none is left, reshuffles and takes the first
-  passing from the start. Pick state is per node and saved.
+  passing from the start. Pick state is per node (per memory key) and saved.
 - **Expressions** evaluate left to right; `and`/`or` short-circuit; `?:`
   evaluates only the branch taken.
 - A **Call** evaluates its `args` in the order written, in the caller's
@@ -1478,7 +1507,9 @@ with the SHA-256 of the pack index it was made with).
 `variables` may set dialogue-owned variables (stored as if set) and
 game-owned ones (the mock host's values); per-actor ones are
 `<cast id>.<name>`. `functions` mock exact calls written as source. `seen`
-marks uids as seen once. Game-owned values otherwise come from the
+marks memory keys (a uid, or `uid@<cast id>` for a per-partner uid) as
+seen once; scenario `seen` lists take the same keys (`memory.bad_key` when
+one does not fit). Game-owned values otherwise come from the
 declaration's `mock`, then the type's zero value; function results from the
 setup, then the declaration's `mock` expression, then the return type's zero
 value. Calls are matched by a canonical key: `name(arg, …)`, each argument
@@ -1522,8 +1553,9 @@ After the last run (or a cut):
 ```
 errors=<number of # lines>
 var <name>=<value>        every dialogue-owned variable, global and per actor, sorted; "-" for no value
-seen <uid>=<count>        every non-zero count, sorted by uid
-check <uid>=<outcome>     every remembered check, sorted by uid
+seen <key>=<count>        every non-zero count, by memory key (uid, or uid@<cast id> for
+                          per-partner memory, so each partner's entries are distinct), sorted
+check <key>=<outcome>     every remembered check, by memory key, sorted
 game <name>=<value>       every game-owned variable dialogue wrote, its last value, sorted
 ```
 

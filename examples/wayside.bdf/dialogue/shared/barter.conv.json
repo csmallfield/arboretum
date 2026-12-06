@@ -4,6 +4,8 @@
   "uid": "c_6sf4qdwnhb",
   "title": "Barter with any merchant",
   "kind": "topic",
+  "partner": "ref:Character",
+  "memory": "per_partner",
   "roles": {
     "merchant": "ref:Character"
   },
@@ -50,7 +52,21 @@
           "uid": "l_6nqfzexz51",
           "when": "not has_item(rope)",
           "text": "A coil of rope.",
+          "do": [
+            {
+              "cmd": "play_anim",
+              "args": {
+                "actor": "merchant",
+                "clip": "'measure_rope'"
+              }
+            }
+          ],
           "next": "n_69646p0q06"
+        },
+        {
+          "uid": "l_4hmprf1xk3",
+          "text": "Can you do better on the price?",
+          "next": "n_xzm9sksdda"
         },
         {
           "uid": "l_npeey98j60",
@@ -58,6 +74,48 @@
           "next": "n_ed5yj1fs20"
         }
       ]
+    },
+    {
+      "uid": "n_xzm9sksdda",
+      "type": "check",
+      "model": "d20",
+      "input": "stats.wits",
+      "difficulty": "12",
+      "retry": "never",
+      "outcomes": {
+        "success": "n_4h8rp0y1eb",
+        "failure": "n_hcj4cy457v"
+      }
+    },
+    {
+      "uid": "n_4h8rp0y1eb",
+      "type": "line",
+      "speaker": "merchant",
+      "variants": [
+        {
+          "uid": "l_6kyswrb119",
+          "text": "Silver tongue on you. Fine, I'll remember that."
+        }
+      ],
+      "do": [
+        {
+          "set": "merchant.rep",
+          "to": "Rep.friend"
+        }
+      ],
+      "next": "n_3zwwzhzay2"
+    },
+    {
+      "uid": "n_hcj4cy457v",
+      "type": "line",
+      "speaker": "merchant",
+      "variants": [
+        {
+          "uid": "l_13hc7ymx6p",
+          "text": "That's the price, and it stays the price."
+        }
+      ],
+      "next": "n_3zwwzhzay2"
     },
     {
       "uid": "n_f0gy56dtbs",

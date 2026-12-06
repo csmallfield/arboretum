@@ -92,6 +92,21 @@ export class Program {
     return this.source.strings(locale, conv.chunk.uid)?.[lineUid] ?? this.source.strings(this.index.source_locale, conv.chunk.uid)?.[lineUid]
   }
 
+  /**
+   * Does a memory key (§10.4) fit the pack: `uid` for a uid of a global conversation, `uid@<cast id>`
+   * for one of a per_partner conversation. 'unknown_uid' when the uid is not in the pack; 'bad_key'
+   * for an unknown cast id or a key that does not fit the owning conversation's memory mode.
+   */
+  checkMemoryKey(key: string): 'ok' | 'unknown_uid' | 'bad_key' {
+    const at = key.indexOf('@')
+    const uid = at < 0 ? key : key.slice(0, at)
+    const home = Object.hasOwn(this.index.uids, uid) ? this.index.uids[uid] : undefined
+    if (home === undefined) return 'unknown_uid'
+    const perPartner = this.conversation(home)?.chunk.memory === 'per_partner'
+    if (at < 0) return perPartner ? 'bad_key' : 'ok'
+    return perPartner && this.cast.entries.has(key.slice(at + 1)) ? 'ok' : 'bad_key'
+  }
+
   /** An enum member's declaration index (-1 if it is not a member). */
   enumIndex(enumName: string, member: string): number {
     return this.schema.enums.get(enumName)?.decl.members.indexOf(member) ?? -1

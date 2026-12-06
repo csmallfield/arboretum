@@ -223,6 +223,7 @@ export const SHAPES: Record<ShapeName, readonly Member[]> = {
     { name: 'title', field: STRING },
     { name: 'kind', field: { k: 'oneOf', values: ['scene', 'topic', 'bark'] } },
     { name: 'partner', field: STRING },
+    { name: 'memory', field: { k: 'oneOf', values: ['global', 'per_partner'] } },
     { name: 'roles', field: TYPE_MAP },
     { name: 'params', field: { k: 'map', of: { k: 'shape', shape: 'param' }, keys: 'ident' } },
     { name: 'dispatch', field: { k: 'shape', shape: 'dispatch' } },

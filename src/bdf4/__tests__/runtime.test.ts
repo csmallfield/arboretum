@@ -221,6 +221,65 @@ describe('partner and topics', () => {
   })
 })
 
+describe('per-partner memory', () => {
+  const P = {
+    schema: { check_models: { flip: { compare: 'input >= difficulty', outcomes: ['heads', 'tails'] } } },
+    convs: {
+      main: { partner: 'ref:Person', nodes: [
+        line('m', [{ text: 'You asked me already.', when: `seen(${l('t.once')})` }, 'Hello.'], { speaker: 'partner', next: n('hub') }),
+        { uid: n('hub'), type: 'choice', options: [{ include: 'topics' }, opt('bye', 'Bye.', 'e')] },
+        end('e'),
+      ] },
+      topics: { kind: 'topic', partner: 'ref:Person', memory: 'per_partner', nodes: [
+        { uid: n('t.menu'), type: 'choice', options: [opt('t.once', 'Once per person.', 't.end', { once: true }), opt('t.try', 'Try your luck.', 't.chk')] },
+        { uid: n('t.chk'), type: 'check', model: 'flip', input: '1', difficulty: '1', retry: 'never', outcomes: { heads: n('t.line'), tails: n('t.line') } },
+        line('t.line', ['One.', 'Two.'], { pick: 'cycle', speaker: 'partner', next: n('t.end') }),
+        end('t.end'),
+      ] },
+    },
+  }
+  const p = testProgram(P)
+
+  it('keeps counts, once, check results and pick state per partner; seen() reads them for the current partner', () => {
+    const t = playRuns(p, [
+      { start: { conversation: 'main', partner: 'ann' }, inputs: [0, 0, 'tails', 1] },
+      { start: { conversation: 'main', partner: 'bob' }, inputs: [1, 'roll', 2] },
+      { start: { conversation: 'main', partner: 'ann' }, inputs: [0, 'roll', 1] },
+    ], undefined, true)
+    // ann's once option is gone for ann only; bob is offered it and is greeted as new
+    expect(t.filter(x => x.startsWith('? 0') || x.startsWith('> '))).toEqual([
+      `> ann ${l('m.1')}: Hello.`, `? 0 ${l('t.once')} Once per person.`,
+      `? 0 ${l('t.try')} Try your luck.`, `> ann ${l('t.line.0')}: One.`, `? 0 ${l('t.try')} Try your luck.`,
+      `> bob ${l('m.1')}: Hello.`, `? 0 ${l('t.once')} Once per person.`, `> bob ${l('t.line.0')}: One.`, `? 0 ${l('t.once')} Once per person.`,
+      `> ann ${l('m.0')}: You asked me already.`, `? 0 ${l('t.try')} Try your luck.`, `> ann ${l('t.line.1')}: Two.`, `? 0 ${l('t.try')} Try your luck.`,
+    ])
+    // ann's tails is remembered for ann, not proposed to bob
+    expect(t.filter(x => x.startsWith('% check'))).toEqual([
+      `% check ${n('t.chk')} flip input=1 difficulty=1 -> heads`,
+      `% check ${n('t.chk')} flip input=1 difficulty=1 -> heads`,
+      `% check ${n('t.chk')} flip input=1 difficulty=1 remembered -> tails`,
+    ])
+    // the final state shows each partner's entries under its own key; main remembers globally
+    expect(t).toEqual(expect.arrayContaining([
+      `seen ${l('t.once')}@ann=1`, `seen ${l('t.line.0')}@ann=1`, `seen ${l('t.line.0')}@bob=1`, `seen ${l('t.line.1')}@ann=1`,
+      `check ${n('t.chk')}@ann=tails`, `check ${n('t.chk')}@bob=heads`, `seen ${n('hub')}=7`, `seen ${l('m.1')}=2`,
+    ]))
+    expect(t.filter(x => x.startsWith(`seen ${l('t.once')}`))).toEqual([`seen ${l('t.once')}@ann=1`])
+  })
+
+  it('falls back to the global key with an error when there is no partner (a stale pack)', () => {
+    const pack = testPack(P)
+    for (const ch of Object.values(pack.chunks)) delete ch.partner
+    const q = new Program(memorySource(pack))
+    const rt = new Runtime(q, { host: new MockHost(q) })
+    rt.start('main')
+    rt.advance()
+    rt.choose(0)
+    expect(rt.errors.map(e => e.code)).toContain('memory.no_partner')
+    expect(rt.seen.get(l('t.once'))).toBe(1)
+  })
+})
+
 describe('actions', () => {
   const p = testProgram({
     schema: { variables: {

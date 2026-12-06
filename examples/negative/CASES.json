@@ -419,6 +419,20 @@
     "description": "A topic conversation has a dispatch block."
   },
   {
+    "folder": "memory-needs-partner",
+    "codes": [
+      "memory.needs_partner"
+    ],
+    "description": "The conversation remembers per partner but declares no partner type."
+  },
+  {
+    "folder": "memory-bad-key",
+    "codes": [
+      "memory.bad_key"
+    ],
+    "description": "A scenario marks the Line seen for ann (line@ann), but the conversation remembers globally."
+  },
+  {
     "folder": "flow-missing-next",
     "codes": [
       "flow.missing_next"

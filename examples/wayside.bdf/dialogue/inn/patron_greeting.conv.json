@@ -5,6 +5,7 @@
   "title": "Any patron, when spoken to",
   "kind": "scene",
   "partner": "ref:Character",
+  "memory": "per_partner",
   "dispatch": {
     "actor": "Character",
     "tags": [

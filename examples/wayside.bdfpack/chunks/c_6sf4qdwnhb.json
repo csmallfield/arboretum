@@ -2,6 +2,8 @@
   "uid": "c_6sf4qdwnhb",
   "address": "shared/barter",
   "kind": "topic",
+  "partner": "Character",
+  "memory": "per_partner",
   "roles": {
     "merchant": "ref:Character"
   },
@@ -101,13 +103,97 @@
               ]
             }
           },
+          "do": [
+            {
+              "cmd": "play_anim",
+              "args": {
+                "actor": {
+                  "k": "role",
+                  "name": "merchant"
+                },
+                "clip": {
+                  "k": "str",
+                  "v": "measure_rope"
+                }
+              },
+              "wait": true
+            }
+          ],
           "next": "n_69646p0q06"
+        },
+        {
+          "uid": "l_4hmprf1xk3",
+          "next": "n_xzm9sksdda"
         },
         {
           "uid": "l_npeey98j60",
           "next": "n_ed5yj1fs20"
         }
       ]
+    },
+    {
+      "uid": "n_xzm9sksdda",
+      "type": "check",
+      "model": "d20",
+      "input": {
+        "k": "game",
+        "name": "stats.wits"
+      },
+      "difficulty": {
+        "k": "int",
+        "v": 12
+      },
+      "retry": "never",
+      "outcomes": {
+        "success": "n_4h8rp0y1eb",
+        "failure": "n_hcj4cy457v"
+      }
+    },
+    {
+      "uid": "n_4h8rp0y1eb",
+      "type": "line",
+      "speaker": {
+        "k": "role",
+        "name": "merchant"
+      },
+      "variants": [
+        {
+          "uid": "l_6kyswrb119"
+        }
+      ],
+      "do": [
+        {
+          "set": {
+            "k": "actor_var",
+            "of": {
+              "k": "role",
+              "name": "merchant"
+            },
+            "name": "rep"
+          },
+          "to": {
+            "k": "enum",
+            "enum": "Rep",
+            "member": "friend",
+            "index": 3
+          }
+        }
+      ],
+      "next": "n_3zwwzhzay2"
+    },
+    {
+      "uid": "n_hcj4cy457v",
+      "type": "line",
+      "speaker": {
+        "k": "role",
+        "name": "merchant"
+      },
+      "variants": [
+        {
+          "uid": "l_13hc7ymx6p"
+        }
+      ],
+      "next": "n_3zwwzhzay2"
     },
     {
       "uid": "n_f0gy56dtbs",

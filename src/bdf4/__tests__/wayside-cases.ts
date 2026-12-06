@@ -94,6 +94,15 @@ export const CASES: Omit<ConformanceCase, 'transcript'>[] = [
   { name: 'retry never: the cellar check is remembered from one conversation to the next', setup: { seed: 11 }, runs: [
     start('inn/cellar_dispute', [0, 'roll']), start('inn/cellar_dispute', [0, 'roll']),
   ] },
+  { name: 'per-partner memory: the once topic asked of Marta is still offered by Bryn, then gone for him too', runs: [
+    start('inn/marta_greeting', [6, 6]),
+    { find: { actor: 'bryn', tag: 'talk' }, inputs: [3, 3] },
+  ] },
+  { name: 'per-partner memory: a retry-never haggle in shared/barter is remembered per merchant', setup: { seed: 5 }, runs: [
+    start('inn/marta_greeting', [4, 2, 'failure', 3, 7]),
+    { find: { actor: 'bryn', tag: 'talk' }, inputs: [0, 2, 'roll', 3, 4] },
+    start('inn/marta_greeting', [4, 2, 'roll', 3, 7]),
+  ] },
   { name: 'ERROR PATH: start() refuses a topic, a missing partner and a partner of the wrong type', runs: [
     start('shared/common_topics', [], { partner: 'marta' }),
     start('inn/marta_greeting', [], { partner: undefined }),

@@ -73,6 +73,7 @@ export function validateConversation(project: Project, conv: LoadedConversation)
     else if (t.k !== 'ref') emit('type.mismatch', `partner must have a ref:<cast type> type, found ${c.partner}`, 'partner', c.uid)
   }
   const ownPartner = partnerType(project, c)
+  if (c.memory === 'per_partner' && c.partner === undefined) emit('memory.needs_partner', 'a per_partner conversation must declare its partner type', 'memory', c.uid)
 
   // variables a role or param would shadow
   const localHeads = new Set([...Object.keys(c.roles ?? {}), ...Object.keys(c.params ?? {})])

@@ -257,6 +257,12 @@ export const NEGATIVE_CASES: NegativeCase[] = [
   { folder: 'dispatch-topic', codes: ['dispatch.topic'], description: 'A topic conversation has a dispatch block.',
     build: b => { b.conv.kind = 'topic'; b.conv.dispatch = { actor: 'ann', tags: ['talk'] } } },
 
+  // ── memory ──
+  { folder: 'memory-needs-partner', codes: ['memory.needs_partner'], description: 'The conversation remembers per partner but declares no partner type.',
+    build: b => { b.conv.memory = 'per_partner' } },
+  { folder: 'memory-bad-key', codes: ['memory.bad_key'], description: 'A scenario marks the Line seen for ann (line@ann), but the conversation remembers globally.',
+    build: b => { b.files['dialogue/main.layout.json'] = { ...HEADER, scenarios: [{ uid: b.uid('s'), seen: [`${b.line.uid as string}@ann`] }] } } },
+
   // ── flow ──
   { folder: 'flow-missing-next', codes: ['flow.missing_next'], description: 'The Line has no next (the End stays reachable through a second entry).',
     build: b => { delete b.line.next; b.conv.entries.alt = b.end.uid as string } },

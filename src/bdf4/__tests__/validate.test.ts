@@ -54,12 +54,17 @@ describe('partner', () => {
   const PEDLAR = 'dialogue/road/bryn_pedlar.conv.json'
   const TOPICS = 'dialogue/shared/common_topics.conv.json'
   it('is an unknown name where the conversation declares none (no inference)', () => {
-    expect(withChanges({ [TOPICS]: o => { delete o.partner } })).toEqual(['ref.unknown_speaker @ nodes[1].speaker', 'ref.unknown_speaker @ nodes[2].speaker'])
+    expect(withChanges({ [TOPICS]: o => { delete o.partner } })).toEqual([
+      'memory.needs_partner @ memory', 'ref.unknown_speaker @ nodes[1].speaker', 'ref.unknown_speaker @ nodes[2].speaker',
+      'name.unknown @ nodes[0].options[1].do[0].args.actor',
+    ])
   })
 
   it('must be declared by a caller or includer of a conversation that needs one, with a compatible type', () => {
-    expect(withChanges({ [PEDLAR]: o => { delete o.partner } })).toEqual(['partner.missing @ nodes[1].options[2].include'])
-    expect(withChanges({ [PEDLAR]: o => { o.partner = 'ref:Item'; delete o.dispatch.actor } })).toEqual(['partner.mismatch @ nodes[1].options[2].include'])
+    expect(withChanges({ [PEDLAR]: o => { delete o.partner } })).toEqual(['partner.missing @ nodes[1].options[2].include', 'partner.missing @ nodes[2].target'])
+    expect(withChanges({ [PEDLAR]: o => { o.partner = 'ref:Item'; delete o.dispatch.actor } })).toEqual(['partner.mismatch @ nodes[1].options[2].include', 'partner.mismatch @ nodes[2].target'])
+    // a Call that hands over its own partner needs none of its own
+    expect(withChanges({ [PEDLAR]: o => { delete o.partner; delete o.nodes[1].options[2]; o.nodes[1].options = o.nodes[1].options.filter(Boolean); node(o, 'call').partner = 'bryn' } })).toEqual([])
   })
 
   it('may be handed over explicitly by a Call or Jump, type-checked against the callee', () => {
@@ -70,6 +75,22 @@ describe('partner', () => {
   it('a scenario may name the partner, of the declared type', () => {
     expect(withChanges({ [MARTA_LAYOUT]: o => { o.scenarios[0].partner = 'marta' } })).toEqual([])
     expect(withChanges({ [MARTA_LAYOUT]: o => { o.scenarios[0].partner = 'ale' } })).toEqual(['type.mismatch @ scenarios[0].partner'])
+  })
+})
+
+describe('memory', () => {
+  const PEDLAR = 'dialogue/road/bryn_pedlar.conv.json'
+  const FAREWELL = 'dialogue/road/bryn_farewell.conv.json'
+  it('seen()/count() of a per-partner uid needs a declared partner of the owner\'s type', () => {
+    // l_pqx4p1w7cg is a common_topics option, remembered per partner
+    expect(withChanges({ [PEDLAR]: o => { o.nodes[1].options[3].when = 'not seen(l_pqx4p1w7cg)' } })).toEqual([])
+    expect(withChanges({ [FAREWELL]: o => { o.nodes[0].variants[0].when = 'not seen(l_pqx4p1w7cg)' } })).toEqual(['memory.needs_partner @ nodes[0].variants[0].when'])
+  })
+
+  it('scenario seen keys name the partner exactly for per-partner uids', () => {
+    expect(withChanges({ [MARTA_LAYOUT]: o => { o.scenarios[0].seen = ['l_pcg5trpnv1', 'l_pqx4p1w7cg@marta'] } })).toEqual([])
+    expect(withChanges({ [MARTA_LAYOUT]: o => { o.scenarios[0].seen = ['l_pqx4p1w7cg'] } })).toEqual(['memory.bad_key @ scenarios[0].seen[0]'])
+    expect(withChanges({ [MARTA_LAYOUT]: o => { o.scenarios[0].seen = ['l_pqx4p1w7cg@nobody'] } })).toEqual(['ref.unknown_actor @ scenarios[0].seen[0]'])
   })
 })
 
@@ -87,7 +108,7 @@ describe('names', () => {
     expect(withChanges({
       'schema/core.schema.json': o => { o.variables['merchant.rep'] = { type: 'int' } },
     // rule (a) then reads merchant.rep as the int variable, so the barter gate no longer type-checks either
-    })).toEqual(['name.ambiguous @ roles.merchant', 'type.mismatch @ nodes[0].variants[0].when'])
+    })).toEqual(['name.ambiguous @ roles.merchant', 'type.mismatch @ nodes[0].variants[0].when', 'type.mismatch @ nodes[3].do[0].to'])
   })
 
   it('rejects a cast type field and variable with the same name', () => {

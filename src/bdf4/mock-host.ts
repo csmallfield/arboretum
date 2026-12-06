@@ -42,7 +42,8 @@ export interface Setup {
   variables?: Record<string, JsonScalar>
   /** a call written as source → its result */
   functions?: Record<string, JsonScalar>
-  seen?: Uid[]
+  /** memory keys: a uid, or uid@<cast id> for a uid of a per_partner conversation */
+  seen?: string[]
 }
 
 export class MockHost implements HostProvider {
@@ -206,9 +207,9 @@ export function applySetup(rt: Runtime, host: MockHost, setup: Setup): string[] 
     } else if (!rt.setVariable(key, value)) problems.push(key)
   }
   for (const [call, value] of Object.entries(setup.functions ?? {})) if (!host.mockFunction(call, value)) problems.push(call)
-  for (const uid of setup.seen ?? []) {
-    if (Object.hasOwn(rt.program.index.uids, uid)) rt.markSeen(uid)
-    else problems.push(uid)
+  for (const key of setup.seen ?? []) {
+    if (rt.program.checkMemoryKey(key) === 'ok') rt.markSeen(key)
+    else problems.push(key)
   }
   return problems
 }

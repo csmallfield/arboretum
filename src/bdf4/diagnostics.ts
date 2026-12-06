@@ -90,6 +90,10 @@ export const CATALOG = {
   'partner.mismatch': { severity: 'error', description: 'A dispatch actor, or a partner passed on by a Call, Jump or include, is not of the declared partner type.' },
   'dispatch.topic': { severity: 'error', description: 'A topic conversation has a dispatch block; topics are called or included, never started at top level.' },
 
+  // ── memory ──
+  'memory.needs_partner': { severity: 'error', description: 'Per-partner memory is used with no partner declared: a per_partner conversation without a partner, or seen()/count() of a per-partner uid where no partner is declared.' },
+  'memory.bad_key': { severity: 'error', description: 'A scenario seen key does not fit its uid\'s memory: uid@<cast id> is only for a uid of a per_partner conversation, which needs it.' },
+
   // ── flow ──
   'flow.missing_next': { severity: 'error', description: 'A node or row lacks the routing it needs; endings must be explicit.' },
   'flow.gate_without_default': { severity: 'error', description: 'A node has a when but no default output to continue through when skipped.' },

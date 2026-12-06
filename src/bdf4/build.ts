@@ -95,6 +95,7 @@ export function buildPack(project: Project, opts: BuildOptions = {}): BuildResul
       address: conv.address,
       kind: f.kind ?? 'scene',
       ...(scopes.base.partner !== null ? { partner: scopes.base.partner } : {}),
+      ...(f.memory === 'per_partner' ? { memory: 'per_partner' as const } : {}),
       ...(f.roles && Object.keys(f.roles).length ? { roles: { ...f.roles } } : {}),
       ...(hasParams ? { params: compact(f.params as unknown as JsonValue, { k: 'map', of: { k: 'shape', shape: 'param' }, keys: 'ident' }) as PackChunk['params'] } : {}),
       entries: { ...f.entries },

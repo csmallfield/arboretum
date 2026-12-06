@@ -43,6 +43,8 @@ export interface Scope {
   locals?: ReadonlyMap<string, Ty>
   /** does a line or node uid exist (for seen/count)? */
   hasUid?: (uid: string) => boolean
+  /** the conversation owning a uid: its memory mode and partner type (for seen/count of per-partner memory) */
+  uidOwner?: (uid: string) => { memory: 'global' | 'per_partner'; partner: string | null } | undefined
 }
 
 export type Resolution =

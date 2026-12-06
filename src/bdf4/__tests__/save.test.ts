@@ -28,6 +28,7 @@ describe('the save/restore property', () => {
 
   it('restoring at every step of every Wayside case continues with the same transcript', () => {
     let restores = 0
+    const inOptionDo = new Set<string>()
     for (const c of cases) {
       const r = new Runner(program, c)
       // a save after the dialogue ended restores to an end step without its result (the host
@@ -41,9 +42,14 @@ describe('the save/restore property', () => {
         while (resumed.tick()) { /* continue */ }
         expect(resumed.out, `${c.name} restored after ${s.out.length} lines`).toEqual(c.transcript)
         restores++
+        // where the save rested: a blocking command inside an option's do, in an included or a called conversation
+        const stack = (s.blob as { stack: { phase: string; option?: string }[] }).stack
+        const top = stack[stack.length - 1]
+        if (top?.phase === 'command' && top.option !== undefined && stack.length > 1) inOptionDo.add(stack[stack.length - 2].phase)
       }
     }
     expect(restores).toBeGreaterThan(cases.length * 3)
+    expect([...inOptionDo].sort()).toEqual(['call', 'include'])
   })
 })
 
@@ -135,6 +141,68 @@ describe('save blobs', () => {
     expect(host.commands.map(x => x.cmd)).toEqual(['ping'])
     expect(b.restore({ format: 'bdf-save', version: 2 })).toMatchObject({ ok: false, errors: [{ code: 'save.bad_format' }] })
     expect(b.restore(null).ok).toBe(false)
+  })
+
+  it('restores while resting on a blocking command inside an option\'s do, in an included and in a called conversation', () => {
+    const Q: TestProject = {
+      schema: { variables: { 'f.n': { type: 'int', default: 0 } } },
+      convs: {
+        main: { partner: 'ref:Person', nodes: [
+          { uid: n('hub'), type: 'choice', options: [{ include: 'inc' }, opt('go', 'Call it.', 'call'), opt('bye', 'Bye.', 'e')] },
+          { uid: n('call'), type: 'call', target: 'sub', next: n('hub') },
+          end('e'),
+        ] },
+        inc: { kind: 'topic', partner: 'ref:Person', memory: 'per_partner', nodes: [
+          { uid: n('i.menu'), type: 'choice', options: [opt('i.wave', 'Wave.', 'i.end', { once: true, do: [{ cmd: 'wave', args: { who: 'partner' } }, { set: 'f.n', op: '+=', to: '1' }] })] },
+          end('i.end'),
+        ] },
+        sub: { kind: 'topic', nodes: [
+          { uid: n('s.menu'), type: 'choice', options: [opt('s.wave', 'Wave back.', 's.end', { do: [{ cmd: 'wave', args: { who: 'pc' } }, { set: 'f.n', op: '+=', to: '10' }] })] },
+          end('s.end'),
+        ] },
+      },
+    }
+    const program = testProgram(Q)
+    for (const [first, second] of [[0, -1], [1, 0]] as const) {
+      const a = playtest(program)
+      a.rt.start('main', { partner: 'ann' })
+      let s = a.rt.choose(first)
+      if (second >= 0) s = a.rt.choose(second)
+      expect(s.kind).toBe('command')
+      const blob = JSON.parse(JSON.stringify(a.rt.save()))
+      expect(blob.stack.map((f: { phase: string }) => f.phase)).toEqual([first === 0 ? 'include' : 'call', 'command'])
+      expect(blob.stack[1].option).toBe(first === 0 ? l('i.wave') : l('s.wave'))
+      const b = new Runtime(program, { host: new MockHost(program) })
+      expect(b.restore(blob).step).toEqual(s)
+      // the rest of the option's actions run after the command, then its next; the menu comes back
+      expect(b.commandDone().kind).toBe('options')
+      expect(b.vars.values.get('f.n')).toEqual({ t: 'int', v: first === 0 ? 1 : 10 })
+      if (first === 0) expect(b.seen.get(`${l('i.wave')}@ann`)).toBe(1)
+    }
+  })
+
+  it('keys per-partner memory as uid@castId and drops stale keys on restore', () => {
+    const Q: TestProject = {
+      convs: {
+        main: { partner: 'ref:Person', nodes: [{ uid: n('hub'), type: 'choice', options: [{ include: 'inc' }, opt('bye', 'Bye.', 'e')] }, end('e')] },
+        inc: { kind: 'topic', partner: 'ref:Person', memory: 'per_partner', nodes: [
+          { uid: n('i.menu'), type: 'choice', options: [opt('i.ask', 'Ask.', 'i.end', { once: true })] }, end('i.end'),
+        ] },
+      },
+    }
+    const program = testProgram(Q)
+    const a = playtest(program)
+    a.rt.start('main', { partner: 'ann' })
+    a.rt.choose(0)
+    const blob = JSON.parse(JSON.stringify(a.rt.save()))
+    expect(blob.seen).toMatchObject({ [`${l('i.ask')}@ann`]: 1, [`${n('i.end')}@ann`]: 1, [n('hub')]: 2 })
+    blob.seen[`${l('i.ask')}@nobody`] = 1
+    blob.seen[l('i.ask')] = 1
+    blob.seen[`${n('hub')}@ann`] = 1
+    const b = new Runtime(program, { host: new MockHost(program) })
+    const report = b.restore(blob)
+    expect(report.errors.map(e => e.code)).toEqual(['save.bad_key', 'save.bad_key', 'save.bad_key'])
+    expect(b.seen.get(`${l('i.ask')}@ann`)).toBe(1)
   })
 
   it('keeps the random state, so a reload cannot re-roll', () => {

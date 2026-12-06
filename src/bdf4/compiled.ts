@@ -24,8 +24,9 @@
  * plural / select parts whose cases are maps from key to parts.
  */
 
-/** How a conversation remembers counts, once, checks and picks (§10.7). */
-export type Memory = 'global' | 'per_partner'
+import type { Memory } from './types'
+
+export type { Memory }
 
 /** An expression that names an actor; evaluates to a ref value (a cast id). */
 export type CActor =

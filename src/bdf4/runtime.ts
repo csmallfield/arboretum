@@ -142,9 +142,10 @@ export class Runtime {
   readonly locale: string
   // ── dialogue-owned state (all of it is in a save) ──
   readonly vars: Variables
-  readonly seen = new Map<Uid, number>()
-  readonly checks = new Map<Uid, CheckRecord>()
-  readonly picks = new Map<Uid, PickState>()
+  /** counts, check results and pick state, each keyed by memory key (memoryKey: uid, or uid@partner) */
+  readonly seen = new Map<string, number>()
+  readonly checks = new Map<string, CheckRecord>()
+  readonly picks = new Map<string, PickState>()
   deferred: CommandCall[] = []
   readonly rng: Rng
   stack: Frame[] = []
@@ -235,7 +236,7 @@ export class Runtime {
       this.error('input.invalid', o ? `option ${index} is locked` : `there is no option ${index}`, f.node)
       return this.step
     }
-    this.bump(o.uid)
+    this.bump(this.keyIn(o.conversation, f.partner, o.uid))
     delete f.options
     if (o.conversation === f.conversation) {
       Object.assign(f, { phase: 'actions', option: o.uid, action: 0 })
@@ -269,7 +270,7 @@ export class Runtime {
       return this.step
     }
     const c = f.check
-    if (!c.remembered || chosen !== c.outcome) this.checks.set(f.node, { outcome: chosen, input: c.input, difficulty: c.difficulty })
+    if (!c.remembered || chosen !== c.outcome) this.checks.set(this.keyIn(f.conversation, f.partner, f.node), { outcome: chosen, input: c.input, difficulty: c.difficulty })
     const target = node?.type === 'check' ? node.outcomes?.[chosen] : undefined
     if (target === undefined) return this.deadEnd(f, `no route for outcome "${chosen}"`) ?? this.run()
     this.goTo(f, target)
@@ -336,9 +337,9 @@ export class Runtime {
     return true
   }
 
-  /** Mark a line or node as seen (scenario setup). */
-  markSeen(uid: Uid, times = 1): void {
-    this.seen.set(uid, (this.seen.get(uid) ?? 0) + times)
+  /** Mark a memory key (a uid, or uid@<cast id> for per-partner memory) as seen (scenario setup). */
+  markSeen(key: string, times = 1): void {
+    this.seen.set(key, (this.seen.get(key) ?? 0) + times)
   }
 
   save(): SaveBlob {
@@ -390,11 +391,11 @@ export class Runtime {
     }
     if (node.type === 'line') {
       const passing = node.variants.map(v => evalGate(v.when, this.env(ctx), report))
-      const i = this.pick(node.uid, node.pick ?? 'first', passing, undefined)
+      const i = this.pick(this.keyIn(f.conversation, f.partner, node.uid), node.pick ?? 'first', passing, undefined)
       if (i < 0) { this.goTo(f, node.next); return null }
       f.variant = node.variants[i].uid
     }
-    this.bump(node.uid)
+    this.bump(this.keyIn(f.conversation, f.partner, node.uid))
     f.phase = 'actions'
     f.action = 0
     delete f.option
@@ -430,7 +431,7 @@ export class Runtime {
     const report = this.reporter(node.uid)
     switch (node.type) {
       case 'line':
-        this.bump(f.variant!)
+        this.bump(this.keyIn(f.conversation, f.partner, f.variant!))
         f.phase = 'line'
         return this.present(f)
       case 'choice': {
@@ -450,7 +451,7 @@ export class Runtime {
         return null
       case 'select': {
         const passing = node.cases.map(c => evalGate(c.when, this.env(ctx), report))
-        const i = this.pick(node.uid, node.pick ?? 'first', passing, node.cases.map(c => c.weight))
+        const i = this.pick(this.keyIn(f.conversation, f.partner, node.uid), node.pick ?? 'first', passing, node.cases.map(c => c.weight))
         if (i < 0) return this.deadEnd(f, `select ${node.uid} has no passing case`)
         this.goTo(f, node.cases[i].next)
         return null
@@ -470,7 +471,7 @@ export class Runtime {
   private menu(f: Frame, conv: LoadedChunk, node: Extract<PackNode, { type: 'choice' }>): OfferedRef[] {
     const out: OfferedRef[] = []
     const consider = (o: PackOption, c: LoadedChunk, ctx: Ctx) => {
-      if (o.once && (this.seen.get(o.uid) ?? 0) > 0) return
+      if (o.once && (this.seen.get(this.keyIn(c.chunk.uid, ctx.frame.partner, o.uid)) ?? 0) > 0) return
       if (evalGate(o.when, this.env(ctx), this.reporter(o.uid))) out.push({ uid: o.uid, locked: false, conversation: c.chunk.uid })
       else if (o.if_unavailable === 'lock') out.push({ uid: o.uid, locked: true, conversation: c.chunk.uid })
     }
@@ -715,7 +716,8 @@ export class Runtime {
       return { model: node.model, input: iv && isNum(iv) ? iv.v : 0, difficulty: dv && isNum(dv) ? dv.v : 0, outcome: failOutcome(model), remembered: false }
     }
     const base = { model: node.model, input: iv.v, difficulty: dv.v }
-    const rec = this.checks.get(node.uid)
+    const recKey = this.keyIn(ctx.conv!.chunk.uid, ctx.frame.partner, node.uid)
+    const rec = this.checks.get(recKey)
     const retry = node.retry ?? 'never'
     if (rec && model.outcomes.includes(rec.outcome)
       && (retry === 'never' || (retry === 'after_change' && rec.input === base.input && rec.difficulty === base.difficulty))) {
@@ -784,9 +786,21 @@ export class Runtime {
     }
   }
 
-  /** The key a uid's memory is kept under (§10.7): the uid; in a per_partner conversation, uid@partner. */
-  memoryKey(uid: Uid, _memory: Memory, _partner: string | undefined): string {
+  /**
+   * The memory key (§10.7) every count, once, check result and pick state is kept under: the uid
+   * itself, or uid@<partner cast id> when the owning conversation's memory is per_partner. Without a
+   * partner (a stale pack) per-partner memory falls back to the global key, with a runtime error.
+   */
+  memoryKey(uid: Uid, memory: Memory, partner: string | undefined): string {
+    if (memory !== 'per_partner') return uid
+    if (partner !== undefined) return `${uid}@${partner}`
+    this.error('memory.no_partner', `${uid} is remembered per partner, but there is no partner; the global key is used`, uid)
     return uid
+  }
+
+  /** The memory key of a uid owned by a conversation, for the partner current there. */
+  private keyIn(conversation: Uid, partner: string | undefined, uid: Uid): string {
+    return this.memoryKey(uid, this.program.conversation(conversation)?.chunk.memory ?? 'global', partner)
   }
 
   /** The cast id an actor node names here: a role, partner, pc or a cast id. Throws EvalFailure. */
@@ -829,9 +843,9 @@ export class Runtime {
 
   // ───────────────────────── helpers ─────────────────────────
 
-  private pick(node: Uid, mode: NonNullable<Extract<PackNode, { type: 'line' }>['pick']>, passing: boolean[], weights: (number | undefined)[] | undefined): number {
-    const r = pickIndex(mode, passing, weights, this.picks.get(node), this.rng)
-    if (r.state) this.picks.set(node, r.state)
+  private pick(key: string, mode: NonNullable<Extract<PackNode, { type: 'line' }>['pick']>, passing: boolean[], weights: (number | undefined)[] | undefined): number {
+    const r = pickIndex(mode, passing, weights, this.picks.get(key), this.rng)
+    if (r.state) this.picks.set(key, r.state)
     return r.index
   }
 
@@ -863,8 +877,8 @@ export class Runtime {
     return undefined
   }
 
-  private bump(uid: Uid): void {
-    this.seen.set(uid, (this.seen.get(uid) ?? 0) + 1)
+  private bump(key: string): void {
+    this.seen.set(key, (this.seen.get(key) ?? 0) + 1)
   }
 
   private setStep(s: Step): Step {

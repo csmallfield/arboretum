@@ -14,13 +14,12 @@
  * unrelated: it names who says the line, and may be `partner`.)
  */
 
-import type { Memory } from './compiled'
 import type { Diagnostic } from './diagnostics'
 import type { FileKind } from './files'
 import type { ProjectIndex } from './indexes'
 import type { JsonValue } from './json'
 import { parseTypeName, type CastView, type SchemaView, type Scope, type Ty } from './scope'
-import type { ConversationFile, LayoutFile, Node, ProjectFile } from './types'
+import type { ConversationFile, LayoutFile, Memory, Node, ProjectFile } from './types'
 
 export interface SourceFile {
   path: string
@@ -73,8 +72,21 @@ export function partnerType(project: Pick<Project, 'schema'>, conv: Pick<Convers
 }
 
 /** The memory mode (§10.7) of the conversation that owns a node or line uid. */
-export function memoryOf(_project: Pick<Project, 'index'>, _uid: string): Memory {
-  return 'global'
+export function memoryOf(project: Pick<Project, 'index'>, uid: string): Memory {
+  const home = project.index.nodeByUid.get(uid) ?? project.index.lineByUid.get(uid)
+  return home?.conversation.file.memory ?? 'global'
+}
+
+/** The conversation owning a node or line uid: its memory mode and declared partner type. */
+export function uidOwner(project: Pick<Project, 'index' | 'schema'>, uid: string): { memory: Memory; partner: string | null } | undefined {
+  const home = project.index.nodeByUid.get(uid) ?? project.index.lineByUid.get(uid)
+  return home && { memory: home.conversation.file.memory ?? 'global', partner: partnerType(project, home.conversation.file) }
+}
+
+/** A memory key (§10.4): a uid, or uid@<cast id>. */
+export function splitMemoryKey(key: string): { uid: string; actor?: string } {
+  const at = key.indexOf('@')
+  return at < 0 ? { uid: key } : { uid: key.slice(0, at), actor: key.slice(at + 1) }
 }
 
 /** Role name → cast type, for roles whose type is a valid ref:<CastType>. */
@@ -111,11 +123,12 @@ export interface ConversationScopes {
 
 export function conversationScopes(project: Pick<Project, 'schema' | 'cast' | 'index'>, conv: ConversationFile): ConversationScopes {
   const hasUid = (uid: string) => project.index.nodeByUid.has(uid) || project.index.lineByUid.has(uid)
+  const owner = (uid: string) => uidOwner(project, uid)
   const partner = partnerType(project, conv)
   const base: Scope = {
     schema: project.schema, cast: project.cast,
     roles: roleTypes(project, conv), params: paramTypes(project, conv),
-    partner, result: false, hasUid,
+    partner, result: false, hasUid, uidOwner: owner,
   }
   const withResult: Scope = { ...base, result: true }
   const results = resultNodes(conv)

@@ -140,6 +140,12 @@ class Checker {
       const a = args[0]
       if (a.k !== 'name' || !(isUid(a.name, 'l') || isUid(a.name, 'n'))) return this.report('type.mismatch', `${callee}() takes a line or node uid, like ${callee}(l_9b4t6y1r8e)`, a)
       if (this.scope.hasUid && !this.scope.hasUid(a.name)) this.report('ref.unknown_uid', `no line or node has uid ${a.name}`, a)
+      // per-partner memory is read with the partner current here, so there must be one, of the owner's type
+      const owner = this.scope.uidOwner?.(a.name)
+      if (owner?.memory === 'per_partner') {
+        if (this.scope.partner === null) this.report('memory.needs_partner', `${a.name} is remembered per partner, and no partner is declared here`, a)
+        else if (owner.partner !== null && owner.partner !== this.scope.partner) this.report('partner.mismatch', `${a.name} is remembered per ${owner.partner} partner; the partner here is a ${this.scope.partner}`, a)
+      }
       return callee === 'seen' ? T.bool : T.int
     }
     if (callee === 'random') {

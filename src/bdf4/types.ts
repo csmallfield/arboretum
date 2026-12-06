@@ -131,6 +131,7 @@ export interface CastEntry {
 // ───────────────────────── dialogue/**/*.conv.json ─────────────────────────
 
 export type ConversationKind = 'scene' | 'topic' | 'bark'
+export type Memory = 'global' | 'per_partner'
 
 export interface ConversationFile extends FileHeader {
   uid: Uid
@@ -138,6 +139,8 @@ export interface ConversationFile extends FileHeader {
   kind?: ConversationKind
   /** ref:<CastType> of the actor the conversation is with; required to use `partner` (§7) */
   partner?: TypeName
+  /** global (default): counts, once, checks and picks are remembered once; per_partner: per partner actor (§10.7) */
+  memory?: Memory
   /** role name → ref:<CastType> */
   roles?: Record<string, TypeName>
   params?: Record<string, ParamDecl>
@@ -331,7 +334,8 @@ export interface Scenario {
   variables?: Record<string, JsonScalar>
   /** call written as source, e.g. "has_item(ledger)" → value */
   functions?: Record<string, JsonScalar>
-  seen?: Uid[]
+  /** memory keys marked seen once: a uid, or uid@<cast id> for a uid of a per_partner conversation */
+  seen?: string[]
   seed?: number
   note?: string
 }

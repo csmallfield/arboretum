@@ -5,6 +5,7 @@
   "title": "Small talk anyone can make",
   "kind": "topic",
   "partner": "ref:Character",
+  "memory": "per_partner",
   "entries": {
     "start": "n_q47syx4c32"
   },
@@ -30,6 +31,15 @@
           "uid": "l_pqx4p1w7cg",
           "once": true,
           "text": "Where exactly am I?",
+          "do": [
+            {
+              "cmd": "play_anim",
+              "args": {
+                "actor": "partner",
+                "clip": "'point_east'"
+              }
+            }
+          ],
           "next": "n_vt5vjhhtgf"
         }
       ]

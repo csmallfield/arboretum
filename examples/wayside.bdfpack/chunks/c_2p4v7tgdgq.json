@@ -3,6 +3,7 @@
   "address": "barks/patron_barks",
   "kind": "bark",
   "partner": "Character",
+  "memory": "per_partner",
   "entries": {
     "start": "n_r5yc1y2he1"
   },

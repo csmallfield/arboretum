@@ -5,6 +5,7 @@
   "title": "Patron mutterings",
   "kind": "bark",
   "partner": "ref:Character",
+  "memory": "per_partner",
   "dispatch": {
     "actor": "Character",
     "tags": [

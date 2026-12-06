@@ -124,11 +124,35 @@
       }
     ]
   },
+  "l_4hmprf1xk3": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Can you do better on the price?"
+      }
+    ]
+  },
   "l_npeey98j60": {
     "parts": [
       {
         "k": "lit",
         "v": "Nothing today."
+      }
+    ]
+  },
+  "l_6kyswrb119": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Silver tongue on you. Fine, I'll remember that."
+      }
+    ]
+  },
+  "l_13hc7ymx6p": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "That's the price, and it stays the price."
       }
     ]
   },

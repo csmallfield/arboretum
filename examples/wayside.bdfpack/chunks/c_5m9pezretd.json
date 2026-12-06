@@ -3,6 +3,7 @@
   "address": "inn/patron_greeting",
   "kind": "scene",
   "partner": "Character",
+  "memory": "per_partner",
   "entries": {
     "start": "n_8xv02g82wn"
   },
