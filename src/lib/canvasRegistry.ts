@@ -22,6 +22,8 @@ export interface WireGeo {
   /** what the wire is (an option's text, a case's condition, an outcome), shown when it is selected or hovered */
   label?: string
   kind?: string
+  /** drawn as a return stub: a short wire and a chip naming the target (its label) instead of the full loop */
+  stub?: string
 }
 
 const items = new Map<string, Pt & { w: number; h: number }>()

@@ -14,7 +14,9 @@
  * Editing state that is view state, not project state: the selected wire
  * and port (auto-connect wires a new node from a selected port), the node
  * field being edited in place on the canvas, the add-node menu, and a
- * request for the inspector to open a Call's or Jump's target picker.
+ * request for the inspector to open a Call's or Jump's target picker; which
+ * conversations draw their return wires in full (remembered in localStorage)
+ * and which return stub is hovered.
  */
 
 import { create } from 'zustand'
@@ -69,6 +71,10 @@ interface ViewState {
   addMenu: AddMenu | null
   /** a node whose target picker the inspector should open (a Call or Jump just created) */
   pickTarget: string | null
+  /** conversations whose return wires are drawn in full instead of as stubs (the toolbar toggle) */
+  fullWires: ReadonlySet<string>
+  /** a return stub or a node's "returns" badge under the pointer: its full wires are drawn while hovered */
+  hoverReturn: { wire?: string; target?: string } | null
 
   open: (address: string, focus?: string, opts?: { history?: boolean }) => void
   goBack: () => void
@@ -86,6 +92,13 @@ interface ViewState {
   editInPlace: (e: InPlace | null) => void
   openAddMenu: (m: AddMenu | null) => void
   setPickTarget: (uid: string | null) => void
+  toggleFullWires: (address: string) => void
+  setHoverReturn: (h: { wire?: string; target?: string } | null) => void
+}
+
+const FULL_WIRES_KEY = 'arboretum.fullWires'
+const loadFullWires = (): Set<string> => {
+  try { return new Set(JSON.parse(localStorage.getItem(FULL_WIRES_KEY) ?? '[]') as string[]) } catch { return new Set() }
 }
 
 let seq = 0
@@ -105,6 +118,8 @@ export const useViewStore = create<ViewState>((set, get) => ({
   inPlace: null,
   addMenu: null,
   pickTarget: null,
+  fullWires: typeof localStorage !== 'undefined' ? loadFullWires() : new Set(),
+  hoverReturn: null,
 
   open: (address, focus, opts = {}) => {
     const s = get()
@@ -163,4 +178,12 @@ export const useViewStore = create<ViewState>((set, get) => ({
   editInPlace: e => set({ inPlace: e }),
   openAddMenu: m => set({ addMenu: m }),
   setPickTarget: uid => set({ pickTarget: uid }),
+  toggleFullWires: address => set(s => {
+    const next = new Set(s.fullWires)
+    if (next.has(address)) next.delete(address)
+    else next.add(address)
+    try { localStorage.setItem(FULL_WIRES_KEY, JSON.stringify([...next])) } catch { /* private mode: not remembered */ }
+    return { fullWires: next }
+  }),
+  setHoverReturn: h => set({ hoverReturn: h }),
 }))

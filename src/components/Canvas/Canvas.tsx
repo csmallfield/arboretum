@@ -15,7 +15,11 @@
  *   - box selection is our own (drag on empty canvas), no dependency;
  *   - the graph comes from editor/graph/graph.ts (positions from the layout
  *     file, the rest placed by the library), and the canvas publishes its
- *     geometry for gestures (lib/canvasRegistry.ts).
+ *     geometry for gestures (lib/canvasRegistry.ts);
+ *   - return wires (a hub branch going back to its menu, or any very long
+ *     backward wire: isReturn) are drawn as short stubs with a chip naming
+ *     the target, which shows a "returns: N" badge; the toolbar's "Show
+ *     return wires" draws them in full for this conversation.
  *
  * Editing: a double-click on empty canvas, Tab, or the context menu opens
  * the add-node menu where the author acted; the palette adds by click or
@@ -32,7 +36,7 @@ import { EdgeLayer } from '@/components/EdgeLayer/EdgeLayer'
 import { NodeView } from '@/components/Node/NodeView'
 import { NoteCard } from '@/components/Scenario/NoteCard'
 import { ScenarioCard } from '@/components/Scenario/ScenarioCard'
-import { buildGraph, SCENARIO_H, SCENARIO_W, type ConversationGraph } from '@/editor/graph/graph'
+import { buildGraph, SCENARIO_H, SCENARIO_W, shortLabel, type ConversationGraph } from '@/editor/graph/graph'
 import { measuredHeight } from '@/editor/graph/heights'
 import { geometryVersion, setCheckModels, SHAPE_CSS_VARS, WIRE_TO, wireFrom } from '@/editor/graph/shapes'
 import { useConversation, useDiagnosticIndex, useProject } from '@/hooks/useProject'
@@ -86,6 +90,18 @@ function canvasMenu(world: { x: number; y: number }): ContextMenuItem[] {
   ]
 }
 
+/** A backward wire longer than this (world units) is drawn as a return stub even when it is not a return to an ancestor. */
+const LONG_BACK = 900
+
+/**
+ * Whether a wire is drawn as a return stub: a return to an ancestor Choice in flow order (a hub's
+ * branch going back to its menu), or any wire running backwards further than LONG_BACK.
+ */
+function isReturn(back: boolean, targetType: string, from: { x: number; y: number }, to: { x: number; y: number }): boolean {
+  if (back && targetType === 'choice') return true
+  return to.x < from.x - 40 && Math.hypot(from.x - to.x, from.y - to.y) > LONG_BACK
+}
+
 const intersects = (a: Rect, b: Rect, m = 0) => a.x < b.x + b.w + m && b.x < a.x + a.w + m && a.y < b.y + b.h + m && b.y < a.y + a.h + m
 
 export function Canvas() {
@@ -123,12 +139,24 @@ export function Canvas() {
   const graph = useMemo(() => (file ? buildGraph(file, layout) : null), [file, layout, geometry])
   const boxes = useMemo(() => (graph ? itemBoxes(graph) : new Map<string, Rect>()), [graph])
 
+  const fullWires = useViewStore(s => (address ? s.fullWires.has(address) : false))
   const wires = useMemo<WireGeo[]>(() => {
     if (!graph) return []
-    const out: WireGeo[] = graph.edges.map(e => ({ id: e.id, from: e.from, to: e.to, fromOffset: wireFrom(graph.byUid.get(e.from)!.shape.w, e.portY), toOffset: WIRE_TO, label: e.label, kind: e.kind }))
+    const out: WireGeo[] = graph.edges.map(e => {
+      const a = graph.byUid.get(e.from)!, b = graph.byUid.get(e.to)!
+      const fromOffset = wireFrom(a.shape.w, e.portY)
+      const stub = !fullWires && isReturn(e.back, b.node.type, { x: a.x + fromOffset.x, y: a.y + fromOffset.y }, { x: b.x, y: b.y })
+      return { id: e.id, from: e.from, to: e.to, fromOffset, toOffset: WIRE_TO, label: e.label, kind: e.kind, ...(stub ? { stub: shortLabel(b.node) } : {}) }
+    })
     for (const s of graph.scenarios) if (s.start) out.push({ id: `${s.scenario.uid}>start`, from: s.scenario.uid, to: s.start, fromOffset: { x: SCENARIO_W, y: SCENARIO_H / 2 }, toOffset: WIRE_TO, scenario: true })
     return out
-  }, [graph])
+  }, [graph, fullWires])
+  /** node uid → how many return stubs point at it (its "returns" badge) */
+  const returnsInto = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const w of wires) if (w.stub !== undefined) m.set(w.to, (m.get(w.to) ?? 0) + 1)
+    return m
+  }, [wires])
 
   useEffect(() => { publishCanvas(boxes, wires) }, [boxes, wires])
   const at = useMemo(() => new Map([...boxes].map(([k, r]) => [k, { x: r.x, y: r.y }])), [boxes])
@@ -430,7 +458,7 @@ export function Canvas() {
         <div className={styles.layer} data-layer="">
           {conv?.layout?.backdrops?.map(b => <BackdropView key={b.uid} b={b} address={address!} selected={selected.has(b.uid)} />)}
         </div>
-        <EdgeLayer wires={wires} at={at} visible={visible} selected={selected} current={current} wire={wire} />
+        <EdgeLayer wires={wires} at={at} visible={visible} selected={selected} current={current} wire={wire} address={address} />
         <div className={`${styles.layer} ${styles.items}`} data-layer="">
           {conv?.layout?.notes?.map(n => <NoteCard key={n.uid} note={n} address={address!} selected={selected.has(n.uid)} />)}
           {graph?.scenarios.map(s => visible.has(s.scenario.uid) && (
@@ -438,7 +466,8 @@ export function Canvas() {
           ))}
           {graph?.nodes.map((n, i) => visible.has(n.uid) && (
             <NodeView key={n.uid} g={n} address={address!} index={i} selected={selected.has(n.uid)} current={current === n.uid} diagnostics={nodeDiags?.get(n.uid)} entries={graph.entriesAt.get(n.uid)}
-              editing={inPlace?.uid === n.uid ? inPlace : null} port={port?.uid === n.uid ? port.port : null} unreachable={!!nodeDiags?.get(n.uid)?.some(d => d.code === 'flow.unreachable')} />
+              editing={inPlace?.uid === n.uid ? inPlace : null} port={port?.uid === n.uid ? port.port : null} unreachable={!!nodeDiags?.get(n.uid)?.some(d => d.code === 'flow.unreachable')}
+              returns={returnsInto.get(n.uid) ?? 0} />
           ))}
         </div>
       </div>

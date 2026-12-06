@@ -14,7 +14,7 @@
  */
 
 import { useCallback } from 'react'
-import { edgePath } from '@/lib/geometry'
+import { STUB_LEN, wirePath } from '@/lib/geometry'
 import { itemAt, wiresTouching } from '@/lib/canvasRegistry'
 import { moveItems } from '@/store/canvasActions'
 import { useViewStore } from '@/store/viewStore'
@@ -39,7 +39,10 @@ export function useItemDrag(id: string, address: string) {
     if (!ids.includes(id) && itemAt(id)) ids.push(id)
     const start = new Map(ids.map(x => [x, { ...itemAt(x)! }]))
     const els = new Map(ids.map(x => [x, document.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(x)}"]`)]))
-    const wires = wiresTouching(new Set(ids)).map(w => ({ w, el: document.querySelector<SVGPathElement>(`path[data-wire="${CSS.escape(w.id)}"]`) }))
+    const wires = wiresTouching(new Set(ids)).map(w => ({
+      w, el: document.querySelector<SVGPathElement>(`path[data-wire="${CSS.escape(w.id)}"]`),
+      chip: w.stub !== undefined ? document.querySelector<SVGGElement>(`g[data-stub-chip="${CSS.escape(w.id)}"]`) : null,
+    }))
     let dragging = false
 
     const at = (x: string, dx: number, dy: number) => {
@@ -52,10 +55,12 @@ export function useItemDrag(id: string, address: string) {
       if (!dragging && Math.hypot(dx, dy) < 4) return
       dragging = true
       for (const [x, s] of start) { const el = els.get(x); if (el) el.style.transform = `translate(${s.x + dx}px, ${s.y + dy}px)` }
-      for (const { w, el } of wires) {
+      for (const { w, el, chip } of wires) {
         if (!el) continue
         const a = at(w.from, dx, dy), b = at(w.to, dx, dy)
-        el.setAttribute('d', edgePath({ x: a.x + w.fromOffset.x, y: a.y + w.fromOffset.y }, { x: b.x + w.toOffset.x, y: b.y + w.toOffset.y }))
+        const from = { x: a.x + w.fromOffset.x, y: a.y + w.fromOffset.y }
+        el.setAttribute('d', wirePath(from, { x: b.x + w.toOffset.x, y: b.y + w.toOffset.y }, w.stub !== undefined))
+        if (chip) chip.setAttribute('transform', `translate(${from.x + STUB_LEN}, ${from.y})`)
       }
     }
     const onUp = (ue: PointerEvent) => {

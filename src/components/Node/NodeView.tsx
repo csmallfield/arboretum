@@ -74,9 +74,11 @@ interface Props {
   /** the selected port of this node, if any */
   port: string | null
   unreachable: boolean
+  /** how many return stubs point at this node (its "returns" badge; hovering it shows their wires) */
+  returns: number
 }
 
-export const NodeView = memo(function NodeView({ g, address, index, selected, current, diagnostics, entries, editing, port, unreachable }: Props) {
+export const NodeView = memo(function NodeView({ g, address, index, selected, current, diagnostics, entries, editing, port, unreachable, returns }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const onDrag = useItemDrag(g.uid, address)
@@ -163,6 +165,12 @@ export const NodeView = memo(function NodeView({ g, address, index, selected, cu
         {node.when && g.collapsed && <span className={styles.badge} title={`when ${node.when}`}>when</span>}
         {g.collapsed && node.type === 'line' && <span className={styles.collapsedText}>{node.variants[0]?.text}</span>}
         <span className={styles.spacer} />
+        {returns > 0 && (
+          <span className={styles.returns} data-testid="returns-badge" title={`${returns} wire${returns === 1 ? '' : 's'} return here (hover to show them)`}
+            onPointerEnter={() => useViewStore.getState().setHoverReturn({ target: g.uid })} onPointerLeave={() => useViewStore.getState().setHoverReturn(null)}>
+            ↩ returns: {returns}
+          </span>
+        )}
         {severity && (
           <span className={styles.diag} data-severity={severity} title={diagnostics!.map(d => `${d.severity} ${d.code}: ${d.message}`).join('\n')}
             onClick={e => { e.stopPropagation(); useViewStore.getState().select([g.uid], { kind: 'node', address, uid: g.uid }) }}>

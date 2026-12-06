@@ -253,3 +253,11 @@
 }
 .inPlaceHint { font-size: var(--text-2xs); color: var(--color-text-muted); }
 .variant { cursor: text; }
+/* "returns: N" — return stubs point here; hovering draws their full wires */
+.returns {
+  font-size: var(--text-2xs); font-weight: var(--weight-semibold); white-space: nowrap;
+  color: var(--color-accent-hover); background: var(--color-accent-subtle);
+  border: 1px solid var(--color-accent-muted); border-radius: var(--radius-full);
+  padding: 0 6px; line-height: 16px; cursor: default;
+}
+:global([data-theme="light"]) .returns { color: var(--color-accent); }

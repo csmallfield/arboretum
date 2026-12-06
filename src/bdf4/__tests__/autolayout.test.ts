@@ -6,7 +6,8 @@
 
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { autoLayout, placeMissing, type NodeSize } from '../autolayout'
+import { autoLayout, backEdges, placeMissing, type NodeSize } from '../autolayout'
+import { routesOf } from '../routing'
 import { renewUids } from '../clone'
 import { formatFiles } from '../format'
 import { memoryFs } from '../fs'
@@ -71,6 +72,40 @@ describe('autoLayout', () => {
       expect(Object.keys(pos)).toHaveLength(n)
       expect(overlaps(pos, size)).toEqual([])
       expect(autoLayout(conv, size, { portY: (_, i) => 20 + i * 24, inputY: 16 })).toEqual(pos)
+    }
+  })
+
+  it('leaves return edges out: every other wire runs left to right, and a hub fans out to the right', () => {
+    for (const conv of [...project.conversations.map(c => c.file), randomConversation(80, 7), randomConversation(300, 8)]) {
+      const size = sizes(conv, 3)
+      const pos = autoLayout(conv, size, { portY: (_, i) => 20 + i * 24, inputY: 16 })
+      const back = new Set(backEdges(conv).map(e => `${e.from}>${e.route}`))
+      for (const n of conv.nodes) {
+        routesOf(n, '').forEach((r, i) => {
+          if (r.target === undefined || !pos[r.target] || r.target === n.uid || back.has(`${n.uid}>${i}`)) return
+          if (pos[r.target].y < Object.values(pos).reduce((m, p) => Math.min(m, p.y), Infinity)) return
+          // a forward wire may only point left when it crosses into another island (a band placed earlier)
+          if (pos[r.target].x <= pos[n.uid].x) expect(pos[r.target].y + size(r.target).h <= pos[n.uid].y || pos[r.target].y >= pos[n.uid].y + size(n.uid).h, `${n.uid}>${i}`).toBe(true)
+        })
+      }
+    }
+    // marta's hub: its branches return to it; those are exactly the back edges into the Choice
+    const marta = project.index.conversationByAddress.get('inn/marta_greeting')!.file
+    const hub = marta.nodes.find(n => n.type === 'choice')!
+    const into = backEdges(marta).filter(e => e.to === hub.uid)
+    expect(into.length).toBeGreaterThan(2)
+    const pos = autoLayout(marta, () => ({ w: 280, h: 120 }))
+    for (const o of hub.options) if ('next' in o && o.next) expect(pos[o.next].x).toBeGreaterThan(pos[hub.uid].x)
+  })
+
+  it('backEdges breaks every cycle: without them the graph is acyclic', () => {
+    for (const conv of [...project.conversations.map(c => c.file), randomConversation(300, 9)]) {
+      const back = new Set(backEdges(conv).map(e => `${e.from}>${e.route}`))
+      const present = new Set(conv.nodes.map(n => n.uid))
+      const next = new Map(conv.nodes.map(n => [n.uid, routesOf(n, '').flatMap((r, i) => (r.target && present.has(r.target) && r.target !== n.uid && !back.has(`${n.uid}>${i}`) ? [r.target] : []))]))
+      const state = new Map<string, number>()
+      const visit = (u: string): boolean => { if (state.get(u) === 1) return false; if (state.get(u) === 2) return true; state.set(u, 1); for (const v of next.get(u)!) if (!visit(v)) return false; state.set(u, 2); return true }
+      for (const n of conv.nodes) expect(visit(n.uid)).toBe(true)
     }
   })
 

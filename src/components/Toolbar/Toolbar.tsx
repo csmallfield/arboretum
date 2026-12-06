@@ -4,7 +4,8 @@
  *
  * Left: wordmark, panel toggle, project name with its unsaved-changes state
  * and where it lives. Centre: back / forward, undo / redo, zoom, frame all,
- * auto-layout of the open conversation, theme. Right: the problems count
+ * auto-layout of the open conversation, "Show return wires" (full wires
+ * instead of return stubs, per conversation), theme. Right: the problems count
  * (toggles the panel), ▶ Play, and the File menu (open folder, save, save
  * all, revert, open example). A storage limitation is stated plainly.
  */
@@ -90,6 +91,9 @@ export function Toolbar() {
         <button className={styles.iconBtn} onClick={requestFrame} title="Frame all (F)" aria-label="Frame all"><FrameIcon /></button>
         <button className={styles.iconBtn} disabled={!view.address} title="Auto-layout this conversation (one undo step)" aria-label="Auto-layout"
           onClick={() => { if (view.address) { autoLayoutConversation(view.address); requestAnimationFrame(requestFrame) } }}><LayoutIcon /></button>
+        <button className={styles.iconBtn} disabled={!view.address} aria-pressed={!!view.address && view.fullWires.has(view.address)} data-testid="toggle-return-wires"
+          title={view.address && view.fullWires.has(view.address) ? 'Show return wires as stubs (this conversation)' : 'Show return wires in full (this conversation)'}
+          aria-label="Show return wires" onClick={() => { if (view.address) view.toggleFullWires(view.address) }}><ReturnIcon /></button>
         <button className={styles.iconBtn} onClick={toggleTheme} title={theme === 'dark' ? 'Light theme' : 'Dark theme'} aria-label="Toggle theme">{theme === 'dark' ? <SunIcon /> : <MoonIcon />}</button>
       </div>
 
@@ -141,6 +145,14 @@ function LayoutIcon() {
       <rect x="9" y="1.5" width="3.5" height="4" rx="0.8" stroke="currentColor" strokeWidth="1.3"/>
       <rect x="9" y="8.5" width="3.5" height="4" rx="0.8" stroke="currentColor" strokeWidth="1.3"/>
       <path d="M5 7h2M7 3.5v7M7 3.5h2M7 10.5h2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
+    </svg>
+  )
+}
+function ReturnIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+      <path d="M2.5 4.5h7a3 3 0 0 1 0 6H5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
+      <path d="M5 1.8 2.3 4.5 5 7.2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
     </svg>
   )
 }

@@ -29,3 +29,11 @@
 .label { fill: var(--color-accent-hover); }
 .labelBg { stroke: var(--color-surface-base); stroke-width: 5px; stroke-linejoin: round; fill: var(--color-surface-base); }
 :global([data-theme="light"]) .label { fill: var(--color-accent); }
+/* return stubs: the chip at the stub's end, and the full wire drawn while it is hovered */
+.ghost { stroke: var(--color-accent); stroke-dasharray: 7 5; stroke-width: 2; opacity: 0.85; pointer-events: none; }
+.chip { pointer-events: all; cursor: pointer; }
+.chip rect { fill: var(--color-surface-raised); stroke: var(--color-border-strong); stroke-width: 1.5; }
+.chip text { font-family: var(--font-ui); font-size: 11px; font-weight: 600; fill: var(--color-text-secondary); }
+.chip:hover rect, .chipHot rect { stroke: var(--color-accent); fill: var(--color-accent-muted); }
+.chip:hover text, .chipHot text { fill: var(--color-accent-hover); }
+:global([data-theme="light"]) .chip:hover text, :global([data-theme="light"]) .chipHot text { fill: var(--color-accent); }

@@ -14,7 +14,15 @@
  * click; the selected wire shows what it is (the option's text, the case's
  * condition, the outcome) and a handle at its end that drags to re-target
  * it (drop on empty canvas to clear it, or press Delete). A wire back to an
- * earlier node (a hub's loop) arcs wider (geometry.ts) so loops stay legible.
+ * earlier node arcs as a U under the nodes (geometry.ts).
+ *
+ * Return stubs (the canvas decides which wires are returns): a short wire
+ * from the port ending in a chip that names the target ("↩ menu"). It is
+ * still the real connection — the stub is selectable and deletable like
+ * any wire, and the chip drags to re-target it (onto a node; into empty
+ * canvas clears it) or, clicked, selects and pans to the target. Hovering
+ * the chip, or the target's "returns" badge, draws the full wire as a
+ * dashed ghost while the pointer stays.
  * The temporary wire of a drag (lib/wireDrag.ts) lives here too.
  *
  * Only wires with an end in view are drawn (`visible`, from the canvas).
@@ -22,7 +30,7 @@
 
 import { memo } from 'react'
 import type { WireGeo } from '@/lib/canvasRegistry'
-import { edgePath } from '@/lib/geometry'
+import { edgePath, STUB_LEN, stubChipWidth, wirePath } from '@/lib/geometry'
 import { startWireDrag } from '@/lib/wireDrag'
 import { connectPort } from '@/store/editActions'
 import { useViewStore } from '@/store/viewStore'
@@ -37,12 +45,16 @@ interface Props {
   current: string | null
   /** the selected wire's id */
   wire: string | null
+  address: string | null
 }
 
-export const EdgeLayer = memo(function EdgeLayer({ wires, at, visible, selected, current, wire }: Props) {
+export const EdgeLayer = memo(function EdgeLayer({ wires, at, visible, selected, current, wire, address }: Props) {
+  const hover = useViewStore(s => s.hoverReturn)
   let chosen: { w: WireGeo; a: { x: number; y: number }; b: { x: number; y: number } } | null = null
+  const ghosts: React.ReactNode[] = []
   const paths = wires.map(w => {
-    if (!visible.has(w.from) && !visible.has(w.to)) return null
+    const stub = w.stub !== undefined
+    if (!visible.has(w.from) && (stub || !visible.has(w.to))) return null
     const a0 = at.get(w.from), b0 = at.get(w.to)
     if (!a0 || !b0) return null
     const a = { x: a0.x + w.fromOffset.x, y: a0.y + w.fromOffset.y }, b = { x: b0.x + w.toOffset.x, y: b0.y + w.toOffset.y }
@@ -50,7 +62,8 @@ export const EdgeLayer = memo(function EdgeLayer({ wires, at, visible, selected,
     if (isSel) chosen = { w, a, b }
     const hot = isSel || selected.has(w.from) || selected.has(w.to)
     const live = current !== null && w.from === current
-    const d = edgePath(a, b)
+    const d = wirePath(a, b, stub)
+    if (stub && (isSel || hover?.wire === w.id || hover?.target === w.to)) ghosts.push(<path key={`ghost:${w.id}`} d={edgePath(a, b)} className={`${styles.edge} ${styles.ghost}`} markerEnd="url(#arw-hot)" />)
     return (
       <g key={w.id}>
         {!w.scenario && (
@@ -64,8 +77,9 @@ export const EdgeLayer = memo(function EdgeLayer({ wires, at, visible, selected,
           data-wire={w.id}
           d={d}
           className={`${styles.edge} ${w.scenario ? styles.scenario : ''} ${hot ? styles.hot : ''} ${live ? styles.live : ''} ${isSel ? styles.selected : ''} ${w.kind === 'otherwise' ? styles.otherwise : ''}`}
-          markerEnd={hot || live ? 'url(#arw-hot)' : 'url(#arw)'}
+          markerEnd={stub ? undefined : hot || live ? 'url(#arw-hot)' : 'url(#arw)'}
         />
+        {stub && <StubChip w={w} at={a} hot={hot || live || hover?.wire === w.id || hover?.target === w.to} address={address} />}
       </g>
     )
   })
@@ -81,15 +95,16 @@ export const EdgeLayer = memo(function EdgeLayer({ wires, at, visible, selected,
         </marker>
       </defs>
       {paths}
+      {ghosts}
       {sel && (
         <g data-testid="selected-wire">
-          {sel.w.label && (
+          {sel.w.label && sel.w.stub === undefined && (
             <g transform={`translate(${sel.a.x + 14}, ${sel.a.y - 10})`}>
               <text className={styles.labelBg}>{truncate(sel.w.label)}</text>
               <text className={styles.label}>{truncate(sel.w.label)}</text>
             </g>
           )}
-          <circle
+          {sel.w.stub === undefined && <circle
             cx={sel.b.x - 4} cy={sel.b.y} r={7} className={styles.handle} data-testid="wire-end"
             onPointerDown={e => {
               const [from, port] = sel.w.id.split('>')
@@ -99,12 +114,39 @@ export const EdgeLayer = memo(function EdgeLayer({ wires, at, visible, selected,
                 onEmpty: () => { connectPort(from, port, undefined); useViewStore.getState().selectWire(null) },
               })
             }}
-          />
+          />}
         </g>
       )}
       <path data-temp-wire="" className={`${styles.edge} ${styles.temp}`} style={{ display: 'none' }} d="" />
     </svg>
   )
 })
+
+/**
+ * The chip at the end of a return stub: "↩ <target>". Hover draws the full wire; a click selects the
+ * target and brings it into view; a drag re-targets the wire (into empty canvas clears it).
+ */
+function StubChip({ w, at, hot, address }: { w: WireGeo; at: { x: number; y: number }; hot: boolean; address: string | null }) {
+  const label = `↩ ${w.stub}`
+  const width = stubChipWidth(w.stub ?? '')
+  const [from, port] = w.id.split('>')
+  return (
+    <g data-stub-chip={w.id} transform={`translate(${at.x + STUB_LEN}, ${at.y})`} className={`${styles.chip} ${hot ? styles.chipHot : ''}`} data-testid="return-stub"
+      onPointerEnter={() => useViewStore.getState().setHoverReturn({ wire: w.id })}
+      onPointerLeave={() => useViewStore.getState().setHoverReturn(null)}
+      onPointerDown={e => {
+        startWireDrag(e, {
+          from: at, owner: from,
+          onNode: uid => connectPort(from, port, uid),
+          onEmpty: () => connectPort(from, port, undefined),
+          onClick: () => { useViewStore.getState().setHoverReturn(null); if (address) useViewStore.getState().open(address, w.to) },
+        })
+      }}>
+      <title>{`returns to ${w.stub} (${w.label ?? ''}) — click to go there, drag to re-target`}</title>
+      <rect x={0} y={-10} width={width} height={20} rx={10} />
+      <text x={10} y={4}>{label}</text>
+    </g>
+  )
+}
 
 const truncate = (s: string) => (s.length > 42 ? `${s.slice(0, 40)}…` : s)

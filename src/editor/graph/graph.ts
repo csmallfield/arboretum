@@ -19,7 +19,7 @@
  * files are immutable values (ProjectDoc), so identity is enough.
  */
 
-import { placeMissing, type ConversationFile, type LayoutFile, type Node, type Position, type Scenario } from '@/bdf4'
+import { backEdges, placeMissing, type ConversationFile, type LayoutFile, type Node, type Position, type Scenario } from '@/bdf4'
 import { estimateHeight, geometryVersion, INPUT_Y, nodeShape, nodeWidth, type NodeShape } from './shapes'
 
 export interface GraphNode {
@@ -46,6 +46,8 @@ export interface GraphEdge {
   /** what the wire is: the option's text, the case's condition, the outcome */
   label: string
   kind: string
+  /** returns to an ancestor in flow order (bdf4 backEdges): a hub branch looping to its Choice */
+  back: boolean
 }
 
 export interface GraphScenario {
@@ -68,6 +70,14 @@ export interface ConversationGraph {
   scenarios: GraphScenario[]
   /** uid → the entries naming it */
   entriesAt: Map<string, string[]>
+}
+
+/** A short label for a node a return stub points at: "menu" for a Choice, else the start of its text or its type. */
+export function shortLabel(node: Node): string {
+  if (node.type === 'choice') return 'menu'
+  const text = node.type === 'line' ? node.variants[0]?.text : undefined
+  if (text) return text.length > 18 ? `${text.slice(0, 16).trimEnd()}…` : text
+  return node.type
 }
 
 const cache = new WeakMap<ConversationFile, WeakMap<object, { g: ConversationGraph; v: number }>>()
@@ -106,8 +116,9 @@ function compute(conv: ConversationFile, layout: LayoutFile | undefined): Conver
     return { uid: n.uid, node: n, shape: shapes.get(n.uid)!, collapsed: collapsed.has(n.uid), x: p.x, y: p.y, estH: estimateHeight(n, collapsed.has(n.uid)), virtual: !placed[n.uid] }
   })
   const byUid = new Map(nodes.map(n => [n.uid, n]))
+  const back = new Set(backEdges(conv).map(e => `${e.from}>${e.route}`))
   const edges: GraphEdge[] = []
-  for (const n of nodes) for (const p of n.shape.ports) if (p.target) edges.push({ id: `${n.uid}>${p.id}`, from: n.uid, portId: p.id, portY: p.y, to: p.target, label: p.label, kind: p.kind })
+  for (const n of nodes) for (const p of n.shape.ports) if (p.target) edges.push({ id: `${n.uid}>${p.id}`, from: n.uid, portId: p.id, portY: p.y, to: p.target, label: p.label, kind: p.kind, back: back.has(`${n.uid}>${p.route}`) })
 
   const scenarios: GraphScenario[] = (layout?.scenarios ?? []).map((s, index) => {
     const start = s.start ?? conv.entries.start
