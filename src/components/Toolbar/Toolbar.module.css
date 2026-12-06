@@ -154,4 +154,4 @@
 .playBtn:hover { background: var(--color-accent-hover); }
 .playBtn[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--color-accent-muted); }
 .iconBtn[aria-pressed="true"] { color: var(--color-accent); background: var(--color-accent-subtle); }
-.problemsBtn[data-stale] .badge { opacity: 0.55; }
+.problemsBtn[data-stale] .badge { opacity: 0.7; }

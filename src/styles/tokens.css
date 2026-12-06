@@ -157,7 +157,8 @@
 
   --color-text-primary:    #18181c;
   --color-text-secondary:  #44445a;
-  --color-text-muted:      #888898;
+  /* muted text sits on the blue chrome as well as the warm canvas: dark enough for both (≈2.9 and 4.2 contrast) */
+  --color-text-muted:      #5c5c70;
   --color-text-disabled:   #b8b8c8;
   --color-text-on-accent:  #ffffff;
 

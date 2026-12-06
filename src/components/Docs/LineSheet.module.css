@@ -5,12 +5,12 @@
 .spacer { flex: 1; }
 .select, .input { height: 26px; padding: 0 6px; font-size: var(--text-xs); color: var(--color-text-primary); background: var(--color-surface-inset); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); }
 .input { width: 160px; }
-.check { display: flex; gap: 4px; align-items: center; color: var(--color-text-muted); }
+.check { display: flex; gap: 4px; align-items: center; color: var(--color-text-secondary); }
 .btn { height: 26px; padding: 0 10px; font-size: var(--text-xs); color: var(--color-text-secondary); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); }
 .btn:hover { background: var(--color-surface-hover); color: var(--color-text-primary); }
 .scroller { flex: 1; overflow: auto; position: relative; contain: strict; }
-.headerRow { position: sticky; top: 0; z-index: 2; display: flex; height: 30px; background: var(--color-surface-base); border-bottom: 1px solid var(--color-border-strong); }
-.th { box-sizing: border-box; text-align: left; padding: 0 8px; color: var(--color-text-muted); font-weight: var(--weight-semibold); flex: 0 0 auto; white-space: nowrap; overflow: hidden; }
+.headerRow { position: sticky; top: 0; z-index: 2; display: flex; height: 30px; background: var(--color-surface-raised); border-bottom: 1px solid var(--color-border-strong); }
+.th { box-sizing: border-box; text-align: left; padding: 0 8px; color: var(--color-text-secondary); font-weight: var(--weight-semibold); flex: 0 0 auto; white-space: nowrap; overflow: hidden; }
 .th:hover { color: var(--color-text-primary); }
 .row { position: absolute; left: 0; display: flex; height: 30px; border-bottom: 1px solid var(--color-border); contain: layout style paint; box-sizing: border-box; }
 .row:hover { background: var(--color-surface-hover); }
@@ -29,6 +29,6 @@ span.cell { display: block; line-height: 22px; white-space: nowrap; overflow: hi
 .status[data-status="missing"] { color: var(--color-text-muted); background: var(--color-surface-inset); }
 .mini { font-size: var(--text-2xs); color: var(--color-text-muted); padding: 0 5px; border-radius: var(--radius-xs); border: 1px solid var(--color-border); }
 .mini:hover { color: var(--color-text-primary); border-color: var(--color-accent); }
-.totals { display: flex; gap: 8px; align-items: center; padding: 6px 12px; border-top: 1px solid var(--color-border); background: var(--color-surface-base); color: var(--color-text-muted); }
+.totals { display: flex; gap: 8px; align-items: center; padding: 6px 12px; border-top: 1px solid var(--color-border); background: var(--color-surface-base); color: var(--color-text-secondary); }
 .totals strong { color: var(--color-text-primary); }
 .bySpeaker { display: flex; gap: 10px; margin-left: 12px; font-family: var(--font-mono); font-size: var(--text-2xs); overflow: hidden; white-space: nowrap; }

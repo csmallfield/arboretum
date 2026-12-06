@@ -17,7 +17,7 @@
 .btn:hover:not(:disabled) { color: var(--color-text-primary); border-color: var(--color-accent); }
 .btn:disabled { opacity: 0.4; }
 .btn:focus-visible, .uid:focus-visible { outline: 2px solid var(--color-border-focus); }
-.counts[data-stale] [data-severity] { opacity: 0.55; }
+.counts[data-stale] [data-severity] { opacity: 0.7; }
 .checking { color: var(--color-text-muted); display: inline-flex; align-items: center; gap: 5px; }
 .checking::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent); animation: pulse 0.9s ease-in-out infinite alternate; }
 @keyframes pulse { from { opacity: 0.25; } to { opacity: 1; } }

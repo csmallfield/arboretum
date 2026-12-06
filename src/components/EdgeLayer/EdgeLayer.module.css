@@ -23,11 +23,11 @@
 .selected { stroke: var(--color-accent); stroke-width: 3.5; filter: drop-shadow(0 0 4px var(--color-accent-muted)); }
 .otherwise { stroke-dasharray: 6 4; }
 .temp { stroke: var(--color-accent); stroke-dasharray: 6 4; stroke-width: 2.5; pointer-events: none; }
-.handle { fill: var(--color-surface-base); stroke: var(--color-accent); stroke-width: 3; pointer-events: all; cursor: grab; }
+.handle { fill: var(--color-surface-canvas); stroke: var(--color-accent); stroke-width: 3; pointer-events: all; cursor: grab; }
 .handle:hover { fill: var(--color-accent); }
 .label, .labelBg { font-family: var(--font-ui); font-size: 12px; font-weight: 600; dominant-baseline: auto; }
 .label { fill: var(--color-accent-hover); }
-.labelBg { stroke: var(--color-surface-base); stroke-width: 5px; stroke-linejoin: round; fill: var(--color-surface-base); }
+.labelBg { stroke: var(--color-surface-canvas); stroke-width: 5px; stroke-linejoin: round; fill: var(--color-surface-canvas); }
 :global([data-theme="light"]) .label { fill: var(--color-accent); }
 /* return stubs: the chip at the stub's end, and the full wire drawn while it is hovered */
 .ghost { stroke: var(--color-accent); stroke-dasharray: 7 5; stroke-width: 2; opacity: 0.85; pointer-events: none; }
