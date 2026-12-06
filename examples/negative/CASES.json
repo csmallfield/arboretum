@@ -258,6 +258,13 @@
     "description": "Entity ann starts rep at 3, but rep is a Rep."
   },
   {
+    "folder": "entity-bad-id",
+    "codes": [
+      "entity.bad_id"
+    ],
+    "description": "An authored entity is named \"gen:ann\"; ids with \":\" belong to entities registered at runtime."
+  },
+  {
     "folder": "entity-player-count",
     "codes": [
       "entity.player_count"

@@ -1,0 +1,31 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "entities": {
+    "hero": {
+      "type": "Person",
+      "player": true,
+      "fields": {
+        "name": "Hero"
+      }
+    },
+    "ann": {
+      "type": "Person",
+      "fields": {
+        "name": "Ann"
+      }
+    },
+    "key": {
+      "type": "Item",
+      "fields": {
+        "name": "Key"
+      }
+    },
+    "gen:ann": {
+      "type": "Person",
+      "fields": {
+        "name": "Ann again"
+      }
+    }
+  }
+}

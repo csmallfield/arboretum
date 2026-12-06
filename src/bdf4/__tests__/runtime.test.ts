@@ -779,3 +779,93 @@ describe('rules', () => {
       .toEqual(['@ evaluate shop.price item=key seller=bob', '= VALUE 5', '@ evaluate half n=0', '# eval.division_by_zero', '= ERROR eval.division_by_zero'])
   })
 })
+
+describe('runtime entities', () => {
+  const P = testProgram({
+    schema: {
+      functions: { greet: { args: { who: 'ref:Person' }, returns: 'string', mock: "'hi'" } },
+      variables: { 'last.met': { type: 'ref:Person' } },
+      types: { Person: { speaks: true, fields: { name: 'string' }, variables: { rep: { type: 'Rep', default: 'mid' }, mood: { type: 'Mood', owner: 'game', mock: 'calm' } } } },
+    },
+    rules: { 'liked': { params: { who: 'ref:Person' }, returns: 'bool', expr: 'who.rep == Rep.high' } },
+    convs: {
+      talk: { partner: 'ref:Person', memory: 'per_partner', dispatch: { entity: 'Person', tags: ['talk'] }, nodes: [
+        line('t.hi', '{partner.name} ({partner.mood}): {greet(partner)}, liked={liked(partner)}, seen={seen(n(\'t.hi\'))}'.replace("n('t.hi')", n('t.hi')), { speaker: 'partner', do: [{ set: 'partner.rep', to: 'Rep.high' }, { set: 'last.met', to: 'partner' }, { cmd: 'wave', args: { who: 'partner' }, at: 'end' }], next: n('t.call') }),
+        { uid: n('t.call'), type: 'call', target: 'aside', args: { buddy: 'partner' }, next: n('t.e') },
+        end('t.e'),
+      ] },
+      aside: { kind: 'topic', roles: { buddy: 'ref:Person' }, nodes: [line('a.say', '{buddy.name} again.', { speaker: 'buddy', next: n('a.e') }), end('a.e')] },
+    },
+  })
+  const fields = { name: 'Vendor 7' }
+
+  it('refuses a bad registration and changes nothing', () => {
+    const { rt } = playtest(P)
+    const results = [
+      rt.register('vendor7', 'Person', fields), rt.register('gen:ann', 'Nope', fields), rt.register('ann', 'Person', fields),
+      rt.register('gen:v', 'Person', {}), rt.register('gen:v', 'Person', { name: 3 }), rt.register('gen:v', 'Person', { ...fields, age: 3 }),
+      rt.register('gen:v', 'Person', fields, { mood: 'cross' }), rt.register('gen:v', 'Person', fields, { rep: 'giddy' }),
+    ]
+    expect(results.every(r => !r.ok)).toBe(true)
+    expect(rt.errors.map(e => e.code)).toEqual(Array(8).fill('register.refused'))
+    expect(rt.entities.registered.size).toBe(0)
+    expect(rt.register('gen:v', 'Person', fields, { rep: 'low' })).toEqual({ ok: true })
+    expect(rt.register('gen:v', 'Person', fields).ok).toBe(false)
+  })
+
+  it('is a partner (by dispatch), a role, a speaker, a ref argument and a memory key like an authored entity', () => {
+    const { rt, host } = playtest(P)
+    rt.register('gen:v7', 'Person', fields, { rep: 'low' })
+    host.values.set('gen:v7.mood', 'cross')
+    expect(rt.find('gen:v7', 'talk')?.conversation).toBe('talk')
+    const s = rt.start('talk', { partner: 'gen:v7' })
+    expect(s.kind === 'line' && `${s.speaker}: ${s.text}`).toBe('gen:v7: Vendor 7 (cross): hi, liked=true, seen=true')
+    const t = rt.advance()
+    expect(t.kind === 'line' && `${t.speaker}: ${t.text}`).toBe('gen:v7: Vendor 7 again.')
+    rt.advance()
+    expect(host.commands.map(c => `${c.cmd} ${c.args.who}`)).toEqual(['wave gen:v7'])
+    expect(rt.vars.values.get('gen:v7.rep')).toEqual({ t: 'enum', e: 'Rep', v: 'high' })
+    expect(rt.seen.get(`${n('t.hi')}@gen:v7`)).toBe(1)
+    expect(rt.evaluate('liked', { who: 'gen:v7' })).toEqual({ ok: true, value: true })
+    expect(rt.errors).toEqual([])
+  })
+
+  it('persistent ones are saved with their state; ephemeral ones and everything keyed to them are not', () => {
+    const { rt } = playtest(P)
+    rt.register('gen:keep', 'Person', { name: 'Keep' })
+    rt.register('gen:temp', 'Person', { name: 'Temp' }, {}, { ephemeral: true })
+    for (const who of ['gen:keep', 'gen:temp']) { rt.start('talk', { partner: who }); rt.advance(); rt.advance() }
+    const blob = JSON.parse(JSON.stringify(rt.save()))
+    expect(blob.entities).toEqual([{ id: 'gen:keep', type: 'Person', fields: { name: 'Keep' } }])
+    expect(Object.keys(blob.variables)).toEqual(['gen:keep.rep', 'last.met'])
+    expect(blob.variables['last.met']).toBe('gen:temp')
+    expect(Object.keys(blob.seen).filter(k => k.includes('@')).every(k => k.endsWith('@gen:keep'))).toBe(true)
+    expect(Object.keys(blob.seen)).toContain(`${n('t.hi')}@gen:keep`)
+    // into a fresh runtime where the game has re-registered its ephemeral entity: it starts fresh; the persistent one is back
+    const b = playtest(P).rt
+    b.register('gen:temp', 'Person', { name: 'Temp again' }, {}, { ephemeral: true })
+    expect(b.restore(blob).errors).toEqual([])
+    expect(b.entities.persistent().map(([id]) => id)).toEqual(['gen:keep'])
+    expect(b.vars.values.get('gen:keep.rep')?.v).toBe('high')
+    expect(b.vars.values.has('gen:temp.rep')).toBe(false)
+    expect(b.vars.values.get('last.met')?.v).toBe('gen:temp')
+    // without the ephemeral entity, a value naming it is dropped
+    const c = playtest(P).rt
+    expect(c.restore(blob).errors.map(e => e.code)).toEqual(['save.bad_value'])
+  })
+
+  it('unregister drops what is keyed to it and stored values naming it; refused while in use or for an authored id', () => {
+    const { rt } = playtest(P)
+    rt.register('gen:x', 'Person', fields)
+    rt.start('talk', { partner: 'gen:x' })
+    expect(rt.unregister('gen:x').ok).toBe(false)
+    expect(rt.unregister('ann').ok).toBe(false)
+    expect(rt.unregister('gen:nobody').ok).toBe(false)
+    rt.advance(); rt.advance()
+    expect(rt.unregister('gen:x')).toEqual({ ok: true })
+    expect([...rt.seen.keys()].some(k => k.endsWith('@gen:x'))).toBe(false)
+    expect([...rt.vars.values.keys()]).toEqual([])
+    expect(rt.errors.map(e => e.code)).toEqual(['unregister.refused', 'unregister.refused', 'unregister.refused'])
+    expect(rt.start('talk', { partner: 'gen:x' }).kind).toBe('end')
+  })
+})

@@ -71,6 +71,8 @@ export function checkField(value: JsonValue, field: Field, path: string, ctx: St
       const out: Record<string, unknown> = {}
       for (const [key, el] of Object.entries(value)) {
         const p = at(path, key)
+        if (field.keys === 'entity_id' && key.includes(':')) ctx.out.push(diag('entity.bad_id', `"${key}" contains ':', which only entities registered at runtime use`, { file: ctx.file, path: p }))
+        else if (field.keys === 'entity_id' && !isIdent(key)) ctx.out.push(diag('decl.bad_name', `"${key}" is not a valid name`, { file: ctx.file, path: p }))
         if (field.keys === 'ident' && !isIdent(key)) ctx.out.push(diag('decl.bad_name', `"${key}" is not a valid name`, { file: ctx.file, path: p }))
         if (field.keys === 'dotted' && !isDottedIdent(key)) ctx.out.push(diag('decl.bad_name', `"${key}" is not a valid dotted name`, { file: ctx.file, path: p }))
         const v = checkField(el, field.of, p, ctx)

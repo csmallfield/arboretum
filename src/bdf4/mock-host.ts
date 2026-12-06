@@ -33,9 +33,19 @@ import { parseExpr, type Expr } from './expr'
 import type { CheckRequest, CommandCall, EndStep, HostProvider } from './host'
 import type { Program } from './program'
 import { Runtime, type RuntimeOptions, type StartOptions } from './runtime'
+import type { EntityView } from './ty'
 import type { JsonScalar, Scenario, Uid } from './types'
 import { formatNumber, fromJson, toJson, zeroValue, type Value } from './value'
 import { varRef } from './vars'
+
+/** An entity the game registers (register(id, type, fields, variables, { ephemeral })). */
+export interface EntitySpec {
+  id: string
+  type: string
+  fields?: Record<string, JsonScalar>
+  variables?: Record<string, JsonScalar>
+  ephemeral?: boolean
+}
 
 export interface Setup {
   seed?: number
@@ -64,13 +74,23 @@ export class MockHost implements HostProvider {
   /** called for every close after it is recorded */
   onEnded?: (e: EndStep) => void
 
+  /** the entities the runtime knows (authored and registered); the runner points this at its runtime's registry */
+  entities: EntityView
+  /** ephemeral entities the game has registered (host state: carried over a reload, re-registered into a fresh runtime) */
+  readonly ephemeral = new Map<string, EntitySpec>()
+
   constructor(program: Program) {
     this.program = program
+    this.entities = program.entities
+  }
+
+  private get view() {
+    return { schema: this.program.schema, entities: this.entities }
   }
 
   getVariable(name: string): JsonScalar | undefined {
     if (this.values.has(name)) return this.values.get(name)
-    const r = varRef(this.program, name)
+    const r = varRef(this.view, name)
     if (!r || r.decl.owner !== 'game') return undefined
     if (r.decl.mock !== undefined) return r.decl.mock
     const zero = zeroValue(this.program.type(r.decl.type), this.program.schema)
@@ -135,7 +155,7 @@ export class MockHost implements HostProvider {
     const parts: string[] = []
     for (const [i, j] of args.entries()) {
       const ty = this.program.type(params[i] ?? '?')
-      const v = fromJson(ty, j, this.program.schema, this.program.entities)
+      const v = fromJson(ty, j, this.program.schema, this.entities)
       if (!v) return undefined
       parts.push(literal(v))
     }
@@ -150,6 +170,7 @@ export class MockHost implements HostProvider {
     for (const [k, v] of this.writes) m.writes.set(k, v)
     for (const [k, v] of this.checks) m.checks.set(k, v)
     m.commands.push(...this.commands)
+    for (const [k, v] of this.ephemeral) m.ephemeral.set(k, v)
     m.closes.push(...this.closes)
     return m
   }
@@ -218,15 +239,15 @@ function constEnv(program: Program): EvalEnv {
 export function applySetup(rt: Runtime, host: MockHost, setup: Setup): string[] {
   const problems: string[] = []
   for (const [key, value] of Object.entries(setup.variables ?? {})) {
-    const r = varRef(rt.program, key)
+    const r = varRef({ schema: rt.program.schema, entities: rt.entities }, key)
     if (r?.decl.owner === 'game') {
-      if (fromJson(rt.program.type(r.decl.type), value, rt.program.schema, rt.program.entities)) host.values.set(r.key, value)
+      if (fromJson(rt.program.type(r.decl.type), value, rt.program.schema, rt.entities)) host.values.set(r.key, value)
       else problems.push(key)
     } else if (!rt.setVariable(key, value)) problems.push(key)
   }
   for (const [call, value] of Object.entries(setup.functions ?? {})) if (!host.mockFunction(call, value)) problems.push(call)
   for (const key of setup.seen ?? []) {
-    if (rt.program.checkMemoryKey(key) === 'ok') rt.markSeen(key)
+    if (rt.program.checkMemoryKey(key, rt.entities) === 'ok') rt.markSeen(key)
     else problems.push(key)
   }
   return problems
@@ -236,6 +257,7 @@ export function applySetup(rt: Runtime, host: MockHost, setup: Setup): string[] 
 export function playtest(program: Program, setup: Setup = {}, opts: Omit<RuntimeOptions, 'host' | 'seed'> = {}): { rt: Runtime; host: MockHost; problems: string[] } {
   const host = new MockHost(program)
   const rt = new Runtime(program, { ...opts, host, seed: setup.seed ?? 1 })
+  host.entities = rt.entities
   return { rt, host, problems: applySetup(rt, host, setup) }
 }
 

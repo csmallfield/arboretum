@@ -35,16 +35,19 @@ export const RUNTIME_ERRORS = {
   'rule.refused': 'evaluate() was refused: no such rule, or an argument is missing, unknown or does not fit its param.',
   'run.refused': 'run() was refused: the conversation is not a logic graph, or it declares a partner and none (or one of another type) was given.',
   'run.stopped': 'A logic run met a Line, a Choice or a blocking command, which it cannot present or wait for; it ended there.',
+  'register.refused': 'register() was refused: a bad or taken id, an unknown type, or fields or variables that do not fit.',
+  'unregister.refused': 'unregister() was refused: the id is not a registered entity, or the entity is in use by the running or parked dialogue.',
   'bark.stopped': 'A bark met a Choice or a blocking command, which a bark cannot present or wait for; it ended there.',
   // ── host input ──
   'input.invalid': 'The host called a method that does not fit the current step, or with a bad argument.',
   // ── restore (save.ts) ──
-  'save.bad_format': 'The blob is not a bdf-save version 1 blob; nothing was restored.',
+  'save.bad_format': 'The blob is not a bdf-save version 2 blob; nothing was restored.',
   'save.unknown_uid': 'A uid in the save no longer exists; its entry was dropped.',
   'save.bad_key': 'A memory key in the save names an unknown entity id, or no longer fits its conversation\'s memory mode; its entry was dropped.',
   'save.unknown_variable': 'A variable in the save is no longer declared (or no longer dialogue-owned); it was dropped.',
   'save.unknown_command': 'A deferred command in the save is no longer declared; it was dropped.',
   'save.bad_value': 'A saved value does not fit its declared type any more; it was dropped.',
+  'save.bad_entity': 'A registered entity in the save is malformed, of an undeclared type, no longer fits its type, or its id is already registered; it was dropped.',
   'save.stale_frame': 'A saved call-stack frame points at content that no longer exists; the stack was unwound.',
 } as const
 

@@ -191,6 +191,8 @@ export const NEGATIVE_CASES: NegativeCase[] = [
     build: b => { ((b.files['entities/main.entities.json'].entities as Obj).ann as Obj).variables = { mood: 'calm' } } },
   { folder: 'entity-variable-type', codes: ['type.mismatch'], description: 'Entity ann starts rep at 3, but rep is a Rep.',
     build: b => { ((b.files['entities/main.entities.json'].entities as Obj).ann as Obj).variables = { rep: 3 } } },
+  { folder: 'entity-bad-id', codes: ['entity.bad_id'], description: 'An authored entity is named "gen:ann"; ids with ":" belong to entities registered at runtime.',
+    build: b => { ((b.files['entities/main.entities.json'].entities as Obj)['gen:ann'] = { type: 'Person', fields: { name: 'Ann again' } }) } },
   { folder: 'entity-player-count', codes: ['entity.player_count'], description: 'No entity is flagged as the player.',
     build: b => { delete ((b.files['entities/main.entities.json'].entities as Obj).hero as Obj).player } },
 

@@ -26,6 +26,7 @@
 import { EvalFailure } from './eval'
 import type { HostProvider } from './host'
 import type { Program } from './program'
+import type { EntityView } from './ty'
 import type { VariableDecl, VariableScope } from './types'
 import { coerce, fromJson, toJson, zeroValue, type Value } from './value'
 
@@ -53,26 +54,29 @@ export class Variables {
   readonly values = new Map<string, Value>()
   private readonly program: Program
   private readonly host: HostProvider
+  /** the schema with the runtime's entities (authored and registered) */
+  private readonly view: Pick<Program, 'schema' | 'entities'>
 
-  constructor(program: Program, host: HostProvider) {
+  constructor(program: Program, host: HostProvider, entities: EntityView) {
     this.program = program
     this.host = host
+    this.view = { schema: program.schema, entities }
   }
 
   /** Resolve a storage key; undefined when it names nothing declared. */
   ref(key: string): VarRef | undefined {
-    return varRef(this.program, key)
+    return varRef(this.view, key)
   }
 
   entityRef(entity: string, variable: string): VarRef | undefined {
-    return entityVarRef(this.program, entity, variable)
+    return entityVarRef(this.view, entity, variable)
   }
 
   read(r: VarRef): Value {
     const ty = this.program.type(r.decl.type)
     if (r.decl.owner === 'game') {
       const j = r.k === 'entity' ? this.host.getEntityVariable(r.entity, r.variable) : this.host.getVariable(r.key)
-      const v = j === undefined ? null : fromJson(ty, j, this.program.schema, this.program.entities)
+      const v = j === undefined ? null : fromJson(ty, j, this.program.schema, this.view.entities)
       if (!v) throw new EvalFailure('host.bad_value', `the game has no ${r.decl.type} value for "${r.key}" (got ${JSON.stringify(j)})`)
       return v
     }
@@ -85,7 +89,7 @@ export class Variables {
 
   /** The starting value of a dialogue-owned variable (override, default, zero). */
   start(r: VarRef): Value | null {
-    const { schema, entities } = this.program
+    const { schema, entities } = this.view
     const ty = this.program.type(r.decl.type)
     const override = r.k === 'entity' ? entities.entries.get(r.entity)?.decl.variables?.[r.variable] : undefined
     const literal = override ?? r.decl.default
@@ -95,7 +99,7 @@ export class Variables {
 
   write(r: VarRef, v: Value): void {
     const ty = this.program.type(r.decl.type)
-    const c = coerce(ty, v, this.program.entities)
+    const c = coerce(ty, v, this.view.entities)
     if (!c) throw new EvalFailure('eval.type', `a ${v.t} cannot be stored in "${r.key}" (${r.decl.type})`)
     if (r.decl.owner === 'game') {
       if (r.decl.access !== 'read_write') throw new EvalFailure('state.not_writable', `"${r.key}" is a game variable with read access`)
@@ -137,7 +141,7 @@ export class Variables {
       out.push([r.key, this.values.get(r.key) ?? this.start(r)])
     }
     for (const name of this.program.schema.variables.keys()) add(this.ref(name))
-    for (const [id, entry] of this.program.entities.entries) {
+    for (const [id, entry] of this.view.entities.entries) {
       for (const v of Object.keys(this.program.schema.types.get(entry.decl.type)?.decl.variables ?? {})) add(this.entityRef(id, v))
     }
     return out.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))

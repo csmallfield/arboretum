@@ -76,7 +76,7 @@ describe('save blobs', () => {
     rt.advance()
     const blob = rt.save()
     expect(blob).toMatchObject({
-      format: 'bdf-save', version: 1, variables: { 'f.n': 1 },
+      format: 'bdf-save', version: 2, variables: { 'f.n': 1 },
       deferred: [{ cmd: 'ping', args: { n: 7 } }],
       stack: [{ phase: 'call', node: n('call') }, { phase: 'options', node: n('s.menu'), params: { k: 4 } }],
     })
@@ -139,7 +139,7 @@ describe('save blobs', () => {
     const b = new Runtime(program, { host })
     expect(b.restore(blob).step).toEqual({ kind: 'end' })
     expect(host.commands.map(x => x.cmd)).toEqual(['ping'])
-    expect(b.restore({ format: 'bdf-save', version: 2 })).toMatchObject({ ok: false, errors: [{ code: 'save.bad_format' }] })
+    expect(b.restore({ format: 'bdf-save', version: 1 })).toMatchObject({ ok: false, errors: [{ code: 'save.bad_format' }] })
     expect(b.restore(null).ok).toBe(false)
   })
 

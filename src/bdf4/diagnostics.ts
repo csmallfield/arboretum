@@ -59,6 +59,7 @@ export const CATALOG = {
   'ref.unknown_check_model': { severity: 'error', description: 'A Check names a model the schema does not declare.' },
   'ref.unknown_uid': { severity: 'error', description: 'seen()/count() or a scenario names a line or node uid that does not exist.' },
   'ref.unknown_entity': { severity: 'error', description: 'A dispatch entity, scenario role or ref value is not an entity id (or entity type, for dispatch).' },
+  'entity.bad_id': { severity: 'error', description: 'An authored entity id contains ":", which is reserved for entities registered at runtime.' },
   'entity.player_count': { severity: 'error', description: 'Exactly one entity must be flagged as the player.' },
   'entity.unknown_variable': { severity: 'error', description: 'An entity overrides a variable its entity type does not declare per entity.' },
 

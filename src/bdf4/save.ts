@@ -40,6 +40,7 @@ import type { PackNode } from './pack'
 import type { PickState } from './pick'
 import type { CheckRecord, Frame, Phase, Runtime } from './runtime'
 import type { RuntimeError } from './runtime-errors'
+import { RUNTIME_ID } from './entities'
 import type { JsonScalar, Uid } from './types'
 import { fromJson, toJson } from './value'
 
@@ -47,17 +48,28 @@ export interface SavedFrame extends Omit<Frame, 'params'> {
   params: Record<string, JsonScalar>
 }
 
+/** A persistent registered entity, as a save holds it. */
+export interface SavedEntity {
+  id: string
+  type: string
+  fields: Record<string, JsonScalar>
+  variables?: Record<string, JsonScalar>
+}
+
 export interface SaveBlob {
   format: 'bdf-save'
-  version: 1
+  version: 2
   content: string
+  /** persistent registered entities, sorted by id (ephemeral ones are the host's) */
+  entities: SavedEntity[]
   variables: Record<string, JsonScalar>
   /** memory key (uid, or uid@<entity id>) → count */
   seen: Record<string, number>
   checks: Record<string, CheckRecord>
   picks: Record<string, PickState>
   random: number
-  deferred: { cmd: string; args: Record<string, JsonScalar>; node: Uid }[]
+  /** wait: awaited when the dialogue reaches its End (a blocking deferred command) */
+  deferred: { cmd: string; args: Record<string, JsonScalar>; wait?: true; node: Uid }[]
   stack: SavedFrame[]
 }
 
@@ -77,16 +89,21 @@ const sorted = <T>(m: Iterable<[string, T]>): Record<string, T> =>
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 
 export function saveRuntime(rt: Runtime): SaveBlob {
+  // nothing keyed to an ephemeral entity is saved: its per-entity variables, its per-partner memory
+  const ephemeral = (id: string | undefined) => id !== undefined && rt.entities.isEphemeral(id)
+  const keyed = (key: string) => ephemeral(key.includes('@') ? key.slice(key.indexOf('@') + 1) : undefined)
+  const entityOf = (key: string) => { const r = rt.vars.ref(key); return r?.k === 'entity' ? r.entity : undefined }
   return {
     format: 'bdf-save',
-    version: 1,
+    version: 2,
     content: rt.program.contentHash,
-    variables: sorted([...rt.vars.values].map(([k, v]) => [k, toJson(v)])),
-    seen: sorted(rt.seen),
-    checks: sorted([...rt.checks].map(([k, v]) => [k, { ...v }])),
-    picks: sorted([...rt.picks].map(([k, v]) => [k, clone(v)])),
+    entities: rt.entities.persistent().map(([id, d]) => ({ id, type: d.type, fields: { ...d.fields }, ...(d.variables ? { variables: { ...d.variables } } : {}) })),
+    variables: sorted([...rt.vars.values].filter(([k]) => !ephemeral(entityOf(k))).map(([k, v]) => [k, toJson(v)])),
+    seen: sorted([...rt.seen].filter(([k]) => !keyed(k))),
+    checks: sorted([...rt.checks].filter(([k]) => !keyed(k)).map(([k, v]) => [k, { ...v }])),
+    picks: sorted([...rt.picks].filter(([k]) => !keyed(k)).map(([k, v]) => [k, clone(v)])),
     random: rt.rng.state,
-    deferred: rt.deferred.map(d => ({ cmd: d.cmd, args: { ...d.args }, node: d.node })),
+    deferred: rt.deferred.map(d => ({ cmd: d.cmd, args: { ...d.args }, ...(d.wait ? { wait: true as const } : {}), node: d.node })),
     stack: rt.stack.map(f => ({ ...clone({ ...f, params: {} }), params: sorted(Object.entries(f.params).map(([k, v]) => [k, toJson(v)])) })),
   }
 }
@@ -98,14 +115,14 @@ export function restoreRuntime(rt: Runtime, blob: unknown): RestoreReport {
   const before = rt.errors.length
   const report = (ok: boolean, contentChanged: boolean, step: Step): RestoreReport =>
     ({ ok, contentChanged, errors: rt.errors.slice(before), step })
-  if (!isObj(blob) || blob.format !== 'bdf-save' || blob.version !== 1) {
-    rt.error('save.bad_format', 'not a bdf-save version 1 blob')
+  if (!isObj(blob) || blob.format !== 'bdf-save' || blob.version !== 2) {
+    rt.error('save.bad_format', 'not a bdf-save version 2 blob')
     return report(false, false, rt.step)
   }
   const { program } = rt
   /** keep a memory key, or report why it is dropped */
   const known = (key: string, what: string): boolean => {
-    const k = program.checkMemoryKey(key)
+    const k = program.checkMemoryKey(key, rt.entities)
     if (k === 'unknown_uid') rt.error('save.unknown_uid', `${what}: no uid ${key}`)
     else if (k === 'bad_key') rt.error('save.bad_key', `${what}: ${key} names no entity, or does not fit its conversation's memory`)
     return k === 'ok'
@@ -115,10 +132,34 @@ export function restoreRuntime(rt: Runtime, blob: unknown): RestoreReport {
   rt.deferred = []; rt.stack = []
   const contentChanged = blob.content !== program.contentHash
 
+  // registered entities first, so everything else can name them: the save's persistent ones replace
+  // the persistent registrations; ephemeral ones the host has registered stay (they are the host's)
+  for (const [id, r] of [...rt.entities.registered]) if (!r.ephemeral) rt.entities.remove(id)
+  const added: SavedEntity[] = []
+  for (const e of Array.isArray(blob.entities) ? blob.entities : []) {
+    const ok = isObj(e) && typeof e.id === 'string' && RUNTIME_ID.test(e.id) && !rt.entities.entries.has(e.id)
+      && typeof e.type === 'string' && program.schema.types.has(e.type) && isObj(e.fields) && (e.variables === undefined || isObj(e.variables))
+    if (!ok) { rt.error('save.bad_entity', `a saved entity (${isObj(e) ? String(e.id) : '?'}) is malformed, of an unknown type, or its id is taken`); continue }
+    const saved = e as unknown as SavedEntity
+    rt.entities.add(saved.id, { type: saved.type, fields: { ...saved.fields }, ...(saved.variables ? { variables: { ...saved.variables } } : {}) }, false)
+    added.push(saved)
+  }
+  // then their fields and overrides, which may name each other
+  for (const e of added) {
+    const type = program.schema.types.get(e.type)!.decl
+    const fieldsFit = Object.keys(e.fields).every(f => type.fields?.[f] !== undefined)
+      && Object.entries(type.fields ?? {}).every(([f, t]) => fromJson(program.type(t), e.fields[f], program.schema, rt.entities))
+    const varsFit = Object.entries(e.variables ?? {}).every(([v, j]) => {
+      const d = type.variables?.[v]
+      return d !== undefined && d.owner !== 'game' && fromJson(program.type(d.type), j, program.schema, rt.entities)
+    })
+    if (!fieldsFit || !varsFit) { rt.error('save.bad_entity', `the saved entity ${e.id} no longer fits ${e.type}`); rt.entities.remove(e.id) }
+  }
+
   for (const [key, j] of Object.entries(isObj(blob.variables) ? blob.variables : {})) {
     const r = rt.vars.ref(key)
     if (!r || r.decl.owner === 'game') { rt.error('save.unknown_variable', `"${key}" is not a dialogue-owned variable`); continue }
-    const v = fromJson(program.type(r.decl.type), j, program.schema, program.entities)
+    const v = fromJson(program.type(r.decl.type), j, program.schema, rt.entities)
     if (!v) { rt.error('save.bad_value', `${JSON.stringify(j)} does not fit "${key}" (${r.decl.type})`); continue }
     rt.vars.values.set(r.key, v)
   }
@@ -139,7 +180,9 @@ export function restoreRuntime(rt: Runtime, blob: unknown): RestoreReport {
   if (typeof blob.random === 'number') rt.rng.state = blob.random >>> 0
   for (const d of Array.isArray(blob.deferred) ? blob.deferred : []) {
     if (!isObj(d) || typeof d.cmd !== 'string' || !program.schema.commands.has(d.cmd)) { rt.error('save.unknown_command', `deferred: command ${isObj(d) ? String(d.cmd) : '?'} is not declared`); continue }
-    const call: CommandCall = { cmd: d.cmd, args: isObj(d.args) ? (d.args as Record<string, JsonScalar>) : {}, wait: false, deferred: true, node: typeof d.node === 'string' ? d.node : '' }
+    const args = commandArgs(rt, d.cmd, d.args)
+    if (!args) { rt.error('save.bad_value', `deferred: the arguments of ${d.cmd} no longer fit it`); continue }
+    const call: CommandCall = { cmd: d.cmd, args, wait: d.wait === true, deferred: true, node: typeof d.node === 'string' ? d.node : '' }
     rt.deferred.push(call)
   }
 
@@ -166,16 +209,16 @@ function frameFrom(rt: Runtime, raw: unknown): Frame | null {
   const f: Frame = { conversation: conv.chunk.uid, node: node.uid, phase, roles: {}, params: {} }
 
   if (raw.partner !== undefined) {
-    if (typeof raw.partner !== 'string' || !program.entities.entries.has(raw.partner)) return null
+    if (typeof raw.partner !== 'string' || !rt.entities.entries.has(raw.partner)) return null
     f.partner = raw.partner
   }
   for (const [role, id] of Object.entries(isObj(raw.roles) ? raw.roles : {})) {
-    if (!conv.roleNames.has(role) || typeof id !== 'string' || !program.entities.entries.has(id)) return null
+    if (!conv.roleNames.has(role) || typeof id !== 'string' || !rt.entities.entries.has(id)) return null
     f.roles[role] = id
   }
   for (const [name, j] of Object.entries(isObj(raw.params) ? raw.params : {})) {
     const decl = conv.chunk.params?.[name]
-    const v = decl && fromJson(program.type(decl.type), j, program.schema, program.entities)
+    const v = decl && fromJson(program.type(decl.type), j, program.schema, rt.entities)
     if (v) f.params[name] = v
     else rt.error('save.bad_value', `param "${name}" of ${conv.chunk.address} dropped`)
   }
@@ -212,7 +255,9 @@ function frameFrom(rt: Runtime, raw: unknown): Frame | null {
     case 'command': {
       const c = raw.command
       if (!isObj(c) || typeof c.cmd !== 'string' || !program.schema.commands.has(c.cmd) || f.action === undefined || f.action >= actions.length) return null
-      f.command = { cmd: c.cmd, args: isObj(c.args) ? (c.args as Record<string, JsonScalar>) : {}, wait: true, deferred: false, node: node.uid }
+      const args = commandArgs(rt, c.cmd, c.args)
+      if (!args) return null
+      f.command = { cmd: c.cmd, args, wait: true, deferred: false, node: node.uid }
       break
     }
     case 'check': {
@@ -230,6 +275,19 @@ function frameFrom(rt: Runtime, raw: unknown): Frame | null {
   }
   if (f.variant === undefined && typeof raw.variant === 'string' && node.type === 'line' && node.variants.some(v => v.uid === raw.variant)) f.variant = raw.variant
   return f
+}
+
+/** Saved command arguments checked against the command's declared types (refs must name an entity now); null when they no longer fit. */
+function commandArgs(rt: Runtime, cmd: string, raw: unknown): Record<string, JsonScalar> | null {
+  const decl = rt.program.schema.commands.get(cmd)?.decl
+  if (!decl || !isObj(raw)) return null
+  const out: Record<string, JsonScalar> = {}
+  for (const [k, j] of Object.entries(raw)) {
+    const t = decl.args?.[k]
+    if (t === undefined || !fromJson(rt.program.type(t), j, rt.program.schema, rt.entities)) return null
+    out[k] = j as JsonScalar
+  }
+  return out
 }
 
 function optionOf(node: PackNode, uid: string) {

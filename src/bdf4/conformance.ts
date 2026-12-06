@@ -11,6 +11,8 @@
  *   { bark: { entity, tag } }             bark()
  *   { evaluate: { rule, args? } }         evaluate(rule, args)
  *   { run: { conversation, entry?, partner?, roles?, args? } }   run() a logic graph
+ *   { register: { id, type, fields?, variables?, ephemeral? } }  register() an entity
+ *   { unregister: <id> }                  unregister() it
  *
  * Inputs answer decisions only; lines advance and blocking commands finish
  * by themselves. An input is an option index (options), an outcome name
@@ -30,6 +32,7 @@
  *   @ run <address>[ entry=<e>][ partner=<id>][ role.<r>=<id>…][ arg.<p>=<v>…]
  *                                                     then its calls, auto checks and errors as they
  *                                                     happen, the commands it returned (! / !>), = END
+ *   @ register <id> <type>[ ephemeral] | @ unregister <id>
  *   @ reload | @ stop | @ leave                       those inputs
  *   > <speaker id or ?> <line uid>: <text>
  *   ? <index> <option uid>[ (locked)] <text>          one line per option shown
@@ -65,7 +68,7 @@
  */
 
 import type { CheckStep, CommandCall, LineStep, Step, TraceEvent } from './host'
-import { MockHost, applySetup, type Setup } from './mock-host'
+import { MockHost, applySetup, type EntitySpec, type Setup } from './mock-host'
 import type { Program } from './program'
 import { Runtime, type StartOptions } from './runtime'
 import type { JsonScalar } from './types'
@@ -81,6 +84,8 @@ export type Run =
   | { bark: { entity: string; tag: string } }
   | { evaluate: { rule: string; args?: Record<string, JsonScalar> } }
   | { run: Omit<StartSpec, 'node'> }
+  | { register: EntitySpec }
+  | { unregister: string }
 
 export interface ConformanceCase {
   name: string
@@ -167,8 +172,12 @@ export class Runner {
     }
   }
 
+  /** A fresh runtime over the host, with the ephemeral entities the game has registered (they are host state). */
   private runtime(): Runtime {
-    return new Runtime(this.program, { host: this.host, seed: this.c.setup?.seed ?? 1, trace: e => this.out.push(traceLine(e)) })
+    const rt = new Runtime(this.program, { host: this.host, seed: this.c.setup?.seed ?? 1, trace: e => this.out.push(traceLine(e)) })
+    for (const e of this.host.ephemeral.values()) rt.register(e.id, e.type, e.fields, e.variables, { ephemeral: true })
+    this.host.entities = rt.entities
+    return rt
   }
 
   snapshot(): Snapshot {
@@ -263,6 +272,19 @@ export class Runner {
       this.out.push(`@ bark ${run.bark.entity} ${run.bark.tag} -> ${found?.conversation ?? 'none'}`)
       const r = found ? this.rt.bark(run.bark.entity, run.bark.tag, l => this.out.push(lineText(l))) : null
       if (r) this.out.push(`= END${r.result !== undefined ? ` ${r.result}` : ''}`)
+      this.nextRun()
+      return
+    }
+    if ('register' in run) {
+      const e = run.register
+      this.out.push(`@ register ${e.id} ${e.type}${e.ephemeral ? ' ephemeral' : ''}`)
+      if (this.rt.register(e.id, e.type, e.fields, e.variables, { ephemeral: e.ephemeral }).ok && e.ephemeral) this.host.ephemeral.set(e.id, e)
+      this.nextRun()
+      return
+    }
+    if ('unregister' in run) {
+      this.out.push(`@ unregister ${run.unregister}`)
+      if (this.rt.unregister(run.unregister).ok) this.host.ephemeral.delete(run.unregister)
       this.nextRun()
       return
     }

@@ -52,6 +52,7 @@ import type { CheckStep, CommandCall, EndStep, HostProvider, LineStep, OptionsSt
 import type { PackChunk, PackNode, PackOption } from './pack'
 import { pickIndex, type PickState } from './pick'
 import type { LoadedChunk, Program } from './program'
+import { EntityRegistry, RUNTIME_ID } from './entities'
 import { englishPlural, renderText, type PluralRule } from './render'
 import { Rng } from './rng'
 import { defaultRoute } from './routing'
@@ -128,6 +129,7 @@ export interface Frame {
 export interface CheckRecord { outcome: string; input: number; difficulty: number }
 
 export interface FindResult { conversation: string; uid: Uid }
+export type EntityResult = { ok: true } | { ok: false; error: RuntimeError }
 export type EvaluateResult = { ok: true; value: JsonScalar } | { ok: false; error: RuntimeError }
 export interface BarkResult { conversation: string; lines: LineStep[]; result?: string }
 /** What run() returns: the End's result (absent when it had none or the run did not reach an End), the commands in order, the errors it raised. */
@@ -147,6 +149,8 @@ export class Runtime {
   readonly host: HostProvider
   readonly locale: string
   // ── dialogue-owned state (all of it is in a save) ──
+  /** authored and registered entities; persistent registered ones are saved, ephemeral ones are the host's */
+  readonly entities: EntityRegistry
   readonly vars: Variables
   /** counts, check results and pick state, each keyed by memory key (memoryKey: uid, or uid@partner) */
   readonly seen = new Map<string, number>()
@@ -172,7 +176,8 @@ export class Runtime {
     this.host = opts.host
     this.opts = opts
     this.locale = opts.locale ?? program.index.source_locale
-    this.vars = new Variables(program, opts.host)
+    this.entities = new EntityRegistry(program.entities)
+    this.vars = new Variables(program, opts.host, this.entities)
     this.rng = new Rng(opts.seed ?? 1)
   }
 
@@ -216,13 +221,13 @@ export class Runtime {
     const frame = this.newFrame(conv, opts.partner)
     for (const [role, id] of Object.entries(opts.roles ?? {})) {
       if (!conv.roleNames.has(role)) this.error('input.invalid', `${conv.chunk.address} has no role "${role}"`)
-      else if (!this.program.entities.entries.has(id)) this.error('state.unknown_entity', `no entity "${id}"`)
+      else if (!this.entities.entries.has(id)) this.error('state.unknown_entity', `no entity "${id}"`)
       else frame.roles[role] = id
     }
     for (const role of conv.roleNames) if (frame.roles[role] === undefined) this.error('input.invalid', `role "${role}" of ${conv.chunk.address} is not bound`)
     for (const [name, j] of Object.entries(opts.args ?? {})) {
       const decl = conv.chunk.params?.[name]
-      const v = decl ? fromJson(this.program.type(decl.type), j, this.program.schema, this.program.entities) : null
+      const v = decl ? fromJson(this.program.type(decl.type), j, this.program.schema, this.entities) : null
       if (v) frame.params[name] = v
       else this.error('input.invalid', `"${name}" is not a param of ${conv.chunk.address}, or ${JSON.stringify(j)} does not fit it`)
     }
@@ -248,7 +253,7 @@ export class Runtime {
     const c = conv.chunk
     if (c.partner === undefined) return undefined
     if (partner === undefined) return `${c.address} needs a ${c.partner} partner`
-    const type = this.program.entities.entries.get(partner)?.decl.type
+    const type = this.entities.entries.get(partner)?.decl.type
     if (type !== c.partner) return `${c.address} needs a ${c.partner} partner; "${partner}" is ${type === undefined ? 'not an entity' : `a ${type}`}`
     return undefined
   }
@@ -318,7 +323,7 @@ export class Runtime {
 
   /** The best dispatch candidate for an entity and tag (§8), or null. Touches no conversation chunk. */
   find(entity: string, tag: string): FindResult | null {
-    const entry = this.program.entities.entries.get(entity)?.decl
+    const entry = this.entities.entries.get(entity)?.decl
     if (!entry) { this.error('state.unknown_entity', `no entity "${entity}"`); return null }
     for (const c of this.program.index.dispatch[tag] ?? []) {
       if (c.entity !== undefined && c.entity !== entity && c.entity !== entry.type) continue
@@ -440,7 +445,7 @@ export class Runtime {
     const values: Value[] = []
     for (const name of Object.keys(args)) if (!Object.hasOwn(params, name)) { this.error('rule.refused', `rule ${rule} has no param "${name}"`); return failed() }
     for (const [name, t] of Object.entries(params)) {
-      const v = Object.hasOwn(args, name) ? fromJson(this.program.type(t), args[name], this.program.schema, this.program.entities) : null
+      const v = Object.hasOwn(args, name) ? fromJson(this.program.type(t), args[name], this.program.schema, this.entities) : null
       if (!v) { this.error('rule.refused', `rule ${rule} needs a ${t} for "${name}", got ${JSON.stringify(args[name])}`); return failed() }
       values.push(v)
     }
@@ -453,11 +458,75 @@ export class Runtime {
     }
   }
 
+  /**
+   * Register an entity while the game runs (§10.10). It is then an entity like an authored one: a
+   * partner, a role, a Call/Jump partner, a ref argument, a speaker; text and memory work for it.
+   * Refused (`register.refused`), changing nothing, when the id has no ':' (authored ids never
+   * do) or is already an entity, the type is not declared, a declared field is missing, unknown or
+   * of the wrong type, or a variable override is not a dialogue-owned per-entity variable of the
+   * type or does not fit it. A persistent entity is save state; an ephemeral one is the host's
+   * (never saved, nor anything keyed to it).
+   */
+  register(id: string, type: string, fields: Record<string, JsonScalar> = {}, variables: Record<string, JsonScalar> = {}, opts: { ephemeral?: boolean } = {}): EntityResult {
+    const refuse = (why: string): EntityResult => { this.error('register.refused', `cannot register "${id}": ${why}`); return { ok: false, error: this.errors[this.errors.length - 1] } }
+    if (!RUNTIME_ID.test(id)) return refuse('a runtime entity id is identifiers joined by ":" (like gen:vendor_4821)')
+    if (this.entities.entries.has(id)) return refuse('it is already an entity')
+    const decl = this.program.schema.types.get(type)?.decl
+    if (!decl) return refuse(`no entity type "${type}"`)
+    const declared = decl.fields ?? {}
+    for (const name of Object.keys(fields)) if (!Object.hasOwn(declared, name)) return refuse(`${type} has no field "${name}"`)
+    for (const [name, t] of Object.entries(declared)) {
+      if (!Object.hasOwn(fields, name)) return refuse(`field "${name}" is not given`)
+      if (!fromJson(this.program.type(t), fields[name], this.program.schema, this.entities)) return refuse(`field "${name}" is not a ${t}`)
+    }
+    for (const [name, j] of Object.entries(variables)) {
+      const v = decl.variables?.[name]
+      if (!v || v.owner === 'game') return refuse(`${type} has no dialogue-owned per-entity variable "${name}"`)
+      if (!fromJson(this.program.type(v.type), j, this.program.schema, this.entities)) return refuse(`variable "${name}" is not a ${v.type}`)
+    }
+    this.entities.add(id, { type, fields: { ...fields }, ...(Object.keys(variables).length ? { variables: { ...variables } } : {}) }, opts.ephemeral === true)
+    return { ok: true }
+  }
+
+  /**
+   * Unregister a registered entity (§10.10): everything keyed to it (its per-entity variables, its
+   * per-partner memory) and every stored variable holding it are dropped. Refused
+   * (`unregister.refused`), changing nothing, for an id that is not registered, and while the
+   * entity is in use by the running dialogue or the parked one (a partner, a role, a param, a
+   * deferred or waited-for command argument).
+   */
+  unregister(id: string): EntityResult {
+    const refuse = (why: string): EntityResult => { this.error('unregister.refused', `cannot unregister "${id}": ${why}`); return { ok: false, error: this.errors[this.errors.length - 1] } }
+    if (!this.entities.registered.has(id)) return refuse(this.entities.entries.has(id) ? 'it is authored, not registered' : 'no such entity')
+    if (this.inUse(id)) return refuse('it is in use by the running or the parked dialogue')
+    this.forget(id)
+    this.entities.remove(id)
+    return { ok: true }
+  }
+
+  /** Does dialogue state in play (running, closing or parked) refer to an entity? */
+  private inUse(id: string): boolean {
+    const refers = (v: JsonScalar | Value | undefined) => (typeof v === 'object' && v !== null ? v.t === 'ref' && v.v === id : v === id)
+    const frames = this.stack
+    for (const f of frames) {
+      if (f.partner === id || Object.values(f.roles).includes(id) || Object.values(f.params).some(refers)) return true
+      if (f.command && Object.values(f.command.args).some(refers)) return true
+    }
+    return this.deferred.some(d => Object.values(d.args).some(refers))
+  }
+
+  /** Drop everything keyed to an entity, and stored variables holding it (unregister, and ephemeral entities at save). */
+  private forget(id: string): void {
+    const suffix = `@${id}`
+    for (const m of [this.seen, this.checks, this.picks] as Map<string, unknown>[]) for (const k of [...m.keys()]) if (k.endsWith(suffix)) m.delete(k)
+    for (const [k, v] of [...this.vars.values]) if (k.startsWith(`${id}.`) || (v.t === 'ref' && v.v === id)) this.vars.values.delete(k)
+  }
+
   /** Set a dialogue-owned variable from a JSON literal (scenario setup); false if it is not one or the value does not fit. */
   setVariable(key: string, value: JsonScalar): boolean {
     const r = this.vars.ref(key)
     if (!r || r.decl.owner === 'game') return false
-    const v = fromJson(this.program.type(r.decl.type), value, this.program.schema, this.program.entities)
+    const v = fromJson(this.program.type(r.decl.type), value, this.program.schema, this.entities)
     if (!v) return false
     this.vars.values.set(r.key, v)
     return true
@@ -680,7 +749,7 @@ export class Runtime {
     if (partner !== undefined) {
       const v = evalValue(partner, this.env(ctx), report)
       const type = target.chunk.partner
-      handed = v?.t === 'ref' && (type === undefined || this.program.entities.entries.get(v.v)?.decl.type === type) ? v.v : undefined
+      handed = v?.t === 'ref' && (type === undefined || this.entities.entries.get(v.v)?.decl.type === type) ? v.v : undefined
       if (v && handed === undefined) this.error('eval.type', `the partner handed to ${target.chunk.address} is not a ${type}`, at)
     }
     const frame = this.newFrame(target, handed)
@@ -692,7 +761,7 @@ export class Runtime {
       }
       const decl = target.chunk.params?.[name]
       if (!decl) { this.error('eval.unresolved', `${target.chunk.address} has no param or role "${name}"`, at); continue }
-      const c = v && coerce(this.program.type(decl.type), v, this.program.entities)
+      const c = v && coerce(this.program.type(decl.type), v, this.entities)
       const fallback = this.paramDefault(target.chunk, name)
       if (c) frame.params[name] = c
       else if (fallback) frame.params[name] = fallback
@@ -816,7 +885,7 @@ export class Runtime {
     if (!t) { this.error('flow.missing_node', `no text for line ${lineUid}`, lineUid); return '' }
     return renderText(t, {
       env: this.env(ctx), report: this.reporter(lineUid), plural: this.opts.plural ?? englishPlural,
-      schema: this.program.schema, entities: this.program.entities,
+      schema: this.program.schema, entities: this.entities,
     })
   }
 
@@ -852,7 +921,7 @@ export class Runtime {
       const v = evalValue(expr, this.env(ctx), this.reporter(at))
       if (v === undefined) return null
       const type = decl.args?.[name]
-      const c = type === undefined ? null : coerce(this.program.type(type), v, this.program.entities)
+      const c = type === undefined ? null : coerce(this.program.type(type), v, this.entities)
       if (!c) { this.error('eval.type', `argument "${name}" of ${cmd} does not fit its type`, at); return null }
       out[name] = c.v
     }
@@ -893,7 +962,8 @@ export class Runtime {
   // ───────────────────────── evaluation ─────────────────────────
 
   private env(ctx: Ctx): EvalEnv {
-    const { schema, entities } = this.program
+    const { schema } = this.program
+    const entities = this.entities
     return {
       entity: a => this.entity(ctx, a),
       variable: name => {
@@ -953,7 +1023,7 @@ export class Runtime {
     if (params.length !== args.length) throw new EvalFailure('eval.unresolved', `rule ${name} takes ${params.length} arguments, found ${args.length}`)
     const bound: Record<string, Value> = {}
     params.forEach(([p, t], i) => {
-      const c = coerce(this.program.type(t), args[i], this.program.entities)
+      const c = coerce(this.program.type(t), args[i], this.entities)
       if (!c) throw new EvalFailure('eval.type', `argument "${p}" of rule ${name} is not a ${t}`)
       bound[p] = c
     })
@@ -961,7 +1031,7 @@ export class Runtime {
     this.ruleDepth++
     try {
       const v = evaluate(decl.expr, this.env({ frame: { node: '', roles: {}, params: bound } }))
-      const c = coerce(this.program.type(decl.returns), v, this.program.entities)
+      const c = coerce(this.program.type(decl.returns), v, this.entities)
       if (!c) throw new EvalFailure('eval.type', `rule ${name} did not evaluate to a ${decl.returns}`)
       return c
     } finally {
@@ -998,15 +1068,15 @@ export class Runtime {
         if (ctx.frame.partner === undefined) throw new EvalFailure('state.unbound', 'no partner was given')
         return ctx.frame.partner
       case 'pc':
-        if (this.program.entities.player === null) throw new EvalFailure('state.unbound', 'there is no player entity')
-        return this.program.entities.player
+        if (this.entities.player === null) throw new EvalFailure('state.unbound', 'there is no player entity')
+        return this.entities.player
       case 'param': {
         const v = this.env(ctx).param(a.name)
         if (v.t !== 'ref') throw new EvalFailure('eval.type', `param "${a.name}" is not an entity`)
         return v.v
       }
       case 'entity':
-        if (!this.program.entities.entries.has(a.id)) throw new EvalFailure('state.unknown_entity', `no entity "${a.id}"`)
+        if (!this.entities.entries.has(a.id)) throw new EvalFailure('state.unknown_entity', `no entity "${a.id}"`)
         return a.id
     }
     throw new EvalFailure('eval.unresolved', 'not an entity')
@@ -1026,7 +1096,7 @@ export class Runtime {
     const decl = chunk.params?.[name]
     if (!decl) return undefined
     const ty = this.program.type(decl.type)
-    return (decl.default !== undefined ? fromJson(ty, decl.default, this.program.schema, this.program.entities) : zeroValue(ty, this.program.schema)) ?? undefined
+    return (decl.default !== undefined ? fromJson(ty, decl.default, this.program.schema, this.entities) : zeroValue(ty, this.program.schema)) ?? undefined
   }
 
   // ───────────────────────── helpers ─────────────────────────
@@ -1043,7 +1113,7 @@ export class Runtime {
   }
 
   private newFrame(conv: LoadedChunk, partner: string | undefined): Frame {
-    if (partner !== undefined && !this.program.entities.entries.has(partner)) {
+    if (partner !== undefined && !this.entities.entries.has(partner)) {
       this.error('state.unknown_entity', `no entity "${partner}" for partner`)
       partner = undefined
     }

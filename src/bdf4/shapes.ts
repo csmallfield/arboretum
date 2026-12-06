@@ -48,7 +48,8 @@ export type Field =
   | { readonly k: 'oneOf'; readonly values: readonly string[] }
   | { readonly k: 'array'; readonly of: Field; readonly nonEmpty?: boolean }
   /** user-keyed object; keys must be identifiers, dotted identifiers, or anything */
-  | { readonly k: 'map'; readonly of: Field; readonly keys: 'ident' | 'dotted' | 'any'; readonly nonEmpty?: boolean }
+  /** keys: identifiers, dotted identifiers, authored entity ids (identifiers; ':' is reserved for runtime ids), or anything */
+  | { readonly k: 'map'; readonly of: Field; readonly keys: 'ident' | 'dotted' | 'entity_id' | 'any'; readonly nonEmpty?: boolean }
   | { readonly k: 'shape'; readonly shape: ShapeName }
   /** a node, discriminated by its `type` member */
   | { readonly k: 'node' }
@@ -212,7 +213,7 @@ export const SHAPES: Record<ShapeName, readonly Member[]> = {
   ]),
   entities: members<EntitiesFile>()([
     FORMAT, VERSION,
-    { name: 'entities', field: { k: 'map', of: { k: 'shape', shape: 'entity' }, keys: 'ident' }, required: true },
+    { name: 'entities', field: { k: 'map', of: { k: 'shape', shape: 'entity' }, keys: 'entity_id' }, required: true },
   ]),
   entity: members<EntityDecl>()([
     { name: 'type', field: STRING, required: true }, { name: 'player', field: BOOL },
