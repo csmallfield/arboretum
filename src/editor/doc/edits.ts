@@ -22,7 +22,8 @@ import {
   type ConversationFile, type ConversationKind, type Diagnostic, type Fragment, type LayoutFile, type Node, type NodeType, type Position,
   type RefactorResult, type Scenario, type UidKind,
 } from '@/bdf4'
-import { buildGraph } from '../graph/graph'
+import { buildGraph, estimatedSize } from '../graph/graph'
+import { boundsOf, findFreeOffset, findFreePosition, type Box } from '../graph/placement'
 import { INPUT_Y } from '../graph/shapes'
 import { emptyLayout, layoutPathOf } from './ops'
 import type { FileChange, ProjectDoc } from './ProjectDoc'
@@ -97,16 +98,14 @@ const files = (doc: ProjectDoc): Record<string, unknown> => Object.fromEntries(d
 
 // ───────────────────────── placement ─────────────────────────
 
-interface Box { x: number; y: number; w: number; h: number }
+/** The boxes of the nodes the canvas shows (estimated heights: what placement and culling use), but those in `except`. */
+function shownBoxes(file: ConversationFile, layout: LayoutFile | undefined, except?: ReadonlySet<string>): Box[] {
+  return buildGraph(file, layout).nodes.filter(n => !except?.has(n.uid)).map(n => ({ x: n.x, y: n.y, w: n.shape.w, h: n.estH }))
+}
 
-/** A free spot for a node of width `w` at `at`, moving down until it overlaps nothing. */
+/** A free spot for a node of width `w` at `at`, moving down until it overlaps nothing (graph/placement.ts). */
 function freeSpot(file: ConversationFile, layout: LayoutFile | undefined, at: Position, w: number, h = 120): Position {
-  const g = buildGraph(file, layout)
-  const boxes: Box[] = g.nodes.map(n => ({ x: n.x, y: n.y, w: n.shape.w, h: n.estH }))
-  const hits = (p: Position) => boxes.some(b => p.x < b.x + b.w + 20 && b.x < p.x + w + 20 && p.y < b.y + b.h + 16 && b.y < p.y + h + 16)
-  const p = { x: Math.round(at.x), y: Math.round(at.y) }
-  for (let i = 0; i < 60 && hits(p); i++) p.y += STEP_Y
-  return p
+  return findFreePosition(shownBoxes(file, layout), at, w, h, { search: 'down', step: STEP_Y })
 }
 
 /** Where a node created after port `portId` of node `from` goes: to its right, its input level with the port. */
@@ -164,6 +163,59 @@ export function connect(doc: ProjectDoc, address: string, from: string, portId: 
   return { ok: true }
 }
 
+/**
+ * Insert a node of `type` on the wire leaving port `portId` of `from`: source → new node → old target,
+ * one undo step. The node goes between them, level with the port; when the target is too close on the
+ * right, the target and what follows it (to its right) are pushed right by exactly the room needed
+ * (with any backdrop whose nodes all moved); whatever else is in the way, the node moves down to a
+ * free spot.
+ */
+export function insertOnWire(doc: ProjectDoc, address: string, from: string, portId: string, type: NodeType): EditResult {
+  const t = target(doc, address)
+  if (!t) return { ok: false }
+  const src = t.file.nodes.find(n => n.uid === from)
+  const port = src && portsOf(src, modelOutcomes(doc, src)).find(p => p.id === portId)
+  const old = port?.target
+  if (!src || !port || !old) return { ok: false, message: 'the wire leads nowhere' }
+  const node = newNode(type, doc.project, t.file, uidsFor(doc))
+  const out = firstOpenPort(node, modelOutcomes(doc, node))
+  const wired = out ? setPort(node, out.id, old) : node
+  const file: ConversationFile = { ...t.file, nodes: [...t.file.nodes.map(n => (n.uid === from ? setPort(n, port.id, node.uid) : n)), wired] }
+
+  const g = buildGraph(t.file, t.layout)
+  const s = g.byUid.get(from)!, tgt = g.byUid.get(old)
+  const size = estimatedSize(wired, false)
+  const portY = s.shape.ports.find(p => p.id === port.id)?.y ?? INPUT_Y
+  const want = { x: s.x + s.shape.w + GAP_X, y: s.y + portY - INPUT_Y }
+  const moves: Record<string, Position> = {}
+  if (tgt && tgt.x > s.x && tgt.x < want.x + size.w + GAP_X) {
+    // no room: push the target, and every node it leads to that is not left of it, right by the shortfall
+    const push = want.x + size.w + GAP_X - tgt.x
+    const local = new Set(t.file.nodes.map(n => n.uid))
+    const seen = new Set<string>([old])
+    for (const queue = [old]; queue.length;) {
+      const u = queue.pop()!
+      const n = g.byUid.get(u)
+      if (!n) continue
+      for (const p of portsOf(n.node, modelOutcomes(doc, n.node))) {
+        if (p.target && local.has(p.target) && !seen.has(p.target) && p.target !== from && (g.byUid.get(p.target)?.x ?? -Infinity) >= tgt.x) { seen.add(p.target); queue.push(p.target) }
+      }
+    }
+    for (const u of seen) { const n = g.byUid.get(u)!; moves[u] = { x: n.x + push, y: n.y } }
+  }
+  const taken = g.nodes.map(n => ({ x: moves[n.uid]?.x ?? n.x, y: n.y, w: n.shape.w, h: n.estH }))
+  const at = findFreePosition(taken, want, size.w, size.h, { search: 'down', step: STEP_Y })
+  let layout = withPositions(t.file, t.layout, { ...moves, [node.uid]: at })
+  // a backdrop whose nodes all moved goes with them
+  const shift = Object.keys(moves).length ? moves[old].x - tgt!.x : 0
+  if (shift && layout.backdrops?.length) {
+    const inside = (b: Box) => g.nodes.filter(n => n.x + n.shape.w / 2 >= b.x && n.x + n.shape.w / 2 <= b.x + b.w && n.y + 20 >= b.y && n.y + 20 <= b.y + b.h).map(n => n.uid)
+    layout = { ...layout, backdrops: layout.backdrops.map(b => { const ins = inside(b); return ins.length && ins.every(u => moves[u]) ? { ...b, x: b.x + shift } : b }) }
+  }
+  apply(doc, { [t.path]: file, [t.lp]: layout }, `Insert ${type} on the wire`)
+  return { ok: true, created: [node.uid], report: Object.keys(moves).length ? [`moved ${Object.keys(moves).length} node${Object.keys(moves).length === 1 ? '' : 's'} right to make room`] : undefined }
+}
+
 /** Set (or, with undefined, remove) a member of a node by its path inside the node. `coalesce` folds typing into one step. */
 export function setNodeMember(doc: ProjectDoc, address: string, uid: string, member: string, value: unknown, label = 'Edit', coalesce?: string): EditResult {
   const t = target(doc, address)
@@ -215,11 +267,16 @@ export function copyNodes(doc: ProjectDoc, address: string, uids: readonly strin
   return libCopy(doc.project, files(doc), address, uids, shown)
 }
 
-/** Paste a fragment with its top-left at `at`; returns the new node uids. */
+/**
+ * Paste a fragment with its top-left at `at` — or, when that would cover nodes already there, at the
+ * nearest offset where none of the pasted nodes overlaps anything; returns the new node uids.
+ */
 export function pasteNodes(doc: ProjectDoc, address: string, fragment: Fragment, at: Position): EditResult {
   const t = target(doc, address)
   if (!t) return { ok: false }
-  const r = libPaste(doc.project, files(doc), address, fragment, at, uidsFor(doc))
+  const group = fragment.nodes.map(n => { const p = fragment.positions[n.uid] ?? { x: 0, y: 0 }; const sz = estimatedSize(n, false); return { x: at.x + p.x, y: at.y + p.y, w: sz.w, h: sz.h } })
+  const off = findFreeOffset(shownBoxes(t.file, t.layout), group, { search: 'near' })
+  const r = libPaste(doc.project, files(doc), address, fragment, { x: at.x + off.x, y: at.y + off.y }, uidsFor(doc))
   if (!r.ok) return { ok: false, message: r.error }
   // the canvas must not move: write the positions it shows for nodes not yet placed
   const lp = t.lp
@@ -293,9 +350,30 @@ export function copyConversation(doc: ProjectDoc, from: string, to: string): Edi
   return fromRefactor(doc, duplicateConversation(doc.project, files(doc), from, to, uidsFor(doc)), `Duplicate ${from}`)
 }
 
-/** Extract nodes into a new conversation that this one calls (bdf4 extract.ts). */
+/**
+ * Extract nodes into a new conversation that this one calls (bdf4 extract.ts). The Call left behind
+ * sits where the extracted nodes' bounding box was (its top-left), moved to the nearest spot that
+ * overlaps none of the nodes that stay; the positions the canvas showed for the rest are written too.
+ */
 export function extract(doc: ProjectDoc, address: string, uids: readonly string[], to: string, kind: ConversationKind, title?: string): EditResult {
-  return fromRefactor(doc, extractConversation(doc.project, files(doc), address, uids, to, { kind, title }, uidsFor(doc)), `Extract to ${to}`)
+  const t = target(doc, address)
+  const r = extractConversation(doc.project, files(doc), address, uids, to, { kind, title }, uidsFor(doc))
+  if (t && r.ok) {
+    const set = new Set(uids)
+    const g = buildGraph(t.file, t.layout)
+    const box = boundsOf(g.nodes.filter(n => set.has(n.uid)).map(n => ({ x: n.x, y: n.y, w: n.shape.w, h: n.estH })))
+    const next = r.changes[t.path] as ConversationFile
+    const call = next.nodes.find(n => n.type === 'call' && n.target === to && !t.file.nodes.some(m => m.uid === n.uid))
+    const lp = (r.changes[t.lp] ?? null) as LayoutFile | null
+    if (box && call && lp) {
+      const sz = estimatedSize(call, false)
+      const at = findFreePosition(shownBoxes(t.file, t.layout, set), { x: box.x, y: box.y }, sz.w, sz.h, { search: 'near' })
+      const shown: Record<string, Position> = {}
+      for (const n of g.nodes) if (n.virtual && !set.has(n.uid)) shown[n.uid] = { x: n.x, y: n.y }
+      r.changes[t.lp] = { ...lp, positions: { ...shown, ...lp.positions, [call.uid]: at } }
+    }
+  }
+  return fromRefactor(doc, r, `Extract to ${to}`)
 }
 
 export function removeConversation(doc: ProjectDoc, address: string, force = false): EditResult {

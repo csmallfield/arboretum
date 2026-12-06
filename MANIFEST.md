@@ -114,6 +114,7 @@ src/
       shapes.ts             node geometry: header/row sizes, port offsets, height estimate (one place)
       graph.ts              a conversation as a canvas graph; editor-placed (virtual) positions
       minimap.ts            the minimap's geometry and when it shows
+      placement.ts          finding a free place (insert on a wire, extract's Call, paste, new nodes)
       heights.ts            measured node heights
       diagnosticIndex.ts    diagnostics filed per conversation / node / scenario
     play/
@@ -187,7 +188,14 @@ src/
   drawn as a U under the nodes.
 - A node the editor creates gets a position written with it (beside its
   source, or at the canvas centre), so nothing moves; if it lands off
-  screen the view pans by the minimum to show it. Nodes the layout file does not place are placed by the library's
+  screen the view pans by the minimum to show it. Every placement goes
+  through one helper (`editor/graph/placement.ts`: the nearest free offset
+  for a group of boxes, searching down or in rings): a node inserted on a
+  wire lands between source and target and pushes the target and what
+  follows it right by exactly the shortfall when there is no room (one
+  undo step, backdrops whose nodes all moved follow); the Call Extract
+  leaves sits at the extracted nodes' bounding box, clear of the rest;
+  pasted and duplicated nodes never cover what is there. Nodes the layout file does not place are placed by the library's
   `placeMissing()` and written with the first move in that conversation.
 
 ## Documents

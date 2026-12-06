@@ -2,10 +2,11 @@
  * components/Inspector/WireInspector.tsx — the selected wire: which row of
  * which node it leaves (an option's text, a case's condition, an outcome)
  * and the node it reaches, with go to source / target, insert a node in
- * the middle (one undo step: source → new node → old target) and delete.
+ * the middle (one undo step: source → new node → old target, placed
+ * between them; edits.insertOnWire) and delete.
  */
 
-import { firstOpenPort, portsOf, type NodeType } from '@/bdf4'
+import { portsOf, type NodeType } from '@/bdf4'
 import { NODE_META } from '@/components/Node/meta'
 import { edits } from '@/store/editActions'
 import { useDoc } from '@/hooks/useProject'
@@ -30,16 +31,7 @@ export function WireInspector({ address, wire }: { address: string; wire: string
   const view = useViewStore.getState()
   const insert = (type: NodeType) => {
     if (!p?.target) return
-    const old = p.target
-    const created = doc.batch(`Insert ${type} on the wire`, () => {
-      const r = edits.createNode(doc, address, type, null, { from, port })
-      const uid = r.created?.[0]
-      if (!uid) return null
-      const n = doc.project.index.nodeByUid.get(uid)?.node
-      const open = n && firstOpenPort(n, n.type === 'check' ? doc.project.schema.checkModels.get(n.model)?.decl.outcomes : undefined)
-      if (open) edits.connect(doc, address, uid, open.id, old)
-      return uid
-    })
+    const created = edits.insertOnWire(doc, address, from, port, type).created?.[0]
     if (created) { view.select([created], { kind: 'node', address, uid: created }); view.reveal(created) }
   }
   return (
