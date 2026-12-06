@@ -2,6 +2,16 @@
   "format": "bdf",
   "version": "0.4",
   "enums": {
+    "EventStage": {
+      "members": [
+        "quiet",
+        "rumoured",
+        "spotted",
+        "at_gates"
+      ],
+      "ordered": true,
+      "doc": "How far along a world event is; the event system advances it."
+    },
     "Rep": {
       "members": [
         "hostile",
@@ -13,13 +23,6 @@
       "ordered": true,
       "doc": "How an actor feels about the traveller."
     },
-    "Weather": {
-      "members": [
-        "clear",
-        "rain",
-        "storm"
-      ]
-    },
     "Tone": {
       "members": [
         "warm",
@@ -28,15 +31,12 @@
       ],
       "doc": "The tone the traveller last took."
     },
-    "EventStage": {
+    "Weather": {
       "members": [
-        "quiet",
-        "rumoured",
-        "spotted",
-        "at_gates"
-      ],
-      "ordered": true,
-      "doc": "How far along a world event is; the event system advances it."
+        "clear",
+        "rain",
+        "storm"
+      ]
     }
   },
   "variables": {
@@ -47,33 +47,18 @@
       "mock": 12,
       "doc": "The traveller's purse; the game keeps it."
     },
-    "world.weather": {
-      "type": "Weather",
-      "owner": "game",
-      "access": "read",
-      "mock": "rain"
-    },
-    "world.hour": {
-      "type": "int",
-      "owner": "game",
-      "mock": 21,
-      "doc": "Hour of the day, 0-23. Read-only by default."
-    },
-    "stats.wits": {
-      "type": "int",
-      "owner": "game",
-      "access": "read",
-      "mock": 3
-    },
-    "stats.grit": {
-      "type": "int",
-      "owner": "game",
-      "access": "read",
-      "mock": 2
+    "inn.last_server": {
+      "type": "ref:Character",
+      "default": "marta"
     },
     "inn.room_paid": {
       "type": "bool",
       "default": false
+    },
+    "inn.rounds": {
+      "type": "int",
+      "scope": "run",
+      "default": 0
     },
     "inn.tab": {
       "type": "float",
@@ -81,117 +66,167 @@
       "default": 0,
       "doc": "What the traveller owes the house, in coins."
     },
-    "inn.rounds": {
-      "type": "int",
-      "scope": "run",
-      "default": 0
+    "last.tone": {
+      "type": "Tone",
+      "default": "warm"
     },
-    "inn.last_server": {
-      "type": "ref:Character",
-      "default": "marta"
+    "stats.grit": {
+      "type": "int",
+      "owner": "game",
+      "access": "read",
+      "mock": 2
+    },
+    "stats.wits": {
+      "type": "int",
+      "owner": "game",
+      "access": "read",
+      "mock": 3
     },
     "talk.asked": {
       "type": "int",
       "scope": "run",
       "default": 0
     },
-    "last.tone": {
-      "type": "Tone",
-      "default": "warm"
-    },
     "world.day": {
       "type": "int",
       "owner": "game",
       "mock": 1,
       "doc": "Days since the game began. Game time is the game's: dialogue compares against it."
+    },
+    "world.hour": {
+      "type": "int",
+      "owner": "game",
+      "mock": 21,
+      "doc": "Hour of the day, 0-23. Read-only by default."
+    },
+    "world.weather": {
+      "type": "Weather",
+      "owner": "game",
+      "access": "read",
+      "mock": "rain"
     }
   },
   "functions": {
+    "distance": {
+      "args": [
+        {
+          "name": "to",
+          "type": "ref:Character"
+        }
+      ],
+      "returns": "float",
+      "mock": "5.0",
+      "doc": "Metres between the partner and another actor."
+    },
     "has_item": {
-      "args": {
-        "item": "ref:Item"
-      },
+      "args": [
+        {
+          "name": "item",
+          "type": "ref:Item"
+        }
+      ],
       "returns": "bool",
       "mock": "false"
     },
     "item_count": {
-      "args": {
-        "item": "ref:Item"
-      },
+      "args": [
+        {
+          "name": "item",
+          "type": "ref:Item"
+        }
+      ],
       "returns": "int"
     },
     "price_of": {
-      "args": {
-        "item": "ref:Item"
-      },
+      "args": [
+        {
+          "name": "item",
+          "type": "ref:Item"
+        }
+      ],
       "returns": "int",
       "mock": "4"
-    },
-    "distance": {
-      "args": {
-        "to": "ref:Character"
-      },
-      "returns": "float",
-      "mock": "5.0",
-      "doc": "Metres between the partner and another actor."
     }
   },
   "commands": {
-    "play_anim": {
-      "args": {
-        "actor": "ref:Character",
-        "clip": "string"
-      },
-      "blocking": true,
-      "doc": "Play a one-shot animation and wait for it."
-    },
     "camera": {
-      "args": {
-        "shot": "string"
-      },
-      "blocking": false
-    },
-    "give_item": {
-      "args": {
-        "item": "ref:Item",
-        "count": "int"
-      },
-      "blocking": false
-    },
-    "take_item": {
-      "args": {
-        "item": "ref:Item",
-        "count": "int"
-      },
+      "args": [
+        {
+          "name": "shot",
+          "type": "string"
+        }
+      ],
       "blocking": false
     },
     "fade": {
-      "args": {
-        "seconds": "float"
-      },
+      "args": [
+        {
+          "name": "seconds",
+          "type": "float"
+        }
+      ],
       "blocking": true
     },
-    "start_combat": {
-      "args": {
-        "with": "ref:Character"
-      },
+    "give_item": {
+      "args": [
+        {
+          "name": "item",
+          "type": "ref:Item"
+        },
+        {
+          "name": "count",
+          "type": "int"
+        }
+      ],
       "blocking": false
     },
+    "play_anim": {
+      "args": [
+        {
+          "name": "actor",
+          "type": "ref:Character"
+        },
+        {
+          "name": "clip",
+          "type": "string"
+        }
+      ],
+      "blocking": true,
+      "doc": "Play a one-shot animation and wait for it."
+    },
     "play_sound": {
-      "args": {
-        "cue": "string"
-      },
+      "args": [
+        {
+          "name": "cue",
+          "type": "string"
+        }
+      ],
+      "blocking": false
+    },
+    "start_combat": {
+      "args": [
+        {
+          "name": "with",
+          "type": "ref:Character"
+        }
+      ],
+      "blocking": false
+    },
+    "take_item": {
+      "args": [
+        {
+          "name": "item",
+          "type": "ref:Item"
+        },
+        {
+          "name": "count",
+          "type": "int"
+        }
+      ],
       "blocking": false
     }
   },
   "check_models": {
-    "threshold": {
-      "compare": "input >= difficulty",
-      "outcomes": [
-        "success",
-        "failure"
-      ]
-    },
     "d20": {
       "roll": "1d20",
       "compare": "roll + input >= difficulty",
@@ -220,6 +255,13 @@
         "fumble": "roll == 1"
       },
       "doc": "A d20 test where natural 20 and natural 1 have outcomes of their own."
+    },
+    "threshold": {
+      "compare": "input >= difficulty",
+      "outcomes": [
+        "success",
+        "failure"
+      ]
     }
   },
   "types": {
@@ -230,30 +272,24 @@
         "voice": "string"
       },
       "variables": {
-        "rep": {
-          "type": "Rep",
-          "default": "neutral"
+        "last_served_day": {
+          "type": "int",
+          "default": 0,
+          "doc": "The world.day this character last served the traveller (game time idiom: a stored day, compared with world.day)."
         },
         "met": {
           "type": "bool",
           "default": false
         },
+        "rep": {
+          "type": "Rep",
+          "default": "neutral"
+        },
         "sells": {
           "type": "bool",
           "default": false,
           "doc": "A travelling seller; generated pedlars are registered with it set."
-        },
-        "last_served_day": {
-          "type": "int",
-          "default": 0,
-          "doc": "The world.day this character last served the traveller (game time idiom: a stored day, compared with world.day)."
         }
-      }
-    },
-    "Item": {
-      "fields": {
-        "name": "string",
-        "price": "int"
       }
     },
     "Event": {
@@ -265,23 +301,29 @@
         }
       },
       "doc": "A world event the event system runs; dialogue reads its state through the host."
+    },
+    "Item": {
+      "fields": {
+        "name": "string",
+        "price": "int"
+      }
     }
   },
   "tags": {
+    "beat": [
+      "greeting"
+    ],
     "dispatch": [
       "talk",
       "bark"
     ],
-    "beat": [
-      "greeting"
+    "gesture": [
+      "shrug"
     ],
     "tone": [
       "warm",
       "dry",
       "sharp"
-    ],
-    "gesture": [
-      "shrug"
     ]
   }
 }

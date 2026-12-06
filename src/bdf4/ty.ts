@@ -102,3 +102,11 @@ export function parseTypeName(name: TypeName, schema: TypeSchema): Ty | null {
 export function tyOf(name: TypeName, schema: TypeSchema): Ty {
   return parseTypeName(name, schema) ?? T.unknown
 }
+
+/** A declared argument or param: functions, commands and rules list them in order (spec §6.3, §6.4, §9.3). */
+export interface NamedType { name: string; type: TypeName }
+
+/** The declared type of a named argument in such a list, or undefined. */
+export function argType(args: readonly NamedType[] | undefined, name: string): TypeName | undefined {
+  return args?.find(a => a.name === name)?.type
+}

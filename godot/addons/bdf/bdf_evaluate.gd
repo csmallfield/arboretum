@@ -26,16 +26,17 @@ static func evaluate(rt: RefCounted, rule: String, args: Dictionary = {}) -> Dic
 	if decl == null:
 		rt.error("rule.refused", "no rule \"%s\"" % rule)
 		return _failed(rt)
-	var params: Dictionary = decl.get("params", {})
-	for arg_name in args:
-		if not params.has(arg_name):
+	var params: Array = decl.get("params", [])     # [{name, type}], in declaration order
+	for arg_name in V.sorted_keys(args):
+		if V.arg_type(params, arg_name) == null:
 			rt.error("rule.refused", "rule %s has no param \"%s\"" % [rule, arg_name])
 			return _failed(rt)
 	var values: Array = []
-	for p in params:
-		var v: Variant = V.from_json(rt.program.type(params[p]), args[p], rt.program, rt.entities) if args.has(p) else null
+	for param in params:
+		var p: String = param["name"]
+		var v: Variant = V.from_json(rt.program.type(param["type"]), args[p], rt.program, rt.entities) if args.has(p) else null
 		if v == null:
-			rt.error("rule.refused", "rule %s needs a %s for \"%s\", got %s" % [rule, params[p], p, JSON.stringify(args.get(p, null))])
+			rt.error("rule.refused", "rule %s needs a %s for \"%s\", got %s" % [rule, param["type"], p, JSON.stringify(args.get(p, null))])
 			return _failed(rt)
 		values.append(v)
 	var sink: RefCounted = Eval.EvalEnv.new()

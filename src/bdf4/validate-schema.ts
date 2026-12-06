@@ -13,7 +13,7 @@ import { globalScope, type Project } from './model'
 import { BUILTIN_FUNCTIONS, RESERVED_NAMES } from './names'
 import { assignable, parseTypeName, resolveName, T, tyName, tyOf, type Ty } from './scope'
 import { checkExpr } from './typecheck'
-import type { VariableDecl } from './types'
+import type { ArgDecl, VariableDecl } from './types'
 import { checkValue, compareBindings } from './values'
 
 const ROLL_RE = /^[1-9]\d*d[1-9]\d*(?:[+-]\d+)?$/
@@ -27,6 +27,17 @@ export function validateSchema(project: Project): Diagnostic[] {
     const t = parseTypeName(name, schema)
     if (!t) out.push(diag('ref.unknown_type', `"${name}" is not a type (bool, int, float, string, an enum, or ref:<entity type>)`, { file, path }))
     return t ?? T.unknown
+  }
+
+  /** an ordered list of { name, type }: each type names something, each name once (`what` names the owner) */
+  const args = (list: readonly ArgDecl[] | undefined, file: string, path: string, what: string) => {
+    const seen = new Set<string>()
+    ;(list ?? []).forEach((a, i) => {
+      const p = at(at(path, 'args'), i)
+      typeName(a.type, file, at(p, 'type'))
+      if (seen.has(a.name)) out.push(diag('decl.duplicate', `${what} declares argument "${a.name}" twice`, { file, path: at(p, 'name') }))
+      seen.add(a.name)
+    })
   }
 
   const variable = (d: VariableDecl, file: string, path: string) => {
@@ -80,7 +91,7 @@ export function validateSchema(project: Project): Diagnostic[] {
   // functions
   for (const [name, { decl, file, path }] of schema.functions) {
     if (BUILTIN_FUNCTIONS.has(name)) out.push(diag('name.reserved', `${name}() is a builtin function and cannot be declared`, { file, path }))
-    for (const [arg, t] of Object.entries(decl.args ?? {})) typeName(t, file, at(at(path, 'args'), arg))
+    args(decl.args, file, path, `${name}()`)
     const ret = typeName(decl.returns, file, at(path, 'returns'))
     if (decl.mock !== undefined) {
       const r = checkExpr(decl.mock, scope)
@@ -91,9 +102,7 @@ export function validateSchema(project: Project): Diagnostic[] {
   }
 
   // commands
-  for (const [, { decl, file, path }] of schema.commands) {
-    for (const [arg, t] of Object.entries(decl.args ?? {})) typeName(t, file, at(at(path, 'args'), arg))
-  }
+  for (const [name, { decl, file, path }] of schema.commands) args(decl.args, file, path, `command ${name}`)
 
   // check models
   for (const [name, { decl, file, path }] of schema.checkModels) {

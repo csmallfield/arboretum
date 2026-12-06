@@ -14,8 +14,8 @@
     }
   },
   "entries": {
-    "start": "n_k67ht58j06",
-    "open": "n_3zwwzhzay2"
+    "open": "n_3zwwzhzay2",
+    "start": "n_k67ht58j06"
   },
   "nodes": [
     {
@@ -106,16 +106,22 @@
           "do": [
             {
               "cmd": "play_anim",
-              "args": {
-                "actor": {
-                  "k": "role",
-                  "name": "merchant"
+              "args": [
+                {
+                  "name": "actor",
+                  "value": {
+                    "k": "role",
+                    "name": "merchant"
+                  }
                 },
-                "clip": {
-                  "k": "str",
-                  "v": "measure_rope"
+                {
+                  "name": "clip",
+                  "value": {
+                    "k": "str",
+                    "v": "measure_rope"
+                  }
                 }
-              },
+              ],
               "wait": true
             }
           ],
@@ -145,8 +151,8 @@
       },
       "retry": "never",
       "outcomes": {
-        "success": "n_4h8rp0y1eb",
-        "failure": "n_hcj4cy457v"
+        "failure": "n_hcj4cy457v",
+        "success": "n_4h8rp0y1eb"
       }
     },
     {
@@ -233,29 +239,41 @@
         },
         {
           "cmd": "give_item",
-          "args": {
-            "item": {
-              "k": "entity",
-              "id": "lantern"
+          "args": [
+            {
+              "name": "item",
+              "value": {
+                "k": "entity",
+                "id": "lantern"
+              }
             },
-            "count": {
-              "k": "int",
-              "v": 1
+            {
+              "name": "count",
+              "value": {
+                "k": "int",
+                "v": 1
+              }
             }
-          }
+          ]
         },
         {
           "cmd": "play_anim",
-          "args": {
-            "actor": {
-              "k": "role",
-              "name": "merchant"
+          "args": [
+            {
+              "name": "actor",
+              "value": {
+                "k": "role",
+                "name": "merchant"
+              }
             },
-            "clip": {
-              "k": "str",
-              "v": "hand_over"
+            {
+              "name": "clip",
+              "value": {
+                "k": "str",
+                "v": "hand_over"
+              }
             }
-          }
+          ]
         }
       ],
       "next": "n_2c1m53bj3z"
@@ -290,16 +308,22 @@
         },
         {
           "cmd": "give_item",
-          "args": {
-            "item": {
-              "k": "entity",
-              "id": "rope"
+          "args": [
+            {
+              "name": "item",
+              "value": {
+                "k": "entity",
+                "id": "rope"
+              }
             },
-            "count": {
-              "k": "int",
-              "v": 1
+            {
+              "name": "count",
+              "value": {
+                "k": "int",
+                "v": 1
+              }
             }
-          }
+          ]
         }
       ],
       "next": "n_2c1m53bj3z"

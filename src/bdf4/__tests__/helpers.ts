@@ -14,8 +14,7 @@
 
 import { buildPack } from '../build'
 import { runScript, type Input, type Run, type StartSpec } from '../conformance'
-import { classifyPath, shapeOfKind } from '../files'
-import { formatFile } from '../format'
+import { formatFiles } from '../format'
 import { memoryFs } from '../fs'
 import { loadProject } from '../load'
 import type { Setup } from '../mock-host'
@@ -70,8 +69,8 @@ const BASE_SCHEMA: Obj = {
     stat: { type: 'int', owner: 'game', mock: 3 },
   },
   commands: {
-    wave: { args: { who: 'ref:Person' }, blocking: true },
-    ping: { args: { n: 'int' } },
+    wave: { args: [{ name: 'who', type: 'ref:Person' }], blocking: true },
+    ping: { args: [{ name: 'n', type: 'int' }] },
   },
   check_models: { flip: { compare: 'input >= difficulty', outcomes: ['heads', 'tails'] } },
   types: {
@@ -106,7 +105,7 @@ export function testFiles(p: TestProject): Record<string, string> {
     const { nodes, ...rest } = conv
     files[`dialogue/${address}.conv.json`] = { ...H, uid: c(address), ...rest, entries: (rest.entries as Obj) ?? { start: nodes[0].uid }, nodes }
   }
-  return Object.fromEntries(Object.entries(files).map(([path, v]) => [path, formatFile(shapeOfKind(classifyPath(path)!.kind), v)]))
+  return formatFiles(files)
 }
 
 export function testPack(p: TestProject): Pack {
@@ -133,3 +132,7 @@ export function play(program: Program, conversation: string, inputs: Input[] = [
 
 /** The spoken text of the `>` lines only. */
 export const said = (t: string[]) => t.filter(x => x.startsWith('> ')).map(x => x.slice(x.indexOf(': ') + 2))
+
+/** A command call's arguments as a map (they arrive as a list in declaration order). */
+export const argsOf = (c: { args: readonly { name: string; value: unknown }[] }): Record<string, unknown> =>
+  Object.fromEntries(c.args.map(a => [a.name, a.value]))

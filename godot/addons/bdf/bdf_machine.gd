@@ -152,8 +152,8 @@ static func _actions(rt: RefCounted, f: Dictionary) -> Variant:
 		var at_end: bool = a.get("at", "") == "end"
 		# a bark (or a run()) ends at a blocking command, which is not delivered (§10.1)
 		if rt.mode != "dialogue" and blocking and not at_end:
-			return rt.set_step({"kind": "command", "command": {"cmd": a["cmd"], "args": {}, "wait": true, "deferred": false, "node": node["uid"]}})
-		var call: Variant = _command(rt, {"frame": f, "conv": conv}, a["cmd"], a.get("args", {}), blocking, at_end, node["uid"])
+			return rt.set_step({"kind": "command", "command": {"cmd": a["cmd"], "args": [], "wait": true, "deferred": false, "node": node["uid"]}})
+		var call: Variant = _command(rt, {"frame": f, "conv": conv}, a["cmd"], a.get("args", []), blocking, at_end, node["uid"])
 		if call == null:
 			i += 1
 			continue
@@ -223,7 +223,7 @@ static func _call(rt: RefCounted, f: Dictionary, conv: Dictionary, node: Diction
 			rt.error("flow.stack_overflow", "calls nest deeper than %d" % rt.max_depth, node["uid"])
 		f["phase"] = "call"
 		return _return_to(rt, f, null)
-	var callee: Dictionary = _bind(rt, {"frame": f, "conv": conv}, t["conv"], node.get("args", {}), node.get("partner", null), node["uid"])
+	var callee: Dictionary = _bind(rt, {"frame": f, "conv": conv}, t["conv"], node.get("args", []), node.get("partner", null), node["uid"])
 	callee["node"] = t["node"]
 	f["phase"] = "call"
 	rt.trace({"kind": "call", "conversation": t["conv"]["chunk"]["address"], "entry": node.get("entry", "start")})
@@ -239,7 +239,7 @@ static func _jump(rt: RefCounted, f: Dictionary, conv: Dictionary, node: Diction
 	var t: Variant = _target(rt, target, node.get("entry", null), node["uid"])
 	if t == null:
 		return end_conversation(rt, null)
-	var next: Dictionary = _bind(rt, {"frame": f, "conv": conv}, t["conv"], node.get("args", {}), node.get("partner", null), node["uid"])
+	var next: Dictionary = _bind(rt, {"frame": f, "conv": conv}, t["conv"], node.get("args", []), node.get("partner", null), node["uid"])
 	next["node"] = t["node"]
 	rt.trace({"kind": "jump", "conversation": t["conv"]["chunk"]["address"], "entry": node.get("entry", "start")})
 	if f.get("resume", false):
@@ -263,9 +263,10 @@ static func _target(rt: RefCounted, address: String, entry: Variant, at: String)
 	return {"conv": conv, "node": node}
 
 
-## A new frame for `target`, its params and roles bound from args evaluated in `ctx`. The
-## partner passes on, unless the node hands over another (a failure leaves it unbound).
-static func _bind(rt: RefCounted, ctx: Dictionary, target: Dictionary, args: Dictionary, partner: Variant, at: String) -> Dictionary:
+## A new frame for `target`, its params and roles bound from args evaluated in `ctx`, in the
+## order the pack lists them (a list of {name, value}, ascending by name). The partner passes on,
+## unless the node hands over another (a failure leaves it unbound).
+static func _bind(rt: RefCounted, ctx: Dictionary, target: Dictionary, args: Array, partner: Variant, at: String) -> Dictionary:
 	var report: Callable = rt.reporter(at)
 	var handed: Variant = ctx["frame"].get("partner", null)
 	if partner != null:
@@ -279,8 +280,9 @@ static func _bind(rt: RefCounted, ctx: Dictionary, target: Dictionary, args: Dic
 		if v != null and handed == null:
 			rt.error("eval.type", "the partner handed to %s is not a %s" % [target["chunk"]["address"], type], at)
 	var frame: Dictionary = rt.new_frame(target, handed)
-	for arg_name in args:
-		var v: Variant = Eval.eval_value(args[arg_name], Env.env(rt, ctx), report)
+	for arg in args:
+		var arg_name: String = arg["name"]
+		var v: Variant = Eval.eval_value(arg["value"], Env.env(rt, ctx), report)
 		if target["role_names"].has(arg_name):
 			if v != null and v["t"] == "ref":
 				frame["roles"][arg_name] = v["v"]
@@ -369,24 +371,26 @@ static func _do_set(rt: RefCounted, ctx: Dictionary, t: Dictionary, to: Dictiona
 		report.call(w.fail_code, w.fail_message)
 
 
-## A command with its arguments evaluated and checked against the declaration; null (reported)
-## when it is skipped.
-static func _command(rt: RefCounted, ctx: Dictionary, cmd: String, args: Dictionary, wait: bool, is_deferred: bool, at: String) -> Variant:
+## A command with its arguments evaluated (in the order the pack lists them: the command's
+## declaration order) and checked against the declaration; null (reported) when it is skipped.
+## The call's args are a list of {name, value}, in that order.
+static func _command(rt: RefCounted, ctx: Dictionary, cmd: String, args: Array, wait: bool, is_deferred: bool, at: String) -> Variant:
 	var decl: Variant = rt.program.schema_commands.get(cmd, null)
 	if decl == null:
 		rt.error("command.unknown", "no command \"%s\"" % cmd, at)
 		return null
-	var out: Dictionary = {}
-	for arg_name in args:
-		var v: Variant = Eval.eval_value(args[arg_name], Env.env(rt, ctx), rt.reporter(at))
+	var out: Array = []
+	for arg in args:
+		var arg_name: String = arg["name"]
+		var v: Variant = Eval.eval_value(arg["value"], Env.env(rt, ctx), rt.reporter(at))
 		if v == null:
 			return null
-		var type_name: Variant = decl.get("args", {}).get(arg_name, null)
+		var type_name: Variant = V.arg_type(decl.get("args", []), arg_name)
 		var c: Variant = V.coerce(rt.program.type(type_name), v, rt.entities) if type_name != null else null
 		if c == null:
 			rt.error("eval.type", "argument \"%s\" of %s does not fit its type" % [arg_name, cmd], at)
 			return null
-		out[arg_name] = c["v"]
+		out.append({"name": arg_name, "value": c["v"]})
 	# a deferred blocking command keeps wait: it is awaited when the dialogue reaches its End
 	return {"cmd": cmd, "args": out, "wait": wait and rt.mode == "dialogue", "deferred": is_deferred, "node": at}
 

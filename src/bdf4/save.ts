@@ -4,7 +4,7 @@
  * The blob holds only dialogue-owned state; game-owned variables are the
  * game's to save.
  *
- *   format, version   "bdf-save", 2
+ *   format, version   "bdf-save", 3
  *   content           SHA-256 of the pack's index.json the save was made with
  *   entities          persistent registered entities (id, type, fields, overrides), by id
  *   variables         dialogue-owned values that were set ("flag.met": true, "marta.rep": "friend")
@@ -43,10 +43,10 @@
  *     an End (deferred commands are delivered).
  *   - the parked dialogue's frames are unwound the same way (none left: it is
  *     abandoned); a waited-for deferred command is waited for again.
- * A blob that is not a bdf-save version 2 restores nothing.
+ * A blob that is not a bdf-save version 3 restores nothing.
  */
 
-import type { CommandCall, Step } from './host'
+import type { CommandArg, CommandCall, Step } from './host'
 import type { PackNode } from './pack'
 import type { PickState } from './pick'
 import { drain } from './closing'
@@ -56,6 +56,7 @@ import { pump } from './machine'
 import { present } from './steps'
 import type { RuntimeError } from './runtime-errors'
 import { RUNTIME_ID } from './entities'
+import { argType } from './ty'
 import type { JsonScalar, Uid } from './types'
 import { fromJson, toJson, type Value } from './value'
 
@@ -73,7 +74,7 @@ export interface SavedEntity {
 
 export interface SaveBlob {
   format: 'bdf-save'
-  version: 2
+  version: 3
   content: string
   /** persistent registered entities, sorted by id (ephemeral ones are the host's) */
   entities: SavedEntity[]
@@ -83,13 +84,13 @@ export interface SaveBlob {
   checks: Record<string, CheckRecord>
   picks: Record<string, PickState>
   random: number
-  /** wait: awaited when the dialogue reaches its End (a blocking deferred command) */
-  deferred: { cmd: string; args: Record<string, JsonScalar>; wait?: true; node: Uid }[]
+  /** wait: awaited when the dialogue reaches its End (a blocking deferred command); args in declaration order */
+  deferred: { cmd: string; args: CommandArg[]; wait?: true; node: Uid }[]
   stack: SavedFrame[]
   /** a dialogue interrupt() suspended: its stack, deferred queue and run-scope values */
   parked?: { stack: SavedFrame[]; deferred: SaveBlob['deferred']; variables: Record<string, JsonScalar> }
   /** present when the dialogue reached its End and is delivering its deferred queue: the End's result, and the blocking deferred command it waits for */
-  closing?: { result?: string; waiting?: { cmd: string; args: Record<string, JsonScalar>; node: Uid } }
+  closing?: { result?: string; waiting?: { cmd: string; args: CommandArg[]; node: Uid } }
 }
 
 export interface RestoreReport {
@@ -114,7 +115,7 @@ export function saveRuntime(rt: RuntimeCore): SaveBlob {
   const entityOf = (key: string) => { const r = rt.vars.ref(key); return r?.k === 'entity' ? r.entity : undefined }
   return {
     format: 'bdf-save',
-    version: 2,
+    version: 3,
     content: rt.program.contentHash,
     entities: rt.entities.persistent().map(([id, d]) => ({ id, type: d.type, fields: { ...d.fields }, ...(d.variables ? { variables: { ...d.variables } } : {}) })),
     variables: sorted([...rt.vars.values].filter(([k]) => !ephemeral(entityOf(k))).map(([k, v]) => [k, toJson(v)])),
@@ -131,13 +132,14 @@ export function saveRuntime(rt: RuntimeCore): SaveBlob {
     } } : {}),
     ...(rt.closing ? { closing: {
       ...(rt.closing.result !== undefined ? { result: rt.closing.result } : {}),
-      ...(rt.closing.waiting ? { waiting: { cmd: rt.closing.waiting.cmd, args: { ...rt.closing.waiting.args }, node: rt.closing.waiting.node } } : {}),
+      ...(rt.closing.waiting ? { waiting: { cmd: rt.closing.waiting.cmd, args: copyArgs(rt.closing.waiting.args), node: rt.closing.waiting.node } } : {}),
     } } : {}),
   }
 }
 
 type SavedDeferred = SaveBlob['deferred'][number]
-const savedDeferred = (d: CommandCall): SavedDeferred => ({ cmd: d.cmd, args: { ...d.args }, ...(d.wait ? { wait: true as const } : {}), node: d.node })
+const copyArgs = (args: readonly CommandArg[]): CommandArg[] => args.map(a => ({ name: a.name, value: a.value }))
+const savedDeferred = (d: CommandCall): SavedDeferred => ({ cmd: d.cmd, args: copyArgs(d.args), ...(d.wait ? { wait: true as const } : {}), node: d.node })
 const savedFrame = (f: Frame): SavedFrame => ({ ...clone({ ...f, params: {} }), params: sorted(Object.entries(f.params).map(([k, v]) => [k, toJson(v)])) })
 
 const PHASES: readonly Phase[] = ['enter', 'actions', 'command', 'line', 'options', 'check', 'call', 'include']
@@ -147,8 +149,8 @@ export function restoreRuntime(rt: RuntimeCore, blob: unknown): RestoreReport {
   const before = rt.errors.length
   const report = (ok: boolean, contentChanged: boolean, step: Step): RestoreReport =>
     ({ ok, contentChanged, errors: rt.errors.slice(before), step })
-  if (!isObj(blob) || blob.format !== 'bdf-save' || blob.version !== 2) {
-    rt.error('save.bad_format', 'not a bdf-save version 2 blob')
+  if (!isObj(blob) || blob.format !== 'bdf-save' || blob.version !== 3) {
+    rt.error('save.bad_format', 'not a bdf-save version 3 blob')
     return report(false, false, rt.step)
   }
   const { program } = rt
@@ -355,17 +357,21 @@ function frameFrom(rt: RuntimeCore, raw: unknown): Frame | null {
   return f
 }
 
-/** Saved command arguments checked against the command's declared types (refs must name an entity now); null when they no longer fit. */
-function commandArgs(rt: RuntimeCore, cmd: string, raw: unknown): Record<string, JsonScalar> | null {
+/**
+ * Saved command arguments (a list of { name, value }) checked against the command's declared types
+ * (refs must name an entity now), in the command's declaration order; null when they no longer fit.
+ */
+function commandArgs(rt: RuntimeCore, cmd: string, raw: unknown): CommandArg[] | null {
   const decl = rt.program.schema.commands.get(cmd)?.decl
-  if (!decl || !isObj(raw)) return null
-  const out: Record<string, JsonScalar> = {}
-  for (const [k, j] of Object.entries(raw)) {
-    const t = decl.args?.[k]
-    if (t === undefined || !fromJson(rt.program.type(t), j, rt.program.schema, rt.entities)) return null
-    out[k] = j as JsonScalar
+  if (!decl || !Array.isArray(raw)) return null
+  const given = new Map<string, JsonScalar>()
+  for (const a of raw) {
+    if (!isObj(a) || typeof a.name !== 'string' || given.has(a.name)) return null
+    const t = argType(decl.args, a.name)
+    if (t === undefined || !fromJson(rt.program.type(t), a.value, rt.program.schema, rt.entities)) return null
+    given.set(a.name, a.value as JsonScalar)
   }
-  return out
+  return (decl.args ?? []).filter(d => given.has(d.name)).map(d => ({ name: d.name, value: given.get(d.name)! }))
 }
 
 function optionOf(node: PackNode, uid: string) {

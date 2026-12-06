@@ -38,19 +38,23 @@ export function validateRules(project: Project): Diagnostic[] {
     const fn = schema.functions.get(name)
     if (fn) emit('decl.duplicate', `"${name}" is also a function (${fn.file}); rules and functions share one namespace`)
 
-    for (const [param, t] of Object.entries(decl.params ?? {})) {
-      const p = at(at(path, 'params'), param)
-      if (!parseTypeName(t, schema)) emit('ref.unknown_type', `"${t}" is not a type`, p)
-      if (RESERVED_NAMES.has(param)) emit('name.reserved', `"${param}" is reserved and cannot name a param`, p)
-      else if (entities.entries.has(param)) emit('name.ambiguous', `param "${param}" has the same name as an entity id`, p)
-      else if (schema.enums.has(param)) emit('name.ambiguous', `param "${param}" has the same name as an enum`, p)
-    }
+    const seenParams = new Set<string>()
+    ;(decl.params ?? []).forEach(({ name: param, type: t }, i) => {
+      const p = at(at(path, 'params'), i)
+      if (!parseTypeName(t, schema)) emit('ref.unknown_type', `"${t}" is not a type`, at(p, 'type'))
+      if (seenParams.has(param)) emit('decl.duplicate', `rule ${name} declares param "${param}" twice`, at(p, 'name'))
+      seenParams.add(param)
+      if (RESERVED_NAMES.has(param)) emit('name.reserved', `"${param}" is reserved and cannot name a param`, at(p, 'name'))
+      else if (entities.entries.has(param)) emit('name.ambiguous', `param "${param}" has the same name as an entity id`, at(p, 'name'))
+      else if (schema.enums.has(param)) emit('name.ambiguous', `param "${param}" has the same name as an enum`, at(p, 'name'))
+    })
     const scope = ruleScope(project, decl)
     for (const [v, vd] of schema.variables) {
       const vh = v.split('.')[0]
-      if (decl.params?.[vh] === undefined) continue
+      const pi = (decl.params ?? []).findIndex(p => p.name === vh)
+      if (pi < 0) continue
       const other = resolveName(v, scope, { skipVariables: true })
-      if (other.k !== 'error') emit('name.ambiguous', `variable "${v}" (${vd.file}) also reads as ${describeResolution(other.k)} in this rule`, at(at(path, 'params'), vh))
+      if (other.k !== 'error') emit('name.ambiguous', `variable "${v}" (${vd.file}) also reads as ${describeResolution(other.k)} in this rule`, at(at(at(path, 'params'), pi), 'name'))
     }
 
     const ret = parseTypeName(decl.returns, schema)

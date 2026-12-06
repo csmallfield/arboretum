@@ -18,16 +18,21 @@
  *   routing   (next, otherwise, cases, outcomes, target of a jump)
  *   notes     (tags, note, doc — always last)
  *
- * Members whose keys are user names (variables, entries, args, …) are maps:
- * their keys keep the author's order, which is part of the content (function
- * args are positional).
+ * Members whose keys are user names (variables, entries, a command's args, …)
+ * are maps, and a map is semantically unordered: the canonical writer orders
+ * its keys by declaration order where the keys name the members of an ordered
+ * declaration (a command action's args: the command's `args`; a Check's
+ * `outcomes` and a model's `auto`: the model's `outcomes`), otherwise in
+ * ascending code-point order (format.ts). Anything whose order is meaning is
+ * an array: the args of functions and commands and the params of rules are
+ * lists of { name, type }.
  *
  * A compile-time check (`members<T>()`) fails the build if a descriptor and
  * its interface in types.ts list different members.
  */
 
 import type {
-  Action, Backdrop, CallNode, Case, EntityDecl, EntitiesFile, EntityTypeDecl, CheckModelDecl, CheckNode,
+  Action, ArgDecl, Backdrop, CallNode, Case, EntityDecl, EntitiesFile, EntityTypeDecl, CheckModelDecl, CheckNode,
   ChoiceNode, CommandDecl, ConversationFile, Dispatch, DoNode, EndNode, EnumDecl, FunctionDecl,
   IncludeRow, JumpNode, LayoutFile, LayoutNote, LineNode, NodeType, Option, ParamDecl, Position,
   ProjectFile, RuleDecl, RulesFile, Scenario, SchemaFile, SelectNode, VariableDecl, Variant,
@@ -47,14 +52,20 @@ export type Field =
   | { readonly k: 'uid'; readonly kind: UidKind }
   | { readonly k: 'oneOf'; readonly values: readonly string[] }
   | { readonly k: 'array'; readonly of: Field; readonly nonEmpty?: boolean }
-  /** user-keyed object; keys must be identifiers, dotted identifiers, or anything */
-  /** keys: identifiers, dotted identifiers, authored entity ids (identifiers; ':' is reserved for runtime ids), or anything */
-  | { readonly k: 'map'; readonly of: Field; readonly keys: 'ident' | 'dotted' | 'entity_id' | 'any'; readonly nonEmpty?: boolean }
+  /**
+   * user-keyed object; keys: identifiers, dotted identifiers, authored entity ids (identifiers; ':' is
+   * reserved for runtime ids), or anything. `order` names the ordered declaration its keys follow in
+   * canonical form (else ascending): the action's command args, the Check's model's outcomes, the
+   * model's own outcomes.
+   */
+  | { readonly k: 'map'; readonly of: Field; readonly keys: 'ident' | 'dotted' | 'entity_id' | 'any'; readonly nonEmpty?: boolean; readonly order?: MapOrder }
   | { readonly k: 'shape'; readonly shape: ShapeName }
   /** a node, discriminated by its `type` member */
   | { readonly k: 'node' }
   /** a Choice row: an include row when it has `include`, else an option */
   | { readonly k: 'option' }
+
+export type MapOrder = 'command_args' | 'model_outcomes' | 'own_outcomes'
 
 export interface Member {
   readonly name: string
@@ -91,6 +102,7 @@ const SCALAR = { k: 'scalar' } as const
 const STRINGS = { k: 'array', of: STRING } as const
 const TYPE_MAP = { k: 'map', of: STRING, keys: 'ident' } as const
 const EXPR_MAP = { k: 'map', of: STRING, keys: 'ident' } as const
+const ARGS = { k: 'array', of: { k: 'shape', shape: 'arg' } } as const
 const ACTIONS = { k: 'array', of: { k: 'shape', shape: 'action' } } as const
 
 const FORMAT = { name: 'format', field: STRING, required: true } as const
@@ -137,7 +149,7 @@ const NODE_SHAPES = {
     { name: 'input', field: STRING, required: true },
     { name: 'difficulty', field: STRING, required: true },
     { name: 'retry', field: { k: 'oneOf', values: ['never', 'always', 'after_change'] } },
-    DO, { name: 'outcomes', field: { k: 'map', of: STRING, keys: 'ident' } }, TAGS, NOTE,
+    DO, { name: 'outcomes', field: { k: 'map', of: STRING, keys: 'ident', order: 'model_outcomes' } }, TAGS, NOTE,
   ]),
   call: members<CallNode>()([
     NODE_UID, nodeType('call'), WHEN,
@@ -164,7 +176,7 @@ export const NODE_TYPES = Object.keys(NODE_SHAPES) as NodeType[]
 // ── every other kind ──
 
 export type ShapeName =
-  | 'project' | 'schema' | 'enum' | 'variable' | 'function' | 'command' | 'check_model' | 'entity_type'
+  | 'project' | 'schema' | 'enum' | 'variable' | 'function' | 'command' | 'arg' | 'check_model' | 'entity_type'
   | 'entities' | 'entity' | 'conversation' | 'param' | 'dispatch' | 'variant' | 'option' | 'include'
   | 'case' | 'action' | 'layout' | 'position' | 'backdrop' | 'layout_note' | 'scenario' | 'rules' | 'rule'
 
@@ -195,17 +207,20 @@ export const SHAPES: Record<ShapeName, readonly Member[]> = {
     { name: 'default', field: SCALAR }, { name: 'mock', field: SCALAR }, DOC,
   ]),
   function: members<FunctionDecl>()([
-    { name: 'args', field: TYPE_MAP }, { name: 'returns', field: STRING, required: true },
+    { name: 'args', field: ARGS }, { name: 'returns', field: STRING, required: true },
     { name: 'mock', field: STRING }, DOC,
   ]),
   command: members<CommandDecl>()([
-    { name: 'args', field: TYPE_MAP }, { name: 'blocking', field: BOOL }, DOC,
+    { name: 'args', field: ARGS }, { name: 'blocking', field: BOOL }, DOC,
+  ]),
+  arg: members<ArgDecl>()([
+    { name: 'name', field: { k: 'ident' }, required: true }, { name: 'type', field: STRING, required: true }, DOC,
   ]),
   check_model: members<CheckModelDecl>()([
     { name: 'roll', field: STRING }, { name: 'compare', field: STRING, required: true },
     { name: 'outcomes', field: { k: 'array', of: { k: 'ident' }, nonEmpty: true }, required: true },
     { name: 'pass', field: STRING }, { name: 'fail', field: STRING },
-    { name: 'auto', field: EXPR_MAP }, DOC,
+    { name: 'auto', field: { k: 'map', of: STRING, keys: 'ident', order: 'own_outcomes' } }, DOC,
   ]),
   entity_type: members<EntityTypeDecl>()([
     { name: 'speaks', field: BOOL }, { name: 'fields', field: TYPE_MAP },
@@ -263,7 +278,7 @@ export const SHAPES: Record<ShapeName, readonly Member[]> = {
     { name: 'set', field: STRING },
     { name: 'op', field: { k: 'oneOf', values: ['=', '+=', '-=', '*=', '/='] } },
     { name: 'to', field: STRING },
-    { name: 'cmd', field: STRING }, { name: 'args', field: EXPR_MAP },
+    { name: 'cmd', field: STRING }, { name: 'args', field: { k: 'map', of: STRING, keys: 'ident', order: 'command_args' } },
     { name: 'wait', field: BOOL }, { name: 'at', field: { k: 'oneOf', values: ['end'] } },
   ]),
   layout: members<LayoutFile>()([
@@ -292,7 +307,7 @@ export const SHAPES: Record<ShapeName, readonly Member[]> = {
     { name: 'rules', field: { k: 'map', of: { k: 'shape', shape: 'rule' }, keys: 'dotted' }, required: true },
   ]),
   rule: members<RuleDecl>()([
-    { name: 'params', field: TYPE_MAP }, { name: 'returns', field: STRING, required: true },
+    { name: 'params', field: ARGS }, { name: 'returns', field: STRING, required: true },
     { name: 'expr', field: STRING, required: true }, DOC,
   ]),
   scenario: members<Scenario>()([

@@ -86,7 +86,7 @@ import type { CheckStep, CommandCall, LineStep, Step, TraceEvent } from './host'
 import { MockHost, applySetup, type EntitySpec, type Setup } from './mock-host'
 import type { Program } from './program'
 import { Runtime, type StartOptions } from './runtime'
-import type { EntityView } from './ty'
+import { argType, type EntityView } from './ty'
 import type { JsonScalar, TypeName } from './types'
 import { formatFloat, formatInt, formatValue, fromJson, type Value } from './value'
 
@@ -122,6 +122,10 @@ const MAX_STEPS = 400
 
 /** Inputs that act on the runtime rather than answer the decision. */
 const CONTROL: ReadonlySet<Input> = new Set(['reload', 'stop', 'leave', 'interrupt'])
+
+/** A map's entries in ascending key order (code points): how a transcript prints roles and args (§17). */
+const sortedEntries = <T>(m: Readonly<Record<string, T>>): [string, T][] => Object.keys(m).sort(byCodePoint).map(k => [k, m[k]])
+const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
 /** A value as a transcript prints it: formatValue, or `?` for a float the printer refuses (§17). */
 export const shown = (v: Value): string => formatValue(v) ?? '?'
@@ -221,7 +225,7 @@ export class Runner {
   /** `! cmd a=1 …`: a delivered (or returned) command, its arguments printed by their declared types. */
   private command(c: CommandCall): string {
     const decl = this.program.schema.commands.get(c.cmd)?.decl
-    return `${c.deferred ? (c.wait ? '!!>' : '!>') : c.wait ? '!!' : '!'} ${c.cmd}${Object.entries(c.args).map(([k, v]) => ` ${k}=${this.scalar(v, decl?.args?.[k])}`).join('')}`
+    return `${c.deferred ? (c.wait ? '!!>' : '!>') : c.wait ? '!!' : '!'} ${c.cmd}${c.args.map(a => ` ${a.name}=${this.scalar(a.value, argType(decl?.args, a.name))}`).join('')}`
   }
 
   /** `<address>[ entry=…][ node=…][ partner=…][ role.r=…][ arg.p=…]` of a start or run run. */
@@ -230,8 +234,8 @@ export class Runner {
     const params = uid === undefined ? undefined : this.program.conversation(uid)?.chunk.params
     return `${s.conversation}${s.entry ? ` entry=${s.entry}` : ''}${s.node ? ` node=${s.node}` : ''}`
       + `${s.partner ? ` partner=${s.partner}` : ''}`
-      + Object.entries(s.roles ?? {}).map(([k, v]) => ` role.${k}=${v}`).join('')
-      + Object.entries(s.args ?? {}).map(([k, v]) => ` arg.${k}=${this.scalar(v, params?.[k]?.type)}`).join('')
+      + sortedEntries(s.roles ?? {}).map(([k, v]) => ` role.${k}=${v}`).join('')
+      + sortedEntries(s.args ?? {}).map(([k, v]) => ` arg.${k}=${this.scalar(v, params?.[k]?.type)}`).join('')
   }
 
   snapshot(): Snapshot {
@@ -327,7 +331,7 @@ export class Runner {
     if ('evaluate' in run) {
       const { rule, args = {} } = run.evaluate
       const decl = this.program.schema.rules.get(rule)?.decl
-      this.out.push(`@ evaluate ${rule}${Object.entries(args).map(([k, v]) => ` ${k}=${this.scalar(v, decl?.params?.[k])}`).join('')}`)
+      this.out.push(`@ evaluate ${rule}${sortedEntries(args).map(([k, v]) => ` ${k}=${this.scalar(v, argType(decl?.params, k))}`).join('')}`)
       const r = this.rt.evaluate(rule, args)
       this.out.push(r.ok ? `= VALUE ${this.scalar(r.value, decl?.returns)}` : `= ERROR ${r.error.code}`)
       this.nextRun()

@@ -1,4 +1,12 @@
 {
+  "l_3v89yxe976": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "The Wayside. Last roof for twenty miles."
+      }
+    ]
+  },
   "l_nt6bg6e2q8": {
     "parts": [
       {
@@ -24,27 +32,19 @@
           "name": "world.weather"
         },
         "cases": {
-          "storm": [
-            {
-              "k": "lit",
-              "v": "Nobody's on the road in this."
-            }
-          ],
           "other": [
             {
               "k": "lit",
               "v": "Carts from the east. Slow ones."
             }
+          ],
+          "storm": [
+            {
+              "k": "lit",
+              "v": "Nobody's on the road in this."
+            }
           ]
         }
-      }
-    ]
-  },
-  "l_3v89yxe976": {
-    "parts": [
-      {
-        "k": "lit",
-        "v": "The Wayside. Last roof for twenty miles."
       }
     ]
   }

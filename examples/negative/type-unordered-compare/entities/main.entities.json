@@ -2,17 +2,17 @@
   "format": "bdf",
   "version": "0.4",
   "entities": {
+    "ann": {
+      "type": "Person",
+      "fields": {
+        "name": "Ann"
+      }
+    },
     "hero": {
       "type": "Person",
       "player": true,
       "fields": {
         "name": "Hero"
-      }
-    },
-    "ann": {
-      "type": "Person",
-      "fields": {
-        "name": "Ann"
       }
     },
     "key": {

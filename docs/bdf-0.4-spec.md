@@ -130,6 +130,19 @@ my_game.bdf/
 - **Canonical JSON.** Fixed key order, two-space indent, one array element per
   line, trailing newline. The editor and a `bdf fmt` command produce identical
   bytes for identical content.
+- **Order never comes from JSON key order (decided 2026-12-06, §14 #31).**
+  Any tool may rewrite a JSON object with its keys in another order — many
+  serializers sort them — so no meaning may hang on it. Whatever is ordered
+  is an array: the `args` of functions and commands and the `params` of
+  rules are lists of `{ "name", "type" }`. Every other object whose keys
+  are user names (variables, entries, roles, params, a call's `args`, …) is
+  a **map** and semantically unordered. The canonical writer orders a map's
+  keys by declaration order where its keys name the members of an ordered
+  declaration — a `cmd` action's `args` by the command's declared args, a
+  Check's `outcomes` and a model's `auto` by the model's `outcomes` — and
+  every other map in ascending code-point order of its keys. (Canonical form
+  therefore does not keep an author's order for maps; reference:
+  `format.ts`.)
 - **Nothing derived is stored.** Indexes (who references what, where a
   variable is used) are built on load and may be cached in a git-ignored
   `.bdfcache/`.
@@ -496,13 +509,17 @@ compare it with a value dialogue stores:
 
 ```jsonc
 "functions": {
-  "has_item":   { "args": { "item": "ref:Item" }, "returns": "bool" },
-  "item_count": { "args": { "item": "ref:Item" }, "returns": "int" },
-  "has_perk":   { "args": { "perk": "string" },   "returns": "bool" },
-  "distance":   { "args": { "to": "ref:Character" }, "returns": "float",
+  "has_item":   { "args": [ { "name": "item", "type": "ref:Item" } ], "returns": "bool" },
+  "item_count": { "args": [ { "name": "item", "type": "ref:Item" } ], "returns": "int" },
+  "has_perk":   { "args": [ { "name": "perk", "type": "string" } ],   "returns": "bool" },
+  "distance":   { "args": [ { "name": "to", "type": "ref:Character" } ], "returns": "float",
                   "mock": "5.0" }
 }
 ```
+
+`args` is a list, in order: calls are positional (`distance(piper)`) and
+bind by it (§4: order never comes from JSON key order). An argument may
+carry a `doc`.
 
 Functions are implemented by the game and must be free of side effects. BDF
 itself provides only what it alone can know: `seen(uid)`, `count(uid)`,
@@ -512,14 +529,17 @@ itself provides only what it alone can know: `seen(uid)`, `count(uid)`,
 
 ```jsonc
 "commands": {
-  "play_anim": { "args": { "actor": "ref:Character", "clip": "string" }, "blocking": true,
-                 "doc": "Play a one-shot animation and wait for it." },
-  "camera":    { "args": { "shot": "string" }, "blocking": false },
-  "give_item": { "args": { "item": "ref:Item", "count": "int" }, "blocking": false },
-  "start_quest": { "args": { "quest": "string" }, "blocking": false },
-  "fade":      { "args": { "to": "float", "seconds": "float" }, "blocking": true }
+  "play_anim": { "args": [ { "name": "actor", "type": "ref:Character" }, { "name": "clip", "type": "string" } ],
+                 "blocking": true, "doc": "Play a one-shot animation and wait for it." },
+  "camera":    { "args": [ { "name": "shot", "type": "string" } ], "blocking": false },
+  "give_item": { "args": [ { "name": "item", "type": "ref:Item" }, { "name": "count", "type": "int" } ] },
+  "fade":      { "args": [ { "name": "to", "type": "float" }, { "name": "seconds", "type": "float" } ], "blocking": true }
 }
 ```
+
+A `cmd` action names its arguments (`"args": { "item": "lantern", "count":
+"1" }`, a map, unordered); the declared list fixes the one order they are
+evaluated, delivered to the host, printed in transcripts and saved in.
 
 A command is the format's hook into the engine. Declaring it gives the editor
 argument checking and autocomplete, gives Playtest a stub to log, and gives
@@ -809,16 +829,16 @@ typed expressions with optional typed params.
 { "format": "bdf", "version": "0.4",
   "rules": {
     "raid_news":    { "returns": "bool", "expr": "raid.stage >= EventStage.rumoured" },
-    "haggle_bonus": { "params": { "seller": "ref:Character" }, "returns": "int",
+    "haggle_bonus": { "params": [ { "name": "seller", "type": "ref:Character" } ], "returns": "int",
                       "expr": "seller.rep >= Rep.friend ? 2 : 0" },
-    "vendor.price": { "params": { "item": "ref:Item", "seller": "ref:Character" }, "returns": "int",
-                      "expr": "price_of(item) - haggle_bonus(seller)" }
+    "vendor.price": { "params": [ { "name": "item", "type": "ref:Item" }, { "name": "seller", "type": "ref:Character" } ],
+                      "returns": "int", "expr": "price_of(item) - haggle_bonus(seller)" }
   } }
 ```
 
 - **Names** are dotted identifiers in the **function namespace**: a rule is
   called from any expression like a function, `vendor.price(lantern,
-  partner)`, args positional in declaration order. A rule named like a
+  partner)`, args positional in the order of its `params` list. A rule named like a
   declared function is `decl.duplicate`; like a builtin (`seen`, `count`,
   `random`) or a reserved word (`pc`, `partner`, `result`), `name.reserved`.
 - **Scope.** A rule's expression sees schema variables, entities (`pc`
@@ -952,8 +972,9 @@ runs it from a coroutine, a test harness loops over it.
 ### 10.2 Commands
 
 - **Delivery.** Every command is handed to the host's `command(call)` at the
-  moment it runs, in order, with its evaluated arguments (in the order the
-  action wrote them) and two flags: `wait` and `deferred`. A blocking command
+  moment it runs, in order, with its evaluated arguments — a list of
+  `{ name, value }` in the command's declaration order — and two flags:
+  `wait` and `deferred`. A blocking command
   (blocking in the schema and not `wait: false`) additionally makes the
   runtime rest on a `command` step until `command_done()`: the host starts
   it in `command`, the step is where dialogue waits for it. Non-blocking
@@ -989,7 +1010,7 @@ game.bdfpack/
   strings/en/c_7h2k9m4q1x.json
 ```
 
-  The index (`"format": "bdf-pack"`, `"version": 3`) keeps the schema minus
+  The index (`"format": "bdf-pack"`, `"version": 4`) keeps the schema minus
   docs and tags (variable and function `mock`s stay, so Playtest runs from
   the very pack a game ships), the authored entities minus notes, dispatch
   candidates pre-sorted per tag (priority, specificity, address) and the
@@ -1006,9 +1027,18 @@ game.bdfpack/
   (`true`) exactly when it blocks (blocking in the schema, not `wait:
   false` — a deferred one included, §10.2). Line text, compiled, is in the string
   table of each built locale (the source locale for now): line uid →
-  `{ "parts": [ … ] }`. Every file is JSON built in a fixed order, so the
-  same project gives byte-identical files; a project with error
-  diagnostics is refused. `buildPack(project, { debug: true })` adds each
+  `{ "parts": [ … ] }`. **Order is never a map's key order** (§4): what is
+  ordered is an array in the order that matters — the `args` of functions
+  and commands and the `params` of rules as lists of `{ name, type }`, a
+  `cmd` action's arguments as a list of `{ name, value }` in the command's
+  declaration order, a Call's or Jump's `args` as such a list in ascending
+  name order (the order they are evaluated in), the dispatch candidates,
+  nodes, variants, options and cases — and **every map is written with its
+  keys in ascending code-point order** and is only ever looked up, so a
+  port never iterates a map to get an order. Every file is JSON built in a
+  fixed order, so the same project — whatever the key order of its source
+  files — gives byte-identical files (a test builds Wayside with every
+  object's keys shuffled); a project with error diagnostics is refused. `buildPack(project, { debug: true })` adds each
   root expression's and text's source as `src` (Playtest shows it);
   shipped packs leave it out and **ports must ignore it**. Reference:
   `src/bdf4/build.ts`, `src/bdf4/pack.ts`; `examples/wayside.bdfpack/` is a
@@ -1092,8 +1122,10 @@ no parser, no name resolution order and no type inference. Reference:
   plural tries `=` + the printed number, then the locale rule's category,
   then `other`; a select tries the member name or string, then `other`.
 - **Actions** are `{ "set": <var | game | entity_var | entity_game>, "to":
-  <root> }` (always a plain assignment) or `{ "cmd", "args"?, "wait"?: true,
-  "at"?: "end" }`.
+  <root> }` (always a plain assignment) or `{ "cmd", "args"?: [ { "name",
+  "value": <root> } … ], "wait"?: true, "at"?: "end" }`, args in the
+  command's declaration order. A Call's or Jump's `args` are `[ { "name",
+  "value": <root> } … ]` in ascending name order.
 
 Worked example — Wayside's barter option `"when": "coins >= price_of(lantern) - discount"`,
 where `coins` is a game-owned int, `price_of` returns an int, `lantern` is a
@@ -1344,7 +1376,8 @@ picks; a Check evaluates input, then difficulty, then resolves.
   passing from the start. Pick state is per node (per memory key) and saved.
 - **Expressions** evaluate left to right; `and`/`or` short-circuit; `?:`
   evaluates only the branch taken.
-- A **Call** evaluates its `args` in the order written, in the caller's
+- A **Call** evaluates its `args` in ascending code-point order of their
+  names (a map has no other order, §4), in the caller's
   scope; the callee gets the caller's `partner`. **End** in a callee returns
   `result` (empty string if the End has none) to the node the Call
   continues to, readable there only. A **Jump** to a conversation replaces
@@ -1694,6 +1727,7 @@ an editor is built on the format; sub-decisions §16 #85 onward):
 | # | Change | Decision |
 |---|---|---|
 | 30 | A simple canonical text form for floats | Fixed point, at most four fractional digits, half away from zero, specified as IEEE-754 double operations; exact below 2^53 / 10000, a runtime failure outside it; ints plain (§10.6). Replaces JavaScript's shortest round-trip printing. |
+| 31 | Order never comes from JSON key order | Function and command `args` and rule `params` are lists of `{ name, type }`; positional calls bind by that order. A `cmd` action's args, a Call/Jump's args, role bindings and conversation params stay maps and are unordered: the canonical writer orders a map by declaration order where its keys name an ordered declaration (command args; a model's outcomes), otherwise ascending. In the pack anything ordered is an array (command args in declaration order as `{ name, value }`), maps are ascending and only looked up. Transcripts, the host's command callback, the host log and saved commands use declaration order (§4, §6.3, §6.4, §9.3, §10.2, §10.3). Pack version 4. |
 | 33 | A defined integer range | `int` is a signed integer in ±(2^53 − 1); any result outside it (arithmetic, a host, save or setup value, a `random` span, a pack literal) is a runtime failure (`eval.out_of_range`), never wraparound; a float result that is NaN or infinite likewise; an out-of-range int literal or a non-finite number in source is `literal.out_of_range` (§6.1, §10.6). |
 | 34 | Conformance does not count host reads | The final `read` and `call` lines list each name and call key read or called at least once, sorted; ports may cache or re-evaluate provided every read observes the host's state at the moment of evaluation (no reuse across a step or a host callback) (§10.7, §17). Transcript format version 6. |
 
@@ -1817,7 +1851,8 @@ mark places where the text above was wrong and has been fixed in place.
     else is an error. Per-entity variables use the same declaration.
 17. **Function `mock`** is a constant expression (as in §6.3's `"5.0"`);
     variable `mock` is a JSON literal. Function args are positional in
-    declaration order — so maps keep the author's key order everywhere.
+    declaration order. *Superseded 2026-12-06 (§14 #31):* that order is no
+    longer a map's key order — `args` is a list of `{ name, type }`.
 18. **Commands.** `blocking` defaults to false. `wait` is only meaningful on
     a blocking command; on a non-blocking one it is a warning (the author
     expects a wait that will not happen, or the command stopped being
@@ -1874,8 +1909,10 @@ mark places where the text above was wrong and has been fixed in place.
     `version`, `uid`, `type`, `include`), gate (`when`, `once`,
     `if_unavailable`), content, actions (`do`), routing (`next`,
     `otherwise`, `cases`, `outcomes`, a jump's `target`), notes last
-    (`tags`, `note`, `doc`). User-keyed maps keep author order. Unknown
-    members are kept after known ones (formatting never loses data). Empty
+    (`tags`, `note`, `doc`). User-keyed maps: *superseded 2026-12-06*
+    (§14 #31, §4) — declaration order where the keys name an ordered
+    declaration, else ascending; they no longer keep author order. Unknown
+    members are kept after known ones, ascending (formatting never loses data). Empty
     optional collections are omitted. Nothing is folded onto one line.
     Values are never normalised (an explicit `"op": "="` stays). The orders
     are defined once, in `src/bdf4/shapes.ts`.
@@ -1897,11 +1934,11 @@ mark places where the text above was wrong and has been fixed in place.
     conversation uids, so renaming a file does not break saves. The chunk
     stores the declared entity type of `partner`, which `start()` and a Call's
     handed partner are checked against.
-33. **Determinism without key sorting.** Pack objects are built in a fixed
-    order (author order for user-keyed maps, sorted order for sets of
-    addresses and uids). Keys are never numeric strings, so every JSON
-    reader, Godot's ordered Dictionary included, keeps the order — which
-    also makes "args are evaluated in the order written" portable.
+33. **Determinism without key sorting.** *Superseded 2026-12-06 (§14 #31):*
+    this relied on every JSON reader and writer keeping key order, and
+    Godot's `JSON.stringify` sorts keys by default. Now nothing does: order
+    that matters is an array, and every map a pack holds is written in
+    ascending key order and only looked up (§10.3).
 34. **Expressions are compiled in the pack** (*since 2026-12-06*, pack
     version 2; before, they stayed as source and every runtime re-implemented
     the parser and the name-resolution order). The compiled form is §10.3.1;
@@ -2157,6 +2194,34 @@ sub-decision the rulings left open.
     A read itself is not a boundary (a host that changed its state *during*
     a read is misbehaving). The reference reads every time; its mock host
     records a set.
+90. **Which maps follow a declaration.** Only keys that name the members
+    of an *ordered* declaration: a `cmd` action's `args` (the command's
+    `args` list), a Check's `outcomes` and a model's `auto` (the model's
+    `outcomes` list); keys the declaration lacks follow, ascending. Every
+    other map — schema sections, entity fields and overrides, roles,
+    params, entries, a Call's `args`, scenario values, layout positions —
+    is ascending, so canonical schema files list declarations
+    alphabetically rather than in an author's grouping (grouping belongs
+    in file names). Unknown members of a known kind are kept, ascending.
+91. **A Call's or Jump's args are evaluated in ascending name order**: its
+    declarations, the target's roles and params, are maps with no order of
+    their own, and arguments can draw `random()`. The pack lists them in
+    that order.
+92. **Argument lists** are `{ name, type, doc? }`; a name given twice is
+    `decl.duplicate`, a bad name `decl.bad_name`, and diagnostics point at
+    the list index (`commands.fade.args[1].type`).
+93. **Formatting a conversation needs its schema**, since command args and
+    check outcomes follow declarations there: `formatFile(shape, value,
+    formatContext(schema files))`, or `formatFiles({ path: value })` for a
+    whole project; without a context those maps are ascending. The loader
+    checks canonical form after reading every schema file.
+94. **Host maps are read in ascending key order** wherever their order could
+    show (`start()`'s and `run()`'s roles and args, `evaluate()`'s args,
+    restored save maps), so the errors a runtime reports never depend on a
+    host's or a JSON writer's key order.
+95. **The host's command callback gets args as a list** `[{ name, value }]`
+    in declaration order (`BdfHost.arg(call, name)` reads one in Godot);
+    saved commands use the same list. Save format version 3.
 
 ---
 
@@ -2316,8 +2381,8 @@ scalar (a command argument, a host write, a start or evaluate argument, an
 evaluate result) prints as a value of its declared type; where no
 declaration applies (a misrouted write), a number prints as an int if it is
 an integer within ±(2^53 − 1), else as a float. Sorting is by code
-point. Command arguments print in the order the action wrote them, roles
-and args in the order given.
+point. Command arguments print in the command's declaration order; roles
+and args (of `start`, `run`, `evaluate`) in ascending order of their names.
 
 **Exploration.** Cases are generated by playing every permutation of
 decisions depth-first (open option indexes ascending; for a check each

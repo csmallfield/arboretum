@@ -8,10 +8,11 @@
  *      are reported and skipped;
  *   2. parse JSON (json.ts) — syntax errors and duplicate keys carry the
  *      file, line and column;
- *   3. compare the text with the canonical writer's output (format.ts) and
- *      report format.not_canonical if they differ;
- *   4. check format/version and structure (structure.ts), keeping what is
+ *   3. check format/version and structure (structure.ts), keeping what is
  *      sound;
+ *   4. compare each file's text with the canonical writer's output
+ *      (format.ts, with the context of every schema file read) and report
+ *      format.not_canonical if they differ;
  *   5. merge every schema file and every entities file — a name declared twice
  *      is decl.duplicate naming both files;
  *   6. attach each layout file to its sibling conversation;
@@ -23,7 +24,7 @@
 
 import { at, diag, type Diagnostic } from './diagnostics'
 import { classifyPath, conversationAddress, conversationPathForLayout, FORMAT, PROJECT_FILE, shapeOfKind, VERSION, type FileKind } from './files'
-import { formatFile } from './format'
+import { formatContext, formatFile } from './format'
 import type { BdfFs } from './fs'
 import { buildIndex } from './indexes'
 import { isJsonObject, parseJson } from './json'
@@ -54,6 +55,14 @@ export function loadProject(fs: BdfFs): Project {
     const p = readFile(path, cls.kind, text, diagnostics)
     files.set(path, p.file)
     if (p.value !== undefined) parsed.push(p)
+  }
+
+  // canonical form depends on declarations in schema files (a command's args, a model's outcomes)
+  const ctx = formatContext([...files.values()].filter(f => f.kind === 'schema' && f.raw !== undefined).map(f => f.raw))
+  for (const f of files.values()) {
+    if (f.raw !== undefined && formatFile(shapeOfKind(f.kind), f.raw, ctx) !== f.text) {
+      diagnostics.push(diag('format.not_canonical', 'the file is not in canonical form; formatting it would change it', { file: f.path }))
+    }
   }
 
   const config = (parsed.find(p => p.file.kind === 'project')?.value as ProjectFile | undefined) ?? null
@@ -96,9 +105,6 @@ function readFile(path: string, kind: FileKind, text: string, out: Diagnostic[])
   file.raw = json.value
 
   const shape = shapeOfKind(kind)
-  if (formatFile(shape, json.value) !== text) {
-    out.push(diag('format.not_canonical', 'the file is not in canonical form; formatting it would change it', { file: path }))
-  }
   const v = json.value
   if (isJsonObject(v) && typeof v.format === 'string' && typeof v.version === 'string' && (v.format !== FORMAT || v.version !== VERSION)) {
     out.push(diag('format.version', `expected "format": "${FORMAT}", "version": "${VERSION}", found "${v.format}" ${v.version}`, { file: path }))

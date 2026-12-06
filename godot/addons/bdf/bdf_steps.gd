@@ -60,8 +60,9 @@ static func start(rt: RefCounted, conversation: String, options: Dictionary = {}
 static func top_frame(rt: RefCounted, conv: Dictionary, options: Dictionary) -> Variant:
 	var chunk: Dictionary = conv["chunk"]
 	var frame: Dictionary = rt.new_frame(conv, options.get("partner", null))
+	# host maps are unordered: read in ascending key order, so what is reported does not depend on it
 	var roles: Dictionary = options.get("roles", {})
-	for role in roles:
+	for role in V.sorted_keys(roles):
 		var id: Variant = roles[role]
 		if not conv["role_names"].has(role):
 			rt.error("input.invalid", "%s has no role \"%s\"" % [chunk["address"], role])
@@ -73,7 +74,7 @@ static func top_frame(rt: RefCounted, conv: Dictionary, options: Dictionary) -> 
 		if not frame["roles"].has(role):
 			rt.error("input.invalid", "role \"%s\" of %s is not bound" % [role, chunk["address"]])
 	var args: Dictionary = options.get("args", {})
-	for arg_name in args:
+	for arg_name in V.sorted_keys(args):
 		var decl: Variant = chunk.get("params", {}).get(arg_name, null)
 		var v: Variant = V.from_json(rt.program.type(decl["type"]), args[arg_name], rt.program, rt.entities) if decl != null else null
 		if v != null:

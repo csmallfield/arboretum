@@ -6,8 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { classifyPath, shapeOfKind } from '../files'
-import { formatFile } from '../format'
+import { formatFile, formatFiles } from '../format'
 import { memoryFs } from '../fs'
 import { nodeFs } from '../fs-node'
 import { parseJson } from '../json'
@@ -47,12 +46,15 @@ describe('Wayside fixture', () => {
   })
 
   it('round-trips every file byte for byte through the canonical writer', () => {
-    for (const [path, text] of Object.entries(waysideFiles())) {
-      const kind = classifyPath(path)!.kind
+    const files = waysideFiles()
+    const values: Record<string, unknown> = {}
+    for (const [path, text] of Object.entries(files)) {
       const parsed = parseJson(text)
       expect(parsed.problems, path).toEqual([])
-      expect(formatFile(shapeOfKind(kind), parsed.value), path).toBe(text)
+      values[path] = parsed.value
     }
+    const formatted = formatFiles(values)
+    for (const [path, text] of Object.entries(files)) expect(formatted[path], path).toBe(text)
   })
 
   it('loads the same through the in-memory adapter', () => {
@@ -113,7 +115,7 @@ describe('indexes', () => {
       'project.json': { ...H, name: 'R', source_locale: 'en' },
       'schema/core.schema.json': { ...H,
         variables: { gold: { type: 'int', default: 0 } },
-        functions: { price: { args: { item: 'ref:Item' }, returns: 'int' } },
+        functions: { price: { args: [{ name: 'item', type: 'ref:Item' }], returns: 'int' } },
         types: { Person: { speaks: true, fields: { name: 'string' } }, Item: { fields: { name: 'string' } } } },
       'entities/main.entities.json': { ...H, entities: { hero: { type: 'Person', player: true, fields: { name: 'Hero' } }, key: { type: 'Item', fields: { name: 'Key' } } } },
       'rules/main.rules.json': { ...H, rules: {
@@ -121,7 +123,7 @@ describe('indexes', () => {
         affordable: { returns: 'bool', expr: 'gold >= cost() and pc.name != \'\'' },
       } },
     }
-    const q = loadProject(memoryFs(Object.fromEntries(Object.entries(files).map(([path, v]) => [path, formatFile(shapeOfKind(classifyPath(path)!.kind), v)]))))
+    const q = loadProject(memoryFs(formatFiles(files)))
     expect(q.index.ruleUses.get('affordable')).toEqual({ variables: ['gold'], entityVariables: [], functions: [], entities: ['hero'], rules: ['cost'] })
     expect(q.index.ruleUses.get('cost')).toEqual({ variables: [], entityVariables: [], functions: ['price'], entities: ['key'], rules: [] })
     expect(rules(q.index.uses.rules.get('cost'))).toEqual(['affordable'])

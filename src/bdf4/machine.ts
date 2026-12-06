@@ -40,15 +40,16 @@ import type { CRoot, CTarget } from './compiled'
 import { optionOf, type Ctx, type Frame, type RuntimeCore } from './core'
 import { entity, env, paramDefault } from './env'
 import { evalGate, evalValue, EvalFailure } from './eval'
-import type { CommandCall, Step } from './host'
+import type { CommandArg, CommandCall, Step } from './host'
 import { represent } from './interrupts'
-import type { PackNode } from './pack'
+import type { PackArg, PackNode } from './pack'
 import { pickIndex } from './pick'
 import type { LoadedChunk } from './program'
 import { defaultRoute } from './routing'
 import type { RuntimeErrorCode } from './runtime-errors'
 import { offer, present } from './steps'
-import type { JsonScalar, Uid } from './types'
+import { argType } from './ty'
+import type { Uid } from './types'
 import { coerce } from './value'
 import type { VarRef } from './vars'
 
@@ -123,8 +124,8 @@ function actions(rt: RuntimeCore, f: Frame): Step | null {
     if ('set' in a) { doSet(rt, { frame: f, conv }, a.set, a.to, node.uid); continue }
     if (!('cmd' in a)) continue
     // a bark (or a run()) ends at a blocking command, which is not delivered (§10.1)
-    if (rt.mode !== 'dialogue' && a.wait === true && a.at !== 'end') return rt.setStep({ kind: 'command', command: { cmd: a.cmd, args: {}, wait: true, deferred: false, node: node.uid } })
-    const call = command(rt, { frame: f, conv }, a.cmd, a.args ?? {}, a.wait === true, a.at === 'end', node.uid)
+    if (rt.mode !== 'dialogue' && a.wait === true && a.at !== 'end') return rt.setStep({ kind: 'command', command: { cmd: a.cmd, args: [], wait: true, deferred: false, node: node.uid } })
+    const call = command(rt, { frame: f, conv }, a.cmd, a.args ?? [], a.wait === true, a.at === 'end', node.uid)
     if (!call) continue
     if (call.deferred) { rt.deferred.push(call); continue }
     deliver(rt, call)
@@ -206,10 +207,11 @@ function target(rt: RuntimeCore, address: string, entry: string | undefined, at:
 }
 
 /**
- * A new frame for `target`, its params and roles bound from args evaluated in `ctx`. The partner
- * passes on, unless the node hands over another (evaluated like an arg; a failure leaves it unbound).
+ * A new frame for `target`, its params and roles bound from args evaluated in `ctx`, in the order the
+ * pack lists them (ascending by name). The partner passes on, unless the node hands over another
+ * (evaluated like an arg; a failure leaves it unbound).
  */
-function bind(rt: RuntimeCore, ctx: Ctx, target: LoadedChunk, args: Record<string, CRoot> | undefined, partner: CRoot | undefined, at: Uid): Frame {
+function bind(rt: RuntimeCore, ctx: Ctx, target: LoadedChunk, args: readonly PackArg[] | undefined, partner: CRoot | undefined, at: Uid): Frame {
   const report = rt.reporter(at)
   let handed = ctx.frame.partner
   if (partner !== undefined) {
@@ -219,7 +221,7 @@ function bind(rt: RuntimeCore, ctx: Ctx, target: LoadedChunk, args: Record<strin
     if (v && handed === undefined) rt.error('eval.type', `the partner handed to ${target.chunk.address} is not a ${type}`, at)
   }
   const frame = rt.newFrame(target, handed)
-  for (const [name, expr] of Object.entries(args ?? {})) {
+  for (const { name, value: expr } of args ?? []) {
     const v = evalValue(expr, env(rt, ctx), report)
     if (target.roleNames.has(name)) {
       if (v?.t === 'ref') frame.roles[name] = v.v
@@ -292,18 +294,21 @@ function varRef(rt: RuntimeCore, ctx: Ctx, t: CTarget | undefined): VarRef {
   return vr
 }
 
-/** A command with its arguments evaluated and checked against the declaration; null (reported) when it is skipped. */
-function command(rt: RuntimeCore, ctx: Ctx, cmd: string, args: Record<string, CRoot>, wait: boolean, deferred: boolean, at: Uid): CommandCall | null {
+/**
+ * A command with its arguments evaluated (in the order the pack lists them: the command's declaration
+ * order) and checked against the declaration; null (reported) when it is skipped.
+ */
+function command(rt: RuntimeCore, ctx: Ctx, cmd: string, args: readonly PackArg[], wait: boolean, deferred: boolean, at: Uid): CommandCall | null {
   const decl = rt.program.schema.commands.get(cmd)?.decl
   if (!decl) { rt.error('command.unknown', `no command "${cmd}"`, at); return null }
-  const out: Record<string, JsonScalar> = {}
-  for (const [name, expr] of Object.entries(args)) {
+  const out: CommandArg[] = []
+  for (const { name, value: expr } of args) {
     const v = evalValue(expr, env(rt, ctx), rt.reporter(at))
     if (v === undefined) return null
-    const type = decl.args?.[name]
+    const type = argType(decl.args, name)
     const c = type === undefined ? null : coerce(rt.program.type(type), v, rt.entities)
     if (!c) { rt.error('eval.type', `argument "${name}" of ${cmd} does not fit its type`, at); return null }
-    out[name] = c.v
+    out.push({ name, value: c.v })
   }
   // a deferred blocking command keeps wait: it is awaited when the dialogue reaches its End
   return { cmd, args: out, wait: wait && rt.mode === 'dialogue', deferred, node: at }

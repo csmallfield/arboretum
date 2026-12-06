@@ -20,7 +20,7 @@ function scope(over: Partial<Scope> = {}): Scope {
         'flag.met': { type: 'bool' }, coins: { type: 'int', owner: 'game', access: 'read_write' },
         ratio: { type: 'float' }, label: { type: 'string' }, mood: { type: 'Mood' }, 'quest.stage': { type: 'Rep' },
       }),
-      functions: map<FunctionDecl>({ has_item: { args: { item: 'ref:Item' }, returns: 'bool' }, dist: { args: { to: 'ref:Person', scale: 'float' }, returns: 'float' } }),
+      functions: map<FunctionDecl>({ has_item: { args: [{ name: 'item', type: 'ref:Item' }], returns: 'bool' }, dist: { args: [{ name: 'to', type: 'ref:Person' }, { name: 'scale', type: 'float' }], returns: 'float' } }),
       commands: map<CommandDecl>({}),
       checkModels: map<CheckModelDecl>({}),
       tags: new Map(),

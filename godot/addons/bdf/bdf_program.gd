@@ -24,7 +24,7 @@ class_name BdfProgram
 extends RefCounted
 
 const PACK_FORMAT: String = "bdf-pack"
-const PACK_VERSION: int = 3
+const PACK_VERSION: int = 4
 const UID_ALPHABET: String = "0123456789abcdefghjkmnpqrstvwxyz"
 
 var index: Dictionary = {}
@@ -32,7 +32,9 @@ var load_error: String = ""
 var content_hash: String = ""
 var source_locale: String = "en"
 
-# the schema, as the runtime reads it (each a Dictionary name → declaration, in pack order)
+# the schema, as the runtime reads it: each a Dictionary name → declaration, only ever looked up
+# by name (keys are in ascending order in a pack, but nothing here depends on it); declared args
+# and params are lists of {name, type}, in declaration order
 var schema_enums: Dictionary = {}
 var schema_variables: Dictionary = {}
 var schema_functions: Dictionary = {}

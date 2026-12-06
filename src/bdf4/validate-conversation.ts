@@ -12,6 +12,7 @@ import { conversationScopes, dispatchActorType, partnerType, type LoadedConversa
 import { RESERVED_NAMES } from './names'
 import { walkExpr, type Expr } from './expr'
 import { entityHeadType, assignable, isNumeric, parseTypeName, resolveName, tyName, tyOf, type Resolution, type Scope, type Ty } from './scope'
+import { argType } from './ty'
 import { isLocalJump } from './routing'
 import { actionsOf, conversationRefsOf, nodePath, sitesOf, tagListsOf, type Site } from './sites'
 import { checkText } from './text'
@@ -245,8 +246,8 @@ function checkSite(project: Project, conv: LoadedConversation, site: Site, scope
     case 'command': {
       const cmd = project.schema.commands.get(site.name)?.decl
       if (!cmd) { emit('ref.unknown_command', `no command "${site.name}"`); return }
-      const args = cmd.args ?? {}
-      const b = compareBindings(Object.keys(site.action.args ?? {}), Object.keys(args), Object.keys(args))
+      const declared = (cmd.args ?? []).map(a => a.name)
+      const b = compareBindings(Object.keys(site.action.args ?? {}), declared, declared)
       for (const n of b.missing) emit('binding.missing', `command ${site.name} needs argument "${n}"`)
       for (const n of b.unknown) out.push(diag('binding.unknown', `command ${site.name} has no argument "${n}"`, { file, uid, path: at(at(site.actionPath, 'args'), n) }))
       if (site.action.wait !== undefined && cmd.blocking !== true) {
@@ -284,7 +285,7 @@ function checkSite(project: Project, conv: LoadedConversation, site: Site, scope
           return
         }
         case 'command_arg': {
-          const decl = project.schema.commands.get(site.action!.cmd!)?.decl.args?.[site.arg!]
+          const decl = argType(project.schema.commands.get(site.action!.cmd!)?.decl.args, site.arg!)
           if (decl === undefined) return
           const want = tyOf(decl, project.schema)
           if (!assignable(want, t)) emit('type.mismatch', `argument "${site.arg}" must be ${tyName(want)}, found ${tyName(t)}`)

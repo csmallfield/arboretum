@@ -9,7 +9,7 @@ import { memorySource } from '../pack'
 import { Program } from '../program'
 import { Rng } from '../rng'
 import { Runtime } from '../runtime'
-import { end, l, line, n, opt, play, playRuns, said, testPack, testProgram } from './helpers'
+import { argsOf, end, l, line, n, opt, play, playRuns, said, testPack, testProgram } from './helpers'
 
 /** An independent LCG for checking draws. */
 function lcgValues(seed: number, count: number): number[] {
@@ -492,7 +492,7 @@ describe('closing a dialogue', () => {
   it('on its End: deferred commands in order, a blocking one awaited as a command step; then run scope reset, the host told the result', () => {
     const { rt, host } = run()
     const s = rt.choose(0)
-    expect(s).toEqual({ kind: 'command', command: { cmd: 'wave', args: { who: 'ann' }, wait: true, deferred: true, node: n('d') } })
+    expect(s).toEqual({ kind: 'command', command: { cmd: 'wave', args: [{ name: 'who', value: 'ann' }], wait: true, deferred: true, node: n('d') } })
     expect(rt.running).toBe(true)
     expect(host.closes).toEqual([])
     expect(rt.vars.values.get('rv')?.v).toBe(5)
@@ -506,7 +506,7 @@ describe('closing a dialogue', () => {
     const { rt } = run()
     rt.choose(0)
     const blob = JSON.parse(JSON.stringify(rt.save()))
-    expect(blob.closing).toEqual({ result: 'done', waiting: { cmd: 'wave', args: { who: 'ann' }, node: n('d') } })
+    expect(blob.closing).toEqual({ result: 'done', waiting: { cmd: 'wave', args: [{ name: 'who', value: 'ann' }], node: n('d') } })
     const b = playtest(p)
     expect(b.rt.restore(blob).step).toEqual(rt.step)
     expect(b.host.commands).toEqual([])
@@ -514,10 +514,10 @@ describe('closing a dialogue', () => {
     expect(b.host.closes).toEqual([{ kind: 'end', result: 'done' }])
     // a later queue entry is delivered without waiting when the host leaves
     const c = playtest(p)
-    blob.deferred = [{ cmd: 'wave', args: { who: 'bob' }, wait: true, node: n('d') }]
+    blob.deferred = [{ cmd: 'wave', args: [{ name: 'who', value: 'bob' }], wait: true, node: n('d') }]
     c.rt.restore(blob)
     expect(c.rt.stop()).toEqual({ kind: 'end', result: 'done' })
-    expect(c.host.commands.map(x => `${x.cmd} ${x.args.who} ${x.wait}`)).toEqual(['wave bob false'])
+    expect(c.host.commands.map(x => `${x.cmd} ${argsOf(x).who} ${x.wait}`)).toEqual(['wave bob false'])
     expect(playRuns(p, [{ start: { conversation: 'main' }, inputs: [0] }])).toEqual([
       '@ start main', `? 0 ${l('end')} End.`, `* 0 ${l('end')}`, '!> ping n=1', '!!> wave who=ann', '= END done',
     ])
@@ -565,7 +565,7 @@ describe('barks', () => {
       line('h', 'Heads.', { next: n('e') }), line('t', 'Tails.', { next: n('e') }), end('e'),
     ]))
     expect(r?.lines.map(x => x.text)).toEqual(['Hm.', 'Heads.'])
-    expect(host.commands.map(c => `${c.cmd} ${c.args.n}`)).toEqual(['ping 1', 'ping 2'])
+    expect(host.commands.map(c => `${c.cmd} ${argsOf(c).n}`)).toEqual(['ping 1', 'ping 2'])
     expect(rt.checks.get(n('c'))?.outcome).toBe('heads')
     expect(rt.errors).toEqual([])
     expect(host.closes).toEqual([])
@@ -628,7 +628,7 @@ describe('logic graphs', () => {
     const r = rt.run('decide', { partner: 'bob' })
     expect(r.result).toBe('yes')
     expect(r.errors).toEqual([])
-    expect(r.commands.map(c => `${c.cmd}${c.deferred ? '>' : ''} ${JSON.stringify(c.args)}`)).toEqual(['ping {"n":1}', 'wave {"who":"bob"}', 'ping> {"n":99}'])
+    expect(r.commands.map(c => `${c.cmd}${c.deferred ? '>' : ''} ${JSON.stringify(argsOf(c))}`)).toEqual(['ping {"n":1}', 'wave {"who":"bob"}', 'ping> {"n":99}'])
     expect(host.commands).toEqual([])
     // the dialogue it ran beside is undisturbed: still at its check, its run scope untouched
     expect(rt.step.kind).toBe('check')
@@ -683,7 +683,7 @@ describe('dispatch', () => {
 
 describe('host-owned state', () => {
   const p = testProgram({
-    schema: { variables: { 'w.temp': { type: 'float', owner: 'game', mock: 1.5 } }, functions: { greet: { args: { who: 'ref:Person', loud: 'bool' }, returns: 'string', mock: "'hi'" } } },
+    schema: { variables: { 'w.temp': { type: 'float', owner: 'game', mock: 1.5 } }, functions: { greet: { args: [{ name: 'who', type: 'ref:Person' }, { name: 'loud', type: 'bool' }], returns: 'string', mock: "'hi'" } } },
     convs: { main: { nodes: [line('a', '{coins} {stat} {w.temp} ', { next: n('b'), do: [{ set: 'coins', op: '+=', to: 'stat' }] }), line('b', [{ text: 'loud', when: "greet(bob, true) == 'HEY'" }, 'quiet'], { next: n('e') }), end('e')] } },
   })
 
@@ -780,11 +780,11 @@ describe('runtime failures', () => {
 
 describe('rules', () => {
   const P = testProgram({
-    schema: { functions: { price: { args: { item: 'ref:Item' }, returns: 'int', mock: '5' } } },
+    schema: { functions: { price: { args: [{ name: 'item', type: 'ref:Item' }], returns: 'int', mock: '5' } } },
     rules: {
-      'shop.price': { params: { item: 'ref:Item', seller: 'ref:Person' }, returns: 'int', expr: 'price(item) - (seller.rep >= Rep.high ? 2 : 0)' },
-      'shop.cheap': { params: { item: 'ref:Item' }, returns: 'bool', expr: 'shop.price(item, ann) <= 3' },
-      'half': { params: { n: 'int' }, returns: 'float', expr: '10 / n' },
+      'shop.price': { params: [{ name: 'item', type: 'ref:Item' }, { name: 'seller', type: 'ref:Person' }], returns: 'int', expr: 'price(item) - (seller.rep >= Rep.high ? 2 : 0)' },
+      'shop.cheap': { params: [{ name: 'item', type: 'ref:Item' }], returns: 'bool', expr: 'shop.price(item, ann) <= 3' },
+      'half': { params: [{ name: 'n', type: 'int' }], returns: 'float', expr: '10 / n' },
       'broke': { returns: 'bool', expr: 'coins / (coins - coins) > 0' },
     },
     convs: { main: { partner: 'ref:Person', nodes: [
@@ -838,11 +838,11 @@ describe('rules', () => {
 describe('runtime entities', () => {
   const P = testProgram({
     schema: {
-      functions: { greet: { args: { who: 'ref:Person' }, returns: 'string', mock: "'hi'" } },
+      functions: { greet: { args: [{ name: 'who', type: 'ref:Person' }], returns: 'string', mock: "'hi'" } },
       variables: { 'last.met': { type: 'ref:Person' } },
       types: { Person: { speaks: true, fields: { name: 'string' }, variables: { rep: { type: 'Rep', default: 'mid' }, mood: { type: 'Mood', owner: 'game', mock: 'calm' } } } },
     },
-    rules: { 'liked': { params: { who: 'ref:Person' }, returns: 'bool', expr: 'who.rep == Rep.high' } },
+    rules: { 'liked': { params: [{ name: 'who', type: 'ref:Person' }], returns: 'bool', expr: 'who.rep == Rep.high' } },
     convs: {
       talk: { partner: 'ref:Person', memory: 'per_partner', dispatch: { entity: 'Person', tags: ['talk'] }, nodes: [
         line('t.hi', '{partner.name} ({partner.mood}): {greet(partner)}, liked={liked(partner)}, seen={seen(n(\'t.hi\'))}'.replace("n('t.hi')", n('t.hi')), { speaker: 'partner', do: [{ set: 'partner.rep', to: 'Rep.high' }, { set: 'last.met', to: 'partner' }, { cmd: 'wave', args: { who: 'partner' }, at: 'end' }], next: n('t.call') }),
@@ -878,7 +878,7 @@ describe('runtime entities', () => {
     const t = rt.advance()
     expect(t.kind === 'line' && `${t.speaker}: ${t.text}`).toBe('gen:v7: Vendor 7 again.')
     rt.advance()
-    expect(host.commands.map(c => `${c.cmd} ${c.args.who}`)).toEqual(['wave gen:v7'])
+    expect(host.commands.map(c => `${c.cmd} ${argsOf(c).who}`)).toEqual(['wave gen:v7'])
     expect(rt.vars.values.get('gen:v7.rep')).toEqual({ t: 'enum', e: 'Rep', v: 'high' })
     expect(rt.seen.get(`${n('t.hi')}@gen:v7`)).toBe(1)
     expect(rt.evaluate('liked', { who: 'gen:v7' })).toEqual({ ok: true, value: true })

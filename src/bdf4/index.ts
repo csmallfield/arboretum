@@ -17,7 +17,7 @@ export { isUid, newUid, seededRandom, uidGenerator, uidKind, UID_ALPHABET, type 
 export { parseJson, type JsonValue } from './json'
 export { memoryFs, type BdfFs } from './fs'
 export { classifyPath, conversationAddress, FORMAT, VERSION, type FileKind } from './files'
-export { formatFile } from './format'
+export { formatContext, formatFile, formatFiles, type FormatContext } from './format'
 export { SHAPES, NODE_TYPES, type ShapeName } from './shapes'
 export { parseExpr, walkExpr, type Expr, type BinaryOp } from './expr'
 export { checkExpr, type CheckResult } from './typecheck'

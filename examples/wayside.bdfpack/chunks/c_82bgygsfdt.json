@@ -111,16 +111,22 @@
         },
         {
           "cmd": "give_item",
-          "args": {
-            "item": {
-              "k": "entity",
-              "id": "room_key"
+          "args": [
+            {
+              "name": "item",
+              "value": {
+                "k": "entity",
+                "id": "room_key"
+              }
             },
-            "count": {
-              "k": "int",
-              "v": 1
+            {
+              "name": "count",
+              "value": {
+                "k": "int",
+                "v": 1
+              }
             }
-          }
+          ]
         }
       ],
       "next": "n_wsqvg8c3c2"
@@ -139,8 +145,8 @@
       },
       "retry": "never",
       "outcomes": {
-        "success": "n_z7ab31hfwf",
-        "failure": "n_7255qh53kb"
+        "failure": "n_7255qh53kb",
+        "success": "n_z7ab31hfwf"
       }
     },
     {

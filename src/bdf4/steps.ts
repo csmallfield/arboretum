@@ -28,6 +28,9 @@ import type { LoadedChunk } from './program'
 import type { Uid } from './types'
 import { fromJson } from './value'
 
+const sortedEntries = <T>(m: Readonly<Record<string, T>>): [string, T][] =>
+  Object.keys(m).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).map(k => [k, m[k]])
+
 // ───────────────────────── start ─────────────────────────
 
 /**
@@ -66,13 +69,14 @@ export function start(rt: RuntimeCore, conversation: string, opts: StartOptions 
  */
 export function topFrame(rt: RuntimeCore, conv: LoadedChunk, opts: StartOptions): Frame | undefined {
   const frame = rt.newFrame(conv, opts.partner)
-  for (const [role, id] of Object.entries(opts.roles ?? {})) {
+  // host maps are unordered: read in ascending key order, so what is reported does not depend on it
+  for (const [role, id] of sortedEntries(opts.roles ?? {})) {
     if (!conv.roleNames.has(role)) rt.error('input.invalid', `${conv.chunk.address} has no role "${role}"`)
     else if (!rt.entities.entries.has(id)) rt.error('state.unknown_entity', `no entity "${id}"`)
     else frame.roles[role] = id
   }
   for (const role of conv.roleNames) if (frame.roles[role] === undefined) rt.error('input.invalid', `role "${role}" of ${conv.chunk.address} is not bound`)
-  for (const [name, j] of Object.entries(opts.args ?? {})) {
+  for (const [name, j] of sortedEntries(opts.args ?? {})) {
     const decl = conv.chunk.params?.[name]
     const v = decl ? fromJson(rt.program.type(decl.type), j, rt.program.schema, rt.entities) : null
     if (v) frame.params[name] = v

@@ -57,10 +57,10 @@ function inUse(rt: RuntimeCore, id: string): boolean {
   const frames = [...rt.stack, ...(rt.parked?.stack ?? [])]
   for (const f of frames) {
     if (f.partner === id || Object.values(f.roles).includes(id) || Object.values(f.params).some(refers)) return true
-    if (f.command && Object.values(f.command.args).some(refers)) return true
+    if (f.command && f.command.args.some(a => refers(a.value))) return true
   }
-  if (rt.closing?.waiting && Object.values(rt.closing.waiting.args).some(refers)) return true
-  return [...rt.deferred, ...(rt.parked?.deferred ?? [])].some(d => Object.values(d.args).some(refers))
+  if (rt.closing?.waiting && rt.closing.waiting.args.some(a => refers(a.value))) return true
+  return [...rt.deferred, ...(rt.parked?.deferred ?? [])].some(d => d.args.some(a => refers(a.value)))
 }
 
 /** Drop everything keyed to an entity, and stored variables holding it. */

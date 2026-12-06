@@ -2,12 +2,28 @@
   "format": "bdf",
   "version": "0.4",
   "entities": {
-    "traveller": {
-      "type": "Character",
-      "player": true,
+    "ale": {
+      "type": "Item",
       "fields": {
-        "name": "Traveller",
-        "voice": "pc"
+        "name": "Mug of ale",
+        "price": 2
+      }
+    },
+    "dov": {
+      "type": "Character",
+      "fields": {
+        "name": "Old Dov",
+        "voice": "dov"
+      },
+      "variables": {
+        "rep": "wary"
+      }
+    },
+    "ledger": {
+      "type": "Item",
+      "fields": {
+        "name": "Torn ledger",
+        "price": 0
       }
     },
     "marta": {
@@ -25,16 +41,6 @@
         "voice": "oskar"
       }
     },
-    "dov": {
-      "type": "Character",
-      "fields": {
-        "name": "Old Dov",
-        "voice": "dov"
-      },
-      "variables": {
-        "rep": "wary"
-      }
-    },
     "room_key": {
       "type": "Item",
       "fields": {
@@ -42,18 +48,12 @@
         "price": 6
       }
     },
-    "ale": {
-      "type": "Item",
+    "traveller": {
+      "type": "Character",
+      "player": true,
       "fields": {
-        "name": "Mug of ale",
-        "price": 2
-      }
-    },
-    "ledger": {
-      "type": "Item",
-      "fields": {
-        "name": "Torn ledger",
-        "price": 0
+        "name": "Traveller",
+        "voice": "pc"
       }
     }
   }

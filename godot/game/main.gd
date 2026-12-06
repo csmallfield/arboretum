@@ -33,6 +33,7 @@ const UiTheme = preload("res://game/ui_theme.gd")
 const BdfProgramScript = preload("res://addons/bdf/bdf_program.gd")
 const BdfRuntimeScript = preload("res://addons/bdf/bdf_runtime.gd")
 const BdfValueScript = preload("res://addons/bdf/bdf_value.gd")
+const BdfHostScript = preload("res://addons/bdf/bdf_host.gd")
 const World = preload("res://game/world.gd")
 const WaysideHost = preload("res://game/wayside_host.gd")
 const DialogueView = preload("res://game/dialogue_view.gd")
@@ -216,15 +217,15 @@ func load_pack(path: String) -> void:
 ## give_item / take_item change the inventory, fade dims the screen, play_anim plays a
 ## toy animation; camera, start_combat and play_sound have no handler and are logged as stubs.
 func _register_command_handlers() -> void:
-	host.register_command("give_item", func(call: Dictionary) -> void: world.add_item(call["args"]["item"], int(call["args"]["count"])))
-	host.register_command("take_item", func(call: Dictionary) -> void: world.add_item(call["args"]["item"], -int(call["args"]["count"])))
+	host.register_command("give_item", func(call: Dictionary) -> void: world.add_item(BdfHostScript.arg(call, "item"), int(BdfHostScript.arg(call, "count", 0))))
+	host.register_command("take_item", func(call: Dictionary) -> void: world.add_item(BdfHostScript.arg(call, "item"), -int(BdfHostScript.arg(call, "count", 0))))
 	host.register_command("fade", _cmd_fade)
 	host.register_command("play_anim", _cmd_play_anim)
 
 
 ## fade (blocking): dim the screen for `seconds`, then tell the runtime it is done.
 func _cmd_fade(call: Dictionary) -> void:
-	var seconds: float = float(call["args"].get("seconds", 1.0))
+	var seconds: float = float(BdfHostScript.arg(call, "seconds", 1.0))
 	var tween: Tween = create_tween()
 	tween.tween_property(_fade, "color:a", 0.75, seconds * 0.5)
 	tween.tween_property(_fade, "color:a", 0.0, seconds * 0.5)
@@ -233,7 +234,7 @@ func _cmd_fade(call: Dictionary) -> void:
 
 ## play_anim (blocking): a toy animation — the dialogue log pulses for a second.
 func _cmd_play_anim(call: Dictionary) -> void:
-	_view.note("(%s plays %s)" % [display_name(call["args"].get("actor", "?")), call["args"].get("clip", "?")], UiTheme.COMMAND)
+	_view.note("(%s plays %s)" % [display_name(BdfHostScript.arg(call, "actor", "?")), BdfHostScript.arg(call, "clip", "?")], UiTheme.COMMAND)
 	_anim = create_tween()
 	_anim.tween_property(_view, "modulate", Color(1.0, 0.85, 0.6), 0.5)
 	_anim.tween_property(_view, "modulate", Color.WHITE, 0.5)
@@ -440,7 +441,7 @@ func unregister_generated(entity_id: String) -> void:
 func evaluate_rule(rule: String, args: Dictionary) -> String:
 	var r: Dictionary = runtime.evaluate(rule, args)
 	var shown: PackedStringArray = []
-	for k in args:
+	for k in BdfValueScript.sorted_keys(args):
 		shown.append(String(args[k]))
 	var call_text: String = "%s(%s)" % [rule, ", ".join(shown)]
 	refresh()

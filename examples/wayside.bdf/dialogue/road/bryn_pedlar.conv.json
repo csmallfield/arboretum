@@ -69,8 +69,8 @@
       "target": "shared/barter",
       "entry": "open",
       "args": {
-        "merchant": "bryn",
-        "discount": "bryn.rep >= Rep.friend ? 3 : count(n_dh0vsrr2xw)"
+        "discount": "bryn.rep >= Rep.friend ? 3 : count(n_dh0vsrr2xw)",
+        "merchant": "bryn"
       },
       "next": "n_k96vqxbrm1"
     },

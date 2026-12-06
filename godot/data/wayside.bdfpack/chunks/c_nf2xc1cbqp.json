@@ -63,21 +63,27 @@
       "do": [
         {
           "cmd": "play_sound",
-          "args": {
-            "cue": {
-              "k": "str",
-              "v": "alarm_bell"
+          "args": [
+            {
+              "name": "cue",
+              "value": {
+                "k": "str",
+                "v": "alarm_bell"
+              }
             }
-          }
+          ]
         },
         {
           "cmd": "play_sound",
-          "args": {
-            "cue": {
-              "k": "str",
-              "v": "shutters"
+          "args": [
+            {
+              "name": "cue",
+              "value": {
+                "k": "str",
+                "v": "shutters"
+              }
             }
-          },
+          ],
           "at": "end"
         }
       ],
@@ -97,8 +103,8 @@
       },
       "retry": "always",
       "outcomes": {
-        "success": "n_0c17xhyc9f",
-        "failure": "n_wh489sdyym"
+        "failure": "n_wh489sdyym",
+        "success": "n_0c17xhyc9f"
       }
     },
     {

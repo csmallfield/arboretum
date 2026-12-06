@@ -2,7 +2,7 @@
 # bdf_save.gd — save state (spec §10.4): the blob and tolerant restore.
 # Mirrors src/bdf4/save.ts; the blob has exactly the reference's shape:
 #
-#   format, version   "bdf-save", 2
+#   format, version   "bdf-save", 3
 #   content           SHA-256 of the pack's index.json the save was made with
 #   entities          persistent registered entities [{id, type, fields, variables?}], by id
 #   variables         dialogue-owned values that were set ("flag.met": true, "marta.rep": "friend")
@@ -35,7 +35,7 @@
 # callee had ended with no result (none left: the dialogue ends as at an End);
 # the parked dialogue is unwound the same way (none left: abandoned); a
 # waited-for deferred command is waited for again. A blob that is not
-# bdf-save version 2 restores nothing.
+# bdf-save version 3 restores nothing.
 # =============================================================================
 class_name BdfSave
 extends RefCounted
@@ -70,7 +70,7 @@ static func save_runtime(rt: RefCounted) -> Dictionary:
 		entities.append(e)
 	var out: Dictionary = {
 		"format": "bdf-save",
-		"version": 2,
+		"version": 3,
 		"content": rt.program.content_hash,
 		"entities": entities,
 		"variables": _saved_values(rt, rt.vars.values),
@@ -93,7 +93,7 @@ static func save_runtime(rt: RefCounted) -> Dictionary:
 			c["result"] = rt.closing["result"]
 		if rt.closing.has("waiting"):
 			var w: Dictionary = rt.closing["waiting"]
-			c["waiting"] = {"cmd": w["cmd"], "args": (w["args"] as Dictionary).duplicate(true), "node": w["node"]}
+			c["waiting"] = {"cmd": w["cmd"], "args": (w["args"] as Array).duplicate(true), "node": w["node"]}
 		out["closing"] = c
 	return out
 
@@ -123,7 +123,7 @@ static func _saved_values(rt: RefCounted, values: Dictionary) -> Dictionary:
 static func _saved_deferred_list(list: Array) -> Array:
 	var out: Array = []
 	for d in list:
-		var s: Dictionary = {"cmd": d["cmd"], "args": (d["args"] as Dictionary).duplicate(true)}
+		var s: Dictionary = {"cmd": d["cmd"], "args": (d["args"] as Array).duplicate(true)}
 		if d.get("wait", false):
 			s["wait"] = true
 		s["node"] = d["node"]
@@ -148,8 +148,8 @@ static func _saved_frames(frames: Array) -> Array:
 ## Restore a blob into the runtime: {ok, content_changed, errors, step}.
 static func restore_runtime(rt: RefCounted, blob: Variant) -> Dictionary:
 	var before: int = rt.errors.size()
-	if typeof(blob) != TYPE_DICTIONARY or blob.get("format", "") != "bdf-save" or not V.is_number(blob.get("version", null)) or int(blob["version"]) != 2:
-		rt.error("save.bad_format", "not a bdf-save version 2 blob")
+	if typeof(blob) != TYPE_DICTIONARY or blob.get("format", "") != "bdf-save" or not V.is_number(blob.get("version", null)) or int(blob["version"]) != 3:
+		rt.error("save.bad_format", "not a bdf-save version 3 blob")
 		return _report(rt, before, false, false, rt.step)
 	var program: RefCounted = rt.program
 	rt.vars.values.clear()
@@ -460,17 +460,24 @@ static func _frame_from(rt: RefCounted, raw: Variant) -> Variant:
 	return f
 
 
-## Saved command arguments checked against the command's declared types (refs must name an
-## entity now), as JSON scalars of those types; null when they no longer fit.
+## Saved command arguments (a list of {name, value}) checked against the command's declared types
+## (refs must name an entity now), as JSON scalars of those types, in the command's declaration
+## order; null when they no longer fit.
 static func _command_args(rt: RefCounted, cmd: String, raw: Variant) -> Variant:
 	var decl: Variant = rt.program.schema_commands.get(cmd, null)
-	if decl == null or typeof(raw) != TYPE_DICTIONARY:
+	if decl == null or typeof(raw) != TYPE_ARRAY:
 		return null
-	var out: Dictionary = {}
-	for k in raw:
-		var t: Variant = decl.get("args", {}).get(k, null)
-		var v: Variant = V.from_json(rt.program.type(t), raw[k], rt.program, rt.entities) if t != null else null
+	var given: Dictionary = {}
+	for a in raw:
+		if typeof(a) != TYPE_DICTIONARY or typeof(a.get("name", null)) != TYPE_STRING or given.has(a["name"]):
+			return null
+		var t: Variant = V.arg_type(decl.get("args", []), a["name"])
+		var v: Variant = V.from_json(rt.program.type(t), a.get("value", null), rt.program, rt.entities) if t != null else null
 		if v == null:
 			return null
-		out[k] = V.to_json(v)
+		given[a["name"]] = V.to_json(v)
+	var out: Array = []
+	for d in decl.get("args", []):
+		if given.has(d["name"]):
+			out.append({"name": d["name"], "value": given[d["name"]]})
 	return out

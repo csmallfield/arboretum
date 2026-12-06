@@ -84,8 +84,8 @@ describe('save blobs', () => {
     rt.advance()
     const blob = rt.save()
     expect(blob).toMatchObject({
-      format: 'bdf-save', version: 2, variables: { 'f.n': 1 },
-      deferred: [{ cmd: 'ping', args: { n: 7 } }],
+      format: 'bdf-save', version: 3, variables: { 'f.n': 1 },
+      deferred: [{ cmd: 'ping', args: [{ name: 'n', value: 7 }] }],
       stack: [{ phase: 'call', node: n('call') }, { phase: 'options', node: n('s.menu'), params: { k: 4 } }],
     })
     expect(Object.keys(blob.seen)).toEqual([...Object.keys(blob.seen)].sort())

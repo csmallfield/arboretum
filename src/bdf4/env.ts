@@ -85,10 +85,10 @@ export function env(rt: RuntimeCore, ctx: Ctx): EvalEnv {
 export function callRule(rt: RuntimeCore, name: string, args: Value[]): Value {
   const decl = rt.program.schema.rules.get(name)?.decl
   if (!decl) throw new EvalFailure('eval.unresolved', `no rule "${name}"`)
-  const params = Object.entries(decl.params ?? {})
+  const params = decl.params ?? []
   if (params.length !== args.length) throw new EvalFailure('eval.unresolved', `rule ${name} takes ${params.length} arguments, found ${args.length}`)
   const bound: Record<string, Value> = {}
-  params.forEach(([p, t], i) => {
+  params.forEach(({ name: p, type: t }, i) => {
     const c = coerce(rt.program.type(t), args[i], rt.entities)
     if (!c) throw new EvalFailure('eval.type', `argument "${p}" of rule ${name} is not a ${t}`)
     bound[p] = c

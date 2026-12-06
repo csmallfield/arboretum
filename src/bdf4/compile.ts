@@ -86,7 +86,11 @@ export function compileText(src: string, env: CompileEnv): CText {
       case 'number': return { k: 'hash' }
       case 'value': return { k: 'value', e: placeholder(p) }
       // exact plural keys are normalised (=01 → =1), so a runtime looks them up as `=` + the printed number
-      default: return { k: p.k, e: placeholder(p), cases: Object.fromEntries(p.cases.map(c => [c.key.startsWith('=') ? `=${Number(c.key.slice(1))}` : c.key, parts(c.parts)])) }
+      default: {
+        // a map, so written in ascending key order like every pack map (§10.3); looked up, never iterated
+        const cases = p.cases.map(c => [c.key.startsWith('=') ? `=${Number(c.key.slice(1))}` : c.key, parts(c.parts)] as const)
+        return { k: p.k, e: placeholder(p), cases: Object.fromEntries(cases.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) }
+      }
     }
   })
   const placeholder = (p: TextPart): CExpr => {

@@ -21,8 +21,14 @@
  * dispatch index (the order indexes.ts sorts candidates in, `when`
  * compiled) and node/line uid → conversation uid.
  *
- * Objects are built member by member in canonical order (shapes.ts for
- * declarations; the order below for nodes), so the pack is deterministic.
+ * Objects of a fixed shape are built member by member in canonical order
+ * (shapes.ts for declarations; the order below for nodes); every user-keyed
+ * map is written in ascending key order (sortedMap); anything whose order is
+ * meaning is an array (spec §10.3): args and params as lists of { name, type
+ * }, a command action's arguments in declaration order and a Call's or Jump's
+ * in ascending name order as lists of { name, value }. Nothing depends on the
+ * key order of the source files, so the pack is byte-identical whatever it
+ * was (a test builds Wayside with every object's keys shuffled).
  */
 
 import type { CRoot, CText, Memory } from './compiled'
@@ -32,7 +38,7 @@ import { isJsonObject, type JsonValue } from './json'
 import { conversationScopes, globalScope, memoryOf, ruleScope, type Project } from './model'
 import {
   PACK_FORMAT, PACK_VERSION, type Pack, type PackAction, type PackCheckModel, type PackChunk, type PackDispatch, type PackFunction,
-  type PackIndex, type PackNode, type PackOption, type PackInclude, type PackRule, type PackSchema,
+  type PackArg, type PackIndex, type PackNode, type PackOption, type PackInclude, type PackRule, type PackSchema,
 } from './pack'
 import type { Scope, Ty } from './scope'
 import { SHAPES, type Field, type ShapeName } from './shapes'
@@ -56,7 +62,7 @@ export function buildPack(project: Project, opts: BuildOptions = {}): BuildResul
   const envFor = (scope: Scope): CompileEnv => ({ scope, memoryOf: memory, debug })
 
   const decls = <T>(m: ReadonlyMap<string, { decl: unknown }>, shape: ShapeName, over: (name: string, d: Record<string, JsonValue>) => T = (_, d) => d as T): Record<string, T> =>
-    Object.fromEntries([...m].map(([name, d]) => [name, over(name, compact(d.decl as JsonValue, { k: 'shape', shape }) as Record<string, JsonValue>)]))
+    sortedMap(Object.fromEntries([...m].map(([name, d]) => [name, over(name, compact(d.decl as JsonValue, { k: 'shape', shape }) as Record<string, JsonValue>)])))
   const constEnv = envFor(globalScope(project))
   const schema: PackSchema = {
     enums: decls(project.schema.enums, 'enum'),
@@ -73,7 +79,7 @@ export function buildPack(project: Project, opts: BuildOptions = {}): BuildResul
       return {
         ...(d as unknown as PackCheckModel),
         compare: compileExpression(d.compare as string, env),
-        ...(auto ? { auto: Object.fromEntries(Object.entries(auto).map(([o, src]) => [o, compileExpression(src, env)])) } : {}),
+        ...(auto ? { auto: sortedMap(Object.fromEntries(Object.entries(auto).map(([o, src]) => [o, compileExpression(src, env)]))) } : {}),
       }
     }),
     types: decls(project.schema.types, 'entity_type'),
@@ -98,12 +104,12 @@ export function buildPack(project: Project, opts: BuildOptions = {}): BuildResul
       ...(f.memory === 'per_partner' ? { memory: 'per_partner' as const } : {}),
       ...(f.interrupt === 'suspend' || f.interrupt === 'never' ? { interrupt: f.interrupt } : {}),
       ...(f.on_resume !== undefined ? { on_resume: f.on_resume } : {}),
-      ...(f.roles && Object.keys(f.roles).length ? { roles: { ...f.roles } } : {}),
+      ...(f.roles && Object.keys(f.roles).length ? { roles: sortedMap(f.roles) } : {}),
       ...(hasParams ? { params: compact(f.params as unknown as JsonValue, { k: 'map', of: { k: 'shape', shape: 'param' }, keys: 'ident' }) as PackChunk['params'] } : {}),
-      entries: { ...f.entries },
+      entries: sortedMap(f.entries),
       nodes,
     }
-    strings[f.uid] = table
+    strings[f.uid] = sortedMap(table)
     if (f.dispatch?.when !== undefined) dispatchWhen.set(f.uid, compileExpression(f.dispatch.when, envFor(scopes.dispatch)))
   }
 
@@ -129,13 +135,14 @@ export function buildPack(project: Project, opts: BuildOptions = {}): BuildResul
   ]
   for (const [u, c] of homes.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) uids[u] = c
 
-  const entities = Object.fromEntries([...project.entities.entries].map(([id, d]) =>
-    [id, compact(d.decl as unknown as JsonValue, { k: 'shape', shape: 'entity' })])) as unknown as PackIndex['entities']
+  const entities = sortedMap(Object.fromEntries([...project.entities.entries].map(([id, d]) =>
+    [id, compact(d.decl as unknown as JsonValue, { k: 'shape', shape: 'entity' })]))) as unknown as PackIndex['entities']
 
   const rules: Record<string, PackRule> = {}
-  for (const [name, { decl }] of project.schema.rules) {
+  for (const name of [...project.schema.rules.keys()].sort(byCodePoint)) {
+    const { decl } = project.schema.rules.get(name)!
     rules[name] = {
-      ...(decl.params && Object.keys(decl.params).length ? { params: { ...decl.params } } : {}),
+      ...(decl.params?.length ? { params: decl.params.map(p => ({ name: p.name, type: p.type })) } : {}),
       returns: decl.returns,
       expr: compileExpression(decl.expr, envFor(ruleScope(project, decl))),
     }
@@ -159,7 +166,9 @@ function compileNode(n: Node, env: CompileEnv, project: Project, table: Record<U
   const actions = (list: Action[] | undefined) => list?.map(a => compileAction(a, env, project))
   const head = { uid: n.uid, type: n.type, ...opt('when', expr(n.when)) }
   const tail = (o: { tags?: string[] }) => opt('tags', o.tags)
-  const args = (m: Record<string, string> | undefined) => (m ? Object.fromEntries(Object.entries(m).map(([k, v]) => [k, compileExpression(v, env)])) : undefined)
+  // a Call's or Jump's args: evaluated in ascending name order (their declarations, roles and params, are maps)
+  const args = (m: Record<string, string> | undefined): PackArg[] | undefined =>
+    m ? Object.keys(m).sort(byCodePoint).map(name => ({ name, value: compileExpression(m[name], env) })) : undefined
   switch (n.type) {
     case 'line':
       for (const v of n.variants) table[v.uid] = compileText(v.text, env)
@@ -191,7 +200,7 @@ function compileNode(n: Node, env: CompileEnv, project: Project, table: Record<U
     case 'check':
       return {
         ...head, type: 'check', model: n.model, input: compileExpression(n.input, env), difficulty: compileExpression(n.difficulty, env),
-        ...opt('retry', n.retry), ...opt('do', actions(n.do)), ...opt('outcomes', n.outcomes ? { ...n.outcomes } : undefined), ...tail(n),
+        ...opt('retry', n.retry), ...opt('do', actions(n.do)), ...opt('outcomes', n.outcomes ? sortedMap(n.outcomes) : undefined), ...tail(n),
       }
     case 'call':
       return {
@@ -213,8 +222,20 @@ function compileAction(a: Action, env: CompileEnv, project: Project): PackAction
   const cmd = a.cmd ?? ''
   // a deferred blocking command keeps wait: it is awaited when the dialogue reaches its End (§10.2)
   const blocking = project.schema.commands.get(cmd)?.decl.blocking === true && a.wait !== false
-  const args = a.args && Object.keys(a.args).length > 0 ? Object.fromEntries(Object.entries(a.args).map(([k, v]) => [k, compileExpression(v, env)])) : undefined
-  return { cmd, ...(args ? { args } : {}), ...(blocking ? { wait: true as const } : {}), ...(a.at ? { at: a.at } : {}) }
+  // in the command's declaration order (the validator has checked every declared arg is given, and no other)
+  const given = a.args ?? {}
+  const declared = project.schema.commands.get(cmd)?.decl.args ?? []
+  const args: PackArg[] = declared.filter(d => Object.hasOwn(given, d.name)).map(d => ({ name: d.name, value: compileExpression(given[d.name], env) }))
+  return { cmd, ...(args.length ? { args } : {}), ...(blocking ? { wait: true as const } : {}), ...(a.at ? { at: a.at } : {}) }
+}
+
+const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+
+/** A user-keyed map with its keys in ascending code-point order: the one order every pack map is written in. */
+function sortedMap<T>(m: Readonly<Record<string, T>>): Record<string, T> {
+  const out: Record<string, T> = {}
+  for (const k of Object.keys(m).sort(byCodePoint)) out[k] = m[k]
+  return out
 }
 
 /** Copy a value through its field description, in canonical order, without docs, notes or empty optional collections. */
@@ -224,7 +245,7 @@ function compact(v: JsonValue, f: Field | null): JsonValue {
   const members = f?.k === 'shape' ? SHAPES[f.shape] : null
   const out: { [k: string]: JsonValue } = {}
   if (!members) {
-    for (const [k, el] of Object.entries(v)) if (el !== undefined) out[k] = compact(el, f?.k === 'map' ? f.of : null)
+    for (const k of Object.keys(v).sort(byCodePoint)) if (v[k] !== undefined) out[k] = compact(v[k], f?.k === 'map' ? f.of : null)
     return out
   }
   for (const m of members) {

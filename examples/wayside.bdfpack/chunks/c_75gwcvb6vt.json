@@ -104,22 +104,28 @@
       "do": [
         {
           "cmd": "take_item",
-          "args": {
-            "item": {
-              "k": "entity",
-              "id": "ledger"
+          "args": [
+            {
+              "name": "item",
+              "value": {
+                "k": "entity",
+                "id": "ledger"
+              }
             },
-            "count": {
-              "k": "call",
-              "fn": "item_count",
-              "args": [
-                {
-                  "k": "entity",
-                  "id": "ledger"
-                }
-              ]
+            {
+              "name": "count",
+              "value": {
+                "k": "call",
+                "fn": "item_count",
+                "args": [
+                  {
+                    "k": "entity",
+                    "id": "ledger"
+                  }
+                ]
+              }
             }
-          }
+          ]
         },
         {
           "set": {

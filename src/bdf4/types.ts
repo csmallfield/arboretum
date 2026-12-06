@@ -75,9 +75,19 @@ export interface VariableDecl {
   doc?: string
 }
 
+/**
+ * A declared argument (of a function or a command) or a rule's param. These lists are arrays because
+ * their order is meaning: positional calls bind by it, commands deliver their arguments in it.
+ */
+export interface ArgDecl {
+  name: string
+  type: TypeName
+  doc?: string
+}
+
 export interface FunctionDecl {
   /** positional, in declaration order */
-  args?: Record<string, TypeName>
+  args?: ArgDecl[]
   returns: TypeName
   /** constant expression Playtest returns when no scenario mocks the call */
   mock?: ExprSrc
@@ -85,7 +95,8 @@ export interface FunctionDecl {
 }
 
 export interface CommandDecl {
-  args?: Record<string, TypeName>
+  /** in declaration order: the order arguments are evaluated, delivered, printed and saved in */
+  args?: ArgDecl[]
   /** whether dialogue waits for it by default; default false */
   blocking?: boolean
   doc?: string
@@ -125,7 +136,7 @@ export interface RulesFile extends FileHeader {
 /** A named, typed expression (§9.3), callable from any expression as name(args…) and by the host through evaluate(). */
 export interface RuleDecl {
   /** positional, in declaration order */
-  params?: Record<string, TypeName>
+  params?: ArgDecl[]
   returns: TypeName
   expr: ExprSrc
   doc?: string

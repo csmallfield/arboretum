@@ -14,6 +14,7 @@ import { dirname, join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildPack } from '../build'
 import { runScript, type ConformanceCase } from '../conformance'
+import { memoryFs } from '../fs'
 import { nodeFs } from '../fs-node'
 import { loadProject } from '../load'
 import { canonicalCall, MockHost } from '../mock-host'
@@ -170,6 +171,27 @@ describe('Wayside pack and conformance transcripts', () => {
     for (const c of cases) {
       for (const key of Object.keys(c.setup?.functions ?? {})) expect(canonicalCall(host, key), `${c.name}: ${key}`).toBe(key)
     }
+  })
+
+  it('order never comes from JSON key order: Wayside with every object\'s keys shuffled builds a byte-identical pack and plays identical transcripts', () => {
+    // a seeded shuffle of every object's keys, recursively, then each source file re-serialized
+    let seed = 20261206
+    const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32 }
+    const shuffle = (v: unknown): unknown => {
+      if (Array.isArray(v)) return v.map(shuffle)
+      if (typeof v !== 'object' || v === null) return v
+      const keys = Object.keys(v)
+      for (let i = keys.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [keys[i], keys[j]] = [keys[j], keys[i]] }
+      return Object.fromEntries(keys.map(k => [k, shuffle((v as Record<string, unknown>)[k])]))
+    }
+    const fs = nodeFs(join(EXAMPLES, 'wayside.bdf'))
+    const shuffled = Object.fromEntries(fs.list().map(p => [p, JSON.stringify(shuffle(JSON.parse(fs.read(p))), null, 2) + '\n']))
+    expect(Object.entries(shuffled).filter(([p, t]) => t !== fs.read(p)).length).toBeGreaterThan(10)
+    const rebuilt = buildPack(loadProject(memoryFs(shuffled)))
+    if (!rebuilt.ok) throw new Error(JSON.stringify(rebuilt.diagnostics))
+    expect(writePack(rebuilt.pack)).toEqual(packFiles)
+    const again = new Program(filesSource(writePack(rebuilt.pack)) as PackSource)
+    for (const c of cases) expect(runScript(again, c).transcript, c.name).toEqual(c.transcript)
   })
 
   it('the expected file parses back into cases', () => {

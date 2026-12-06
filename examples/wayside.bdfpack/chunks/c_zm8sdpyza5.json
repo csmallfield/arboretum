@@ -63,42 +63,48 @@
       "type": "call",
       "target": "shared/barter",
       "entry": "open",
-      "args": {
-        "merchant": {
-          "k": "entity",
-          "id": "bryn"
-        },
-        "discount": {
-          "k": "cond",
-          "test": {
-            "k": "ge",
-            "type": "enum",
-            "a": {
-              "k": "entity_var",
-              "of": {
-                "k": "entity",
-                "id": "bryn"
+      "args": [
+        {
+          "name": "discount",
+          "value": {
+            "k": "cond",
+            "test": {
+              "k": "ge",
+              "type": "enum",
+              "a": {
+                "k": "entity_var",
+                "of": {
+                  "k": "entity",
+                  "id": "bryn"
+                },
+                "name": "rep"
               },
-              "name": "rep"
+              "b": {
+                "k": "enum",
+                "enum": "Rep",
+                "member": "friend",
+                "index": 3
+              }
             },
-            "b": {
-              "k": "enum",
-              "enum": "Rep",
-              "member": "friend",
-              "index": 3
+            "then": {
+              "k": "int",
+              "v": 3
+            },
+            "else": {
+              "k": "count",
+              "uid": "n_dh0vsrr2xw",
+              "memory": "global"
             }
-          },
-          "then": {
-            "k": "int",
-            "v": 3
-          },
-          "else": {
-            "k": "count",
-            "uid": "n_dh0vsrr2xw",
-            "memory": "global"
+          }
+        },
+        {
+          "name": "merchant",
+          "value": {
+            "k": "entity",
+            "id": "bryn"
           }
         }
-      },
+      ],
       "next": "n_k96vqxbrm1"
     },
     {
@@ -144,9 +150,9 @@
       "retry": "after_change",
       "outcomes": {
         "critical": "n_9kxnzcvext",
-        "success": "n_dh0vsrr2xw",
         "failure": "n_fd61n5kt09",
-        "fumble": "n_mh9znkq67n"
+        "fumble": "n_mh9znkq67n",
+        "success": "n_dh0vsrr2xw"
       }
     },
     {

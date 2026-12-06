@@ -15,9 +15,9 @@
     "priority": 10
   },
   "entries": {
-    "start": "n_g096tvs85b",
     "after_cellar": "n_qm4aps4cev",
-    "resumed": "n_gfs31c5x8t"
+    "resumed": "n_gfs31c5x8t",
+    "start": "n_g096tvs85b"
   },
   "nodes": [
     {
@@ -290,8 +290,8 @@
       "type": "call",
       "target": "shared/barter",
       "args": {
-        "merchant": "marta",
-        "discount": "haggle_bonus(marta)"
+        "discount": "haggle_bonus(marta)",
+        "merchant": "marta"
       },
       "next": "n_q7d9yb9jgv"
     },

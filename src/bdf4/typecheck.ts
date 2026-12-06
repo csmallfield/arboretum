@@ -171,7 +171,7 @@ class Checker {
       return T.unknown
     }
     const sig = fn ? { args: fn.args, returns: fn.returns } : { args: rule!.params, returns: rule!.returns }
-    const params = Object.entries(sig.args ?? {})
+    const params = (sig.args ?? []).map(a => [a.name, a.type] as const)
     const ts = this.checkAll(args)
     const ret = tyOf(sig.returns, this.scope.schema)
     if (args.length !== params.length) {

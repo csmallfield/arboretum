@@ -13,7 +13,7 @@ const scope: Scope = {
   schema: {
     enums: map<EnumDecl>({ Weather: { members: ['clear', 'rain'] } }),
     variables: map<VariableDecl>({ coins: { type: 'int' }, weather: { type: 'Weather' }, flag: { type: 'bool' }, word: { type: 'string' } }),
-    functions: map<FunctionDecl>({ larger: { args: { a: 'int', b: 'int' }, returns: 'int' } }), commands: new Map(), checkModels: new Map(), tags: new Map(), rules: new Map(),
+    functions: map<FunctionDecl>({ larger: { args: [{ name: 'a', type: 'int' }, { name: 'b', type: 'int' }], returns: 'int' } }), commands: new Map(), checkModels: new Map(), tags: new Map(), rules: new Map(),
     types: map<EntityTypeDecl>({ Person: { speaks: true, fields: { name: 'string' } } }),
   },
   entities: { entries: map<EntityDecl>({ hero: { type: 'Person', player: true } }), player: 'hero' },

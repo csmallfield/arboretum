@@ -146,7 +146,7 @@ export function conversationScopes(project: Pick<Project, 'schema' | 'entities' 
  */
 export function ruleScope(project: Pick<Project, 'schema' | 'entities' | 'index'>, rule: RuleDecl): Scope {
   const params = new Map<string, Ty>()
-  for (const [name, t] of Object.entries(rule.params ?? {})) params.set(name, parseTypeName(t, project.schema) ?? { k: 'unknown' })
+  for (const { name, type } of rule.params ?? []) params.set(name, parseTypeName(type, project.schema) ?? { k: 'unknown' })
   return {
     schema: project.schema, entities: project.entities, roles: new Map(), params, partner: null, result: false,
     hasUid: uid => project.index.nodeByUid.has(uid) || project.index.lineByUid.has(uid),

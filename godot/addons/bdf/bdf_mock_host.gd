@@ -134,10 +134,10 @@ func ended(end: Dictionary) -> void:
 ## The canonical key of a call; null if an argument does not fit its declared type.
 func call_key(fn: String, args: Array) -> Variant:
 	var decl: Variant = program.schema_functions.get(fn, null)
-	var params: Array = (decl.get("args", {}) as Dictionary).values() if decl != null else []
+	var params: Array = decl.get("args", []) if decl != null else []     # [{name, type}], positional
 	var parts: PackedStringArray = []
 	for i in args.size():
-		var ty: Dictionary = program.type(params[i] if i < params.size() else "?")
+		var ty: Dictionary = program.type(params[i]["type"] if i < params.size() else "?")
 		var v: Variant = V.from_json(ty, args[i], program, entities)
 		var lit: Variant = literal(v) if v != null else null
 		if lit == null:

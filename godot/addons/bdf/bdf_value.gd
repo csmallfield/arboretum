@@ -195,3 +195,20 @@ static func format_float(x: float) -> Variant:
 	if frac > 0:
 		out += "." + str(frac).pad_zeros(4).rstrip("0")
 	return ("-" + out) if x < 0.0 and n > 0 else out
+
+
+## The declared type of a named argument in a list of {name, type} (a function's or command's
+## args, a rule's params: lists, because their order is meaning), or null.
+static func arg_type(args: Array, arg_name: String) -> Variant:
+	for a in args:
+		if a.get("name", "") == arg_name:
+			return a.get("type", null)
+	return null
+
+
+## A Dictionary's keys in ascending code-point order: how an unordered map from the host or a
+## save is read wherever what happens could depend on the order (spec §10.3).
+static func sorted_keys(d: Dictionary) -> Array:
+	var keys: Array = d.keys()
+	keys.sort()
+	return keys

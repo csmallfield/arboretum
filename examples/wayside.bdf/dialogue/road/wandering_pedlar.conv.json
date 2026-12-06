@@ -51,8 +51,8 @@
       "target": "shared/barter",
       "entry": "open",
       "args": {
-        "merchant": "partner",
-        "discount": "haggle_bonus(partner)"
+        "discount": "haggle_bonus(partner)",
+        "merchant": "partner"
       },
       "next": "n_cq62jjvbf3"
     },

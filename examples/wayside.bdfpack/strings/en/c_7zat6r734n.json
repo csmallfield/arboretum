@@ -1,12 +1,4 @@
 {
-  "l_qgndw5r6wc": {
-    "parts": [
-      {
-        "k": "lit",
-        "v": "Mind the ford, it's higher than it looks."
-      }
-    ]
-  },
   "l_7krnqwdn4y": {
     "parts": [
       {
@@ -20,6 +12,14 @@
       {
         "k": "lit",
         "v": "Cart's closed."
+      }
+    ]
+  },
+  "l_qgndw5r6wc": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Mind the ford, it's higher than it looks."
       }
     ]
   }

@@ -39,20 +39,26 @@
       "type": "call",
       "target": "shared/barter",
       "entry": "open",
-      "args": {
-        "merchant": {
-          "k": "partner"
+      "args": [
+        {
+          "name": "discount",
+          "value": {
+            "k": "rule",
+            "name": "haggle_bonus",
+            "args": [
+              {
+                "k": "partner"
+              }
+            ]
+          }
         },
-        "discount": {
-          "k": "rule",
-          "name": "haggle_bonus",
-          "args": [
-            {
-              "k": "partner"
-            }
-          ]
+        {
+          "name": "merchant",
+          "value": {
+            "k": "partner"
+          }
         }
-      },
+      ],
       "next": "n_cq62jjvbf3"
     },
     {

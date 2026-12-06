@@ -36,10 +36,13 @@
 import type { RuntimeError } from './runtime-errors'
 import type { JsonScalar, Uid } from './types'
 
+/** An evaluated command argument. */
+export interface CommandArg { name: string; value: JsonScalar }
+
 export interface CommandCall {
   cmd: string
-  /** evaluated arguments, in the order the action wrote them */
-  args: Record<string, JsonScalar>
+  /** evaluated arguments, in the command's declaration order (a list, so no reader or writer can reorder them) */
+  args: CommandArg[]
   /** the runtime rests on a command step until commandDone() */
   wait: boolean
   /** queued with at: "end" and delivered when the dialogue ended */

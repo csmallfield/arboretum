@@ -6,9 +6,9 @@
   "interrupt": "suspend",
   "on_resume": "resumed",
   "entries": {
-    "start": "n_g096tvs85b",
     "after_cellar": "n_qm4aps4cev",
-    "resumed": "n_gfs31c5x8t"
+    "resumed": "n_gfs31c5x8t",
+    "start": "n_g096tvs85b"
   },
   "nodes": [
     {
@@ -189,31 +189,34 @@
       "uid": "n_x57jc0nfg1",
       "type": "call",
       "target": "inn/room_for_night",
-      "args": {
-        "nights": {
-          "k": "cond",
-          "test": {
-            "k": "ge",
-            "type": "number",
-            "a": {
-              "k": "game",
-              "name": "world.hour"
+      "args": [
+        {
+          "name": "nights",
+          "value": {
+            "k": "cond",
+            "test": {
+              "k": "ge",
+              "type": "number",
+              "a": {
+                "k": "game",
+                "name": "world.hour"
+              },
+              "b": {
+                "k": "int",
+                "v": 22
+              }
             },
-            "b": {
+            "then": {
               "k": "int",
-              "v": 22
+              "v": 1
+            },
+            "else": {
+              "k": "int",
+              "v": 2
             }
-          },
-          "then": {
-            "k": "int",
-            "v": 1
-          },
-          "else": {
-            "k": "int",
-            "v": 2
           }
         }
-      },
+      ],
       "next": "n_03tghmyfvr"
     },
     {
@@ -347,39 +350,54 @@
         },
         {
           "cmd": "play_anim",
-          "args": {
-            "actor": {
-              "k": "entity",
-              "id": "marta"
+          "args": [
+            {
+              "name": "actor",
+              "value": {
+                "k": "entity",
+                "id": "marta"
+              }
             },
-            "clip": {
-              "k": "str",
-              "v": "pour_ale"
+            {
+              "name": "clip",
+              "value": {
+                "k": "str",
+                "v": "pour_ale"
+              }
             }
-          },
+          ],
           "wait": true
         },
         {
           "cmd": "give_item",
-          "args": {
-            "item": {
-              "k": "entity",
-              "id": "ale"
+          "args": [
+            {
+              "name": "item",
+              "value": {
+                "k": "entity",
+                "id": "ale"
+              }
             },
-            "count": {
-              "k": "int",
-              "v": 1
+            {
+              "name": "count",
+              "value": {
+                "k": "int",
+                "v": 1
+              }
             }
-          }
+          ]
         },
         {
           "cmd": "play_sound",
-          "args": {
-            "cue": {
-              "k": "str",
-              "v": "mug_slide"
+          "args": [
+            {
+              "name": "cue",
+              "value": {
+                "k": "str",
+                "v": "mug_slide"
+              }
             }
-          }
+          ]
         }
       ],
       "next": "n_emm36bmgk7"
@@ -452,8 +470,8 @@
       },
       "retry": "always",
       "outcomes": {
-        "success": "n_7d3gd5tasd",
-        "failure": "n_0m9br532bh"
+        "failure": "n_0m9br532bh",
+        "success": "n_7d3gd5tasd"
       }
     },
     {
@@ -524,22 +542,28 @@
       "uid": "n_243v2kxb32",
       "type": "call",
       "target": "shared/barter",
-      "args": {
-        "merchant": {
-          "k": "entity",
-          "id": "marta"
+      "args": [
+        {
+          "name": "discount",
+          "value": {
+            "k": "rule",
+            "name": "haggle_bonus",
+            "args": [
+              {
+                "k": "entity",
+                "id": "marta"
+              }
+            ]
+          }
         },
-        "discount": {
-          "k": "rule",
-          "name": "haggle_bonus",
-          "args": [
-            {
-              "k": "entity",
-              "id": "marta"
-            }
-          ]
+        {
+          "name": "merchant",
+          "value": {
+            "k": "entity",
+            "id": "marta"
+          }
         }
-      },
+      ],
       "next": "n_q7d9yb9jgv"
     },
     {

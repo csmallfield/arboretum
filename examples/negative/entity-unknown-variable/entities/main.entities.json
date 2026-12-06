@@ -2,13 +2,6 @@
   "format": "bdf",
   "version": "0.4",
   "entities": {
-    "hero": {
-      "type": "Person",
-      "player": true,
-      "fields": {
-        "name": "Hero"
-      }
-    },
     "ann": {
       "type": "Person",
       "fields": {
@@ -16,6 +9,13 @@
       },
       "variables": {
         "mood": "calm"
+      }
+    },
+    "hero": {
+      "type": "Person",
+      "player": true,
+      "fields": {
+        "name": "Hero"
       }
     },
     "key": {

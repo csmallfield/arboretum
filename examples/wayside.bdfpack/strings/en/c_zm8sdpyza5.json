@@ -1,41 +1,9 @@
 {
-  "l_k0z94cs77p": {
+  "l_2t99gqqxeg": {
     "parts": [
       {
         "k": "lit",
-        "v": "Pots, rope, lanterns, rumours. Rumours cost extra."
-      }
-    ]
-  },
-  "l_jefe3z9zab": {
-    "parts": [
-      {
-        "k": "lit",
-        "v": "Ah, a customer. Or a thief. Hard to tell in this light."
-      }
-    ]
-  },
-  "l_85w3fv1xqn": {
-    "parts": [
-      {
-        "k": "lit",
-        "v": "Don't touch the cart."
-      }
-    ]
-  },
-  "l_n8c5m6xn5b": {
-    "parts": [
-      {
-        "k": "lit",
-        "v": "Let's see the wares."
-      }
-    ]
-  },
-  "l_y7ejdyb6nq": {
-    "parts": [
-      {
-        "k": "lit",
-        "v": "Your prices are robbery."
+        "v": "Fine, fine. A coin off."
       }
     ]
   },
@@ -47,19 +15,51 @@
       }
     ]
   },
+  "l_85w3fv1xqn": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Don't touch the cart."
+      }
+    ]
+  },
+  "l_jefe3z9zab": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Ah, a customer. Or a thief. Hard to tell in this light."
+      }
+    ]
+  },
+  "l_k0z94cs77p": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Pots, rope, lanterns, rumours. Rumours cost extra."
+      }
+    ]
+  },
+  "l_n0wap9x110": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Out. Come back when you've learnt some manners."
+      }
+    ]
+  },
+  "l_n8c5m6xn5b": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Let's see the wares."
+      }
+    ]
+  },
   "l_retyqwkk2w": {
     "parts": [
       {
         "k": "lit",
         "v": "Ha! I like you. Half price, and I'm ashamed of myself."
-      }
-    ]
-  },
-  "l_2t99gqqxeg": {
-    "parts": [
-      {
-        "k": "lit",
-        "v": "Fine, fine. A coin off."
       }
     ]
   },
@@ -71,11 +71,11 @@
       }
     ]
   },
-  "l_n0wap9x110": {
+  "l_y7ejdyb6nq": {
     "parts": [
       {
         "k": "lit",
-        "v": "Out. Come back when you've learnt some manners."
+        "v": "Your prices are robbery."
       }
     ]
   }

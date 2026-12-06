@@ -34,19 +34,22 @@
         },
         {
           "cmd": "camera",
-          "args": {
-            "shot": {
-              "k": "concat",
-              "a": {
-                "k": "str",
-                "v": "cellar_"
-              },
-              "b": {
-                "k": "str",
-                "v": "wide"
+          "args": [
+            {
+              "name": "shot",
+              "value": {
+                "k": "concat",
+                "a": {
+                  "k": "str",
+                  "v": "cellar_"
+                },
+                "b": {
+                  "k": "str",
+                  "v": "wide"
+                }
               }
             }
-          }
+          ]
         }
       ],
       "next": "n_c8m7kjy083"
@@ -163,9 +166,9 @@
       "retry": "never",
       "outcomes": {
         "critical": "n_2yb38hf1d3",
-        "success": "n_30cs87nr1s",
         "failure": "n_vr0sdkrqk0",
-        "fumble": "n_4kx8sfbt9x"
+        "fumble": "n_4kx8sfbt9x",
+        "success": "n_30cs87nr1s"
       }
     },
     {
@@ -216,12 +219,15 @@
       "do": [
         {
           "cmd": "start_combat",
-          "args": {
-            "with": {
-              "k": "role",
-              "name": "brawler"
+          "args": [
+            {
+              "name": "with",
+              "value": {
+                "k": "role",
+                "name": "brawler"
+              }
             }
-          },
+          ],
           "at": "end"
         },
         {
@@ -377,16 +383,22 @@
       "do": [
         {
           "cmd": "give_item",
-          "args": {
-            "item": {
-              "k": "entity",
-              "id": "ledger"
+          "args": [
+            {
+              "name": "item",
+              "value": {
+                "k": "entity",
+                "id": "ledger"
+              }
             },
-            "count": {
-              "k": "int",
-              "v": 1
+            {
+              "name": "count",
+              "value": {
+                "k": "int",
+                "v": 1
+              }
             }
-          }
+          ]
         },
         {
           "set": {

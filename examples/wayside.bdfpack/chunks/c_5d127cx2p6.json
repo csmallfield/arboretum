@@ -55,15 +55,21 @@
           "do": [
             {
               "cmd": "play_anim",
-              "args": {
-                "actor": {
-                  "k": "partner"
+              "args": [
+                {
+                  "name": "actor",
+                  "value": {
+                    "k": "partner"
+                  }
                 },
-                "clip": {
-                  "k": "str",
-                  "v": "point_east"
+                {
+                  "name": "clip",
+                  "value": {
+                    "k": "str",
+                    "v": "point_east"
+                  }
                 }
-              },
+              ],
               "wait": true
             }
           ],

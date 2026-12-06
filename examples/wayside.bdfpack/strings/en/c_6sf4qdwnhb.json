@@ -1,4 +1,20 @@
 {
+  "l_13hc7ymx6p": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "That's the price, and it stays the price."
+      }
+    ]
+  },
+  "l_4hmprf1xk3": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Can you do better on the price?"
+      }
+    ]
+  },
   "l_524nxz33dn": {
     "parts": [
       {
@@ -55,11 +71,27 @@
       }
     ]
   },
-  "l_nzbdktyq5a": {
+  "l_6kyswrb119": {
     "parts": [
       {
         "k": "lit",
-        "v": "Coin first, questions after."
+        "v": "Silver tongue on you. Fine, I'll remember that."
+      }
+    ]
+  },
+  "l_6nqfzexz51": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "A coil of rope."
+      }
+    ]
+  },
+  "l_8dzrdmqphp": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Treat it kindly."
       }
     ]
   },
@@ -116,19 +148,11 @@
       }
     ]
   },
-  "l_6nqfzexz51": {
+  "l_99egpw2fcb": {
     "parts": [
       {
         "k": "lit",
-        "v": "A coil of rope."
-      }
-    ]
-  },
-  "l_4hmprf1xk3": {
-    "parts": [
-      {
-        "k": "lit",
-        "v": "Can you do better on the price?"
+        "v": "Good choice."
       }
     ]
   },
@@ -140,35 +164,11 @@
       }
     ]
   },
-  "l_6kyswrb119": {
+  "l_nzbdktyq5a": {
     "parts": [
       {
         "k": "lit",
-        "v": "Silver tongue on you. Fine, I'll remember that."
-      }
-    ]
-  },
-  "l_13hc7ymx6p": {
-    "parts": [
-      {
-        "k": "lit",
-        "v": "That's the price, and it stays the price."
-      }
-    ]
-  },
-  "l_99egpw2fcb": {
-    "parts": [
-      {
-        "k": "lit",
-        "v": "Good choice."
-      }
-    ]
-  },
-  "l_8dzrdmqphp": {
-    "parts": [
-      {
-        "k": "lit",
-        "v": "Treat it kindly."
+        "v": "Coin first, questions after."
       }
     ]
   },

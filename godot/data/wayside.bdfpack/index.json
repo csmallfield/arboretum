@@ -1,6 +1,6 @@
 {
   "format": "bdf-pack",
-  "version": 3,
+  "version": 4,
   "name": "Wayside Inn",
   "source_locale": "en",
   "locales": [
@@ -8,6 +8,15 @@
   ],
   "schema": {
     "enums": {
+      "EventStage": {
+        "members": [
+          "quiet",
+          "rumoured",
+          "spotted",
+          "at_gates"
+        ],
+        "ordered": true
+      },
       "Rep": {
         "members": [
           "hostile",
@@ -15,29 +24,6 @@
           "neutral",
           "friend",
           "ally"
-        ],
-        "ordered": true
-      },
-      "Weather": {
-        "members": [
-          "clear",
-          "rain",
-          "storm"
-        ]
-      },
-      "Tone": {
-        "members": [
-          "warm",
-          "dry",
-          "sharp"
-        ]
-      },
-      "EventStage": {
-        "members": [
-          "quiet",
-          "rumoured",
-          "spotted",
-          "at_gates"
         ],
         "ordered": true
       },
@@ -49,6 +35,20 @@
           "done"
         ],
         "ordered": true
+      },
+      "Tone": {
+        "members": [
+          "warm",
+          "dry",
+          "sharp"
+        ]
+      },
+      "Weather": {
+        "members": [
+          "clear",
+          "rain",
+          "storm"
+        ]
       }
     },
     "variables": {
@@ -58,22 +58,32 @@
         "access": "read_write",
         "mock": 12
       },
-      "world.weather": {
-        "type": "Weather",
-        "owner": "game",
-        "access": "read",
-        "mock": "rain"
+      "inn.last_server": {
+        "type": "ref:Character",
+        "default": "marta"
       },
-      "world.hour": {
-        "type": "int",
-        "owner": "game",
-        "mock": 21
+      "inn.room_paid": {
+        "type": "bool",
+        "default": false
       },
-      "stats.wits": {
+      "inn.rounds": {
         "type": "int",
-        "owner": "game",
-        "access": "read",
-        "mock": 3
+        "scope": "run",
+        "default": 0
+      },
+      "inn.tab": {
+        "type": "float",
+        "scope": "save",
+        "default": 0
+      },
+      "last.tone": {
+        "type": "Tone",
+        "default": "warm"
+      },
+      "quest.ledger": {
+        "type": "Stage",
+        "scope": "save",
+        "default": "none"
       },
       "stats.grit": {
         "type": "int",
@@ -81,49 +91,55 @@
         "access": "read",
         "mock": 2
       },
-      "inn.room_paid": {
-        "type": "bool",
-        "default": false
-      },
-      "inn.tab": {
-        "type": "float",
-        "scope": "save",
-        "default": 0
-      },
-      "inn.rounds": {
+      "stats.wits": {
         "type": "int",
-        "scope": "run",
-        "default": 0
-      },
-      "inn.last_server": {
-        "type": "ref:Character",
-        "default": "marta"
+        "owner": "game",
+        "access": "read",
+        "mock": 3
       },
       "talk.asked": {
         "type": "int",
         "scope": "run",
         "default": 0
       },
-      "last.tone": {
-        "type": "Tone",
-        "default": "warm"
-      },
       "world.day": {
         "type": "int",
         "owner": "game",
         "mock": 1
       },
-      "quest.ledger": {
-        "type": "Stage",
-        "scope": "save",
-        "default": "none"
+      "world.hour": {
+        "type": "int",
+        "owner": "game",
+        "mock": 21
+      },
+      "world.weather": {
+        "type": "Weather",
+        "owner": "game",
+        "access": "read",
+        "mock": "rain"
       }
     },
     "functions": {
+      "distance": {
+        "args": [
+          {
+            "name": "to",
+            "type": "ref:Character"
+          }
+        ],
+        "returns": "float",
+        "mock": {
+          "k": "float",
+          "v": 5
+        }
+      },
       "has_item": {
-        "args": {
-          "item": "ref:Item"
-        },
+        "args": [
+          {
+            "name": "item",
+            "type": "ref:Item"
+          }
+        ],
         "returns": "bool",
         "mock": {
           "k": "bool",
@@ -131,98 +147,106 @@
         }
       },
       "item_count": {
-        "args": {
-          "item": "ref:Item"
-        },
+        "args": [
+          {
+            "name": "item",
+            "type": "ref:Item"
+          }
+        ],
         "returns": "int"
       },
       "price_of": {
-        "args": {
-          "item": "ref:Item"
-        },
+        "args": [
+          {
+            "name": "item",
+            "type": "ref:Item"
+          }
+        ],
         "returns": "int",
         "mock": {
           "k": "int",
           "v": 4
         }
-      },
-      "distance": {
-        "args": {
-          "to": "ref:Character"
-        },
-        "returns": "float",
-        "mock": {
-          "k": "float",
-          "v": 5
-        }
       }
     },
     "commands": {
-      "play_anim": {
-        "args": {
-          "actor": "ref:Character",
-          "clip": "string"
-        },
-        "blocking": true
-      },
       "camera": {
-        "args": {
-          "shot": "string"
-        },
-        "blocking": false
-      },
-      "give_item": {
-        "args": {
-          "item": "ref:Item",
-          "count": "int"
-        },
-        "blocking": false
-      },
-      "take_item": {
-        "args": {
-          "item": "ref:Item",
-          "count": "int"
-        },
+        "args": [
+          {
+            "name": "shot",
+            "type": "string"
+          }
+        ],
         "blocking": false
       },
       "fade": {
-        "args": {
-          "seconds": "float"
-        },
+        "args": [
+          {
+            "name": "seconds",
+            "type": "float"
+          }
+        ],
         "blocking": true
       },
-      "start_combat": {
-        "args": {
-          "with": "ref:Character"
-        },
+      "give_item": {
+        "args": [
+          {
+            "name": "item",
+            "type": "ref:Item"
+          },
+          {
+            "name": "count",
+            "type": "int"
+          }
+        ],
         "blocking": false
       },
+      "play_anim": {
+        "args": [
+          {
+            "name": "actor",
+            "type": "ref:Character"
+          },
+          {
+            "name": "clip",
+            "type": "string"
+          }
+        ],
+        "blocking": true
+      },
       "play_sound": {
-        "args": {
-          "cue": "string"
-        },
+        "args": [
+          {
+            "name": "cue",
+            "type": "string"
+          }
+        ],
+        "blocking": false
+      },
+      "start_combat": {
+        "args": [
+          {
+            "name": "with",
+            "type": "ref:Character"
+          }
+        ],
+        "blocking": false
+      },
+      "take_item": {
+        "args": [
+          {
+            "name": "item",
+            "type": "ref:Item"
+          },
+          {
+            "name": "count",
+            "type": "int"
+          }
+        ],
         "blocking": false
       }
     },
     "check_models": {
-      "threshold": {
-        "compare": {
-          "k": "ge",
-          "type": "number",
-          "a": {
-            "k": "local",
-            "name": "input"
-          },
-          "b": {
-            "k": "local",
-            "name": "difficulty"
-          }
-        },
-        "outcomes": [
-          "success",
-          "failure"
-        ]
-      },
       "d20": {
         "roll": "1d20",
         "compare": {
@@ -250,17 +274,6 @@
           "failure"
         ],
         "auto": {
-          "success": {
-            "k": "eq",
-            "a": {
-              "k": "local",
-              "name": "roll"
-            },
-            "b": {
-              "k": "int",
-              "v": 20
-            }
-          },
           "failure": {
             "k": "eq",
             "a": {
@@ -270,6 +283,17 @@
             "b": {
               "k": "int",
               "v": 1
+            }
+          },
+          "success": {
+            "k": "eq",
+            "a": {
+              "k": "local",
+              "name": "roll"
+            },
+            "b": {
+              "k": "int",
+              "v": 20
             }
           }
         }
@@ -328,6 +352,24 @@
             }
           }
         }
+      },
+      "threshold": {
+        "compare": {
+          "k": "ge",
+          "type": "number",
+          "a": {
+            "k": "local",
+            "name": "input"
+          },
+          "b": {
+            "k": "local",
+            "name": "difficulty"
+          }
+        },
+        "outcomes": [
+          "success",
+          "failure"
+        ]
       }
     },
     "types": {
@@ -338,28 +380,22 @@
           "voice": "string"
         },
         "variables": {
-          "rep": {
-            "type": "Rep",
-            "default": "neutral"
+          "last_served_day": {
+            "type": "int",
+            "default": 0
           },
           "met": {
             "type": "bool",
             "default": false
           },
+          "rep": {
+            "type": "Rep",
+            "default": "neutral"
+          },
           "sells": {
             "type": "bool",
             "default": false
-          },
-          "last_served_day": {
-            "type": "int",
-            "default": 0
           }
-        }
-      },
-      "Item": {
-        "fields": {
-          "name": "string",
-          "price": "int"
         }
       },
       "Event": {
@@ -370,16 +406,52 @@
             "mock": "quiet"
           }
         }
+      },
+      "Item": {
+        "fields": {
+          "name": "string",
+          "price": "int"
+        }
       }
     }
   },
   "entities": {
-    "traveller": {
-      "type": "Character",
-      "player": true,
+    "ale": {
+      "type": "Item",
       "fields": {
-        "name": "Traveller",
-        "voice": "pc"
+        "name": "Mug of ale",
+        "price": 2
+      }
+    },
+    "bryn": {
+      "type": "Character",
+      "fields": {
+        "name": "Bryn Oakes",
+        "voice": "bryn"
+      }
+    },
+    "dov": {
+      "type": "Character",
+      "fields": {
+        "name": "Old Dov",
+        "voice": "dov"
+      },
+      "variables": {
+        "rep": "wary"
+      }
+    },
+    "lantern": {
+      "type": "Item",
+      "fields": {
+        "name": "Lantern",
+        "price": 9
+      }
+    },
+    "ledger": {
+      "type": "Item",
+      "fields": {
+        "name": "Torn ledger",
+        "price": 0
       }
     },
     "marta": {
@@ -396,49 +468,14 @@
         "voice": "oskar"
       }
     },
-    "dov": {
-      "type": "Character",
-      "fields": {
-        "name": "Old Dov",
-        "voice": "dov"
-      },
-      "variables": {
-        "rep": "wary"
-      }
+    "raid": {
+      "type": "Event"
     },
     "room_key": {
       "type": "Item",
       "fields": {
         "name": "Room key",
         "price": 6
-      }
-    },
-    "ale": {
-      "type": "Item",
-      "fields": {
-        "name": "Mug of ale",
-        "price": 2
-      }
-    },
-    "ledger": {
-      "type": "Item",
-      "fields": {
-        "name": "Torn ledger",
-        "price": 0
-      }
-    },
-    "bryn": {
-      "type": "Character",
-      "fields": {
-        "name": "Bryn Oakes",
-        "voice": "bryn"
-      }
-    },
-    "lantern": {
-      "type": "Item",
-      "fields": {
-        "name": "Lantern",
-        "price": 9
       }
     },
     "rope": {
@@ -448,8 +485,13 @@
         "price": 3
       }
     },
-    "raid": {
-      "type": "Event"
+    "traveller": {
+      "type": "Character",
+      "player": true,
+      "fields": {
+        "name": "Traveller",
+        "voice": "pc"
+      }
     }
   },
   "conversations": {
@@ -748,52 +790,13 @@
     "n_zx5v2ks7za": "c_82bgygsfdt"
   },
   "rules": {
-    "raid_news": {
-      "returns": "bool",
-      "expr": {
-        "k": "ge",
-        "type": "enum",
-        "a": {
-          "k": "entity_game",
-          "of": {
-            "k": "entity",
-            "id": "raid"
-          },
-          "name": "stage"
-        },
-        "b": {
-          "k": "enum",
-          "enum": "EventStage",
-          "member": "rumoured",
-          "index": 1
-        }
-      }
-    },
-    "served_today": {
-      "params": {
-        "who": "ref:Character"
-      },
-      "returns": "bool",
-      "expr": {
-        "k": "eq",
-        "a": {
-          "k": "entity_var",
-          "of": {
-            "k": "param",
-            "name": "who"
-          },
-          "name": "last_served_day"
-        },
-        "b": {
-          "k": "game",
-          "name": "world.day"
-        }
-      }
-    },
     "haggle_bonus": {
-      "params": {
-        "seller": "ref:Character"
-      },
+      "params": [
+        {
+          "name": "seller",
+          "type": "ref:Character"
+        }
+      ],
       "returns": "int",
       "expr": {
         "k": "cond",
@@ -822,6 +825,51 @@
         "else": {
           "k": "int",
           "v": 0
+        }
+      }
+    },
+    "raid_news": {
+      "returns": "bool",
+      "expr": {
+        "k": "ge",
+        "type": "enum",
+        "a": {
+          "k": "entity_game",
+          "of": {
+            "k": "entity",
+            "id": "raid"
+          },
+          "name": "stage"
+        },
+        "b": {
+          "k": "enum",
+          "enum": "EventStage",
+          "member": "rumoured",
+          "index": 1
+        }
+      }
+    },
+    "served_today": {
+      "params": [
+        {
+          "name": "who",
+          "type": "ref:Character"
+        }
+      ],
+      "returns": "bool",
+      "expr": {
+        "k": "eq",
+        "a": {
+          "k": "entity_var",
+          "of": {
+            "k": "param",
+            "name": "who"
+          },
+          "name": "last_served_day"
+        },
+        "b": {
+          "k": "game",
+          "name": "world.day"
         }
       }
     }

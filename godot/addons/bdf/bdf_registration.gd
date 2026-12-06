@@ -91,17 +91,24 @@ static func _in_use(rt: RefCounted, id: String) -> bool:
 	for f in frames:
 		if f.get("partner", "") == id or (f["roles"] as Dictionary).values().has(id) or _any_refers((f["params"] as Dictionary).values(), id):
 			return true
-		if f.has("command") and _any_refers((f["command"]["args"] as Dictionary).values(), id):
+		if f.has("command") and _any_refers(_arg_values(f["command"]), id):
 			return true
-	if rt.closing != null and rt.closing.has("waiting") and _any_refers((rt.closing["waiting"]["args"] as Dictionary).values(), id):
+	if rt.closing != null and rt.closing.has("waiting") and _any_refers(_arg_values(rt.closing["waiting"]), id):
 		return true
 	var queued: Array = rt.deferred.duplicate()
 	if rt.parked != null:
 		queued.append_array(rt.parked["deferred"])
 	for d in queued:
-		if _any_refers((d["args"] as Dictionary).values(), id):
+		if _any_refers(_arg_values(d), id):
 			return true
 	return false
+
+
+static func _arg_values(call: Dictionary) -> Array:
+	var out: Array = []
+	for a in call["args"]:
+		out.append(a["value"])
+	return out
 
 
 ## Drop everything keyed to an entity, and stored variables holding it.

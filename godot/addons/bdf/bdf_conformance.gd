@@ -74,10 +74,9 @@ static func scalar_text(program: RefCounted, entities: RefCounted, j: Variant, t
 static func command_line(c: Dictionary, program: RefCounted, entities: RefCounted) -> String:
 	var prefix: String = ("!!>" if c["wait"] else "!>") if c["deferred"] else ("!!" if c["wait"] else "!")
 	var s: String = prefix + " " + String(c["cmd"])
-	var types: Dictionary = program.schema_commands.get(c["cmd"], {}).get("args", {})
-	var args: Dictionary = c["args"]
-	for k in args:
-		s += " %s=%s" % [k, scalar_text(program, entities, args[k], types.get(k, null))]
+	var types: Array = program.schema_commands.get(c["cmd"], {}).get("args", [])
+	for a in c["args"]:
+		s += " %s=%s" % [a["name"], scalar_text(program, entities, a["value"], V.arg_type(types, a["name"]))]
 	return s
 
 
@@ -120,13 +119,13 @@ static func start_text(s: Dictionary, program: RefCounted, entities: RefCounted)
 	if s.get("partner", "") != "":
 		t += " partner=" + String(s["partner"])
 	var roles: Dictionary = s.get("roles", {})
-	for k in roles:
+	for k in V.sorted_keys(roles):
 		t += " role.%s=%s" % [k, roles[k]]
 	var uid: String = program.conversation_uid(s["conversation"])
 	var conv: Variant = program.conversation(uid) if uid != "" else null
 	var params: Dictionary = conv["chunk"].get("params", {}) if conv != null else {}
 	var args: Dictionary = s.get("args", {})
-	for k in args:
+	for k in V.sorted_keys(args):
 		t += " arg.%s=%s" % [k, scalar_text(program, entities, args[k], params.get(k, {}).get("type", null))]
 	return t
 
@@ -368,10 +367,10 @@ class Runner:
 			var spec: Dictionary = run["evaluate"]
 			var args: Dictionary = spec.get("args", {})
 			var decl: Dictionary = program.schema_rules.get(spec["rule"], {})
-			var params: Dictionary = decl.get("params", {})
+			var params: Array = decl.get("params", [])
 			var line: String = "@ evaluate " + String(spec["rule"])
-			for k in args:
-				line += " %s=%s" % [k, _scalar(args[k], params.get(k, null))]
+			for k in V.sorted_keys(args):
+				line += " %s=%s" % [k, _scalar(args[k], V.arg_type(params, k))]
 			out.append(line)
 			var r: Dictionary = rt.evaluate(spec["rule"], args)
 			out.append(("= VALUE " + _scalar(r["value"], decl.get("returns", null))) if r["ok"] else ("= ERROR " + String(r["error"]["code"])))

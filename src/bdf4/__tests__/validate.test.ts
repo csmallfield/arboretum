@@ -6,8 +6,7 @@
 
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { classifyPath, shapeOfKind } from '../files'
-import { formatFile } from '../format'
+import { formatFiles } from '../format'
 import { memoryFs } from '../fs'
 import { nodeFs } from '../fs-node'
 import { parseJson } from '../json'
@@ -21,11 +20,13 @@ type Obj = Record<string, any> // eslint-disable-line @typescript-eslint/no-expl
 function withChanges(changes: Record<string, (o: Obj) => void>): string[] {
   const fs = nodeFs(WAYSIDE)
   const files: Record<string, string> = Object.fromEntries(fs.list().map(p => [p, fs.read(p)]))
+  const values: Record<string, unknown> = Object.fromEntries(Object.entries(files).map(([p, t]) => [p, parseJson(t).value]))
   for (const [path, change] of Object.entries(changes)) {
-    const o = (files[path] ? parseJson(files[path]).value : { format: 'bdf', version: '0.4' }) as Obj
+    const o = (values[path] ?? { format: 'bdf', version: '0.4' }) as Obj
     change(o)
-    files[path] = formatFile(shapeOfKind(classifyPath(path)!.kind), o)
+    values[path] = o
   }
+  Object.assign(files, formatFiles(values))
   return validateProject(loadProject(memoryFs(files))).map(d => `${d.code} @ ${d.path ?? ''}`)
 }
 
@@ -186,7 +187,7 @@ describe('rules', () => {
   const R = 'rules/test.rules.json'
   const rules = (r: Obj) => withChanges({ [R]: o => { o.rules = r } })
   it('type-checks a rule in its own scope: its params (ref-typed ones are entity heads), entities, pc; no partner, no roles', () => {
-    expect(rules({ 'ok.one': { params: { who: 'ref:Character', n: 'int' }, returns: 'bool', expr: 'who.rep >= Rep.friend and n > world.hour and pc.met' } })).toEqual([])
+    expect(rules({ 'ok.one': { params: [{ name: 'who', type: 'ref:Character' }, { name: 'n', type: 'int' }], returns: 'bool', expr: 'who.rep >= Rep.friend and n > world.hour and pc.met' } })).toEqual([])
     expect(rules({ bad: { returns: 'bool', expr: 'partner.met' } })).toEqual(['name.unknown @ rules.bad.expr'])
     expect(rules({ bad: { returns: 'int', expr: 'result' } })).toEqual(['name.unknown @ rules.bad.expr'])
     // a rule has no partner, so it reads only global memory
@@ -196,10 +197,10 @@ describe('rules', () => {
   })
   it('keeps one function namespace, refuses reserved names and recursion, and checks calls like functions', () => {
     expect(rules({ has_item: { returns: 'bool', expr: 'true' } })).toEqual(['decl.duplicate @ rules.has_item'])
-    expect(rules({ seen: { returns: 'bool', expr: 'true' }, 'pc.x': { returns: 'bool', expr: 'true' } })).toEqual(['name.reserved @ rules.seen', 'name.reserved @ rules["pc.x"]'])
+    expect(rules({ seen: { returns: 'bool', expr: 'true' }, 'pc.x': { returns: 'bool', expr: 'true' } })).toEqual(['name.reserved @ rules["pc.x"]', 'name.reserved @ rules.seen'])
     expect(rules({ loop: { returns: 'int', expr: 'loop() + 1' } })).toEqual(['rule.recursive @ rules.loop.expr'])
-    expect(rules({ two: { params: { a: 'int' }, returns: 'int', expr: 'a' }, three: { returns: 'int', expr: "two('x') + two()" } }))
+    expect(rules({ two: { params: [{ name: 'a', type: 'int' }], returns: 'int', expr: 'a' }, three: { returns: 'int', expr: "two('x') + two()" } }))
       .toEqual(['type.mismatch @ rules.three.expr', 'type.arity @ rules.three.expr'])
-    expect(rules({ who: { params: { marta: 'int' }, returns: 'int', expr: '1' } })).toEqual(['name.ambiguous @ rules.who.params.marta'])
+    expect(rules({ who: { params: [{ name: 'marta', type: 'int' }], returns: 'int', expr: '1' } })).toEqual(['name.ambiguous @ rules.who.params[0].name'])
   })
 })

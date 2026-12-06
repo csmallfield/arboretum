@@ -46,7 +46,7 @@ const CODES: Dictionary = {
 	# ── host input ──
 	"input.invalid": "The host called a method that does not fit the current step, or with a bad argument.",
 	# ── restore (save.ts) ──
-	"save.bad_format": "The blob is not a bdf-save version 2 blob; nothing was restored.",
+	"save.bad_format": "The blob is not a bdf-save version 3 blob; nothing was restored.",
 	"save.unknown_uid": "A uid in the save no longer exists; its entry was dropped.",
 	"save.bad_key": "A memory key in the save names an unknown entity id, or no longer fits its conversation's memory mode; its entry was dropped.",
 	"save.unknown_variable": "A variable in the save is no longer declared (or no longer dialogue-owned); it was dropped.",

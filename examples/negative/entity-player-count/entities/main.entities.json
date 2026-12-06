@@ -2,16 +2,16 @@
   "format": "bdf",
   "version": "0.4",
   "entities": {
-    "hero": {
-      "type": "Person",
-      "fields": {
-        "name": "Hero"
-      }
-    },
     "ann": {
       "type": "Person",
       "fields": {
         "name": "Ann"
+      }
+    },
+    "hero": {
+      "type": "Person",
+      "fields": {
+        "name": "Hero"
       }
     },
     "key": {

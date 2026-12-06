@@ -12,12 +12,11 @@
  */
 
 import type { DiagnosticCode } from '../diagnostics'
-import { shapeOfKind, classifyPath } from '../files'
-import { formatFile } from '../format'
+import { classifyPath } from '../files'
+import { formatFile, formatFiles } from '../format'
 import { seededRandom, uidGenerator, type UidKind } from '../uid'
 
 type Obj = Record<string, unknown>
-type Json = Obj | unknown[]
 
 export interface CaseBuilder {
   /** path → object, formatted canonically on write */
@@ -63,8 +62,8 @@ function base(): CaseBuilder {
       stat: { type: 'int', owner: 'game', access: 'read', mock: 1 },
       mood: { type: 'Mood', default: 'calm' },
     } as Record<string, Obj>,
-    functions: { has_item: { args: { item: 'ref:Item' }, returns: 'bool' } },
-    commands: { wave: { args: { who: 'ref:Person' }, blocking: true }, ping: { blocking: false } },
+    functions: { has_item: { args: [{ name: 'item', type: 'ref:Item' }], returns: 'bool' } },
+    commands: { wave: { args: [{ name: 'who', type: 'ref:Person' }], blocking: true }, ping: { blocking: false } },
     check_models: { coin: { compare: 'input >= difficulty', outcomes: ['heads', 'tails'] } } as Record<string, Obj>,
     types: {
       Person: { speaks: true, fields: { name: 'string' }, variables: { rep: { type: 'Rep', default: 'mid' } } },
@@ -338,8 +337,8 @@ export const NEGATIVE_CASES: NegativeCase[] = [
   { folder: 'rule-recursive', codes: ['rule.recursive'], description: 'Two rules call each other, so evaluating either would never end.',
     build: b => {
       b.files['rules/main.rules.json'] = { ...HEADER, rules: {
-        'odd': { params: { n: 'int' }, returns: 'bool', expr: 'n != 0 and even(n - 1)' },
-        'even': { params: { n: 'int' }, returns: 'bool', expr: 'n == 0 or odd(n - 1)' },
+        'odd': { params: [{ name: 'n', type: 'int' }], returns: 'bool', expr: 'n != 0 and even(n - 1)' },
+        'even': { params: [{ name: 'n', type: 'int' }], returns: 'bool', expr: 'n == 0 or odd(n - 1)' },
       } }
     } },
 
@@ -356,12 +355,8 @@ export const NEGATIVE_CASES: NegativeCase[] = [
 export function buildCase(c: NegativeCase): Record<string, string> {
   const b = base()
   c.build(b)
-  const out: Record<string, string> = {}
-  for (const [path, value] of Object.entries(b.files)) {
-    const kind = classifyPath(path)?.kind
-    if (!kind) throw new Error(`case ${c.folder}: unclassifiable path ${path}`)
-    out[path] = formatFile(shapeOfKind(kind), value as Json)
-  }
+  for (const path of Object.keys(b.files)) if (!classifyPath(path)) throw new Error(`case ${c.folder}: unclassifiable path ${path}`)
+  const out: Record<string, string> = formatFiles(b.files)
   Object.assign(out, b.raw)
   return out
 }

@@ -12,11 +12,17 @@
  *                                   expression compiled, minus text, notes and context
  *   strings/<locale>/<conv uid>.json  line uid → compiled text, for each built locale
  *
- * Every object is built in a fixed order (author order for user-keyed maps,
- * sorted order for sets of uids and addresses), so the same project always
- * gives byte-identical files; writePack() is JSON.stringify with two-space
- * indent and a trailing newline. Keys are never numeric strings, so every
- * JSON reader (Godot's Dictionary included) keeps that order.
+ * Order never comes from a JSON object's key order (spec §10.3): anything
+ * whose order is meaning is an array in that order — the args of functions
+ * and commands and the params of rules (lists of { name, type }), a command
+ * action's arguments in its command's declaration order and a Call's or
+ * Jump's arguments in ascending name order (lists of { name, value }), the
+ * dispatch candidates, nodes, variants, options and cases. Every user-keyed
+ * map is written with its keys in ascending code-point order and is only ever
+ * looked up, never iterated for an order; objects of a fixed shape are built
+ * member by member in a fixed order. So the same project — whatever the key
+ * order of its source files — gives byte-identical files; writePack() is
+ * JSON.stringify with two-space indent and a trailing newline.
  *
  * Every expression and text is compiled (compiled.ts, spec §10.3.1): names
  * resolved, operators typed. A runtime evaluates that form only; with
@@ -25,18 +31,25 @@
  */
 
 import type { CEntity, CRoot, CTarget, CText, Memory } from './compiled'
+import type { NamedType } from './ty'
 import type {
-  EntityTypeDecl, CommandDecl, ConversationKind, EnumDecl, InterruptPolicy, JsonScalar, Pick, Retry, TypeName, Uid, VariableDecl,
+  EntityTypeDecl, ConversationKind, EnumDecl, InterruptPolicy, JsonScalar, Pick, Retry, TypeName, Uid, VariableDecl,
 } from './types'
 
 export const PACK_FORMAT = 'bdf-pack'
-export const PACK_VERSION = 3
+export const PACK_VERSION = 4
 
-/** A declared function: its mock (a constant expression) compiled. */
+/** A declared function: its args in declaration order (calls are positional), its mock (a constant expression) compiled. */
 export interface PackFunction {
-  args?: Record<string, TypeName>
+  args?: NamedType[]
   returns: TypeName
   mock?: CRoot
+}
+
+/** A command: its args in declaration order (the order they are evaluated, delivered and printed in). */
+export interface PackCommand {
+  args?: NamedType[]
+  blocking?: boolean
 }
 
 /** A check model: its conditions compiled (they see the locals roll, input, difficulty). */
@@ -51,7 +64,8 @@ export interface PackCheckModel {
 
 /** A rule (§9.3): its expression compiled in the rule scope (its params, no partner, no roles). */
 export interface PackRule {
-  params?: Record<string, TypeName>
+  /** in declaration order: calls bind positionally */
+  params?: NamedType[]
   returns: TypeName
   expr: CRoot
 }
@@ -60,7 +74,7 @@ export interface PackSchema {
   enums: Record<string, EnumDecl>
   variables: Record<string, VariableDecl>
   functions: Record<string, PackFunction>
-  commands: Record<string, CommandDecl>
+  commands: Record<string, PackCommand>
   check_models: Record<string, PackCheckModel>
   types: Record<string, EntityTypeDecl>
 }
@@ -97,7 +111,7 @@ export interface PackIndex {
   dispatch: Record<string, PackDispatch[]>
   /** every node and line uid → its conversation's uid, sorted by uid */
   uids: Record<Uid, Uid>
-  /** rules, in the order the project declares them */
+  /** rules, by name */
   rules: Record<string, PackRule>
 }
 
@@ -111,7 +125,11 @@ export interface PackIndex {
  */
 export type PackAction =
   | { set: CTarget; to: CRoot }
-  | { cmd: string; args?: Record<string, CRoot>; wait?: true; at?: 'end' }
+  /** args in the command's declaration order */
+  | { cmd: string; args?: PackArg[]; wait?: true; at?: 'end' }
+
+/** A bound argument: a command action's (declaration order) or a Call's or Jump's (ascending by name, the order they are evaluated in). */
+export interface PackArg { name: string; value: CRoot }
 
 interface PackNodeBase { uid: Uid; when?: CRoot; do?: PackAction[]; tags?: string[] }
 
@@ -129,8 +147,8 @@ export type PackNode =
   | PackNodeBase & { type: 'do'; next?: Uid }
   | PackNodeBase & { type: 'select'; pick?: Pick; cases: PackCase[] }
   | PackNodeBase & { type: 'check'; model: string; input: CRoot; difficulty: CRoot; retry?: Retry; outcomes?: Record<string, Uid> }
-  | PackNodeBase & { type: 'call'; target: string; entry?: string; args?: Record<string, CRoot>; partner?: CRoot; next?: Uid }
-  | PackNodeBase & { type: 'jump'; target: string; entry?: string; args?: Record<string, CRoot>; partner?: CRoot }
+  | PackNodeBase & { type: 'call'; target: string; entry?: string; args?: PackArg[]; partner?: CRoot; next?: Uid }
+  | PackNodeBase & { type: 'jump'; target: string; entry?: string; args?: PackArg[]; partner?: CRoot }
   | PackNodeBase & { type: 'end'; result?: string }
 
 export interface PackChunk {

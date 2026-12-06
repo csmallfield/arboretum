@@ -2,6 +2,12 @@
   "format": "bdf",
   "version": "0.4",
   "enums": {
+    "Mood": {
+      "members": [
+        "calm",
+        "cross"
+      ]
+    },
     "Rep": {
       "members": [
         "low",
@@ -9,53 +15,53 @@
         "high"
       ],
       "ordered": true
-    },
-    "Mood": {
-      "members": [
-        "calm",
-        "cross"
-      ]
     }
   },
   "variables": {
-    "flag.a": {
-      "type": "bool",
-      "default": false
-    },
     "coins": {
       "type": "int",
       "owner": "game",
       "access": "read_write",
       "mock": 0
     },
+    "flag.a": {
+      "type": "bool",
+      "default": false
+    },
+    "mood": {
+      "type": "Mood",
+      "default": "calm"
+    },
     "stat": {
       "type": "int",
       "owner": "game",
       "access": "read",
       "mock": 1
-    },
-    "mood": {
-      "type": "Mood",
-      "default": "calm"
     }
   },
   "functions": {
     "has_item": {
-      "args": {
-        "item": "ref:Item"
-      },
+      "args": [
+        {
+          "name": "item",
+          "type": "ref:Item"
+        }
+      ],
       "returns": "bool"
     }
   },
   "commands": {
-    "wave": {
-      "args": {
-        "who": "ref:Person"
-      },
-      "blocking": true
-    },
     "ping": {
       "blocking": false
+    },
+    "wave": {
+      "args": [
+        {
+          "name": "who",
+          "type": "ref:Person"
+        }
+      ],
+      "blocking": true
     }
   },
   "check_models": {
@@ -69,6 +75,11 @@
     }
   },
   "types": {
+    "Item": {
+      "fields": {
+        "name": "string"
+      }
+    },
     "Person": {
       "speaks": true,
       "fields": {
@@ -79,11 +90,6 @@
           "type": "Rep",
           "default": "mid"
         }
-      }
-    },
-    "Item": {
-      "fields": {
-        "name": "string"
       }
     }
   },

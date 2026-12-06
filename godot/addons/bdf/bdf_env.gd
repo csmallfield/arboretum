@@ -147,17 +147,16 @@ static func call_rule(rt: RefCounted, rule_name: String, args: Array, sink: RefC
 	var decl: Variant = rt.program.schema_rules.get(rule_name, null)
 	if decl == null:
 		return sink.fail("eval.unresolved", "no rule \"%s\"" % rule_name)
-	var params: Dictionary = decl.get("params", {})
+	var params: Array = decl.get("params", [])     # [{name, type}], in declaration order
 	if params.size() != args.size():
 		return sink.fail("eval.unresolved", "rule %s takes %d arguments, found %d" % [rule_name, params.size(), args.size()])
 	var bound: Dictionary = {}
-	var i: int = 0
-	for p in params:
-		var c: Variant = V.coerce(rt.program.type(params[p]), args[i], rt.entities)
+	for i in params.size():
+		var p: Dictionary = params[i]
+		var c: Variant = V.coerce(rt.program.type(p["type"]), args[i], rt.entities)
 		if c == null:
-			return sink.fail("eval.type", "argument \"%s\" of rule %s is not a %s" % [p, rule_name, params[p]])
-		bound[p] = c
-		i += 1
+			return sink.fail("eval.type", "argument \"%s\" of rule %s is not a %s" % [p["name"], rule_name, p["type"]])
+		bound[p["name"]] = c
 	if rt.rule_depth >= rt.max_depth:
 		return sink.fail("flow.stack_overflow", "rules nest deeper than %d" % rt.max_depth)
 	rt.rule_depth += 1

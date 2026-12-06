@@ -4,8 +4,8 @@
   "kind": "scene",
   "interrupt": "never",
   "entries": {
-    "start": "n_2dd2c9yw2x",
-    "friendly": "n_7npyft92g5"
+    "friendly": "n_7npyft92g5",
+    "start": "n_2dd2c9yw2x"
   },
   "nodes": [
     {
@@ -32,44 +32,59 @@
       "do": [
         {
           "cmd": "play_anim",
-          "args": {
-            "actor": {
-              "k": "entity",
-              "id": "bryn"
+          "args": [
+            {
+              "name": "actor",
+              "value": {
+                "k": "entity",
+                "id": "bryn"
+              }
             },
-            "clip": {
-              "k": "str",
-              "v": "wave"
+            {
+              "name": "clip",
+              "value": {
+                "k": "str",
+                "v": "wave"
+              }
             }
-          },
+          ],
           "wait": true
         },
         {
           "cmd": "fade",
-          "args": {
-            "seconds": {
-              "k": "float",
-              "v": 1.5
+          "args": [
+            {
+              "name": "seconds",
+              "value": {
+                "k": "float",
+                "v": 1.5
+              }
             }
-          }
+          ]
         },
         {
           "cmd": "camera",
-          "args": {
-            "shot": {
-              "k": "str",
-              "v": "wide_road"
+          "args": [
+            {
+              "name": "shot",
+              "value": {
+                "k": "str",
+                "v": "wide_road"
+              }
             }
-          }
+          ]
         },
         {
           "cmd": "fade",
-          "args": {
-            "seconds": {
-              "k": "float",
-              "v": 2.5
+          "args": [
+            {
+              "name": "seconds",
+              "value": {
+                "k": "float",
+                "v": 2.5
+              }
             }
-          },
+          ],
           "wait": true,
           "at": "end"
         }

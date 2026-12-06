@@ -15,8 +15,9 @@
 #   set_entity_variable(entity, name, v)  registered entity); never a composed "id.name" key
 #   call_function(name, args)             a declared function, args positional
 #   command(call)                         EVERY command as it runs:
-#                                           {cmd, args {name: value} in written order,
-#                                            wait: bool, deferred: bool, node}
+#                                           {cmd, args [{name, value}] in the command's
+#                                            declaration order, wait: bool, deferred: bool,
+#                                            node}; BdfHost.arg(call, name) reads one
 #                                         a blocking one (wait) then rests the runtime on a
 #                                         "command" step until command_done()
 #   resolve_check(req)                    optional: {node, model, input, difficulty} → an
@@ -71,3 +72,11 @@ func resolve_check(_request: Dictionary) -> Variant:
 
 func ended(_end: Dictionary) -> void:
 	pass
+
+
+## One argument of a command call by name (the call's args are a list in declaration order).
+static func arg(call: Dictionary, arg_name: String, default: Variant = null) -> Variant:
+	for a in call.get("args", []):
+		if a["name"] == arg_name:
+			return a["value"]
+	return default

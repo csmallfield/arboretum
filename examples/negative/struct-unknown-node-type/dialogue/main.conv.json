@@ -24,8 +24,8 @@
       "type": "end"
     },
     {
-      "uid": "n_01zpgce7hq",
-      "type": "say"
+      "type": "say",
+      "uid": "n_01zpgce7hq"
     }
   ]
 }

@@ -183,10 +183,10 @@ export class MockHost implements HostProvider {
 
   /** The canonical key of a call (see the header); undefined if an argument does not fit its declared type. */
   callKey(name: string, args: JsonScalar[]): string | undefined {
-    const params = Object.values(this.program.schema.functions.get(name)?.decl.args ?? {})
+    const params = this.program.schema.functions.get(name)?.decl.args ?? []
     const parts: string[] = []
     for (const [i, j] of args.entries()) {
-      const ty = this.program.type(params[i] ?? '?')
+      const ty = this.program.type(params[i]?.type ?? '?')
       const v = fromJson(ty, j, this.program.schema, this.entities)
       const lit = v ? literal(v) : undefined
       if (lit === undefined) return undefined

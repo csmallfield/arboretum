@@ -119,8 +119,8 @@ func note(text: String, color: Color = UiTheme.MUTED) -> void:
 func log_command(call: Dictionary, how: String) -> void:
 	var mark: String = ("!!>" if call["wait"] else "!>") if call["deferred"] else ("!!" if call["wait"] else "!")
 	var args: PackedStringArray = []
-	for k in call["args"]:
-		args.append("%s=%s" % [k, str(call["args"][k])])
+	for a in call["args"]:                  # in the command's declaration order
+		args.append("%s=%s" % [a["name"], str(a["value"])])
 	var tag: String = "" if how == "handled" else "   [color=%s](stub: no handler)[/color]" % UiTheme.hex(UiTheme.MUTED)
 	_commands.append_text("[color=%s]%s %s[/color] %s%s\n" % [UiTheme.hex(UiTheme.COMMAND), mark, call["cmd"], UiTheme.esc(" ".join(args)), tag])
 
@@ -188,8 +188,8 @@ func show_step(step: Dictionary) -> void:
 		"command":
 			var c: Dictionary = step["command"]
 			var args: PackedStringArray = []
-			for k in c["args"]:
-				args.append("%s=%s" % [k, str(c["args"][k])])
+			for a in c["args"]:
+				args.append("%s=%s" % [a["name"], str(a["value"])])
 			var what: String = "%s %s" % [c["cmd"], " ".join(args)]
 			note("Waiting for %s%s …" % [what, " (after the End)" if c["deferred"] else ""], UiTheme.COMMAND)
 			var b: Button = _button("Done   (D)", func() -> void: command_done_pressed.emit())

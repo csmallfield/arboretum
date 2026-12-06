@@ -6,8 +6,8 @@
   "kind": "scene",
   "interrupt": "never",
   "entries": {
-    "start": "n_2dd2c9yw2x",
-    "friendly": "n_7npyft92g5"
+    "friendly": "n_7npyft92g5",
+    "start": "n_2dd2c9yw2x"
   },
   "nodes": [
     {
