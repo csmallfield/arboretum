@@ -2,7 +2,7 @@
   "format": "bdf-save-cases",
   "version": 1,
   "save": "bdf-save version 4 (docs/bdf-0.4-spec.md §10.4)",
-  "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+  "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
   "cases": "wayside.expected.json",
   "rule": "run case `case` for `step` ticks, restore `blob` into a fresh runtime over that game state, finish: the transcript is the case's, and the lines from index `from` on are what the restored runtime printed",
   "points": [
@@ -14,7 +14,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {},
         "seen": {
@@ -52,7 +52,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {},
         "seen": {
@@ -96,7 +96,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.last_server": "oskar"
@@ -145,7 +145,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.last_server": "oskar",
@@ -193,7 +193,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.last_server": "oskar"
@@ -242,7 +242,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.last_server": "oskar",
@@ -290,7 +290,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.last_server": "oskar"
@@ -339,7 +339,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "dov.rep": "hostile",
@@ -410,7 +410,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true
@@ -460,7 +460,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true
@@ -527,7 +527,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.room_paid": true,
@@ -594,7 +594,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.room_paid": true,
@@ -667,7 +667,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true
@@ -717,7 +717,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true
@@ -784,7 +784,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.room_paid": true,
@@ -833,7 +833,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true
@@ -911,7 +911,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.room_paid": true,
@@ -994,7 +994,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.room_paid": true,
@@ -1068,7 +1068,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.room_paid": true,
@@ -1129,7 +1129,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.room_paid": true,
@@ -1219,7 +1219,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.room_paid": true,
@@ -1304,7 +1304,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true
@@ -1371,7 +1371,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.room_paid": true,
@@ -1457,7 +1457,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true
@@ -1524,7 +1524,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true
@@ -1602,7 +1602,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true
@@ -1638,7 +1638,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.room_paid": true,
@@ -1706,7 +1706,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.room_paid": true,
@@ -1788,7 +1788,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.room_paid": true,
@@ -1855,7 +1855,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {},
         "seen": {
@@ -1942,7 +1942,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {},
         "seen": {
@@ -1985,7 +1985,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {},
         "seen": {
@@ -2050,7 +2050,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {},
         "seen": {
@@ -2132,7 +2132,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {},
         "seen": {
@@ -2217,7 +2217,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {},
         "seen": {
@@ -2284,7 +2284,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {},
         "seen": {
@@ -2359,7 +2359,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {},
         "seen": {
@@ -2402,7 +2402,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {},
         "seen": {
@@ -2491,7 +2491,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {},
         "seen": {
@@ -2570,7 +2570,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {},
         "seen": {
@@ -2635,7 +2635,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "bryn.rep": "ally"
@@ -2712,7 +2712,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -2758,7 +2758,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -2816,7 +2816,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -2898,7 +2898,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -2967,7 +2967,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -3038,7 +3038,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -3129,7 +3129,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -3200,7 +3200,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -3246,7 +3246,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -3330,7 +3330,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -3388,7 +3388,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -3472,7 +3472,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -3551,7 +3551,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -3630,7 +3630,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -3731,7 +3731,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -3777,7 +3777,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -3835,7 +3835,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -3906,7 +3906,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -3952,7 +3952,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -4034,7 +4034,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -4080,7 +4080,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "dov.rep": "hostile",
@@ -4118,7 +4118,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "dov.rep": "hostile",
@@ -4168,7 +4168,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.room_paid": true,
@@ -4255,7 +4255,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.room_paid": true,
@@ -4310,7 +4310,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.room_paid": true,
@@ -4359,7 +4359,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.room_paid": true,
@@ -4444,7 +4444,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.room_paid": true,
@@ -4530,7 +4530,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.room_paid": true,
@@ -4609,7 +4609,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.room_paid": true,
@@ -4658,7 +4658,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {},
         "seen": {
@@ -4737,7 +4737,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true
@@ -4773,7 +4773,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true,
@@ -4834,7 +4834,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.rounds": 1,
@@ -4884,7 +4884,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true,
@@ -4963,7 +4963,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true,
@@ -5058,7 +5058,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true,
@@ -5125,7 +5125,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true,
@@ -5192,7 +5192,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true,
@@ -5247,7 +5247,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true,
@@ -5309,7 +5309,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true,
@@ -5379,7 +5379,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true,
@@ -5458,7 +5458,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.rounds": 2,
@@ -5524,7 +5524,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true,
@@ -5579,7 +5579,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.tab": 1,
@@ -5640,7 +5640,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.tab": 0.3333333333333333,
@@ -5713,7 +5713,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.tab": 0.3333333333333333,
@@ -5792,7 +5792,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.tab": 1,
@@ -5871,7 +5871,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.tab": 1,
@@ -5939,7 +5939,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.tab": 1,
@@ -6012,7 +6012,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.tab": 1,
@@ -6079,7 +6079,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true
@@ -6182,7 +6182,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.last_server": "oskar"
@@ -6219,7 +6219,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true
@@ -6297,7 +6297,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.tab": 0,
@@ -6387,7 +6387,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "marta.met": true
@@ -6454,7 +6454,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "bryn.rep": "friend",
@@ -6551,7 +6551,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.rounds": 1,
@@ -6647,7 +6647,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.tab": 0.5,
@@ -6748,7 +6748,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.tab": 0.5,
@@ -6858,7 +6858,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.rounds": 1,
@@ -6976,7 +6976,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.rounds": 1,
@@ -7083,7 +7083,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [
           {
             "id": "gen:pedlar_ansel",
@@ -7179,7 +7179,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.last_server": "oskar",
@@ -7291,7 +7291,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.last_server": "oskar",
@@ -7415,7 +7415,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "inn.last_server": "oskar",
@@ -7539,7 +7539,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "dov.rep": "hostile",
@@ -7657,7 +7657,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "dov.rep": "hostile",
@@ -7803,7 +7803,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {
           "dov.rep": "hostile",
@@ -7924,7 +7924,7 @@
       "blob": {
         "format": "bdf-save",
         "version": 4,
-        "content": "7512ef066f037d44071df429b1aa8df186a141ca4781a37cebd235a8bf41db4a",
+        "content": "0fc08f5e9a27054982094bad49fc8ef1e1e0a5b2a8b5edb0baa0c2a4bb3ff970",
         "entities": [],
         "variables": {},
         "seen": {

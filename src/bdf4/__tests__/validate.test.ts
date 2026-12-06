@@ -4,6 +4,7 @@
  * negative fixtures only touch once.
  */
 
+import { withoutExampleLocaleInfo } from './helpers'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { formatFiles } from '../format'
@@ -27,7 +28,7 @@ function withChanges(changes: Record<string, (o: Obj) => void>): string[] {
     values[path] = o
   }
   Object.assign(files, formatFiles(values))
-  return validateProject(loadProject(memoryFs(files))).map(d => `${d.code} @ ${d.path ?? ''}`)
+  return withoutExampleLocaleInfo(validateProject(loadProject(memoryFs(files)))).map(d => `${d.code} @ ${d.path ?? ''}`)
 }
 
 const MARTA = 'dialogue/inn/marta_greeting.conv.json'

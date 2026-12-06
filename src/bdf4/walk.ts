@@ -46,7 +46,10 @@ import { resolveName, T, type Resolution, type Scope, type Ty } from './scope'
 import { actionsOf, sitesOf, tagListsOf } from './sites'
 import { forEachTextExpr, parseText } from './text'
 import { checkParsed } from './typecheck'
-import type { ConversationFile, EntitiesFile, JsonScalar, LayoutFile, RulesFile, SchemaFile, TypeName } from './types'
+import type { ConversationFile, EntitiesFile, JsonScalar, LayoutFile, RulesFile, SchemaFile, StringsFile, TypeName } from './types'
+import { sourceRev } from './locales'
+import { stringsTarget } from './files'
+import { linesOf } from './sites'
 import { scenarioEntities } from './validate-layout'
 
 export type Files = Readonly<Record<string, unknown>>
@@ -124,6 +127,7 @@ export function walkProject(project: Project, files: Files, hooks: Hooks, opts: 
       case 'schema': next = walkSchema(project, path, value as SchemaFile, hooks); break
       case 'rules': next = walkRules(project, path, value as RulesFile, hooks); break
       case 'entities': next = walkEntities(project, path, value as EntitiesFile, hooks); break
+      case 'strings': next = walkStrings(project, files, changes, path, value as StringsFile, hooks, opts); break
       default: break
     }
     if (next !== value) changes[path] = next
@@ -428,6 +432,35 @@ function walkEntities(project: Project, path: string, file: EntitiesFile, hooks:
     walkEntityBody(project, e, ep, p => ({ file: path, path: p }), d, hooks)
   }
   return d.value as EntitiesFile
+}
+
+/**
+ * A conversation's translations: each text is rewritten like its source line (in the line's scope).
+ * A translation that was current keeps being current when the walk rewrote its source line too (a
+ * rename is not a change of meaning): its source_rev follows the rewritten source.
+ */
+function walkStrings(project: Project, files: Files, changes: Readonly<Record<string, unknown>>, path: string, file: StringsFile, hooks: Hooks, opts: WalkOptions): StringsFile {
+  const t = stringsTarget(path)
+  if (!t) return file
+  const convPath = `dialogue/${t.address}.conv.json`
+  const before = files[convPath] as ConversationFile | undefined
+  if (!before || typeof before !== 'object' || (opts.only && !opts.only(t.address, before))) return file
+  const after = (changes[convPath] ?? before) as ConversationFile
+  const oldLines = new Map<string, { text: string; node: ConversationFile['nodes'][number] }>()
+  for (const { line, node } of linesOf(before)) oldLines.set(line.uid, { text: line.text, node })
+  const newText = new Map<string, string>()
+  for (const { line } of linesOf(after)) newText.set(line.uid, line.text)
+  const scopes = conversationScopes(project, before)
+  const d = new Draft(file)
+  for (const [uid, tr] of Object.entries(file.strings)) {
+    const line = oldLines.get(uid)
+    if (!line) continue
+    const p = pathAt(pathAt('strings', uid), 'text')
+    d.set(p, rewriteTextWith(tr.text, scopes.node(line.node), hooks, { file: path, path: p, conversation: t.address, uid: line.node.uid }))
+    const now = newText.get(uid)
+    if (now !== undefined && now !== line.text && tr.source_rev === sourceRev(line.text)) d.set(pathAt(pathAt('strings', uid), 'source_rev'), sourceRev(now))
+  }
+  return d.value
 }
 
 /** Rename a key of the map at `path` in a file value (renameKey, re-exported for refactorings). */

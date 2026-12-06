@@ -4,6 +4,7 @@
  * validates as before (or, for a deletion, exactly as the report says).
  */
 
+import { withoutExampleLocaleInfo } from './helpers'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { formatFiles } from '../format'
@@ -36,7 +37,7 @@ function applied(files: Record<string, unknown>, r: RefactorResult) {
   const next = { ...files }
   for (const [p, v] of Object.entries(r.changes)) { if (v === null) delete next[p]; else next[p] = v }
   const project = loadProject(memoryFs(formatFiles(next)))
-  return { files: next, project, diagnostics: validateProject(project).map(d => `${d.code} @ ${d.file} ${d.path ?? ''}`) }
+  return { files: next, project, diagnostics: withoutExampleLocaleInfo(validateProject(project)).map(d => `${d.code} @ ${d.file} ${d.path ?? ''}`) }
 }
 
 describe('paths', () => {

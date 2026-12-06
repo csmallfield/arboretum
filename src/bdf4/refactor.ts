@@ -31,7 +31,7 @@
 
 import { ownedUids, renewNodes, renewUids } from './clone'
 import { at } from './diagnostics'
-import { classifyPath, conversationAddress, FORMAT, VERSION } from './files'
+import { classifyPath, conversationAddress, FORMAT, stringsTarget, VERSION } from './files'
 import type { LoadedConversation, Project } from './model'
 import { conversationScopes } from './model'
 import { getAt, renameKey, setAt } from './paths'
@@ -39,7 +39,7 @@ import { rewriteExpr, rewriteText, type NameRewriter } from './rewrite'
 import { routesOf } from './routing'
 import { resolveName, type Scope } from './scope'
 import { nodePath, sitesOf } from './sites'
-import type { ConversationFile, ConversationKind, LayoutFile, Node, Position } from './types'
+import type { ConversationFile, ConversationKind, LayoutFile, Node, Position, StringsFile } from './types'
 import type { UidKind } from './uid'
 import { isIdent } from './names'
 
@@ -332,6 +332,17 @@ export function deleteNodes(project: Project, files: Files, address: string, uid
     if (collapsed) { if (collapsed.length) nl.collapsed = collapsed; else delete nl.collapsed }
     e.set(lp, nl)
   }
+  // translations of the deleted lines go with them
+  let dropped = 0
+  for (const path of Object.keys(files)) {
+    const t = stringsTarget(path)
+    if (!t || t.address !== address) continue
+    const sf = files[path] as StringsFile
+    const kept = Object.fromEntries(Object.entries(sf.strings ?? {}).filter(([u]) => !owned.has(u)))
+    const n = Object.keys(sf.strings ?? {}).length - Object.keys(kept).length
+    if (n) { e.set(path, { ...sf, strings: kept }); dropped += n }
+  }
+  if (dropped) e.report.push(`removed ${dropped} translation${dropped === 1 ? '' : 's'} of the deleted lines`)
   // references elsewhere that cannot be cleared automatically
   for (const u of owned) {
     for (const r of project.index.uidRefs.get(u) ?? []) {

@@ -134,6 +134,11 @@ export const CATALOG = {
 
   // ── layout ──
   'layout.unknown_uid': { severity: 'warning', description: 'A layout file refers to a node or scenario uid the conversation does not have.' },
+  'locale.unknown': { severity: 'warning', description: 'A strings file is in a locale folder that project.json does not list in `locales`.' },
+  'locale.orphan_file': { severity: 'warning', description: 'A strings file mirrors no conversation (it was renamed or deleted without its translations).' },
+  'locale.orphan': { severity: 'warning', description: 'A translation names a uid that is not a line of its conversation (the line was deleted).' },
+  'locale.stale': { severity: 'info', description: 'The source text of a line changed since it was translated (its source_rev no longer matches): the translation and any recording need review.' },
+  'locale.missing': { severity: 'info', description: 'A strings file lacks translations of some of its conversation\'s lines (one diagnostic per file, with the count; a conversation with no strings file in a locale is simply untranslated).' },
   'layout.bad_color': { severity: 'error', description: 'A backdrop\'s color is not one of the swatch names (a name, never a CSS colour).' },
   'scenario.no_partner': { severity: 'warning', description: 'A scenario of a conversation that declares a partner names none, so it cannot be played as written.' },
 } as const satisfies Record<string, CatalogEntry>

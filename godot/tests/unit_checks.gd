@@ -33,6 +33,8 @@ const Pick = preload("res://addons/bdf/bdf_pick.gd")
 const Check = preload("res://addons/bdf/bdf_check.gd")
 const Render = preload("res://addons/bdf/bdf_render.gd")
 const Entities = preload("res://addons/bdf/bdf_entities.gd")
+const RuntimeScript = preload("res://addons/bdf/bdf_runtime.gd")
+const MockHostScript = preload("res://addons/bdf/bdf_mock_host.gd")
 
 const EXPRESSIONS: Array = [
 	["int add", "{\"k\":\"add\",\"type\":\"int\",\"a\":{\"k\":\"int\",\"v\":2},\"b\":{\"k\":\"int\",\"v\":3}}", "int:5"],
@@ -279,3 +281,20 @@ func _run(program: RefCounted) -> void:
 		var got: String = Render.render_text(JSON.parse_string(item[1]), UnitEnv.new(Rng.new(1)), report,
 			func(n: Variant) -> String: return Render.english_plural(n), program, entities)
 		_check("render " + item[0], got == item[2] and errs == item[3], "expected %s %s, got %s %s" % [item[2], str(item[3]), got, str(errs)])
+	# locales: a translated line in German, an untranslated one falls back to the source; set_locale switches
+	var host: RefCounted = MockHostScript.new(program)
+	var rt: RefCounted = RuntimeScript.new(program, host, {"seed": 1, "locale": "de"})
+	host.entities = rt.entities
+	var step: Dictionary = rt.start("inn/marta_greeting", {"partner": "marta"})
+	_check("locale de: translated line", step.get("text", "") == "Dir läuft der Regen ja in Strömen herunter. Setz dich, bevor du mir den Boden flutest.", str(step.get("text")))
+	step = rt.advance()
+	var texts: Array = []
+	for o in step.get("options", []):
+		texts.append(o["text"])
+	_check("locale de: untranslated option falls back to the source", texts.has("Heard anything about a lost ledger?") and texts.has("Schenk mir ein Bier ein."), str(texts))
+	var host2: RefCounted = MockHostScript.new(program)
+	var rt2: RefCounted = RuntimeScript.new(program, host2, {"seed": 1, "locale": "de"})
+	host2.entities = rt2.entities
+	rt2.set_locale("en")
+	var again: Dictionary = rt2.start("inn/marta_greeting", {"partner": "marta"})
+	_check("set_locale(en): source text", again.get("text", "") == "Rain's coming off you in sheets. Sit before you flood my floor.", str(again.get("text")))

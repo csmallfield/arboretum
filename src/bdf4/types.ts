@@ -331,6 +331,21 @@ export interface Action {
   at?: 'end'
 }
 
+// ───────────────────────── locales/<locale>/**/*.strings.json ─────────────────────────
+
+/** One conversation's translations into one locale (§11): line uid → translation. Path mirrors the conversation's. */
+export interface StringsFile extends FileHeader {
+  strings: Record<Uid, Translation>
+}
+
+export interface Translation {
+  /** the translated text (same placeholders and plural / select forms as the source) */
+  text: TextSrc
+  /** sourceRev() of the source text it was translated from: when the source changes, the translation is stale */
+  source_rev: string
+  note?: string
+}
+
 // ───────────────────────── dialogue/**/*.layout.json ─────────────────────────
 
 export interface LayoutFile extends FileHeader {

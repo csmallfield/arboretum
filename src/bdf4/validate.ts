@@ -12,6 +12,7 @@
  *   validate-flow.ts           routing, soft-locks, reachability, cycles
  *   validate-layout.ts         layout files and scenarios
  *   validate-rules.ts          rules: names, params, types, recursion
+ *   locales.ts                 translations: orphans, staleness, missing lines, text
  */
 
 import { diag, type Diagnostic } from './diagnostics'
@@ -19,6 +20,7 @@ import type { Project } from './model'
 import { validateConversation } from './validate-conversation'
 import { validateFlow } from './validate-flow'
 import { validateLayout } from './validate-layout'
+import { validateLocales, validateOrphanStrings } from './locales'
 import { validateRules } from './validate-rules'
 import { validateSchema } from './validate-schema'
 
@@ -30,8 +32,9 @@ export function validateProject(project: Project): Diagnostic[] {
   }
 
   for (const conv of project.conversations) {
-    out.push(...validateConversation(project, conv), ...validateFlow(conv), ...validateLayout(project, conv))
+    out.push(...validateConversation(project, conv), ...validateFlow(conv), ...validateLayout(project, conv), ...validateLocales(project, conv))
   }
+  out.push(...validateOrphanStrings(project))
 
   // group by file, keeping the order found within a file
   return out

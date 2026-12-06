@@ -7,6 +7,7 @@
  * printed so the run log records them.
  */
 
+import { withoutExampleLocaleInfo } from '@/bdf4/__tests__/helpers'
 import { describe, expect, it } from 'vitest'
 import { loadProject, memoryFs, validateProject, type ConversationFile } from '@/bdf4'
 import { ProjectDoc } from '../doc/ProjectDoc'
@@ -61,7 +62,7 @@ describe('scale', () => {
     ].join('\n'))
 
     expect(nodes).toBeGreaterThan(40000)
-    expect(full).toEqual([])                                  // the synthetic project is as clean as Wayside
+    expect(withoutExampleLocaleInfo(full)).toEqual([])                                  // the synthetic project is as clean as Wayside
     expect(layoutReport).toMatchObject({ scope: 'layout', revalidated: [conv.address] })
     expect(contentReport).toMatchObject({ scope: 'conversation', revalidated: [conv.address] })
     expect(layoutEdit).toBeLessThan(50)

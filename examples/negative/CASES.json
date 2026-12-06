@@ -524,6 +524,41 @@
     "description": "A Select case with an empty condition (as an editor creates the first case of a new Select)."
   },
   {
+    "folder": "locale-unknown",
+    "codes": [
+      "locale.unknown"
+    ],
+    "description": "Translations into fr, a locale project.json does not list."
+  },
+  {
+    "folder": "locale-orphan-file",
+    "codes": [
+      "locale.orphan_file"
+    ],
+    "description": "A strings file for a conversation that does not exist."
+  },
+  {
+    "folder": "locale-orphan",
+    "codes": [
+      "locale.orphan"
+    ],
+    "description": "A translation of a uid that is not a line of its conversation."
+  },
+  {
+    "folder": "locale-stale",
+    "codes": [
+      "locale.stale"
+    ],
+    "description": "A translation made from an older source text (its source_rev no longer matches)."
+  },
+  {
+    "folder": "locale-missing",
+    "codes": [
+      "locale.missing"
+    ],
+    "description": "A started strings file that lacks one of its conversation's lines."
+  },
+  {
     "folder": "flow-weight-ignored",
     "codes": [
       "flow.weight_ignored"

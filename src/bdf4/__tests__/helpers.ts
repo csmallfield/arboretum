@@ -146,3 +146,11 @@ export const said = (t: string[]) => t.filter(x => x.startsWith('> ')).map(x => 
 /** A command call's arguments as a map (they arrive as a list in declaration order). */
 export const argsOf = (c: { args: readonly { name: string; value: unknown }[] }): Record<string, unknown> =>
   Object.fromEntries(c.args.map(a => [a.name, a.value]))
+
+/**
+ * Wayside's translations demonstrate a stale and a missing line on purpose (examples/wayside.bdf/locales/de);
+ * tests that expect Wayside to validate clean leave those two info diagnostics out.
+ */
+export const isExampleLocaleInfo = (d: { code: string; file: string }): boolean =>
+  (d.code === 'locale.stale' || d.code === 'locale.missing') && d.file.startsWith('locales/de/')
+export const withoutExampleLocaleInfo = <T extends { code: string; file: string }>(ds: readonly T[]): T[] => ds.filter(d => !isExampleLocaleInfo(d))

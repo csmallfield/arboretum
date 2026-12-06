@@ -4,6 +4,7 @@
  * colours are swatch names; scenarios may register runtime entities.
  */
 
+import { withoutExampleLocaleInfo } from './helpers'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildPack } from '../build'
@@ -30,7 +31,7 @@ function wayside(): Record<string, unknown> {
 }
 const MARTA = 'dialogue/inn/marta_greeting.conv.json'
 const MARTA_LAYOUT = 'dialogue/inn/marta_greeting.layout.json'
-const codes = (values: Record<string, unknown>) => validateProject(loadProject(memoryFs(formatFiles(values)))).map(d => `${d.code} @ ${d.file} ${d.path ?? ''}`)
+const codes = (values: Record<string, unknown>) => withoutExampleLocaleInfo(validateProject(loadProject(memoryFs(formatFiles(values))))).map(d => `${d.code} @ ${d.file} ${d.path ?? ''}`)
 
 describe('row and board uids', () => {
   it('Wayside gives every case, include row, backdrop and note a uid', () => {
@@ -77,7 +78,7 @@ describe('row and board uids', () => {
     const full = validateProject(loadProject(memoryFs(formatFiles({ ...v, [MARTA]: conv }))))
     expect(ws.diagnostics).toEqual(full)
     ws.set(MARTA, { value: v[MARTA] })
-    expect(ws.diagnostics).toEqual([])
+    expect(withoutExampleLocaleInfo(ws.diagnostics)).toEqual([])
   })
 
   it('renewUids gives rows and board items fresh uids and rewrites seen() by span, not by text', () => {

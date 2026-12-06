@@ -22,15 +22,15 @@
  *     the old conversation has blocks the extraction and is listed.
  */
 
-import { FORMAT, VERSION } from './files'
+import { FORMAT, stringsPath, stringsTarget, VERSION } from './files'
 import { conversationScopes, type Project } from './model'
 import { portsOf, setPort } from './ports'
 import { convPath, isAddress, layoutPath, type Files, type RefactorResult } from './refactor'
 import { resolveName } from './scope'
-import { sitesOf } from './sites'
+import { linesOf, sitesOf } from './sites'
 import { checkText } from './text'
 import { checkExpr } from './typecheck'
-import type { ConversationFile, ConversationKind, LayoutFile, Node, Position } from './types'
+import type { ConversationFile, ConversationKind, LayoutFile, Node, Position, StringsFile } from './types'
 import type { UidKind } from './uid'
 
 export function extractConversation(project: Project, files: Files, address: string, uids: readonly string[], to: string, opts: { kind?: ConversationKind; title?: string }, gen: (k: UidKind) => string): RefactorResult {
@@ -136,9 +136,26 @@ export function extractConversation(project: Project, files: Files, address: str
   if (collapsed) { if (collapsed.length) oldLayout.collapsed = collapsed; else delete oldLayout.collapsed }
   const movedCollapsed = layout.collapsed?.filter(u => set.has(u))
 
+  // translations of the moved lines move to the new conversation's strings files
+  const movedLines = new Set<string>()
+  for (const { line } of linesOf(next)) movedLines.add(line.uid)
+  const stringsChanges: Record<string, unknown> = {}
+  for (const path of Object.keys(files)) {
+    const t = stringsTarget(path)
+    if (!t || t.address !== address) continue
+    const sf = files[path] as StringsFile
+    const stay = Object.fromEntries(Object.entries(sf.strings ?? {}).filter(([u]) => !movedLines.has(u)))
+    const go = Object.fromEntries(Object.entries(sf.strings ?? {}).filter(([u]) => movedLines.has(u)))
+    if (!Object.keys(go).length) continue
+    stringsChanges[path] = { ...sf, strings: stay }
+    stringsChanges[stringsPath(t.locale, to)] = { format: FORMAT, version: VERSION, strings: go } satisfies StringsFile
+    report.push(`moved ${Object.keys(go).length} ${t.locale} translation${Object.keys(go).length === 1 ? '' : 's'}`)
+  }
+
   return {
     ok: true,
     changes: {
+      ...stringsChanges,
       [conv.path]: { ...file, entries, nodes: kept },
       [lp]: oldLayout,
       [convPath(to)]: next,

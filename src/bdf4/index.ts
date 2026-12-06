@@ -77,3 +77,7 @@ export {
 } from './refactor-decl'
 export { TextIndex, conversationEntries, replaceText, type SearchEntry, type SearchHit, type SearchKind, type SearchQuery, type SearchResult, type ReplacePreview } from './search'
 export { extractConversation } from './extract'
+export { lineRows, wordCount, toCsv, parseCsv, textPath, translationsOf, linesCsv, importTranslationsCsv, markReviewed, setTranslation, CSV_COLUMNS, type LineRow, type LocaleCell, type ImportPreview } from './lines'
+export { sourceRev, lineStatus, targetLocales, validateLocales, type LineStatus } from './locales'
+export { stringsPath, stringsTarget } from './files'
+export type { LocaleStrings } from './model'

@@ -26,15 +26,15 @@
  */
 
 import { at, diag, type Diagnostic } from './diagnostics'
-import { classifyPath, conversationAddress, conversationPathForLayout, FORMAT, PROJECT_FILE, shapeOfKind, VERSION, type FileKind } from './files'
+import { classifyPath, conversationAddress, conversationPathForLayout, FORMAT, PROJECT_FILE, shapeOfKind, stringsTarget, VERSION, type FileKind } from './files'
 import { formatContext, formatFile, type FormatContext } from './format'
 import type { BdfFs } from './fs'
 import { buildIndex } from './indexes'
 import { isJsonObject, parseJson, type JsonValue } from './json'
-import type { LoadedConversation, Project, SourceFile } from './model'
+import type { LoadedConversation, LocaleStrings, Project, SourceFile } from './model'
 import type { EntityView, Declared, SchemaView } from './scope'
 import { checkField, type StructureContext } from './structure'
-import type { EntityDecl, EntitiesFile, ConversationFile, LayoutFile, ProjectFile, RulesFile, SchemaFile } from './types'
+import type { EntityDecl, EntitiesFile, ConversationFile, LayoutFile, ProjectFile, RulesFile, SchemaFile, StringsFile } from './types'
 
 /** One file read on its own: its source, the structure-checked value (absent on a syntax error) and what it reported. */
 export interface ParsedFile {
@@ -131,7 +131,14 @@ export function assembleProject(parsed: readonly ParsedFile[], diagnostics: Diag
   }
   conversations.sort((a, b) => (a.address < b.address ? -1 : a.address > b.address ? 1 : 0))
 
-  const partial = { files, config, schema, entities, conversations, diagnostics }
+  const translations = new Map<string, LocaleStrings[]>()
+  for (const p of readable.filter(q => q.file.kind === 'strings')) {
+    const t = stringsTarget(p.file.path)
+    if (!t) continue
+    translations.set(t.address, [...(translations.get(t.address) ?? []), { ...t, path: p.file.path, file: p.value as StringsFile }])
+  }
+
+  const partial = { files, config, schema, entities, conversations, diagnostics, translations }
   return { ...partial, index: buildIndex(partial) }
 }
 

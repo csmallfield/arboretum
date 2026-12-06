@@ -35,7 +35,7 @@ import type {
   Action, ArgDecl, Backdrop, CallNode, Case, EntityDecl, EntitiesFile, EntityTypeDecl, CheckModelDecl, CheckNode,
   ChoiceNode, CommandDecl, ConversationFile, Dispatch, DoNode, EndNode, EnumDecl, FunctionDecl,
   IncludeRow, JumpNode, LayoutFile, LayoutNote, LineNode, NodeType, Option, OptionRow, ParamDecl, Position,
-  ProjectFile, RuleDecl, RulesFile, Scenario, ScenarioEntity, SchemaFile, SelectNode, VariableDecl, Variant,
+  ProjectFile, RuleDecl, RulesFile, Scenario, ScenarioEntity, SchemaFile, SelectNode, StringsFile, Translation, VariableDecl, Variant,
 } from './types'
 import type { UidKind } from './uid'
 
@@ -182,6 +182,7 @@ export type ShapeName =
   | 'project' | 'schema' | 'enum' | 'variable' | 'function' | 'command' | 'arg' | 'check_model' | 'entity_type'
   | 'entities' | 'entity' | 'conversation' | 'param' | 'dispatch' | 'variant' | 'option' | 'include'
   | 'case' | 'action' | 'layout' | 'position' | 'backdrop' | 'layout_note' | 'scenario' | 'scenario_entity' | 'rules' | 'rule'
+  | 'strings' | 'translation'
 
 export const SHAPES: Record<ShapeName, readonly Member[]> = {
   project: members<ProjectFile>()([
@@ -304,6 +305,13 @@ export const SHAPES: Record<ShapeName, readonly Member[]> = {
   layout_note: members<LayoutNote>()([
     BOARD_UID, { name: 'text', field: STRING, required: true },
     { name: 'x', field: NUMBER, required: true }, { name: 'y', field: NUMBER, required: true },
+  ]),
+  strings: members<StringsFile>()([
+    FORMAT, VERSION,
+    { name: 'strings', field: { k: 'map', of: { k: 'shape', shape: 'translation' }, keys: 'any' }, required: true },
+  ]),
+  translation: members<Translation>()([
+    { name: 'text', field: STRING, required: true }, { name: 'source_rev', field: STRING, required: true }, NOTE,
   ]),
   rules: members<RulesFile>()([
     FORMAT, VERSION,

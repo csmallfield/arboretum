@@ -1,0 +1,42 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "strings": {
+    "l_4p0tjbe5ct": {
+      "text": "Schon wieder da? Dasselbe wie vorhin, nehme ich an.",
+      "source_rev": "c1f92a5d"
+    },
+    "l_5ac6ezvwew": {
+      "text": "{world.weather, select, rain {Nass da draußen.} storm {Mach die Tür zu, der Wind hat Zähne.} other {Guten Abend.}} Was darf's sein?",
+      "source_rev": "b04e9b57"
+    },
+    "l_5dcww252jj": {
+      "text": "{pc.name}! Dein Hocker ist noch warm.",
+      "source_rev": "6b3a1262"
+    },
+    "l_8vskpqq48q": {
+      "text": "Ich mach mich auf den Weg.",
+      "source_rev": "3a535ff7"
+    },
+    "l_9wtermgb7e": {
+      "text": "Bitte schön.",
+      "source_rev": "92b5cbf0"
+    },
+    "l_mg0zkf7g2m": {
+      "text": "Schenk mir ein Bier ein.",
+      "source_rev": "06bd5113"
+    },
+    "l_pcg5trpnv1": {
+      "text": "Dir läuft der Regen ja in Strömen herunter. Setz dich, bevor du mir den Boden flutest.",
+      "source_rev": "9d77c30b"
+    },
+    "l_tzzrw47fgz": {
+      "text": "Das {inn.rounds, plural, =0 {sind keine} one {ist # Runde} other {sind # Runden}} heute Abend. Ich zähle mit, wohlgemerkt.",
+      "source_rev": "4ea66de7"
+    },
+    "l_z4cvah2c2e": {
+      "text": "Ich brauche ein Zimmer für die Nacht.",
+      "source_rev": "cea677e3"
+    }
+  }
+}

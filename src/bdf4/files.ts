@@ -11,13 +11,14 @@
  *   rules/**\/*.rules.json              named, typed expressions, merged
  *   dialogue/**\/*.conv.json            one conversation each; address = path
  *   dialogue/**\/*.layout.json          editor data beside a conversation
+ *   locales/<locale>/**\/*.strings.json one conversation's translations (§11)
  *
- * Other files (locales/, tests/, README, …) are not loaded in this step.
+ * Other files (tests/, README, …) are not loaded.
  */
 
 import type { ShapeName } from './shapes'
 
-export type FileKind = 'project' | 'schema' | 'entities' | 'rules' | 'conversation' | 'layout'
+export type FileKind = 'project' | 'schema' | 'entities' | 'rules' | 'conversation' | 'layout' | 'strings'
 
 interface FileKindInfo { kind: FileKind; suffix: string; folder: string | null; shape: ShapeName }
 
@@ -27,6 +28,7 @@ export const FILE_KINDS: readonly FileKindInfo[] = [
   { kind: 'rules', suffix: '.rules.json', folder: 'rules/', shape: 'rules' },
   { kind: 'conversation', suffix: '.conv.json', folder: 'dialogue/', shape: 'conversation' },
   { kind: 'layout', suffix: '.layout.json', folder: 'dialogue/', shape: 'layout' },
+  { kind: 'strings', suffix: '.strings.json', folder: 'locales/', shape: 'strings' },
 ]
 
 export const PROJECT_FILE = 'project.json'
@@ -60,3 +62,12 @@ export function conversationAddress(path: string): string {
 export function conversationPathForLayout(layoutPath: string): string {
   return layoutPath.slice(0, -'.layout.json'.length) + '.conv.json'
 }
+
+/** locales/de/inn/marta.strings.json → { locale: de, address: inn/marta } (null when the path has no locale folder) */
+export function stringsTarget(path: string): { locale: string; address: string } | null {
+  const m = /^locales\/([^/]+)\/(.+)\.strings\.json$/.exec(path)
+  return m ? { locale: m[1], address: m[2] } : null
+}
+
+/** The strings file of a conversation in a locale. */
+export const stringsPath = (locale: string, address: string) => `locales/${locale}/${address}.strings.json`

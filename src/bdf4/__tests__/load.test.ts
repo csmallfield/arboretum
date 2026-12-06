@@ -3,6 +3,7 @@
  * fixture, canonical round-trips, indexes and uid generation.
  */
 
+import { withoutExampleLocaleInfo } from './helpers'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -25,7 +26,7 @@ function waysideFiles(): Record<string, string> {
 
 describe('Wayside fixture', () => {
   it('loads with zero diagnostics of any severity', () => {
-    expect(validateProject(wayside())).toEqual([])
+    expect(withoutExampleLocaleInfo(validateProject(wayside()))).toEqual([])
   })
 
   it('is a real project of the intended size', () => {
@@ -59,7 +60,7 @@ describe('Wayside fixture', () => {
 
   it('loads the same through the in-memory adapter', () => {
     const fromMemory = loadProject(memoryFs(waysideFiles()))
-    expect(validateProject(fromMemory)).toEqual([])
+    expect(withoutExampleLocaleInfo(validateProject(fromMemory))).toEqual([])
     expect(fromMemory.conversations.map(c => c.address)).toEqual(wayside().conversations.map(c => c.address))
   })
 })
@@ -171,7 +172,7 @@ describe('loader robustness', () => {
   it('reads the negative base project from disk like the Wayside', () => {
     const base = join(__dirname, '../../../examples/negative/base')
     expect(readFileSync(join(base, 'project.json'), 'utf8').endsWith('\n')).toBe(true)
-    expect(validateProject(loadProject(nodeFs(base)))).toEqual([])
+    expect(withoutExampleLocaleInfo(validateProject(loadProject(nodeFs(base))))).toEqual([])
   })
 })
 

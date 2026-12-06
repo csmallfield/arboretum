@@ -21,6 +21,8 @@
  *                           its node or line uids in seen()/count() or a
  *                           scenario, when that uid appeared or disappeared
  *                           (all of its uids, when its memory or partner changed)
+ *   strings file        (a conversation's translations) re-read it, re-run
+ *                       that conversation's locale checks only
  *   anything else       schema, entities, rules, project.json, a new or
  *                       deleted conversation, a uid collision: merge and
  *                       index again and re-check everything — but still
@@ -37,13 +39,14 @@
  */
 
 import { diag, type Diagnostic } from './diagnostics'
-import { classifyPath, conversationAddress, conversationPathForLayout, shapeOfKind, type FileKind } from './files'
+import { classifyPath, conversationAddress, conversationPathForLayout, shapeOfKind, stringsTarget, type FileKind } from './files'
 import { formatFile, type FormatContext } from './format'
 import { reindexConversation } from './indexes'
 import { assembleProject, canonicalDiagnostic, misplacedDiagnostic, readFile, schemaFormatContext, type ParsedFile } from './load'
 import type { LoadedConversation, Project } from './model'
 import { linesOf } from './sites'
-import type { ConversationFile, LayoutFile } from './types'
+import type { ConversationFile, LayoutFile, StringsFile } from './types'
+import { validateLocales, validateOrphanStrings } from './locales'
 import { validateConversation } from './validate-conversation'
 import { validateFlow } from './validate-flow'
 import { validateLayout } from './validate-layout'
@@ -62,7 +65,7 @@ export interface RefreshReport {
   ms: number
 }
 
-interface ConvChecks { content: Diagnostic[]; layout: Diagnostic[] }
+interface ConvChecks { content: Diagnostic[]; layout: Diagnostic[]; locale: Diagnostic[] }
 
 const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now())
 
@@ -77,6 +80,7 @@ export class Workspace {
   /** the load diagnostics merging, attaching and indexing found (missing project, duplicates, orphan layouts) */
   private assembled: Diagnostic[] = []
   private global: Diagnostic[] = []
+  private orphanStrings: Diagnostic[] = []
   private readonly checks = new Map<string, ConvChecks>()
   private cache: Diagnostic[] | null = null
   project!: Project
@@ -92,8 +96,9 @@ export class Workspace {
       const out: Diagnostic[] = [...this.project.diagnostics, ...this.global]
       for (const conv of this.project.conversations) {
         const c = this.checks.get(conv.address)
-        if (c) out.push(...c.content, ...c.layout)
+        if (c) out.push(...c.content, ...c.layout, ...c.locale)
       }
+      out.push(...this.orphanStrings)
       this.cache = out
         .map((d, i) => [d, i] as const)
         .sort(([a, i], [b, j]) => (a.file < b.file ? -1 : a.file > b.file ? 1 : i - j))
@@ -122,6 +127,12 @@ export class Workspace {
     const done = (scope: RefreshReport['scope'], revalidated: string[]): RefreshReport => {
       this.cache = null
       return { scope, revalidated, ms: now() - t0 }
+    }
+    if (!cls.misplaced && cls.kind === 'strings') {
+      const t = stringsTarget(path)
+      const conv = t && this.project.index.conversationByAddress.get(t.address)
+      if (!t || !conv) return done('project', this.full(path, input))
+      return done('layout', this.stringsEdit(conv, path, input))
     }
     if (cls.misplaced || (cls.kind !== 'conversation' && cls.kind !== 'layout')) return done('project', this.full(path, input))
 
@@ -190,6 +201,7 @@ export class Workspace {
     this.project = assembleProject(parsed, diagnostics)
     this.assembled = diagnostics.slice(before.length)
     this.validateGlobal()
+    this.orphanStrings = validateOrphanStrings(this.project)
     this.checks.clear()
     for (const conv of this.project.conversations) this.checks.set(conv.address, this.checkConversation(conv))
     this.cache = null
@@ -204,7 +216,7 @@ export class Workspace {
   }
 
   private checkConversation(conv: LoadedConversation): ConvChecks {
-    return { content: [...validateConversation(this.project, conv), ...validateFlow(conv)], layout: validateLayout(this.project, conv) }
+    return { content: [...validateConversation(this.project, conv), ...validateFlow(conv)], layout: validateLayout(this.project, conv), locale: validateLocales(this.project, conv) }
   }
 
   // ───────────────────────── incremental refresh ─────────────────────────
@@ -229,6 +241,26 @@ export class Workspace {
     if (!reindexConversation(this.project, conv, before)) return this.full(null, null)
     const c = this.checks.get(conv.address)!
     c.layout = validateLayout(this.project, conv)
+    return [conv.address]
+  }
+
+  /** A strings file of an existing conversation changed: re-read it and re-run that conversation's locale checks only. */
+  private stringsEdit(conv: LoadedConversation, path: string, input: FileInput | null): string[] {
+    this.read(path, input)
+    const p = this.parsed.get(path)
+    const d = p && canonicalDiagnostic(p, this.ctx)
+    if (d) this.canonical.set(path, d)
+    const files = this.project.files as Map<string, ParsedFile['file']>
+    if (p) files.set(path, p.file)
+    else files.delete(path)
+    const t = stringsTarget(path)!
+    const list = (this.project.translations.get(t.address) ?? []).filter(x => x.path !== path)
+    if (p?.value !== undefined) list.push({ ...t, path, file: p.value as StringsFile })
+    list.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+    if (list.length) this.project.translations.set(t.address, list)
+    else this.project.translations.delete(t.address)
+    this.replaceLoadDiagnostics()
+    this.checks.get(conv.address)!.locale = validateLocales(this.project, conv)
     return [conv.address]
   }
 

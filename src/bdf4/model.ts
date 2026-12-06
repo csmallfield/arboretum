@@ -19,7 +19,7 @@ import type { FileKind } from './files'
 import type { ProjectIndex } from './indexes'
 import type { JsonValue } from './json'
 import { parseTypeName, type EntityView, type SchemaView, type Scope, type Ty } from './scope'
-import type { ConversationFile, LayoutFile, Memory, Node, ProjectFile, RuleDecl } from './types'
+import type { ConversationFile, LayoutFile, Memory, Node, ProjectFile, RuleDecl, StringsFile } from './types'
 
 export interface SourceFile {
   path: string
@@ -55,7 +55,12 @@ export interface Project {
   index: ProjectIndex
   /** problems found while loading (JSON, files, structure, duplicate declarations) */
   diagnostics: Diagnostic[]
+  /** translations (locales/<locale>/<address>.strings.json), by conversation address, locales in path order */
+  translations: Map<string, LocaleStrings[]>
 }
+
+/** One strings file: a conversation's translations into a locale. */
+export interface LocaleStrings { locale: string; address: string; path: string; file: StringsFile }
 
 // ───────────────────────── scopes ─────────────────────────
 

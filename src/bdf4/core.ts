@@ -139,9 +139,13 @@ export interface Ctx {
 export const END: EndStep = { kind: 'end' }
 
 export class RuntimeCore {
+  /** Render line text in another locale from now on (lines it has no translation for fall back to the source). Not saved. */
+  setLocale(locale: string): void { this.locale = locale }
+
   readonly program: Program
   readonly host: HostProvider
-  readonly locale: string
+  /** the locale line text is rendered in (setLocale); a line it lacks falls back to the source locale */
+  locale: string
   // ── dialogue-owned state (all of it is in a save) ──
   /** authored and registered entities; persistent registered ones are saved, ephemeral ones are the host's */
   readonly entities: EntityRegistry

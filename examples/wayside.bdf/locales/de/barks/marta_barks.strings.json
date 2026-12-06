@@ -1,0 +1,19 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "strings": {
+    "l_3k5sw00kv8": {
+      "text": "Wer hat das verschüttet?",
+      "source_rev": "6c4e81db",
+      "note": "Translated before the source changed from \"spilt\" to \"spilled\": stale on purpose (example)."
+    },
+    "l_b7215nvksb": {
+      "text": "Einer nach dem anderen!",
+      "source_rev": "f9f9f013"
+    },
+    "l_gd8g5y16e6": {
+      "text": "Komme schon!",
+      "source_rev": "91e42559"
+    }
+  }
+}

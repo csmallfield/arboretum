@@ -1,0 +1,14 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "strings": {
+    "l_0000000000": {
+      "text": "Weg.",
+      "source_rev": "abcd1234"
+    },
+    "l_d1fc0vevvg": {
+      "text": "Hallo.",
+      "source_rev": "2d8bd7d9"
+    }
+  }
+}

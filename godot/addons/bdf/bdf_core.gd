@@ -43,7 +43,7 @@ const RuntimeErrors = preload("bdf_runtime_errors.gd")
 
 var program: RefCounted                 # BdfProgram
 var host: RefCounted                    # BdfHost
-var locale: String = "en"
+var locale: String = "en"          # set_locale(); lines a locale lacks fall back to the source locale
 # ── dialogue-owned state (all of it is in a save) ──
 ## authored and registered entities (BdfEntities)
 var entities: RefCounted
@@ -199,3 +199,9 @@ static func option_of(node: Dictionary, uid: String) -> Variant:
 		if o.has("uid") and o["uid"] == uid:
 			return o
 	return null
+
+
+## Render line text in another locale from now on; a line it has no translation for falls back to the
+## source locale (BdfProgram.line_text). Not part of a save.
+func set_locale(p_locale: String) -> void:
+	locale = p_locale

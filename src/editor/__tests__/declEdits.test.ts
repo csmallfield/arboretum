@@ -5,6 +5,7 @@
  * the templates load clean and play at once.
  */
 
+import { withoutExampleLocaleInfo } from '@/bdf4/__tests__/helpers'
 import { describe, expect, it } from 'vitest'
 import { buildPack, memorySource, MockHost, Program, renameVariable, Runtime, type VariableDecl } from '@/bdf4'
 import {
@@ -14,7 +15,7 @@ import { ProjectDoc } from '../doc/ProjectDoc'
 import { templateFiles } from '../persistence/templates'
 import { fullRecompute, waysideTexts } from './helpers'
 
-const codes = (doc: ProjectDoc) => doc.diagnostics.map(d => `${d.severity} ${d.code} ${d.file} ${d.path ?? ''}`)
+const codes = (doc: ProjectDoc) => withoutExampleLocaleInfo(doc.diagnostics).map(d => `${d.severity} ${d.code} ${d.file} ${d.path ?? ''}`)
 
 describe('declaration edits', () => {
   it('add, edit, rename and remove a variable — one undo step each, always equal to a full recompute', () => {

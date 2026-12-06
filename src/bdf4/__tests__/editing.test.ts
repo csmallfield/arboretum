@@ -4,6 +4,7 @@
  * quick fixes and canonical call keys.
  */
 
+import { withoutExampleLocaleInfo } from './helpers'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { completeExpr, completeText, placeholderAt } from '../complete'
@@ -188,7 +189,7 @@ describe('quick fixes', () => {
     const d = validateProject(p2).find(x => x.code === 'struct.missing_member')!
     const [fix] = quickFixes(p2, next, d, { gen })
     expect(fix.label).toBe('Generate the missing uid')
-    expect(validateProject(loadProject(memoryFs(formatFiles({ ...next, ...fix.changes }))))).toEqual([])
+    expect(withoutExampleLocaleInfo(validateProject(loadProject(memoryFs(formatFiles({ ...next, ...fix.changes })))))).toEqual([])
   })
 })
 

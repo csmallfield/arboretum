@@ -32,6 +32,8 @@
  */
 
 import type { CRoot, CText, Memory } from './compiled'
+import { targetLocales } from './locales'
+import { linesOf } from './sites'
 import { compileActor, compileAssignment, compileExpression, compileText, type CompileEnv } from './compile'
 import { hasErrors, type Diagnostic } from './diagnostics'
 import { isJsonObject, type JsonValue } from './json'
@@ -87,6 +89,8 @@ export function buildPack(project: Project, opts: BuildOptions = {}): BuildResul
 
   const chunks: Record<Uid, PackChunk> = {}
   const strings: Record<Uid, Record<Uid, CText>> = {}
+  const targets = targetLocales(project)
+  const translated: Record<string, Record<Uid, Record<Uid, CText>>> = Object.fromEntries(targets.map(l => [l, {}]))
   const conversations: Record<string, Uid> = {}
   const dispatchWhen = new Map<Uid, CRoot>()
   for (const conv of project.conversations) {
@@ -110,6 +114,19 @@ export function buildPack(project: Project, opts: BuildOptions = {}): BuildResul
       nodes,
     }
     strings[f.uid] = sortedMap(table)
+    // translations: each listed locale's table holds the lines translated into it (the runtime falls back to the source per line)
+    const nodeOfLine = new Map<Uid, Node>()
+    for (const { line, node } of linesOf(f)) nodeOfLine.set(line.uid, node)
+    // every conversation gets a table in every listed locale (empty when nothing is translated), so a port never reads a missing file
+    for (const l of targets) {
+      const t = (project.translations.get(conv.address) ?? []).find(x => x.locale === l)
+      const tt: Record<Uid, CText> = {}
+      for (const [uid, tr] of Object.entries(t?.file.strings ?? {})) {
+        const node = nodeOfLine.get(uid)
+        if (node) tt[uid] = compileText(tr.text, envFor(scopes.node(node)))
+      }
+      translated[l][f.uid] = sortedMap(tt)
+    }
     if (f.dispatch?.when !== undefined) dispatchWhen.set(f.uid, compileExpression(f.dispatch.when, envFor(scopes.dispatch)))
   }
 
@@ -153,10 +170,10 @@ export function buildPack(project: Project, opts: BuildOptions = {}): BuildResul
     format: PACK_FORMAT, version: PACK_VERSION,
     name: project.config?.name ?? '',
     source_locale: locale,
-    locales: [locale],
+    locales: [locale, ...targets],
     schema, entities, conversations, dispatch, uids, rules,
   }
-  return { ok: true, pack: { index, chunks, strings: { [locale]: strings } } }
+  return { ok: true, pack: { index, chunks, strings: { [locale]: strings, ...translated } } }
 }
 
 /** One node, every expression compiled in `env`; its lines' texts go to `table`. Members in canonical order. */

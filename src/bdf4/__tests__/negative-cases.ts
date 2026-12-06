@@ -14,6 +14,7 @@
 import type { DiagnosticCode } from '../diagnostics'
 import { classifyPath } from '../files'
 import { formatFile, formatFiles } from '../format'
+import { sourceRev } from '../locales'
 import { seededRandom, uidGenerator, type UidKind } from '../uid'
 
 type Obj = Record<string, unknown>
@@ -304,6 +305,20 @@ export const NEGATIVE_CASES: NegativeCase[] = [
     build: b => { b.insertAfterLine({ uid: b.uid('n'), type: 'do', do: [], next: b.end.uid }) } },
   { folder: 'flow-empty-when', codes: ['flow.empty_when'], description: 'A Select case with an empty condition (as an editor creates the first case of a new Select).',
     build: b => { b.insertAfterLine({ uid: b.uid('n'), type: 'select', cases: [{ uid: b.uid('k'), when: '', next: b.end.uid }, { uid: b.uid('k'), next: b.end.uid }] }) } },
+  { folder: 'locale-unknown', codes: ['locale.unknown'], description: 'Translations into fr, a locale project.json does not list.',
+    build: b => { b.files['locales/fr/main.strings.json'] = { ...HEADER, strings: { [b.variant.uid as string]: { text: 'Bonjour.', source_rev: sourceRev(b.variant.text as string) } } } } },
+  { folder: 'locale-orphan-file', codes: ['locale.orphan_file'], description: 'A strings file for a conversation that does not exist.',
+    build: b => { (b.files['project.json'] as Obj).locales = ['de']; b.files['locales/de/gone.strings.json'] = { ...HEADER, strings: {} } } },
+  { folder: 'locale-orphan', codes: ['locale.orphan'], description: 'A translation of a uid that is not a line of its conversation.',
+    build: b => { (b.files['project.json'] as Obj).locales = ['de']; b.files['locales/de/main.strings.json'] = { ...HEADER, strings: { [b.variant.uid as string]: { text: 'Hallo.', source_rev: sourceRev(b.variant.text as string) }, l_0000000000: { text: 'Weg.', source_rev: 'abcd1234' } } } } },
+  { folder: 'locale-stale', codes: ['locale.stale'], description: 'A translation made from an older source text (its source_rev no longer matches).',
+    build: b => { (b.files['project.json'] as Obj).locales = ['de']; b.files['locales/de/main.strings.json'] = { ...HEADER, strings: { [b.variant.uid as string]: { text: 'Hallo.', source_rev: sourceRev('an older text') } } } } },
+  { folder: 'locale-missing', codes: ['locale.missing'], description: 'A started strings file that lacks one of its conversation\'s lines.',
+    build: b => {
+      (b.files['project.json'] as Obj).locales = ['de']
+      b.insertAfterLine({ uid: b.uid('n'), type: 'line', speaker: 'ann', variants: [{ uid: b.uid('l'), text: 'Second.' }], next: b.end.uid })
+      b.files['locales/de/main.strings.json'] = { ...HEADER, strings: { [b.variant.uid as string]: { text: 'Hallo.', source_rev: sourceRev(b.variant.text as string) } } }
+    } },
   { folder: 'flow-weight-ignored', codes: ['flow.weight_ignored'], description: 'A case has a weight, but its Select picks first.',
     build: b => { b.insertAfterLine({ uid: b.uid('n'), type: 'select', cases: [{ uid: b.uid('k'), weight: 2, next: b.end.uid }] }) } },
   { folder: 'flow-choice-in-bark', codes: ['flow.choice_in_bark'], description: 'A bark conversation contains a Choice.',
