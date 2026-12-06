@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "site:build": "node scripts/site-build.mjs",
     "site:shots": "node scripts/site-shots.mjs",
-    "site:serve": "node scripts/site-serve.mjs"
+    "site:serve": "node scripts/site-serve.mjs",
+    "bdf:pack": "node scripts/bdf-pack.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.2.9",
