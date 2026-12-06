@@ -1,3 +1,8 @@
+/*
+ * main.tsx — the entry point: fonts, tokens and global styles, the theme
+ * applied before first paint, and the App.
+ */
+
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter'

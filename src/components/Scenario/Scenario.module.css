@@ -1,0 +1,40 @@
+/* Scenario cards and layout notes on the canvas. */
+.card {
+  position: absolute; left: 0; top: 0;
+  pointer-events: auto;
+  display: flex; gap: var(--space-2); align-items: flex-start;
+  box-sizing: border-box; min-height: 64px;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-overlay);
+  border: 1.5px dashed var(--color-accent);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  cursor: grab; user-select: none; touch-action: none;
+}
+.card[data-selected] { border-style: solid; box-shadow: 0 0 0 2px var(--color-accent-muted), var(--shadow-md); }
+.play {
+  flex-shrink: 0; width: 28px; height: 28px; border-radius: var(--radius-full);
+  background: var(--color-accent); color: var(--color-text-on-accent);
+  display: flex; align-items: center; justify-content: center; font-size: 12px;
+  margin-top: 2px;
+}
+.play:hover { background: var(--color-accent-hover); }
+.text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.kicker { display: flex; gap: 6px; align-items: center; font-size: var(--text-2xs); font-weight: var(--weight-bold); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-accent-hover); }
+:global([data-theme="light"]) .kicker { color: var(--color-accent); }
+.title { font-size: var(--text-sm); color: var(--color-text-primary); line-height: var(--leading-snug); }
+.facts { font-size: var(--text-2xs); color: var(--color-text-muted); }
+.diag { border-radius: var(--radius-full); padding: 0 5px; color: var(--color-text-on-accent); letter-spacing: 0; }
+.diag[data-severity="error"] { background: var(--color-status-error); }
+.diag[data-severity="warning"] { background: var(--color-status-warning); }
+.diag[data-severity="info"] { background: var(--color-text-muted); }
+
+.note {
+  position: absolute; left: 0; top: 0; pointer-events: auto;
+  width: max-content; max-width: 260px; padding: var(--space-2) var(--space-3);
+  background: var(--swatch-ochre-surface); border-left: 3px solid var(--swatch-ochre);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs); color: var(--color-text-secondary); line-height: var(--leading-normal);
+  cursor: grab; user-select: none; touch-action: none;
+  white-space: pre-wrap;
+}

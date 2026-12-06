@@ -1,102 +1,99 @@
-import { useEffect } from 'react'
-import { useProjectStore } from '@/store/projectStore'
-import { useGraphStore } from '@/store/graphStore'
-import { useProjectFiles } from '@/hooks/useProjectFiles'
-import { key } from '@/types/model'
-import { Toolbar } from '@/components/Toolbar/Toolbar'
-import { LeftPanel } from '@/components/LeftPanel/LeftPanel'
-import { Canvas } from '@/components/Canvas/Canvas'
-import { Inspector } from '@/components/Inspector/Inspector'
-import { ProblemsPanel } from '@/components/ProblemsPanel/ProblemsPanel'
-import { AtomStrip } from '@/components/AtomStrip/AtomStrip'
-import { ToastStack } from '@/components/Toast/Toast'
-import { PlayPanel } from '@/components/PlayPanel/PlayPanel'
-import { usePlayStore } from '@/store/playStore'
-import styles from './App.module.css'
-
 /*
- * App — the shell. useProjectFiles() loads the bundled example on first mount;
- * once a model exists we steer the canvas to a sensible opening conversation
- * (the first one in the first content module). Layout is the conventional
- * editor cross: toolbar on top, library left, canvas centre with the atom strip
- * and problems dock beneath it, inspector right.
+ * App.tsx — the shell: toolbar on top; project tree left; the canvas in the
+ * centre with the problems panel beneath it; the inspector right; Playtest
+ * docked at the far right. The original editor's layout.
+ *
+ * Global keys: Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z (or Ctrl+Y) redo,
+ * Ctrl/Cmd+S save, Alt+←/→ back/forward, Tab or Ctrl/Cmd+K search.
+ * Leaving with unsaved changes to a project folder asks first (the browser
+ * working copy is autosaved, so nothing else is lost on reload).
+ *
+ * window.__arboretum exposes the stores and openHandle() so browser tests
+ * can drive the real code paths (an OPFS directory handle stands in for the
+ * native folder picker, which headless browsers cannot show).
  */
 
+import { useEffect, useState } from 'react'
+import { Canvas } from '@/components/Canvas/Canvas'
+import { Inspector } from '@/components/Inspector/Inspector'
+import { PlayPanel } from '@/components/PlayPanel/PlayPanel'
+import { ProblemsPanel } from '@/components/ProblemsPanel/ProblemsPanel'
+import { ProjectTree } from '@/components/ProjectTree/ProjectTree'
+import { QuickOpen } from '@/components/QuickOpen/QuickOpen'
+import { ToastStack } from '@/components/Toast/Toast'
+import { Toolbar } from '@/components/Toolbar/Toolbar'
+import { usePlayStore } from '@/store/playStore'
+import { useProjectStore } from '@/store/projectStore'
+import { useViewStore } from '@/store/viewStore'
+import { useViewerStore } from '@/store/viewerStore'
+import styles from './App.module.css'
+
+declare global {
+  interface Window { __arboretum?: Record<string, unknown> }
+}
+
+const typing = (t: EventTarget | null) => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement
+
 export function App() {
-  const { importProject, saveBundle, saveBundleAs, exportForEngine, newProject, resetToExample } = useProjectFiles()
+  const status = useProjectStore(s => s.status)
+  const doc = useProjectStore(s => s.doc)
+  const address = useViewStore(s => s.address)
+  const leftOpen = useViewStore(s => s.leftOpen)
+  const playOpen = useViewStore(s => s.playOpen)
+  const [search, setSearch] = useState(false)
 
-  const model = useProjectStore(s => s.model)
-  const loaded = useProjectStore(s => s.loaded)
-  const undo = useProjectStore(s => s.undo)
-  const redo = useProjectStore(s => s.redo)
-  const leftPanelOpen = useGraphStore(s => s.leftPanelOpen)
-  const activeConversation = useGraphStore(s => s.activeConversation)
-  const setActiveConversation = useGraphStore(s => s.setActiveConversation)
-  const playOpen = usePlayStore(s => s.open)
-
-  // Pick an opening conversation once the model is in place — and again when
-  // a newly loaded project doesn't contain the one that was open.
   useEffect(() => {
-    if (!model || (activeConversation && model.conversations[activeConversation])) return
-    const firstContent = model.contentOrder[0]
-    const convs = Object.values(model.conversations)
-    const pick = convs
-      .filter(c => !firstContent || c.module === firstContent)
-      .sort((a, b) => a.id - b.id)[0] ?? convs.sort((a, b) => a.id - b.id)[0]
-    if (pick) setActiveConversation(key(pick.module, pick.id))
-  }, [model, activeConversation, setActiveConversation])
+    void useProjectStore.getState().init()
+    window.__arboretum = { project: useProjectStore, view: useViewStore, play: usePlayStore, viewer: useViewerStore, openHandle: (h: FileSystemDirectoryHandle) => useProjectStore.getState().openHandle(h) }
+  }, [])
 
-  // Global undo / redo.
+  // open a conversation when a project arrives (or the open one is gone)
+  useEffect(() => {
+    if (!doc) return
+    const convs = doc.project.conversations
+    if (address && doc.project.index.conversationByAddress.has(address)) return
+    const pick = convs.find(c => c.address === 'inn/marta_greeting') ?? convs.find(c => (c.file.kind ?? 'scene') === 'scene') ?? convs[0]
+    if (pick) useViewStore.getState().open(pick.address)
+  }, [doc, address])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey
-      if (mod && e.key === 's') { e.preventDefault(); saveBundle(); return }   // bundle, not the web page
-      const target = e.target as HTMLElement
-      const typing = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable
-      if (typing) return
+      const project = useProjectStore.getState()
+      if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); void project.save(); return }
+      if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearch(true); return }
+      if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); useViewStore.getState().goBack(); return }
+      if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); useViewStore.getState().goForward(); return }
+      if (typing(e.target)) return
+      if (e.key === 'Tab' && !mod && !e.shiftKey && (e.target === document.body || (e.target as HTMLElement).closest?.('[data-testid="canvas"]'))) { e.preventDefault(); setSearch(true); return }
       if (!mod) return
-      if (e.key === 'z' && !e.shiftKey) { e.preventDefault(); undo() }
-      else if ((e.key === 'z' && e.shiftKey) || e.key === 'y') { e.preventDefault(); redo() }
+      if (e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); project.undo() }
+      else if ((e.key.toLowerCase() === 'z' && e.shiftKey) || e.key.toLowerCase() === 'y') { e.preventDefault(); project.redo() }
+    }
+    const onUnload = (e: BeforeUnloadEvent) => {
+      const { doc: d, source } = useProjectStore.getState()
+      if (d?.dirty && source?.kind === 'folder') { e.preventDefault(); e.returnValue = '' }
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [undo, redo, saveBundle])
+    window.addEventListener('beforeunload', onUnload)
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('beforeunload', onUnload) }
+  }, [])
 
   return (
     <div className={styles.app}>
-      <Toolbar
-        onImport={importProject}
-        onSave={saveBundle}
-        onSaveAs={saveBundleAs}
-        onExport={exportForEngine}
-        onNewProject={() => { if (confirm('Start a blank project? Your current project will be replaced (it autosaves, but save a bundle first if unsure).')) newProject() }}
-        onResetExample={() => { if (confirm('Load the example project? This replaces your current project.')) resetToExample() }}
-      />
+      <Toolbar />
       <div className={styles.body}>
-        {leftPanelOpen && <LeftPanel />}
-        {leftPanelOpen && (
-          <div className={styles.leftResize} title="Drag to resize"
-            onPointerDown={e => {
-              e.preventDefault()
-              const startX = e.clientX
-              const startW = useGraphStore.getState().leftPanelWidth
-              const setW = useGraphStore.getState().setLeftPanelWidth
-              const onMove = (ev: PointerEvent) => setW(startW + (ev.clientX - startX))
-              const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp) }
-              window.addEventListener('pointermove', onMove)
-              window.addEventListener('pointerup', onUp)
-            }} />
-        )}
+        {leftOpen && <ProjectTree />}
         <div className={styles.center}>
           <div className={styles.canvasWrap}>
-            {loaded ? <Canvas /> : <div className={styles.booting}>Loading project…</div>}
+            {status === 'ready' ? <Canvas /> : <div className={styles.booting}>Loading project…</div>}
           </div>
-          <AtomStrip />
           <ProblemsPanel />
         </div>
         <Inspector />
         {playOpen && <PlayPanel />}
       </div>
+      {search && <QuickOpen onClose={() => setSearch(false)} />}
       <ToastStack />
     </div>
   )

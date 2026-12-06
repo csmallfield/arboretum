@@ -1,5 +1,3 @@
-import { useViewerStore } from '@/store/viewerStore'
-
 /*
  * lib/viewportMath.ts — one shared screen<->world converter.
  *
@@ -8,7 +6,10 @@ import { useViewerStore } from '@/store/viewerStore'
  * the Canvas that owns the shell rect. Rather than thread a screenToWorld
  * callback through every layer, Canvas registers its shell element here once;
  * anyone can then call screenToWorld(). Viewport comes from viewerStore.
+ * (Box selection uses it now; phase 2's node creation and wiring will too.)
  */
+
+import { useViewerStore } from '@/store/viewerStore'
 
 let shellEl: HTMLElement | null = null
 
@@ -25,20 +26,5 @@ export function screenToWorld(clientX: number, clientY: number): Pt {
   return {
     x: (clientX - rect.left) / vp.zoom + vp.x,
     y: (clientY - rect.top) / vp.zoom + vp.y,
-  }
-}
-
-/*
- * viewportCenterWorld — world coords at the centre of the visible canvas. Used
- * by the AtomStrip (and any non-pointer creation path) to drop a new node where
- * the user is looking, rather than at a fixed world origin.
- */
-export function viewportCenterWorld(): Pt {
-  const vp = useViewerStore.getState().viewport
-  if (!shellEl) return { x: vp.x, y: vp.y }
-  const rect = shellEl.getBoundingClientRect()
-  return {
-    x: rect.width / 2 / vp.zoom + vp.x,
-    y: rect.height / 2 / vp.zoom + vp.y,
   }
 }

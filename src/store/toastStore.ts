@@ -1,5 +1,11 @@
+/*
+ * store/toastStore.ts — transient notifications (bottom-right stack).
+ *
+ * push() adds one that dismisses itself after a few seconds (errors stay
+ * longer); the `toast` helpers call it from anywhere without a hook.
+ */
+
 import { create } from 'zustand'
-import { nanoid } from 'nanoid'
 
 export type ToastKind = 'success' | 'info' | 'warning' | 'error'
 
@@ -16,16 +22,18 @@ interface ToastStore {
 }
 
 const AUTO_DISMISS_MS = 3000
+const ERROR_DISMISS_MS = 7000
+let nextId = 1
 
 export const useToastStore = create<ToastStore>((set) => ({
   toasts: [],
 
   push: (message, kind = 'success') => {
-    const id = nanoid()
+    const id = String(nextId++)
     set(s => ({ toasts: [...s.toasts, { id, message, kind }] }))
     setTimeout(() => {
       set(s => ({ toasts: s.toasts.filter(t => t.id !== id) }))
-    }, AUTO_DISMISS_MS)
+    }, kind === 'error' ? ERROR_DISMISS_MS : AUTO_DISMISS_MS)
   },
 
   remove: (id) =>

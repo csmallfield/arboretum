@@ -1,0 +1,68 @@
+/*
+ * scale.test.ts — the store at Fallout scale (spec §1: thousands of
+ * conversations). A synthetic project of 2,000 conversations is loaded
+ * through the same ProjectDoc the editor uses; the test reports load time,
+ * validation time and the refresh time of one layout edit and one content
+ * edit, and requires a per-edit refresh to stay interactive. Numbers are
+ * printed so the run log records them.
+ */
+
+import { describe, expect, it } from 'vitest'
+import { loadProject, memoryFs, validateProject, type ConversationFile } from '@/bdf4'
+import { ProjectDoc } from '../doc/ProjectDoc'
+import { layoutPathOf, setPositions } from '../doc/ops'
+import { syntheticProject } from './synthetic'
+
+const ms = (t0: number) => Math.round((performance.now() - t0) * 10) / 10
+
+describe('scale', () => {
+  it('2,000 conversations: load, validate, and a layout and a content edit refresh incrementally', () => {
+    let t0 = performance.now()
+    const { texts, nodes } = syntheticProject(2000)
+    const gen = ms(t0)
+
+    t0 = performance.now()
+    const project = loadProject(memoryFs(texts))
+    const load = ms(t0)
+    t0 = performance.now()
+    const full = validateProject(project)
+    const validate = ms(t0)
+
+    t0 = performance.now()
+    const doc = ProjectDoc.fromTexts(texts)
+    const open = ms(t0)
+    expect(doc.diagnostics).toEqual(full)
+
+    const conv = doc.project.conversations.find(c => c.address.startsWith('gen/') && c.address.includes('marta_greeting'))!
+    const lp = layoutPathOf(conv.path)
+    t0 = performance.now()
+    doc.apply([{ path: lp, value: setPositions(doc.value(lp), { [conv.file.nodes[0].uid]: { x: 999, y: 999 } }) }], 'Move')
+    const layoutEdit = ms(t0)
+    const layoutReport = doc.lastRefresh!.reports[0]
+
+    const file = doc.value<ConversationFile>(conv.path)!
+    const edited = { ...file, nodes: file.nodes.map((n, i) => (i === 0 && n.type === 'line' ? { ...n, variants: n.variants.map((v, j) => (j === 0 ? { ...v, text: v.text + ' Edited.' } : v)) } : n)) }
+    t0 = performance.now()
+    doc.apply([{ path: conv.path, value: edited }], 'Retype')
+    const contentEdit = ms(t0)
+    const contentReport = doc.lastRefresh!.reports[0]
+
+    t0 = performance.now()
+    void doc.diagnostics
+    const diagnostics = ms(t0)
+
+    console.log([
+      `synthetic project: ${doc.project.conversations.length} conversations, ${nodes} nodes, ${Object.keys(texts).length} files (generated in ${gen} ms)`,
+      `loadProject: ${load} ms · validateProject: ${validate} ms · ProjectDoc open (load + validate, incremental workspace): ${open} ms`,
+      `layout edit: ${layoutEdit} ms (refresh ${Math.round(layoutReport.ms * 10) / 10} ms, scope ${layoutReport.scope}, re-checked ${layoutReport.revalidated.length})`,
+      `content edit: ${contentEdit} ms (refresh ${Math.round(contentReport.ms * 10) / 10} ms, scope ${contentReport.scope}, re-checked ${contentReport.revalidated.length})`,
+      `diagnostics list after the edits: ${diagnostics} ms (${doc.diagnostics.length} diagnostics)`,
+    ].join('\n'))
+
+    expect(nodes).toBeGreaterThan(30000)
+    expect(layoutReport).toMatchObject({ scope: 'layout', revalidated: [conv.address] })
+    expect(contentReport).toMatchObject({ scope: 'conversation', revalidated: [conv.address] })
+    expect(layoutEdit).toBeLessThan(50)
+    expect(contentEdit).toBeLessThan(50)
+  }, 120000)
+})

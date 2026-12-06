@@ -1,142 +1,110 @@
-import { useRef, useState } from 'react'
-import { useProjectStore } from '@/store/projectStore'
-import { useViewerStore } from '@/store/viewerStore'
-import { useHistoryStore } from '@/store/historyStore'
-import { useThemeStore } from '@/store/themeStore'
-import { useGraphStore } from '@/store/graphStore'
-import { useValidationStore } from '@/store/validationStore'
-import { useTooltipStore } from '@/store/tooltipStore'
-import { ContextMenu } from '@/components/ContextMenu/ContextMenu'
-import type { ContextMenuItem } from '@/components/ContextMenu/ContextMenu'
-import { TemplatePicker } from '@/components/TemplatePicker/TemplatePicker'
-import { usePlayStore } from '@/store/playStore'
-import { measureNodeHeights } from '@/lib/nodeMetrics'
-import styles from './Toolbar.module.css'
-
 /*
- * Toolbar — the top chrome. Left: wordmark + project title + panel toggles.
- * Center: undo/redo, zoom HUD, frame-all, auto-layout, theme. Right: the file lifecycle
- * (Import / Save bundle / Export for engine) and the Problems toggle with a
- * live error/warning badge.
+ * components/Toolbar/Toolbar.tsx — the top chrome (the original editor's,
+ * re-pointed at BDF 0.4).
  *
- * File model (deviation, flagged in MANIFEST): there is no browser filesystem,
- * so Save downloads a decomposed bundle that round-trips back through Import,
- * and Export downloads the same with the x-editor namespace stripped. Per-
- * module split + .bdfdb is Phase 5 proper.
+ * Left: wordmark, panel toggle, project name with its unsaved-changes state
+ * and where it lives. Centre: back / forward, undo / redo, zoom, frame all,
+ * auto-layout of the open conversation, theme. Right: the problems count
+ * (toggles the panel), ▶ Play, and the File menu (open folder, save, save
+ * all, revert, open example). A storage limitation is stated plainly.
  */
 
-interface ToolbarProps {
-  onImport: () => void
-  onSave: () => void
-  onSaveAs: () => void
-  onExport: () => void
-  onNewProject: () => void
-  onResetExample: () => void
-}
+import { useRef, useState } from 'react'
+import { ContextMenu, type ContextMenuItem } from '@/components/ContextMenu/ContextMenu'
+import { useDiagnosticIndex, useDoc } from '@/hooks/useProject'
+import { canOpenFolders } from '@/editor/persistence/fsAccess'
+import { autoLayoutConversation } from '@/store/canvasActions'
+import { usePlayStore } from '@/store/playStore'
+import { useProjectStore } from '@/store/projectStore'
+import { useThemeStore } from '@/store/themeStore'
+import { useViewerStore } from '@/store/viewerStore'
+import { useViewStore } from '@/store/viewStore'
+import styles from './Toolbar.module.css'
 
-export function Toolbar({ onImport, onSave, onSaveAs, onExport, onNewProject, onResetExample }: ToolbarProps) {
-  const projectName = useProjectStore(s => s.model?.manifest.project ?? 'Untitled project')
-  const undo = useProjectStore(s => s.undo)
-  const redo = useProjectStore(s => s.redo)
-  const canUndo = useHistoryStore(s => s.canUndo())
-  const canRedo = useHistoryStore(s => s.canRedo())
-
+export function Toolbar() {
+  const doc = useDoc()
+  const source = useProjectStore(s => s.source)
+  const lastFolder = useProjectStore(s => s.lastFolder)
+  const storageNote = useProjectStore(s => s.storageNote)
+  const project = useProjectStore.getState()
+  const diag = useDiagnosticIndex()
+  const view = useViewStore()
   const zoom = useViewerStore(s => s.viewport.zoom)
   const requestZoom = useViewerStore(s => s.requestZoom)
   const requestFrame = useViewerStore(s => s.requestFrame)
-  const autoLayout = useProjectStore(s => s.autoLayout)
-  const activeConversation = useGraphStore(s => s.activeConversation)
-
   const theme = useThemeStore(s => s.theme)
   const toggleTheme = useThemeStore(s => s.toggle)
-
-  const toggleLeftPanel = useGraphStore(s => s.toggleLeftPanel)
-  const leftPanelOpen = useGraphStore(s => s.leftPanelOpen)
-  const toggleProblems = useGraphStore(s => s.toggleProblems)
-  const togglePlay = usePlayStore(s => s.toggle)
-  const playOpen = usePlayStore(s => s.open)
-
-  const errorCount = useValidationStore(s => s.problems.filter(p => p.severity === 'error').length)
-  const warnCount = useValidationStore(s => s.problems.filter(p => p.severity === 'warning').length)
-
-  const tooltipsOn = useTooltipStore(s => s.enabled)
-  const toggleTooltips = useTooltipStore(s => s.toggle)
-
-  const fileBtnRef = useRef<HTMLButtonElement>(null)
+  const fileBtn = useRef<HTMLButtonElement>(null)
   const [fileMenu, setFileMenu] = useState<{ x: number; y: number } | null>(null)
-  const [templatesOpen, setTemplatesOpen] = useState(false)
 
-  const zoomPct = Math.round(zoom * 100)
+  const name = doc?.project.config?.name ?? source?.name ?? 'Arboretum'
+  const dirty = doc?.dirtyPaths() ?? []
+  const errors = diag?.diagnostics.filter(d => d.severity === 'error').length ?? 0
+  const warnings = diag?.diagnostics.filter(d => d.severity === 'warning').length ?? 0
+  const where = source?.kind === 'folder' ? `folder ${source.name}` : source?.kind === 'example' ? 'built-in example (browser copy)' : 'browser storage'
 
-  const openFileMenu = () => {
-    const r = fileBtnRef.current?.getBoundingClientRect()
-    setFileMenu(r ? { x: r.left, y: r.bottom + 4 } : { x: 0, y: 48 })
+  const play = () => {
+    view.setPanel('playOpen', !view.playOpen)
+    if (!view.playOpen && view.address && !usePlayStore.getState().controller) {
+      const kind = doc?.project.index.conversationByAddress.get(view.address)?.file.kind ?? 'scene'
+      if (kind === 'scene' || kind === 'bark') usePlayStore.getState().play({ kind: 'entry', conversation: view.address, entry: 'start' })
+    }
   }
+
   const fileItems: ContextMenuItem[] = [
-    { label: 'New project', onClick: onNewProject },
-    { label: 'Import project…', divider: true, onClick: onImport },
-    { label: 'Save', onClick: onSave },
-    { label: 'Save as…', onClick: onSaveAs },
-    { label: 'Export for engine', onClick: onExport },
-    { label: 'Templates…', divider: true, onClick: () => setTemplatesOpen(true) },
-    { label: 'Load example project', divider: true, onClick: onResetExample },
-    { label: tooltipsOn ? 'Tooltips: On' : 'Tooltips: Off', divider: true, onClick: toggleTooltips },
+    { label: 'Open folder…', shortcut: '', disabled: !canOpenFolders(), onClick: () => void project.openFolder() },
+    ...(lastFolder && !(source?.kind === 'folder' && source.name === lastFolder) ? [{ label: `Reopen ${lastFolder}`, onClick: () => void project.reopenFolder() }] : []),
+    { label: 'Save', shortcut: 'Ctrl+S', divider: true, onClick: () => void project.save() },
+    { label: 'Save all (rewrite every file canonically)', disabled: source?.kind !== 'folder', onClick: () => void project.save(true) },
+    { label: source?.kind === 'folder' ? 'Revert to disk' : 'Reset example', danger: true, onClick: () => void project.revert() },
+    { label: 'Open example (Wayside)', divider: true, onClick: () => project.openExample() },
   ]
 
   return (
     <header className={styles.toolbar}>
       <div className={styles.left}>
-        <span className={`${styles.wordmark} text-display`}>
-          <LeafIcon />
-          <span>Arboretum</span>
-        </span>
+        <span className={`${styles.wordmark} text-display`}><LeafIcon /><span>Arboretum</span></span>
         <span className={styles.divider} aria-hidden="true" />
-        <button className={styles.panelToggle} onClick={toggleLeftPanel}
-          title="Toggle library panel" aria-pressed={leftPanelOpen}>
-          <PanelIcon />
-        </button>
-        <span className={styles.projectName} title="Project">{projectName}</span>
+        <button className={styles.panelToggle} onClick={() => view.setPanel('leftOpen', !view.leftOpen)} title="Toggle project panel" aria-pressed={view.leftOpen}><PanelIcon /></button>
+        <span className={styles.projectName} title={`${name} — ${where}`}>{name}</span>
+        <span className={styles.saveState} data-dirty={dirty.length > 0 || undefined} title={dirty.length ? `Unsaved: ${dirty.join(', ')}` : `Saved (${where})`}>
+          {dirty.length ? `● ${dirty.length} unsaved` : 'saved'}
+        </span>
+        {storageNote && <span className={styles.note} title={storageNote}>browser storage only</span>}
       </div>
 
       <div className={styles.center}>
         <div className={styles.group}>
-          <button className={styles.iconBtn} onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">↩</button>
-          <button className={styles.iconBtn} onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Y)" aria-label="Redo">↪</button>
+          <button className={styles.iconBtn} onClick={view.goBack} disabled={!view.back.length} title="Back (Alt+←)" aria-label="Back">←</button>
+          <button className={styles.iconBtn} onClick={view.goForward} disabled={!view.forward.length} title="Forward (Alt+→)" aria-label="Forward">→</button>
+        </div>
+        <div className={styles.group}>
+          <button className={styles.iconBtn} onClick={project.undo} disabled={!doc?.canUndo} title={doc?.undoLabel ? `Undo ${doc.undoLabel} (Ctrl+Z)` : 'Undo (Ctrl+Z)'} aria-label="Undo">↩</button>
+          <button className={styles.iconBtn} onClick={project.redo} disabled={!doc?.canRedo} title={doc?.redoLabel ? `Redo ${doc.redoLabel} (Ctrl+Shift+Z)` : 'Redo (Ctrl+Shift+Z)'} aria-label="Redo">↪</button>
         </div>
         <div className={styles.zoomHud}>
-          <button className={styles.zoomBtn} onClick={() => requestZoom({ type: 'out' })} title="Zoom out">−</button>
-          <button className={styles.zoomPct} onClick={() => requestZoom({ type: 'reset' })} title="Reset zoom">{zoomPct}%</button>
-          <button className={styles.zoomBtn} onClick={() => requestZoom({ type: 'in' })} title="Zoom in">+</button>
+          <button className={styles.zoomBtn} onClick={() => requestZoom({ type: 'out' })} title="Zoom out" aria-label="Zoom out">−</button>
+          <button className={styles.zoomPct} onClick={() => requestZoom({ type: 'reset' })} title="Reset zoom">{Math.round(zoom * 100)}%</button>
+          <button className={styles.zoomBtn} onClick={() => requestZoom({ type: 'in' })} title="Zoom in" aria-label="Zoom in">+</button>
         </div>
         <button className={styles.iconBtn} onClick={requestFrame} title="Frame all (F)" aria-label="Frame all"><FrameIcon /></button>
-        {/* re-lay-out the open conversation (one undo step), then frame it */}
-        <button className={styles.iconBtn} disabled={!activeConversation} title="Auto-layout this conversation" aria-label="Auto-layout"
-          onClick={() => { if (!activeConversation) return; autoLayout(activeConversation, measureNodeHeights()); requestFrame() }}>
-          <LayoutIcon />
-        </button>
-        <button className={styles.iconBtn} onClick={toggleTheme}
-          title={theme === 'dark' ? 'Light mode' : 'Dark mode'} aria-label="Toggle theme">
-          {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
-        </button>
+        <button className={styles.iconBtn} disabled={!view.address} title="Auto-layout this conversation (one undo step)" aria-label="Auto-layout"
+          onClick={() => { if (view.address) { autoLayoutConversation(view.address); requestAnimationFrame(requestFrame) } }}><LayoutIcon /></button>
+        <button className={styles.iconBtn} onClick={toggleTheme} title={theme === 'dark' ? 'Light theme' : 'Dark theme'} aria-label="Toggle theme">{theme === 'dark' ? <SunIcon /> : <MoonIcon />}</button>
       </div>
 
       <div className={styles.right}>
-        <button className={styles.problemsBtn} onClick={togglePlay} aria-pressed={playOpen}
-          title="Playtest the open conversation">
-          ▶ Play
-        </button>
-        <button className={styles.problemsBtn} onClick={toggleProblems} title="Toggle problems panel">
+        <button className={styles.problemsBtn} onClick={() => view.setPanel('problemsOpen', !view.problemsOpen)} aria-pressed={view.problemsOpen} title="Toggle the problems panel">
           Problems
-          {errorCount > 0 && <span className={`${styles.badge} ${styles.badgeErr}`}>{errorCount}</span>}
-          {warnCount > 0 && <span className={`${styles.badge} ${styles.badgeWarn}`}>{warnCount}</span>}
+          {errors > 0 && <span className={`${styles.badge} ${styles.badgeErr}`}>{errors}</span>}
+          {warnings > 0 && <span className={`${styles.badge} ${styles.badgeWarn}`}>{warnings}</span>}
+          {errors + warnings === 0 && <span className={`${styles.badge} ${styles.badgeOk}`}>0</span>}
         </button>
-        <button ref={fileBtnRef} className={styles.action} onClick={openFileMenu} aria-haspopup="menu">File ▾</button>
+        <button className={styles.playBtn} onClick={play} aria-pressed={view.playOpen} title="Playtest (the open conversation)">▶ Play</button>
+        <button ref={fileBtn} className={styles.action} aria-haspopup="menu"
+          onClick={() => { const r = fileBtn.current?.getBoundingClientRect(); setFileMenu(r ? { x: r.right - 260, y: r.bottom + 4 } : { x: 0, y: 48 }) }}>File ▾</button>
       </div>
-
-      {fileMenu && (
-        <ContextMenu x={fileMenu.x} y={fileMenu.y} items={fileItems} onClose={() => setFileMenu(null)} />
-      )}
-      {templatesOpen && <TemplatePicker onClose={() => setTemplatesOpen(false)} />}
+      {fileMenu && <ContextMenu x={fileMenu.x} y={fileMenu.y} items={fileItems} onClose={() => setFileMenu(null)} />}
     </header>
   )
 }

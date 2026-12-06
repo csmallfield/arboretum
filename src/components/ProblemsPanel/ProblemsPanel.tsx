@@ -1,100 +1,59 @@
-import { useValidationStore } from '@/store/validationStore'
-import { useGraphStore } from '@/store/graphStore'
-import { useProjectStore, entryConvKey } from '@/store/projectStore'
-import { useSelectionStore } from '@/store/selectionStore'
-import { key } from '@/types/model'
-import type { Problem } from '@/lib/validate'
-import styles from './ProblemsPanel.module.css'
-
 /*
- * ProblemsPanel — the bottom dock surfacing live refcheck output (design §13).
- * Clicking a problem navigates to its target: opens the owning conversation,
- * selects the node/link, and points the Inspector at it. Variables and
- * conversations have no canvas node, so they only steer the Inspector/graph
- * where that's meaningful.
+ * components/ProblemsPanel/ProblemsPanel.tsx — every diagnostic the library
+ * reports for the current (unsaved) project, live: severity, code, message,
+ * file and path; grouped by file, filterable by severity and by file. A
+ * click goes to the node, scenario or declaration (navigate.ts).
  */
 
+import { useMemo, useState } from 'react'
+import type { Severity } from '@/bdf4'
+import { useDiagnosticIndex, useProject } from '@/hooks/useProject'
+import { useViewStore } from '@/store/viewStore'
+import { navigateTo } from './navigate'
+import styles from './ProblemsPanel.module.css'
+
 export function ProblemsPanel() {
-  const open = useGraphStore(s => s.problemsOpen)
-  const setProblemsOpen = useGraphStore(s => s.setProblemsOpen)
-  const problems = useValidationStore(s => s.problems)
-
-  if (!open) return null
-
-  const errors = problems.filter(p => p.severity === 'error')
-  const warnings = problems.filter(p => p.severity === 'warning')
-
+  const open = useViewStore(s => s.problemsOpen)
+  const setPanel = useViewStore(s => s.setPanel)
+  const diag = useDiagnosticIndex()
+  const project = useProject()
+  const [show, setShow] = useState<Record<Severity, boolean>>({ error: true, warning: true, info: false })
+  const [file, setFile] = useState('')
+  const all = useMemo(() => diag?.diagnostics ?? [], [diag?.diagnostics])
+  const counts = { error: 0, warning: 0, info: 0 }
+  for (const d of all) counts[d.severity]++
+  const shown = all.filter(d => show[d.severity] && (!file || d.file.toLowerCase().includes(file.toLowerCase())))
+  const groups = new Map<string, typeof shown>()
+  for (const d of shown) groups.set(d.file, [...(groups.get(d.file) ?? []), d])
+  if (!open || !project) return null
   return (
-    <section className={styles.panel}>
+    <section className={styles.panel} aria-label="Problems" data-no-wheel="">
       <header className={styles.head}>
         <span className={styles.title}>Problems</span>
-        <span className={styles.counts}>
-          <span className={styles.errCount}>{errors.length} errors</span>
-          <span className={styles.warnCount}>{warnings.length} warnings</span>
-        </span>
-        <button className={styles.closeBtn} onClick={() => setProblemsOpen(false)} aria-label="Close problems">×</button>
+        {(['error', 'warning', 'info'] as const).map(s => (
+          <button key={s} className={styles.toggle} data-severity={s} aria-pressed={show[s]} onClick={() => setShow(v => ({ ...v, [s]: !v[s] }))}>
+            {counts[s]} {s === 'info' ? 'info' : `${s}${counts[s] === 1 ? '' : 's'}`}
+          </button>
+        ))}
+        <input className={styles.fileFilter} placeholder="Filter by file…" value={file} onChange={e => setFile(e.target.value)} aria-label="Filter problems by file" spellCheck={false} />
+        <button className={styles.closeBtn} onClick={() => setPanel('problemsOpen', false)} aria-label="Close problems">×</button>
       </header>
       <div className={styles.list}>
-        {problems.length === 0 && <div className={styles.clean}>No problems — model validates clean.</div>}
-        {problems.map((p, i) => (
-          <button key={i} className={styles.item} onClick={() => navigateTo(p)}>
-            <span className={`${styles.icon} ${p.severity === 'error' ? styles.iconErr : styles.iconWarn}`}>
-              {p.severity === 'error' ? '✕' : '!'}
-            </span>
-            <span className={styles.msg}>{p.message}</span>
-            <span className={styles.target}>{targetLabel(p)}</span>
-          </button>
+        {shown.length === 0 && <div className={styles.clean}>{all.length === 0 ? 'No problems — the project validates clean.' : 'No problems match the filters.'}</div>}
+        {[...groups].map(([f, list]) => (
+          <div key={f} className={styles.group}>
+            <div className={styles.groupHead}>{f}<span className={styles.groupCount}>{list.length}</span></div>
+            {list.map((d, i) => (
+              <button key={i} className={styles.item} onClick={() => navigateTo(d, project)}>
+                <span className={`${styles.icon} ${styles[`icon_${d.severity}`]}`}>{d.severity === 'error' ? '✕' : d.severity === 'warning' ? '!' : 'i'}</span>
+                <span className={styles.code}>{d.code}</span>
+                <span className={styles.msg}>{d.message}</span>
+                {d.path && <span className={styles.target}>{d.path}</span>}
+              </button>
+            ))}
+          </div>
         ))}
       </div>
     </section>
   )
-}
-
-function targetLabel(p: Problem): string {
-  switch (p.target.kind) {
-    case 'entry': return p.target.key
-    case 'asset': return p.target.key
-    case 'link': return `link ${p.target.id}`
-    case 'variable': return p.target.name
-    case 'conversation': return p.target.key
-    case 'project': return 'project'
-  }
-}
-
-function navigateTo(p: Problem) {
-  const graph = useGraphStore.getState()
-  const sel = useSelectionStore.getState()
-  const model = useProjectStore.getState().model
-  if (!model) return
-
-  switch (p.target.kind) {
-    case 'entry': {
-      graph.setActiveConversation(entryConvKey(p.target.key))
-      sel.select(p.target.key)
-      graph.setInspectorTarget({ kind: 'entry', key: p.target.key })
-      break
-    }
-    case 'asset': {
-      sel.select(p.target.key)
-      graph.setInspectorTarget({ kind: 'asset', key: p.target.key })
-      break
-    }
-    case 'link': {
-      const id = p.target.id
-      const l = model.links.find(x => x.id === id)
-      if (l) graph.setActiveConversation(key(l.origin_module, l.origin_conversation_id))
-      sel.select(`edge:${id}`)
-      graph.setInspectorTarget({ kind: 'link', id })
-      break
-    }
-    case 'conversation': {
-      graph.setActiveConversation(p.target.key)
-      break
-    }
-    case 'project':
-      break
-    case 'variable':
-      graph.setInspectorTarget({ kind: 'variable', name: p.target.name })
-      break
-  }
 }

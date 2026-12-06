@@ -1,9 +1,0 @@
-- creating nodes in quick succession from the atom menubar doesn't make an offset yet. Might have been defered.
-
--text being added in the inspector only shows on the node once clicking in the canvas, would be nice to have it added live as one types. Minor feature.
-
-- right-click menu for nodes, copy /paste, duplicate, etc.
-
-- copy and paste of nodes not working, could be that it was defered which is fine.
-
--How is the module authored? I am seeing region_north or region_south on graphs but I don't know where that is controlled or if it's accessible yet.

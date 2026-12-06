@@ -1,6 +1,5 @@
 /*
- * Brainboard Global Styles
- * Imports token file, applies base reset, sets typography defaults.
+ * styles/globals.css — base reset and typography defaults (from Brainboard).
  * Component-specific styles live in their own CSS Modules.
  */
 
@@ -36,6 +35,8 @@ body {
   line-height: var(--leading-normal);
   color: var(--color-text-primary);
   background-color: var(--color-surface-base);
+  /* Inter's contextual alternates turn "5x8" into "5×8" — wrong inside uids and code */
+  font-feature-settings: 'calt' 0;
 
   /*
    * overflow: clip (not hidden). `hidden` clips overflow but still makes the
@@ -113,8 +114,9 @@ body {
 
 /* --- Interactive base styles --- */
 
-button {
+button, select {
   font-family: var(--font-ui);
+  font-feature-settings: 'calt' 0;
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   font-variation-settings: 'wght' 500;

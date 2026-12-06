@@ -1,5 +1,7 @@
 /*
- * Brainboard Design Tokens
+ * styles/tokens.css — Arboretum's design tokens (from Brainboard): a raw
+ * palette, then semantic tokens per theme (dark, light), then
+ * theme-independent ones. Components use only the semantic tokens.
  */
 
 /* ==========================================================================
@@ -123,6 +125,7 @@
 
   --color-grid-dot:  rgba(255, 255, 255, 0.12);
   --color-grid-size: 24px;
+  --color-wire:      var(--_raw-ink-6);
 
   --shadow-sm:            0 1px 3px rgba(0, 0, 0, 0.5);
   --shadow-md:            0 4px 12px rgba(0, 0, 0, 0.6);
@@ -181,6 +184,7 @@
   /* Darker dots on light canvas */
   --color-grid-dot:  rgba(0, 0, 0, 0.3);
   --color-grid-size: 24px;
+  --color-wire:      var(--_raw-muted-2);
 
   --shadow-sm:            0 1px 3px rgba(0, 0, 0, 0.1);
   --shadow-md:            0 4px 12px rgba(0, 0, 0, 0.12);
