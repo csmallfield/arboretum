@@ -64,7 +64,8 @@ describe('Wayside fixture', () => {
 
 describe('indexes', () => {
   const p = wayside()
-  const addresses = (refs: { conversation: string }[] | undefined) => [...new Set((refs ?? []).map(r => r.conversation))].sort()
+  const addresses = (refs: { conversation?: string }[] | undefined) => [...new Set((refs ?? []).flatMap(r => (r.conversation === undefined ? [] : [r.conversation])))].sort()
+  const rules = (refs: { rule?: string }[] | undefined) => [...new Set((refs ?? []).flatMap(r => (r.rule === undefined ? [] : [r.rule])))].sort()
 
   it('finds conversations, nodes and lines by uid and address', () => {
     const marta = p.index.conversationByAddress.get('inn/marta_greeting')!
@@ -88,6 +89,42 @@ describe('indexes', () => {
     expect(addresses(p.index.uses.functions.get('distance'))).toEqual(['barks/patron_barks'])
     expect(addresses(p.index.uses.commands.get('start_combat'))).toEqual(['inn/cellar_dispute'])
     expect(addresses(p.index.uses.speakers.get('bryn'))).toEqual(['road/bryn_farewell', 'road/bryn_pedlar'])
+  })
+
+  it('records what each rule uses, and rules among the uses of variables, entities and other rules', () => {
+    expect(p.index.ruleUses.get('raid_news')).toEqual({ variables: [], entityVariables: ['Event.stage'], functions: [], entities: ['raid'], rules: [] })
+    expect(p.index.ruleUses.get('served_today')).toEqual({ variables: ['world.day'], entityVariables: ['Character.last_served_day'], functions: [], entities: [], rules: [] })
+    expect(p.index.ruleUses.get('haggle_bonus')).toEqual({ variables: [], entityVariables: ['Character.rep'], functions: [], entities: [], rules: [] })
+    // find-usages sees rules beside conversations
+    expect(rules(p.index.uses.variables.get('world.day'))).toEqual(['served_today'])
+    expect(rules(p.index.uses.entityVariables.get('Character.rep'))).toEqual(['haggle_bonus'])
+    expect(rules(p.index.uses.entities.get('raid'))).toEqual(['raid_news'])
+    expect(p.index.uses.entities.get('raid')?.find(r => r.rule)).toEqual({ rule: 'raid_news', file: 'rules/inn.rules.json', path: 'rules.raid_news.expr' })
+    // calls of a rule are rule uses, not function uses
+    expect(addresses(p.index.uses.rules.get('raid_news'))).toEqual(['inn/marta_greeting', 'road/wandering_pedlar'])
+    expect(addresses(p.index.uses.rules.get('haggle_bonus'))).toEqual(['inn/marta_greeting', 'road/wandering_pedlar'])
+    expect(p.index.uses.functions.has('raid_news')).toBe(false)
+    expect(addresses(p.index.uses.entities.get('marta'))).toContain('inn/marta_greeting')
+  })
+
+  it('records a rule calling a rule and a function', () => {
+    const H = { format: 'bdf', version: '0.4' }
+    const files: Record<string, unknown> = {
+      'project.json': { ...H, name: 'R', source_locale: 'en' },
+      'schema/core.schema.json': { ...H,
+        variables: { gold: { type: 'int', default: 0 } },
+        functions: { price: { args: { item: 'ref:Item' }, returns: 'int' } },
+        types: { Person: { speaks: true, fields: { name: 'string' } }, Item: { fields: { name: 'string' } } } },
+      'entities/main.entities.json': { ...H, entities: { hero: { type: 'Person', player: true, fields: { name: 'Hero' } }, key: { type: 'Item', fields: { name: 'Key' } } } },
+      'rules/main.rules.json': { ...H, rules: {
+        cost: { returns: 'int', expr: 'price(key)' },
+        affordable: { returns: 'bool', expr: 'gold >= cost() and pc.name != \'\'' },
+      } },
+    }
+    const q = loadProject(memoryFs(Object.fromEntries(Object.entries(files).map(([path, v]) => [path, formatFile(shapeOfKind(classifyPath(path)!.kind), v)]))))
+    expect(q.index.ruleUses.get('affordable')).toEqual({ variables: ['gold'], entityVariables: [], functions: [], entities: ['hero'], rules: ['cost'] })
+    expect(q.index.ruleUses.get('cost')).toEqual({ variables: [], entityVariables: [], functions: ['price'], entities: ['key'], rules: [] })
+    expect(rules(q.index.uses.rules.get('cost'))).toEqual(['affordable'])
   })
 
   it('orders dispatch candidates by priority, then specificity', () => {

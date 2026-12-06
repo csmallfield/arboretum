@@ -26,7 +26,7 @@ export { resolveName, parseTypeName, tyName, type Scope, type Ty, type Resolutio
 export { routesOf, defaultRoute, type Route } from './routing'
 export { loadProject } from './load'
 export { conversationScopes, type Project, type LoadedConversation, type SourceFile } from './model'
-export type { ProjectIndex, Reference, DispatchCandidate } from './indexes'
+export type { ProjectIndex, Reference, DispatchCandidate, RuleUses } from './indexes'
 export { validateProject } from './validate'
 export { buildPack, type BuildOptions, type BuildResult } from './build'
 export type { CExpr, CEntity, CRoot, CTarget, CText, CTextPart, Memory, NumType } from './compiled'
