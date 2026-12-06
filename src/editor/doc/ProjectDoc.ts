@@ -172,6 +172,25 @@ export class ProjectDoc {
     return r
   }
 
+  /** Run several applies as ONE undo step (a gesture that edits in parts: delete nodes, scenarios and notes at once). */
+  batch<T>(label: string, fn: () => T): T {
+    const start = this.undoStack.length
+    const result = fn()
+    const steps = this.undoStack.splice(start)
+    if (steps.length) {
+      const changes: StepChange[] = []
+      for (const s of steps) {
+        for (const c of s.changes) {
+          const prev = changes.find(x => x.path === c.path)
+          if (prev) prev.after = c.after
+          else changes.push({ ...c })
+        }
+      }
+      this.undoStack.push({ label, changes })
+    }
+    return result
+  }
+
   /** Close the current coalescing burst: the next edit starts a new undo step (a field lost focus). */
   breakCoalescing(): void {
     const last = this.undoStack[this.undoStack.length - 1]

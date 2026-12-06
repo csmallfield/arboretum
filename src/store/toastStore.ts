@@ -13,27 +13,32 @@ export interface Toast {
   id:      string
   message: string
   kind:    ToastKind
+  /** a button on the toast (Undo after a delete) */
+  action?: { label: string; run: () => void }
+  /** more lines (what a delete cleared) */
+  details?: string[]
 }
 
 interface ToastStore {
   toasts: Toast[]
-  push:   (message: string, kind?: ToastKind) => void
+  push:   (message: string, kind?: ToastKind, extra?: Pick<Toast, 'action' | 'details'>) => void
   remove: (id: string) => void
 }
 
 const AUTO_DISMISS_MS = 3000
 const ERROR_DISMISS_MS = 7000
+const ACTION_DISMISS_MS = 8000
 let nextId = 1
 
 export const useToastStore = create<ToastStore>((set) => ({
   toasts: [],
 
-  push: (message, kind = 'success') => {
+  push: (message, kind = 'success', extra = {}) => {
     const id = String(nextId++)
-    set(s => ({ toasts: [...s.toasts, { id, message, kind }] }))
+    set(s => ({ toasts: [...s.toasts.slice(-4), { id, message, kind, ...extra }] }))
     setTimeout(() => {
       set(s => ({ toasts: s.toasts.filter(t => t.id !== id) }))
-    }, kind === 'error' ? ERROR_DISMISS_MS : AUTO_DISMISS_MS)
+    }, kind === 'error' ? ERROR_DISMISS_MS : extra.action ? ACTION_DISMISS_MS : AUTO_DISMISS_MS)
   },
 
   remove: (id) =>
@@ -46,4 +51,6 @@ export const toast = {
   info:    (msg: string) => useToastStore.getState().push(msg, 'info'),
   warning: (msg: string) => useToastStore.getState().push(msg, 'warning'),
   error:   (msg: string) => useToastStore.getState().push(msg, 'error'),
+  /** an info toast with a button (Undo) and optional detail lines */
+  action:  (msg: string, action: Toast['action'], details?: string[]) => useToastStore.getState().push(msg, 'info', { action, details }),
 }

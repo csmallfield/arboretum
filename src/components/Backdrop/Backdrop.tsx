@@ -6,26 +6,31 @@
  * inside it; the handles resize it. Both are written straight to the DOM
  * during the gesture and committed once (store/canvasActions.ts
  * moveBackdrop: one layout edit, one undo step) — the original editor's
- * technique. The colour is a swatch name or any CSS colour from the file.
+ * technique. The colour is a swatch name (the library's SWATCHES; anything
+ * else is layout.bad_color and drawn in the neutral colour). A click selects
+ * it (the inspector edits title, colour and size); a double-click on the
+ * title edits it in place.
  */
 
-import { memo, useCallback } from 'react'
-import type { Backdrop } from '@/bdf4'
+import { memo, useCallback, useState } from 'react'
+import { isSwatch, type Backdrop } from '@/bdf4'
 import { allItems } from '@/lib/canvasRegistry'
 import { moveBackdrop } from '@/store/canvasActions'
+import { edits } from '@/store/editActions'
+import { useProjectStore } from '@/store/projectStore'
+import { useViewStore } from '@/store/viewStore'
 import { useViewerStore } from '@/store/viewerStore'
 import styles from './Backdrop.module.css'
-
-const SWATCHES = new Set(['amber', 'sage', 'sky', 'sand', 'violet', 'rose', 'slate', 'fog', 'crimson', 'emerald', 'cobalt', 'gold', 'coral', 'lilac', 'teal', 'pine', 'rust', 'mauve', 'periwinkle', 'mint', 'ochre', 'lavender', 'jade', 'wine'])
 const MIN_W = 160, MIN_H = 80
 
 type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
 const HANDLES: Handle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
 
-export const BackdropView = memo(function BackdropView({ b, index, address }: { b: Backdrop; index: number; address: string }) {
-  const swatch = b.color && SWATCHES.has(b.color) ? b.color : undefined
-  // a colour from the file that is not a swatch name is data, applied as a custom property
-  const style = { transform: `translate(${b.x}px, ${b.y}px)`, width: b.w, height: b.h, ...(b.color && !swatch ? { '--bd-color': b.color } : {}) } as React.CSSProperties
+export const BackdropView = memo(function BackdropView({ b, address, selected }: { b: Backdrop; address: string; selected: boolean }) {
+  const swatch = b.color && isSwatch(b.color) ? b.color : undefined
+  const style = { transform: `translate(${b.x}px, ${b.y}px)`, width: b.w, height: b.h } as React.CSSProperties
+  const [editing, setEditing] = useState(false)
+  const select = () => useViewStore.getState().select([b.uid], { kind: 'board', address, uid: b.uid })
 
   const onHeaderDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
@@ -51,13 +56,13 @@ export const BackdropView = memo(function BackdropView({ b, index, address }: { 
     const onUp = (u: PointerEvent) => {
       header.removeEventListener('pointermove', onMove)
       header.removeEventListener('pointerup', onUp)
-      if (!moved) return
+      if (!moved) { select(); return }
       const dx = (u.clientX - sx) / zoom, dy = (u.clientY - sy) / zoom
-      moveBackdrop(address, index, { x: b.x + dx, y: b.y + dy, w: b.w, h: b.h }, Object.fromEntries(els.map(({ id, p }) => [id, { x: p.x + dx, y: p.y + dy }])))
+      moveBackdrop(address, b.uid, { x: b.x + dx, y: b.y + dy, w: b.w, h: b.h }, Object.fromEntries(els.map(({ id, p }) => [id, { x: p.x + dx, y: p.y + dy }])))
     }
     header.addEventListener('pointermove', onMove)
     header.addEventListener('pointerup', onUp)
-  }, [b, index, address])
+  }, [b, address]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const onHandleDown = useCallback((e: React.PointerEvent<HTMLDivElement>, h: Handle) => {
     e.stopPropagation()
@@ -82,16 +87,22 @@ export const BackdropView = memo(function BackdropView({ b, index, address }: { 
     const onUp = (u: PointerEvent) => {
       el.removeEventListener('pointermove', onMove)
       el.removeEventListener('pointerup', onUp)
-      moveBackdrop(address, index, calc((u.clientX - sx) / zoom, (u.clientY - sy) / zoom))
+      moveBackdrop(address, b.uid, calc((u.clientX - sx) / zoom, (u.clientY - sy) / zoom))
     }
     el.addEventListener('pointermove', onMove)
     el.addEventListener('pointerup', onUp)
-  }, [b, index, address])
+  }, [b, address])
 
   return (
-    <div data-backdrop={index} className={styles.backdrop} data-swatch={swatch} data-custom={b.color && !swatch ? 'true' : undefined} style={style}>
-      <div className={styles.header} onPointerDown={onHeaderDown} title="Drag to move the group">
-        <span className={styles.title}>{b.title ?? 'Backdrop'}</span>
+    <div data-backdrop={b.uid} data-item-board={b.uid} className={styles.backdrop} data-swatch={swatch} data-selected={selected || undefined} style={style}>
+      <div className={styles.header} onPointerDown={editing ? undefined : onHeaderDown} title="Drag to move the group; double-click to rename" onClick={e => e.stopPropagation()}
+        onDoubleClick={e => { e.stopPropagation(); setEditing(true) }}>
+        {editing ? (
+          <input className={styles.titleInput} defaultValue={b.title ?? ''} autoFocus aria-label="backdrop title" data-testid="backdrop-title-inplace"
+            onPointerDown={e => e.stopPropagation()}
+            onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setEditing(false) }}
+            onBlur={e => { const d = useProjectStore.getState().doc; if (d && e.currentTarget.value !== (b.title ?? '')) edits.setBoardItem(d, address, b.uid, { title: e.currentTarget.value }, 'Rename backdrop'); setEditing(false) }} />
+        ) : <span className={styles.title}>{b.title ?? 'Backdrop'}</span>}
       </div>
       {HANDLES.map(h => <div key={h} className={`${styles.handle} ${styles[`handle_${h}`]}`} onPointerDown={e => onHandleDown(e, h)} />)}
     </div>

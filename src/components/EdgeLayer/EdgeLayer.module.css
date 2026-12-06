@@ -18,3 +18,14 @@
 .hot { stroke: var(--color-accent); stroke-width: 2.5; }
 .live { stroke: var(--color-status-success); stroke-width: 3; }
 .scenario { stroke-dasharray: 5 5; stroke: var(--color-accent); opacity: 0.7; }
+.hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
+.hit:hover + .edge { stroke: var(--color-accent-hover); }
+.selected { stroke: var(--color-accent); stroke-width: 3.5; filter: drop-shadow(0 0 4px var(--color-accent-muted)); }
+.otherwise { stroke-dasharray: 6 4; }
+.temp { stroke: var(--color-accent); stroke-dasharray: 6 4; stroke-width: 2.5; pointer-events: none; }
+.handle { fill: var(--color-surface-base); stroke: var(--color-accent); stroke-width: 3; pointer-events: all; cursor: grab; }
+.handle:hover { fill: var(--color-accent); }
+.label, .labelBg { font-family: var(--font-ui); font-size: 12px; font-weight: 600; dominant-baseline: auto; }
+.label { fill: var(--color-accent-hover); }
+.labelBg { stroke: var(--color-surface-base); stroke-width: 5px; stroke-linejoin: round; fill: var(--color-surface-base); }
+:global([data-theme="light"]) .label { fill: var(--color-accent); }

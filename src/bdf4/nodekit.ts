@@ -23,7 +23,7 @@
 import type { Project } from './model'
 import { partnerType, roleTypes } from './model'
 import { parseTypeName } from './scope'
-import type { Action, Case, ConversationFile, Node, NodeType, Option, TypeName, Variant } from './types'
+import type { Action, Case, ConversationFile, ConversationKind, Node, NodeType, Option, TypeName, Variant } from './types'
 import type { UidKind } from './uid'
 
 export type Gen = (kind: UidKind) => string
@@ -108,3 +108,19 @@ export function moveRow<T>(list: readonly T[], from: number, to: number): T[] {
   out.splice(Math.max(0, Math.min(out.length, to)), 0, item)
   return out
 }
+
+/** What in the graph a kind does not allow (an empty list: the change is fine). */
+export function kindBlockers(f: ConversationFile, kind: ConversationKind): string[] {
+  const out: string[] = []
+  if ((kind === 'topic' || kind === 'logic') && f.dispatch) out.push(`a ${kind} is never dispatched: remove the dispatch block`)
+  if (kind === 'logic') {
+    const content = f.nodes.filter(n => n.type === 'line' || n.type === 'choice').length
+    if (content) out.push(`a logic graph has no content: ${content} Line/Choice node${content === 1 ? '' : 's'}`)
+  }
+  if (kind === 'bark') {
+    const choices = f.nodes.filter(n => n.type === 'choice').length
+    if (choices) out.push(`a bark cannot present a Choice (${choices})`)
+  }
+  return out
+}
+

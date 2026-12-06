@@ -8,7 +8,9 @@
  * from lib/canvasRegistry), so a 300-node conversation drags at frame rate.
  * On release the whole move is committed once — one layout-file edit, one
  * undo step (store/canvasActions.ts moveItems). A press without movement is
- * a click (selection is handled by the item).
+ * a click (selection is handled by the item). The pointer is followed on
+ * the window rather than captured, so a click or double-click still reaches
+ * the element under it (a row, a text being double-clicked to edit).
  */
 
 import { useCallback } from 'react'
@@ -31,8 +33,6 @@ export function useItemDrag(id: string, address: string) {
     if (e.shiftKey) { view.toggleSelected(id); return }
     if (!view.selected.has(id)) view.select([id])
 
-    const handle = e.currentTarget
-    handle.setPointerCapture(e.pointerId)
     const zoom = useViewerStore.getState().viewport.zoom
     const startX = e.clientX, startY = e.clientY
     const ids = [...useViewStore.getState().selected].filter(x => itemAt(x))
@@ -59,15 +59,15 @@ export function useItemDrag(id: string, address: string) {
       }
     }
     const onUp = (ue: PointerEvent) => {
-      handle.removeEventListener('pointermove', onMove)
-      handle.removeEventListener('pointerup', onUp)
-      handle.removeEventListener('pointercancel', onUp)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
       if (!dragging) return
       const dx = (ue.clientX - startX) / zoom, dy = (ue.clientY - startY) / zoom
       moveItems(address, Object.fromEntries([...start].map(([x, s]) => [x, { x: s.x + dx, y: s.y + dy }])), ids.length > 1 ? `Move ${ids.length} items` : 'Move node')
     }
-    handle.addEventListener('pointermove', onMove)
-    handle.addEventListener('pointerup', onUp)
-    handle.addEventListener('pointercancel', onUp)
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
   }, [id, address])
 }

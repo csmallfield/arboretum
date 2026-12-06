@@ -108,3 +108,11 @@
   padding: 2px var(--space-2);
   border-radius: var(--radius-sm);
 }
+.itemRow { display: flex; align-items: center; gap: 6px; padding-right: 8px; }
+.itemRow .item { flex: 1; min-width: 0; }
+.fix {
+  flex-shrink: 0; font-size: var(--text-2xs); font-weight: var(--weight-semibold); color: var(--color-text-on-accent);
+  background: var(--color-accent); border-radius: var(--radius-xs); padding: 2px 8px; white-space: nowrap;
+}
+.fix:hover { background: var(--color-accent-hover); }
+.fix:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 1px; }

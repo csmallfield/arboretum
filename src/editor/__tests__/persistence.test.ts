@@ -55,3 +55,19 @@ describe('persistence', () => {
     expect(await store.load()).toBeNull()
   })
 })
+
+describe('files changed on disk', () => {
+  it('notices a file modified or deleted behind the editor and nothing else', async () => {
+    const { memoryDirectory } = await import('../persistence/directory')
+    const { DiskStamps } = await import('../persistence/session')
+    const dir = memoryDirectory('p', { 'a.json': '1', 'b.json': '2' })
+    const stamps = new DiskStamps()
+    await stamps.record(dir, ['a.json', 'b.json'])
+    expect(await stamps.changed(dir)).toEqual([])
+    dir.touch('a.json', '11')
+    await dir.remove('b.json')
+    expect(await stamps.changed(dir)).toEqual(['a.json', 'b.json'])
+    await stamps.record(dir, ['a.json'])
+    expect(await stamps.changed(dir, ['a.json'])).toEqual([])
+  })
+})

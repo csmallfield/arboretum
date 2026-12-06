@@ -1,9 +1,8 @@
 /*
- * Backdrop.module.css — layout-file backdrops. A swatch name selects a token
- * pair; any other colour from the file arrives as --bd-color and is mixed
- * into a translucent surface.
+ * Backdrop.module.css — layout-file backdrops. A swatch name (the format's
+ * only colours, bdf4/swatches.ts) selects a token pair; anything else is a
+ * diagnostic and drawn in the neutral default.
  */
-.backdrop[data-custom="true"] { --bd-swatch: var(--bd-color); --bd-surface: color-mix(in srgb, var(--bd-color) 22%, transparent); }
 .backdrop[data-swatch="amber"]      { --bd-swatch: var(--swatch-amber);      --bd-surface: var(--swatch-amber-surface);      }
 .backdrop[data-swatch="sage"]       { --bd-swatch: var(--swatch-sage);       --bd-surface: var(--swatch-sage-surface);       }
 .backdrop[data-swatch="sky"]        { --bd-swatch: var(--swatch-sky);        --bd-surface: var(--swatch-sky-surface);        }
@@ -86,3 +85,5 @@
   .handle_se { bottom: -11px; right: -11px; } .handle_s { bottom: -11px; left: calc(50% - 11px); }
   .handle_sw { bottom: -11px; left: -11px; } .handle_w { top: calc(50% - 11px); left: -11px; }
 }
+.backdrop[data-selected] { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.titleInput { font: inherit; font-weight: var(--weight-semibold); color: var(--color-text-primary); background: var(--color-surface-inset); border: 1px solid var(--color-border-focus); border-radius: var(--radius-xs); padding: 1px 6px; width: 100%; outline: none; }

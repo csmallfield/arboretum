@@ -203,3 +203,16 @@ describe('canonical call keys', () => {
     expect(functionCallKey(project.schema, project.entities, 'has_item', ['nobody'])).toBeUndefined()
   })
 })
+
+describe('text preview', () => {
+  it('renders placeholders from static knowledge or given values', async () => {
+    const { previewText } = await import('../preview')
+    const { project } = load()
+    const c = project.index.conversationByAddress.get('inn/marta_greeting')!.file
+    const scope = fieldScope(project, c, 'nodes[0].variants[0].text')
+    expect(previewText('Hello, {pc.name}.', scope)).toMatch(/^Hello, [A-Z]/)
+    expect(previewText('{coins, plural, one {# coin} other {# coins}}', scope, n => (n === 'coins' ? 1 : undefined))).toBe('1 coin')
+    expect(previewText('{coins, plural, one {# coin} other {# coins}}', scope, () => undefined)).toMatch(/coins$/)
+    expect(previewText('Price {price_of(ale)}', scope)).toBe('Price ‹price_of(ale)›')
+  })
+})

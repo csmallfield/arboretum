@@ -8,15 +8,23 @@
  * changes conversation or focus), back()/forward() walk it (toolbar buttons,
  * Alt+←/→). Cross-conversation targets (Call, Jump, include, a usage in the
  * inspector, a problem, a transcript line) all navigate through open().
+ * Run-driven moves (Playtest following the run) pass `{ history: false }`
+ * so following a playthrough never floods back/forward.
+ *
+ * Editing state that is view state, not project state: the selected wire
+ * and port (auto-connect wires a new node from a selected port), the node
+ * field being edited in place on the canvas, the add-node menu, and a
+ * request for the inspector to open a Call's or Jump's target picker.
  */
 
 import { create } from 'zustand'
 
-/** What the inspector shows (read-only in phase 1). */
+/** What the inspector shows. */
 export type InspectorTarget =
   | { kind: 'conversation'; address: string }
   | { kind: 'node'; address: string; uid: string }
   | { kind: 'scenario'; address: string; uid: string }
+  | { kind: 'board'; address: string; uid: string }
   | { kind: 'schema'; section: SchemaSection; name: string }
   | { kind: 'entity'; id: string }
   | { kind: 'rule'; name: string }
@@ -26,6 +34,20 @@ export type SchemaSection = 'variables' | 'enums' | 'functions' | 'commands' | '
 
 export interface Place { address: string; focus?: string }
 
+/** A port of a node: the output a new node is wired from, and a row for Alt+↑/↓. */
+export interface PortRef { uid: string; port: string }
+
+/** A field edited in place on the canvas: a Line variant's text, an option's text, a node's or row's condition. */
+export type InPlace =
+  | { uid: string; kind: 'variant'; index: number }
+  | { uid: string; kind: 'option'; row: string }
+  | { uid: string; kind: 'when' }
+  | { uid: string; kind: 'case'; row: string }
+  | { uid: string; kind: 'board' }
+
+/** The add-node menu: where it opened (screen), where a node goes (world), and what it wires from. */
+export interface AddMenu { x: number; y: number; world: { x: number; y: number }; connect?: PortRef }
+
 interface ViewState {
   /** the conversation on the canvas */
   address: string | null
@@ -34,13 +56,21 @@ interface ViewState {
   /** selected canvas items: node uids, scenario uids, `backdrop:<i>` */
   selected: ReadonlySet<string>
   inspector: InspectorTarget | null
-  /** a node to bring into view and flash (canvas consumes it) */
-  focusRequest: { uid: string; seq: number } | null
+  /** a node to bring into view and flash (canvas consumes it); `reveal`: only pan as far as needed, no flash (a node just created) */
+  focusRequest: { uid: string; seq: number; reveal?: boolean } | null
   leftOpen: boolean
   problemsOpen: boolean
   playOpen: boolean
+  /** the selected wire (`${from}>${portId}`) */
+  wire: string | null
+  /** the selected port (row) */
+  port: PortRef | null
+  inPlace: InPlace | null
+  addMenu: AddMenu | null
+  /** a node whose target picker the inspector should open (a Call or Jump just created) */
+  pickTarget: string | null
 
-  open: (address: string, focus?: string) => void
+  open: (address: string, focus?: string, opts?: { history?: boolean }) => void
   goBack: () => void
   goForward: () => void
   select: (ids: Iterable<string>, inspector?: InspectorTarget | null) => void
@@ -48,7 +78,14 @@ interface ViewState {
   clearSelection: () => void
   inspect: (t: InspectorTarget | null) => void
   focus: (uid: string) => void
+  /** pan just enough to show a node (a node created off-screen) */
+  reveal: (uid: string) => void
   setPanel: (panel: 'leftOpen' | 'problemsOpen' | 'playOpen', open: boolean) => void
+  selectWire: (id: string | null) => void
+  selectPort: (p: PortRef | null) => void
+  editInPlace: (e: InPlace | null) => void
+  openAddMenu: (m: AddMenu | null) => void
+  setPickTarget: (uid: string | null) => void
 }
 
 let seq = 0
@@ -63,14 +100,20 @@ export const useViewStore = create<ViewState>((set, get) => ({
   leftOpen: true,
   problemsOpen: false,
   playOpen: false,
+  wire: null,
+  port: null,
+  inPlace: null,
+  addMenu: null,
+  pickTarget: null,
 
-  open: (address, focus) => {
+  open: (address, focus, opts = {}) => {
     const s = get()
     const here: Place | null = s.address ? { address: s.address, ...(s.inspector?.kind === 'node' && s.inspector.address === s.address ? { focus: s.inspector.uid } : {}) } : null
     const moved = s.address !== address || (focus !== undefined && here?.focus !== focus)
     set({
       address,
-      ...(moved && here ? { back: [...s.back, here].slice(-50), forward: [] } : {}),
+      ...(s.address !== address ? { wire: null, port: null, inPlace: null } : {}),
+      ...(moved && here && opts.history !== false ? { back: [...s.back, here].slice(-50), forward: [] } : {}),
       ...(s.address !== address ? { selected: new Set<string>() } : {}),
       inspector: focus ? { kind: 'node', address, uid: focus } : s.address !== address ? { kind: 'conversation', address } : s.inspector,
       ...(focus ? { selected: new Set([focus]), focusRequest: { uid: focus, seq: ++seq } } : {}),
@@ -103,15 +146,21 @@ export const useViewStore = create<ViewState>((set, get) => ({
     })
   },
 
-  select: (ids, inspector) => set(s => ({ selected: new Set(ids), ...(inspector !== undefined ? { inspector } : { inspector: s.inspector }) })),
+  select: (ids, inspector) => set(s => ({ selected: new Set(ids), wire: null, ...(inspector !== undefined ? { inspector } : { inspector: s.inspector }) })),
   toggleSelected: id => set(s => {
     const next = new Set(s.selected)
     if (next.has(id)) next.delete(id)
     else next.add(id)
     return { selected: next }
   }),
-  clearSelection: () => set(s => ({ selected: new Set(), inspector: s.address ? { kind: 'conversation', address: s.address } : null })),
+  clearSelection: () => set(s => ({ selected: new Set(), wire: null, port: null, inspector: s.address ? { kind: 'conversation', address: s.address } : null })),
   inspect: t => set({ inspector: t }),
   focus: uid => set({ focusRequest: { uid, seq: ++seq } }),
+  reveal: uid => set({ focusRequest: { uid, seq: ++seq, reveal: true } }),
   setPanel: (panel, open) => set({ [panel]: open } as Pick<ViewState, typeof panel>),
+  selectWire: id => set({ wire: id, ...(id ? { selected: new Set<string>(), port: null } : {}) }),
+  selectPort: p => set({ port: p }),
+  editInPlace: e => set({ inPlace: e }),
+  openAddMenu: m => set({ addMenu: m }),
+  setPickTarget: uid => set({ pickTarget: uid }),
 }))

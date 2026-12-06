@@ -27,7 +27,7 @@
  * replace it (heights.ts).
  */
 
-import { routesOf, type Node, type Route } from '@/bdf4'
+import { portsOf, routesOf, type Node, type Route } from '@/bdf4'
 
 export const HEADER_H = 30
 export const ROW_H = 24
@@ -49,16 +49,19 @@ const WIDTH: Record<Node['type'], number> = {
 }
 
 export interface PortSpec {
-  /** stable id within the node: next, otherwise, option:<line uid>, case:<i>, outcome:<name>, jump */
+  /** stable id within the node (the library's port id): next, otherwise, option:<l_>, case:<k_>, outcome:<name>, jump */
   id: string
   kind: Route['kind']
-  /** index into routesOf(node) */
+  /** index into routesOf(node) (-1: an outcome of the model the node does not route yet) */
   route: number
   /** offset from the node's top */
   y: number
   /** local target node uid (undefined: unset, or a target outside this conversation) */
   target?: string
-  label?: string
+  /** what the port is: an option's text, a case's condition, an outcome */
+  label: string
+  /** an open port the validator requires to be set */
+  open: boolean
 }
 
 export interface NodeShape {
@@ -68,45 +71,44 @@ export interface NodeShape {
   fixedH: number
 }
 
-/** The row each route occupies (Choice options keep their row index, include rows have no port). */
-function rowPorts(node: Node, routes: Route[]): { route: number; row: number; id: string; label?: string }[] {
-  const out: { route: number; row: number; id: string; label?: string }[] = []
-  switch (node.type) {
-    case 'choice': {
-      let r = 0
-      node.options.forEach((o, row) => { if (!('include' in o)) out.push({ route: r++, row, id: `option:${o.uid}` }) })
-      out.push({ route: r, row: node.options.length, id: 'otherwise', label: 'otherwise' })
-      return out
-    }
-    case 'select':
-      return routes.map((_, i) => ({ route: i, row: i, id: `case:${i}` }))
-    case 'check':
-      return routes.map((rt, i) => {
-        const name = rt.path.slice(rt.path.lastIndexOf('.') + 1)
-        return { route: i, row: CHECK_INFO_ROWS + i, id: `outcome:${name}`, label: name }
-      })
-    default:
-      return routes.map((_, i) => ({ route: i, row: -1, id: i === 0 ? (node.type === 'jump' ? 'jump' : 'next') : `out:${i}` }))
-  }
+// the outcomes of each check model (a Check has one port per outcome of its model); set by the canvas from the schema
+let checkModels: ReadonlyMap<string, readonly string[]> = new Map()
+let checkModelsKey = ''
+
+/** Tell the geometry which outcomes each check model has; returns true when they changed (cached graphs are stale). */
+export function setCheckModels(models: ReadonlyMap<string, readonly string[]>): boolean {
+  const key = JSON.stringify([...models].sort(([a], [b]) => (a < b ? -1 : 1)))
+  if (key === checkModelsKey) return false
+  checkModels = models
+  checkModelsKey = key
+  version++
+  return true
 }
+
+let version = 0
+/** Bumped whenever geometry inputs other than the files change (check models): graph caches compare it. */
+export const geometryVersion = (): number => version
+
+export const modelOutcomesOf = (node: Node): readonly string[] | undefined => (node.type === 'check' ? checkModels.get(node.model) : undefined)
 
 /** How many fixed rows a node shows under its header. */
 export function rowCount(node: Node): number {
   switch (node.type) {
     case 'choice': return node.options.length + 1
     case 'select': return node.cases.length
-    case 'check': return CHECK_INFO_ROWS + Object.keys(node.outcomes ?? {}).length
+    case 'check': return CHECK_INFO_ROWS + portsOf(node, modelOutcomesOf(node)).length
     default: return 0
   }
 }
 
 export function nodeShape(node: Node, collapsed: boolean, localUids: ReadonlySet<string>): NodeShape {
   const routes = routesOf(node, '')
-  const ports = rowPorts(node, routes).map(p => {
-    const r = routes[p.route]
-    const y = collapsed || p.row < 0 ? HEADER_H / 2 : HEADER_H + p.row * ROW_H + ROW_H / 2
-    const target = r?.target !== undefined && localUids.has(r.target) ? r.target : undefined
-    return { id: p.id, kind: r?.kind ?? 'next', route: p.route, y, ...(target ? { target } : {}), ...(p.label ? { label: p.label } : {}) }
+  const routeIndex = (path: string) => routes.findIndex(r => r.path === `.${path}` || r.path === path || r.path.endsWith(`.${path}`))
+  const ports: PortSpec[] = portsOf(node, modelOutcomesOf(node)).map(p => {
+    const row = p.row === undefined ? -1 : node.type === 'check' ? CHECK_INFO_ROWS + p.row : p.row
+    const y = collapsed || row < 0 ? HEADER_H / 2 : HEADER_H + row * ROW_H + ROW_H / 2
+    const target = p.target !== undefined && localUids.has(p.target) ? p.target : undefined
+    return { id: p.id, kind: p.kind === 'jump' ? 'jump' : p.kind, route: p.kind === 'jump' ? routes.findIndex(r => r.kind === 'jump') : routeIndex(p.path), y, ...(target ? { target } : {}), label: p.label, open: p.required && p.target === undefined }
   })
   return { w: WIDTH[node.type], ports, fixedH: HEADER_H + (collapsed ? 0 : rowCount(node) * ROW_H) }
 }

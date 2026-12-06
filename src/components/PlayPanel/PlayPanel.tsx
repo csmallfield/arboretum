@@ -142,7 +142,13 @@ export function PlayPanel() {
           </label>
         </div>
       )}
-      {stale && <button className={styles.stale} onClick={st.restart}>The project changed since this run started — click to restart on the current version</button>}
+      {stale && (
+        <div className={styles.staleRow}>
+          <span>The project changed since this run started.</span>
+          <button className={styles.stale} onClick={st.replaySame} data-testid="replay-same" title="Run again on the current version with the same start, seed and inputs">↻ Replay to the same point</button>
+          <button className={styles.secondary} onClick={st.restart}>Restart</button>
+        </div>
+      )}
 
       {st.tab === 'dialogue' && (
         <>

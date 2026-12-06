@@ -31,6 +31,12 @@ import { getAt, parsePath, setAt, type PathKey } from './paths'
 import type { ConversationFile, LayoutFile, Node, Position } from './types'
 import type { UidKind } from './uid'
 
+/** The codes a quick fix may exist for (a cheap test before computing one). */
+export const QUICK_FIX_CODES: ReadonlySet<string> = new Set([
+  'struct.missing_member', 'uid.duplicate', 'struct.unknown_member', 'action.wait_ignored', 'layout.unknown_uid',
+  'format.not_canonical', 'flow.missing_next', 'flow.soft_lock', 'flow.no_default_case', 'scenario.no_partner',
+])
+
 export interface QuickFix {
   label: string
   /** path → new value (null deletes) */
@@ -62,6 +68,7 @@ function uidKindAt(path: readonly PathKey[], raw: unknown, layout: boolean): Uid
 }
 
 export function quickFixes(project: Project, files: Readonly<Record<string, unknown>>, d: Diagnostic, ctx: QuickFixContext): QuickFix[] {
+  if (!QUICK_FIX_CODES.has(d.code)) return []
   const raw = files[d.file]
   if (raw === undefined) return []
   const path = d.path ?? ''

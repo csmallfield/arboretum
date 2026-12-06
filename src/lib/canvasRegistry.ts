@@ -19,6 +19,9 @@ export interface WireGeo {
   toOffset: Pt
   /** scenario wires are drawn dashed and land on the input */
   scenario?: boolean
+  /** what the wire is (an option's text, a case's condition, an outcome), shown when it is selected or hovered */
+  label?: string
+  kind?: string
 }
 
 const items = new Map<string, Pt & { w: number; h: number }>()

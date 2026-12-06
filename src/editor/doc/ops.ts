@@ -39,15 +39,15 @@ export function replaceNodePositions(layout: LayoutFile | undefined, positions: 
   return setPositions({ ...l, positions: kept }, positions)
 }
 
-/** Move or resize backdrop `index`. */
-export function setBackdrop(layout: LayoutFile, index: number, rect: Pick<Backdrop, 'x' | 'y' | 'w' | 'h'>): LayoutFile {
-  const backdrops = (layout.backdrops ?? []).map((b, i) => (i === index ? { ...b, x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.w), h: Math.round(rect.h) } : b))
+/** Move or resize the backdrop with this uid. */
+export function setBackdrop(layout: LayoutFile, uid: string, rect: Pick<Backdrop, 'x' | 'y' | 'w' | 'h'>): LayoutFile {
+  const backdrops = (layout.backdrops ?? []).map(b => (b.uid === uid ? { ...b, x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.w), h: Math.round(rect.h) } : b))
   return { ...layout, backdrops }
 }
 
-/** Move a layout note. */
-export function setNotePosition(layout: LayoutFile, index: number, p: Position): LayoutFile {
-  const notes = (layout.notes ?? []).map((n, i) => (i === index ? { ...n, ...round(p) } : n))
+/** Move the layout note with this uid. */
+export function setNotePosition(layout: LayoutFile, uid: string, p: Position): LayoutFile {
+  const notes = (layout.notes ?? []).map(n => (n.uid === uid ? { ...n, ...round(p) } : n))
   return { ...layout, notes }
 }
 

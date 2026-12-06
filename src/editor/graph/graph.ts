@@ -20,7 +20,7 @@
  */
 
 import { placeMissing, type ConversationFile, type LayoutFile, type Node, type Position, type Scenario } from '@/bdf4'
-import { estimateHeight, INPUT_Y, nodeShape, nodeWidth, type NodeShape } from './shapes'
+import { estimateHeight, geometryVersion, INPUT_Y, nodeShape, nodeWidth, type NodeShape } from './shapes'
 
 export interface GraphNode {
   uid: string
@@ -43,6 +43,9 @@ export interface GraphEdge {
   /** port offset from the source node's top */
   portY: number
   to: string
+  /** what the wire is: the option's text, the case's condition, the outcome */
+  label: string
+  kind: string
 }
 
 export interface GraphScenario {
@@ -67,7 +70,7 @@ export interface ConversationGraph {
   entriesAt: Map<string, string[]>
 }
 
-const cache = new WeakMap<ConversationFile, WeakMap<object, ConversationGraph>>()
+const cache = new WeakMap<ConversationFile, WeakMap<object, { g: ConversationGraph; v: number }>>()
 const NO_LAYOUT = {}
 
 export function buildGraph(conv: ConversationFile, layout: LayoutFile | undefined): ConversationGraph {
@@ -75,9 +78,9 @@ export function buildGraph(conv: ConversationFile, layout: LayoutFile | undefine
   if (!inner) { inner = new WeakMap(); cache.set(conv, inner) }
   const key = layout ?? NO_LAYOUT
   const hit = inner.get(key)
-  if (hit) return hit
+  if (hit && hit.v === geometryVersion()) return hit.g
   const g = compute(conv, layout)
-  inner.set(key, g)
+  inner.set(key, { g, v: geometryVersion() })
   return g
 }
 
@@ -104,7 +107,7 @@ function compute(conv: ConversationFile, layout: LayoutFile | undefined): Conver
   })
   const byUid = new Map(nodes.map(n => [n.uid, n]))
   const edges: GraphEdge[] = []
-  for (const n of nodes) for (const p of n.shape.ports) if (p.target) edges.push({ id: `${n.uid}>${p.id}`, from: n.uid, portId: p.id, portY: p.y, to: p.target })
+  for (const n of nodes) for (const p of n.shape.ports) if (p.target) edges.push({ id: `${n.uid}>${p.id}`, from: n.uid, portId: p.id, portY: p.y, to: p.target, label: p.label, kind: p.kind })
 
   const scenarios: GraphScenario[] = (layout?.scenarios ?? []).map((s, index) => {
     const start = s.start ?? conv.entries.start

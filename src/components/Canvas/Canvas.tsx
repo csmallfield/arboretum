@@ -16,10 +16,17 @@
  *   - the graph comes from editor/graph/graph.ts (positions from the layout
  *     file, the rest placed by the library), and the canvas publishes its
  *     geometry for gestures (lib/canvasRegistry.ts).
+ *
+ * Editing: a double-click on empty canvas, Tab, or the context menu opens
+ * the add-node menu where the author acted; the palette adds by click or
+ * drag; keys — Delete/Backspace, Ctrl/Cmd+C/X/V/D/A, arrows nudge (Shift:
+ * ×10), Alt+↑/↓ moves the selected row, Escape clears. The viewport never
+ * moves for an edit: new nodes appear where the author acted.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackdropView } from '@/components/Backdrop/Backdrop'
+import { ContextMenu, type ContextMenuItem } from '@/components/ContextMenu/ContextMenu'
 import { ConversationHeader } from '@/components/ConversationHeader/ConversationHeader'
 import { EdgeLayer } from '@/components/EdgeLayer/EdgeLayer'
 import { NodeView } from '@/components/Node/NodeView'
@@ -27,19 +34,24 @@ import { NoteCard } from '@/components/Scenario/NoteCard'
 import { ScenarioCard } from '@/components/Scenario/ScenarioCard'
 import { buildGraph, SCENARIO_H, SCENARIO_W, type ConversationGraph } from '@/editor/graph/graph'
 import { measuredHeight } from '@/editor/graph/heights'
-import { SHAPE_CSS_VARS, WIRE_TO, wireFrom } from '@/editor/graph/shapes'
-import { useConversation, useDiagnosticIndex } from '@/hooks/useProject'
+import { geometryVersion, setCheckModels, SHAPE_CSS_VARS, WIRE_TO, wireFrom } from '@/editor/graph/shapes'
+import { useConversation, useDiagnosticIndex, useProject } from '@/hooks/useProject'
 import { publishCanvas, type WireGeo } from '@/lib/canvasRegistry'
 import { registerShell, screenToWorld } from '@/lib/viewportMath'
+import { copySelection, cutSelection, deleteSelection, duplicateSelection, moveSelectedRow, nudge, paste, selectAll } from '@/store/editActions'
 import { usePlayStore } from '@/store/playStore'
+import { useProjectStore } from '@/store/projectStore'
 import { useViewStore } from '@/store/viewStore'
 import { useViewerStore, type Viewport } from '@/store/viewerStore'
+import { AddNodeMenu, Palette } from './AddNodeMenu'
+import { createAt } from './create'
 import styles from './Canvas.module.css'
 
 const MIN_ZOOM = 0.1
 const MAX_ZOOM = 3
 const CULL_MARGIN = 400
 const HEADER_SPACE = 96   // screen px the conversation strip covers
+const PALETTE_SPACE = 110 // screen px the node palette covers
 
 type Gesture =
   | { kind: 'pan'; pointerId: number; sx: number; sy: number; vp: Viewport }
@@ -62,11 +74,32 @@ function viewRect(vp: Viewport, el: HTMLElement | null): Rect {
   return { x: vp.x, y: vp.y, w: w / vp.zoom, h: h / vp.zoom }
 }
 
+/** The empty-canvas context menu: add any node, a note, a backdrop or a scenario where it was opened; paste; select all. */
+function canvasMenu(world: { x: number; y: number }): ContextMenuItem[] {
+  const add = (k: Parameters<typeof createAt>[0], label: string, divider = false): ContextMenuItem => ({ label, divider, onClick: () => createAt(k, world, undefined, true) })
+  return [
+    add('line', 'Add Line'), add('choice', 'Add Choice'), add('do', 'Add Do'), add('select', 'Add Select'), add('check', 'Add Check'),
+    add('call', 'Add Call'), add('jump', 'Add Jump'), add('end', 'Add End'),
+    add('note', 'Add note', true), add('backdrop', 'Add backdrop'), add('scenario', 'Add scenario'),
+    { label: 'Paste', shortcut: 'Ctrl+V', divider: true, onClick: () => { void paste(world) } },
+    { label: 'Select all', shortcut: 'Ctrl+A', onClick: selectAll },
+  ]
+}
+
 const intersects = (a: Rect, b: Rect, m = 0) => a.x < b.x + b.w + m && b.x < a.x + a.w + m && a.y < b.y + b.h + m && b.y < a.y + a.h + m
 
 export function Canvas() {
   const address = useViewStore(s => s.address)
   const conv = useConversation(address)
+  const project = useProject()
+  const wire = useViewStore(s => s.wire)
+  const port = useViewStore(s => s.port)
+  const inPlace = useViewStore(s => s.inPlace)
+  const addMenu = useViewStore(s => s.addMenu)
+  const [menu, setMenu] = useState<{ x: number; y: number; world: { x: number; y: number } } | null>(null)
+  // a Check's ports follow its model's outcomes
+  if (project) setCheckModels(new Map([...project.schema.checkModels].map(([n, m]) => [n, m.decl.outcomes])))
+  const geometry = geometryVersion()
   const diag = useDiagnosticIndex()
   const selected = useViewStore(s => s.selected)
   const focusRequest = useViewStore(s => s.focusRequest)
@@ -79,17 +112,20 @@ export function Canvas() {
   const boxRef = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture>(null)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
+  /** where the pointer last was over the canvas (world, and screen): Tab and paste act there */
+  const lastPointer = useRef<{ x: number; y: number; sx: number; sy: number } | null>(null)
   const spaceDown = useRef(false)
   const suppressClick = useRef(false)
 
   // the loaded conversation object is updated in place by the workspace: depend on its file values
   const file = conv?.file, layout = conv?.layout
-  const graph = useMemo(() => (file ? buildGraph(file, layout) : null), [file, layout])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `geometry` changes what buildGraph computes (check models) without changing its arguments
+  const graph = useMemo(() => (file ? buildGraph(file, layout) : null), [file, layout, geometry])
   const boxes = useMemo(() => (graph ? itemBoxes(graph) : new Map<string, Rect>()), [graph])
 
   const wires = useMemo<WireGeo[]>(() => {
     if (!graph) return []
-    const out: WireGeo[] = graph.edges.map(e => ({ id: e.id, from: e.from, to: e.to, fromOffset: wireFrom(graph.byUid.get(e.from)!.shape.w, e.portY), toOffset: WIRE_TO }))
+    const out: WireGeo[] = graph.edges.map(e => ({ id: e.id, from: e.from, to: e.to, fromOffset: wireFrom(graph.byUid.get(e.from)!.shape.w, e.portY), toOffset: WIRE_TO, label: e.label, kind: e.kind }))
     for (const s of graph.scenarios) if (s.start) out.push({ id: `${s.scenario.uid}>start`, from: s.scenario.uid, to: s.start, fromOffset: { x: SCENARIO_W, y: SCENARIO_H / 2 }, toOffset: WIRE_TO, scenario: true })
     return out
   }, [graph])
@@ -152,9 +188,10 @@ export function Canvas() {
     const PAD = 60
     const minX = Math.min(...rects.map(r => r.x)) - PAD, minY = Math.min(...rects.map(r => r.y)) - PAD
     const maxX = Math.max(...rects.map(r => r.x + r.w)) + PAD, maxY = Math.max(...rects.map(r => r.y + r.h)) + PAD
-    const w = shell.clientWidth, h = shell.clientHeight - HEADER_SPACE
+    // the palette covers the left edge, the conversation strip the top
+    const w = shell.clientWidth - PALETTE_SPACE, h = shell.clientHeight - HEADER_SPACE
     const zoom = Math.max(MIN_ZOOM, Math.min(w / (maxX - minX), h / (maxY - minY), maxZoom))
-    setViewport({ x: (minX + maxX) / 2 - w / (2 * zoom), y: (minY + maxY) / 2 - (h / 2 + HEADER_SPACE) / zoom, zoom })
+    setViewport({ x: (minX + maxX) / 2 - (w / 2 + PALETTE_SPACE) / zoom, y: (minY + maxY) / 2 - (h / 2 + HEADER_SPACE) / zoom, zoom })
   }, [setViewport])
 
   const frameAll = useCallback(() => {
@@ -172,6 +209,22 @@ export function Canvas() {
     if (onlyIfHidden && b.x >= inner.x && b.y >= inner.y && b.x + b.w <= inner.x + inner.w && b.y + Math.min(b.h, 200) <= inner.y + inner.h) return
     const zoom = Math.max(vp.zoom, 0.6)
     setViewport({ x: b.x + b.w / 2 - shell.clientWidth / (2 * zoom), y: b.y + Math.min(b.h, 200) / 2 - (shell.clientHeight + HEADER_SPACE) / (2 * zoom), zoom })
+  }, [boxes, setViewport])
+
+  /** Pan the least distance that shows an item whole (with a margin); nothing moves when it is already in view. */
+  const revealItem = useCallback((uid: string) => {
+    const b = boxes.get(uid), shell = shellRef.current
+    if (!b || !shell) return
+    const vp = useViewerStore.getState().viewport
+    const r = viewRect(vp, shell)
+    const m = 40 / vp.zoom, top = (HEADER_SPACE + 10) / vp.zoom, left = (PALETTE_SPACE + 10) / vp.zoom
+    const h = Math.min(b.h, r.h - top - 2 * m)
+    let dx = 0, dy = 0
+    if (b.x + b.w > r.x + r.w - m) dx = b.x + b.w - (r.x + r.w - m)
+    if (b.x - dx < r.x + left) dx = b.x - (r.x + left)
+    if (b.y + h > r.y + r.h - m) dy = b.y + h - (r.y + r.h - m)
+    if (b.y - dy < r.y + top) dy = b.y - (r.y + top)
+    if (dx || dy) setViewport({ x: vp.x + dx, y: vp.y + dy, zoom: vp.zoom })
   }, [boxes, setViewport])
 
   const frameCommand = useViewerStore(s => s.frameCommand)
@@ -192,6 +245,7 @@ export function Canvas() {
   useEffect(() => {
     if (!focusRequest || focusRequest.seq === handled.current || !boxes.has(focusRequest.uid)) return
     handled.current = focusRequest.seq
+    if (focusRequest.reveal) { revealItem(focusRequest.uid); return }
     centerOn(focusRequest.uid)
     const el = document.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(focusRequest.uid)}"]`)
     if (el) { el.dataset.flash = ''; setTimeout(() => { delete el.dataset.flash }, 900) }
@@ -201,7 +255,8 @@ export function Canvas() {
   const current = playCurrent && playCurrent.conversation === address ? playCurrent.node : null
   const runIn = playCurrent?.conversation
   useEffect(() => {
-    if (follow && runIn && runIn !== useViewStore.getState().address) useViewStore.getState().open(runIn)
+    // run-driven: no back/forward entry (one history entry per user navigation, none for the run)
+    if (follow && runIn && runIn !== useViewStore.getState().address) useViewStore.getState().open(runIn, undefined, { history: false })
   }, [follow, runIn])
   useEffect(() => { if (follow && current) centerOn(current, true) }, [follow, current, centerOn])
 
@@ -220,12 +275,42 @@ export function Canvas() {
 
   // ── keyboard ──
   useEffect(() => {
-    const typing = (t: EventTarget | null) => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement
+    const typing = (t: EventTarget | null) => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable)
     const down = (e: KeyboardEvent) => {
       if (typing(e.target)) return
+      // keys belong to the canvas unless focus is in another panel's control
+      const inPanel = (e.target as HTMLElement)?.closest?.('aside, [role="dialog"]')
+      if (inPanel) return
+      const mod = e.ctrlKey || e.metaKey
+      const v = useViewStore.getState()
       if (e.code === 'Space') spaceDown.current = true
-      if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey) { e.preventDefault(); frameRef.current() }
-      if (e.key === 'Escape') useViewStore.getState().clearSelection()
+      if ((e.key === 'f' || e.key === 'F') && !mod) { e.preventDefault(); frameRef.current() }
+      if (e.key === 'Escape') { v.editInPlace(null); v.clearSelection() }
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelection() }
+      if (mod && e.key.toLowerCase() === 'c') { e.preventDefault(); copySelection() }
+      if (mod && e.key.toLowerCase() === 'x') { e.preventDefault(); cutSelection() }
+      if (mod && e.key.toLowerCase() === 'v') { e.preventDefault(); void paste(lastPointer.current ?? undefined) }
+      if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelection() }
+      if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); selectAll() }
+      if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); moveSelectedRow(e.key === 'ArrowUp' ? -1 : 1); return }
+      if (!mod && !e.altKey && e.key.startsWith('Arrow') && v.selected.size) {
+        e.preventDefault()
+        const step = e.shiftKey ? 100 : 10
+        nudge(e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0, e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0)
+      }
+      if (e.key === 'Enter' && v.selected.size === 1) {
+        const uid = [...v.selected][0]
+        const n = useProjectStore.getState().doc?.project.index.nodeByUid.get(uid)?.node
+        if (n?.type === 'line') { e.preventDefault(); v.editInPlace({ uid, kind: 'variant', index: 0 }) }
+        if (n?.type === 'choice') { const o = n.options.find(x => !('include' in x)); if (o) { e.preventDefault(); v.editInPlace({ uid, kind: 'option', row: o.uid }) } }
+      }
+      if (e.key === 'Tab' && !mod && !e.shiftKey) {
+        e.preventDefault()
+        const shell = shellRef.current?.getBoundingClientRect()
+        const p = lastPointer.current
+        const screen = p && shell ? { x: p.sx, y: p.sy } : { x: (shell?.left ?? 0) + (shell?.width ?? 800) / 2, y: (shell?.top ?? 0) + (shell?.height ?? 600) / 2 }
+        v.openAddMenu({ ...screen, world: p ?? screenToWorld(screen.x, screen.y), ...(v.port ? { connect: v.port } : {}) })
+      }
     }
     const up = (e: KeyboardEvent) => { if (e.code === 'Space') spaceDown.current = false }
     window.addEventListener('keydown', down)
@@ -273,6 +358,8 @@ export function Canvas() {
   }
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const w = screenToWorld(e.clientX, e.clientY)
+    lastPointer.current = { ...w, sx: e.clientX, sy: e.clientY }
     if (!pointers.current.has(e.pointerId)) return
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     const g = gesture.current
@@ -333,25 +420,32 @@ export function Canvas() {
       onPointerCancel={onPointerUp}
       onClick={onClick}
       onAuxClick={e => e.preventDefault()}
-      onContextMenu={e => { if (isEmpty(e.target)) e.preventDefault() }}
+      onDoubleClick={e => { if (isEmpty(e.target) && address) useViewStore.getState().openAddMenu({ x: e.clientX, y: e.clientY, world: screenToWorld(e.clientX, e.clientY) }) }}
+      onContextMenu={e => { if (!isEmpty(e.target)) return; e.preventDefault(); if (address) setMenu({ x: e.clientX, y: e.clientY, world: screenToWorld(e.clientX, e.clientY) }) }}
+      onDragOver={e => { if (e.dataTransfer.types.includes('application/x-bdf-node')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' } }}
+      onDrop={e => { const t = e.dataTransfer.getData('application/x-bdf-node'); if (!t) return; e.preventDefault(); createAt(t as Parameters<typeof createAt>[0], screenToWorld(e.clientX, e.clientY), undefined, true) }}
       data-testid="canvas"
     >
       <div ref={worldRef} className={styles.world}>
         <div className={styles.layer} data-layer="">
-          {conv?.layout?.backdrops?.map((b, i) => <BackdropView key={i} b={b} index={i} address={address!} />)}
+          {conv?.layout?.backdrops?.map(b => <BackdropView key={b.uid} b={b} address={address!} selected={selected.has(b.uid)} />)}
         </div>
-        <EdgeLayer wires={wires} at={at} visible={visible} selected={selected} current={current} />
+        <EdgeLayer wires={wires} at={at} visible={visible} selected={selected} current={current} wire={wire} />
         <div className={`${styles.layer} ${styles.items}`} data-layer="">
-          {conv?.layout?.notes?.map((n, i) => <NoteCard key={i} note={n} index={i} address={address!} />)}
+          {conv?.layout?.notes?.map(n => <NoteCard key={n.uid} note={n} address={address!} selected={selected.has(n.uid)} />)}
           {graph?.scenarios.map(s => visible.has(s.scenario.uid) && (
             <ScenarioCard key={s.scenario.uid} s={s} address={address!} selected={selected.has(s.scenario.uid)} diagnostics={scenarioDiags?.get(s.scenario.uid)} />
           ))}
-          {graph?.nodes.map(n => visible.has(n.uid) && (
-            <NodeView key={n.uid} g={n} address={address!} selected={selected.has(n.uid)} current={current === n.uid} diagnostics={nodeDiags?.get(n.uid)} entries={graph.entriesAt.get(n.uid)} />
+          {graph?.nodes.map((n, i) => visible.has(n.uid) && (
+            <NodeView key={n.uid} g={n} address={address!} index={i} selected={selected.has(n.uid)} current={current === n.uid} diagnostics={nodeDiags?.get(n.uid)} entries={graph.entriesAt.get(n.uid)}
+              editing={inPlace?.uid === n.uid ? inPlace : null} port={port?.uid === n.uid ? port.port : null} unreachable={!!nodeDiags?.get(n.uid)?.some(d => d.code === 'flow.unreachable')} />
           ))}
         </div>
       </div>
       <div ref={boxRef} className={styles.box} />
+      {conv && <Palette />}
+      {addMenu && <AddNodeMenu menu={addMenu} />}
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={canvasMenu(menu.world)} onClose={() => setMenu(null)} />}
       {conv && <ConversationHeader conv={conv} problems={convProblems} />}
       {!conv && (
         <div className={styles.empty}>

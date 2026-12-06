@@ -17,8 +17,17 @@ function handleOf(from: Pt, to: Pt): number {
   return Math.max(40, Math.min(160, dx * 0.5))
 }
 
-/** Cubic bezier path 'd' from source (right-going) to target (left-arriving). */
+/**
+ * Cubic bezier path 'd' from source (right-going) to target (left-arriving). A wire back to a node to
+ * the left (a hub's loop) dips below both ends as a U, so it never runs along the forward wires.
+ */
 export function edgePath(from: Pt, to: Pt): string {
+  if (to.x < from.x - 40) {
+    const dx = from.x - to.x
+    const drop = Math.min(320, 70 + dx * 0.16) + Math.max(0, (to.y - from.y) * 0.5)
+    const bottom = Math.max(from.y, to.y) + drop
+    return `M ${from.x} ${from.y} C ${from.x + 90} ${from.y}, ${from.x + 90} ${bottom}, ${from.x - 30} ${bottom} L ${to.x + 30} ${bottom} C ${to.x - 90} ${bottom}, ${to.x - 90} ${to.y}, ${to.x} ${to.y}`
+  }
   const handle = handleOf(from, to)
   const c1x = from.x + handle
   const c2x = to.x - handle

@@ -5,8 +5,11 @@
  * A run is built from the project as it is when Play is pressed (unsaved
  * edits included). When the project changes afterwards the run is STALE
  * (its revision is older than the doc's); the panel says so and restarts on
- * one click. A project with errors cannot be built: `buildErrors` lists them
- * so the panel can offer to jump to each.
+ * one click — or replays to the same point: the same start, seed and
+ * inputs on the current project (`replaySame`), so a writer can fix a line
+ * and see it again where they were in one click. A project with errors
+ * cannot be built: `buildErrors` lists them so the panel can offer to jump
+ * to each.
  */
 
 import { create } from 'zustand'
@@ -31,7 +34,9 @@ interface PlayState {
   savedBlob: string
   setSavedBlob: (text: string) => void
 
-  play: (point: StartPoint, options?: Partial<RunOptions>) => void
+  play: (point: StartPoint, options?: Partial<RunOptions>, fresh?: boolean) => void
+  /** restart on the current project from the same inputs (to the same point, if they still apply) */
+  replaySame: () => void
   input: (i: Input) => void
   restart: () => void
   stepBack: () => void
@@ -54,7 +59,7 @@ export const usePlayStore = create<PlayState>((set, get) => ({
   savedBlob: '',
   setSavedBlob: text => set({ savedBlob: text }),
 
-  play(point, options) {
+  play(point, options, fresh = false) {
     const doc = useProjectStore.getState().doc
     if (!doc) return
     const merged = { ...get().options, ...options }
@@ -67,7 +72,7 @@ export const usePlayStore = create<PlayState>((set, get) => ({
     c.autoCommands = get().autoCommands
     unsubscribe?.()
     unsubscribe = c.subscribe(() => set({ version: c.version }))
-    c.start(point, opts, get().keepState && previous ? previous : undefined)
+    c.start(point, opts, !fresh && get().keepState && previous ? previous : undefined)
     set({ controller: c, buildErrors: [], options: opts, version: get().version + 1, tab: get().tab === 'tools' ? 'tools' : get().tab })
   },
 
@@ -86,6 +91,15 @@ export const usePlayStore = create<PlayState>((set, get) => ({
 
   stepBack() {
     get().controller?.stepBack()
+  },
+
+  replaySame() {
+    const c = get().controller
+    if (!c?.point) return
+    const inputs = [...c.inputs]
+    get().play(c.point, c.options, true)
+    const next = get().controller
+    if (next && next !== c) next.replay(inputs)
   },
 
   setTab: tab => set({ tab }),

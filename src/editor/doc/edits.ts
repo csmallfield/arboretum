@@ -17,7 +17,7 @@
 
 import {
   copyNodes as libCopy, deleteConversation, deleteNodes as libDelete, duplicateConversation, firstOpenPort, getAt, isIdent,
-  moveRow as libMoveRow, newConversation, newNode, pasteNodes as libPaste, portsOf, quickFixes, renameConversation, renameEntry,
+  moveRow as libMoveRow, newConversation, newNode, pasteNodes as libPaste, portsOf, QUICK_FIX_CODES, quickFixes, renameConversation, renameEntry,
   renameParam, renameRole, setAt, setPort, uidGenerator,
   type ConversationFile, type ConversationKind, type Diagnostic, type Fragment, type LayoutFile, type Node, type NodeType, type Position,
   type RefactorResult, type Scenario, type UidKind,
@@ -369,6 +369,7 @@ export function removeScenarios(doc: ProjectDoc, address: string, uids: readonly
 
 /** The quick fixes of a diagnostic, each placed on the canvas beside its source. */
 export function fixesFor(doc: ProjectDoc, d: Diagnostic) {
+  if (!QUICK_FIX_CODES.has(d.code)) return []
   const address = doc.project.conversations.find(c => c.path === d.file || c.layoutPath === d.file)?.address
   return quickFixes(doc.project, files(doc), d, {
     gen: uidsFor(doc),

@@ -4,9 +4,12 @@
  * docked at the far right. The original editor's layout.
  *
  * Global keys: Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z (or Ctrl+Y) redo,
- * Ctrl/Cmd+S save, Alt+←/→ back/forward, Tab or Ctrl/Cmd+K search.
- * Leaving with unsaved changes to a project folder asks first (the browser
- * working copy is autosaved, so nothing else is lost on reload).
+ * Ctrl/Cmd+S save, Alt+←/→ back/forward, Ctrl/Cmd+K search (Tab on the
+ * canvas adds a node; the canvas owns its own editing keys).
+ * Leaving with unsaved changes to a project folder asks first; the working
+ * copy is flushed on pagehide and when the tab is hidden, so a reload never
+ * loses the last edit. Returning to the window checks the folder for files
+ * changed on disk.
  *
  * window.__arboretum exposes the stores and openHandle() so browser tests
  * can drive the real code paths (an OPFS directory handle stands in for the
@@ -21,9 +24,10 @@ import { ProblemsPanel } from '@/components/ProblemsPanel/ProblemsPanel'
 import { ProjectTree } from '@/components/ProjectTree/ProjectTree'
 import { QuickOpen } from '@/components/QuickOpen/QuickOpen'
 import { ToastStack } from '@/components/Toast/Toast'
+import { StatusLine } from '@/components/StatusLine/StatusLine'
 import { Toolbar } from '@/components/Toolbar/Toolbar'
 import { usePlayStore } from '@/store/playStore'
-import { useProjectStore } from '@/store/projectStore'
+import { flushWorkingCopy, useProjectStore } from '@/store/projectStore'
 import { useViewStore } from '@/store/viewStore'
 import { useViewerStore } from '@/store/viewerStore'
 import { buildGraph } from '@/editor/graph/graph'
@@ -76,7 +80,6 @@ export function App() {
       if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); useViewStore.getState().goBack(); return }
       if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); useViewStore.getState().goForward(); return }
       if (typing(e.target)) return
-      if (e.key === 'Tab' && !mod && !e.shiftKey && (e.target === document.body || (e.target as HTMLElement).closest?.('[data-testid="canvas"]'))) { e.preventDefault(); setSearch(true); return }
       if (!mod) return
       if (e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); project.undo() }
       else if ((e.key.toLowerCase() === 'z' && e.shiftKey) || e.key.toLowerCase() === 'y') { e.preventDefault(); project.redo() }
@@ -85,9 +88,17 @@ export function App() {
       const { doc: d, source } = useProjectStore.getState()
       if (d?.dirty && source?.kind === 'folder') { e.preventDefault(); e.returnValue = '' }
     }
+    const onHide = () => { if (document.visibilityState === 'hidden') flushWorkingCopy() }
+    const onFocus = () => { void useProjectStore.getState().checkDisk() }
     window.addEventListener('keydown', onKey)
     window.addEventListener('beforeunload', onUnload)
-    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('beforeunload', onUnload) }
+    window.addEventListener('pagehide', flushWorkingCopy)
+    document.addEventListener('visibilitychange', onHide)
+    window.addEventListener('focus', onFocus)
+    return () => {
+      window.removeEventListener('keydown', onKey); window.removeEventListener('beforeunload', onUnload)
+      window.removeEventListener('pagehide', flushWorkingCopy); document.removeEventListener('visibilitychange', onHide); window.removeEventListener('focus', onFocus)
+    }
   }, [])
 
   return (
@@ -100,6 +111,7 @@ export function App() {
             {status === 'ready' ? <Canvas /> : <div className={styles.booting}>Loading project…</div>}
           </div>
           <ProblemsPanel />
+          <StatusLine />
         </div>
         <Inspector />
         {playOpen && <PlayPanel />}

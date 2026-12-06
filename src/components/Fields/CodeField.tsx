@@ -1,0 +1,253 @@
+/*
+ * components/Fields/CodeField.tsx — the one field for expressions and line
+ * texts: a plain <textarea> over a syntax-coloured mirror, live checking
+ * and autocomplete.
+ *
+ * Why an overlay and not an editor framework: what the field needs —
+ * colouring, error underlines, a completion list at the caret, Enter/Tab/
+ * Escape handling — is a transparent textarea (which keeps native editing,
+ * IME, undo inside the field, selection and accessibility) over a <pre>
+ * that renders the same characters coloured. The two share font, padding and
+ * wrapping (CodeField.module.css), so they line up character for character;
+ * the caret position for the popover is measured on a marker in the mirror.
+ *
+ * Everything about the format comes from the library: the check (bdf4
+ * fields.ts — names, types, the type the site expects, spans), the
+ * completions (complete.ts — from the same scope) and the preview
+ * (preview.ts). This component only renders and edits.
+ *
+ * Committing:
+ *   live       (inspector) every change that parses is committed at once —
+ *              the store coalesces the burst into one undo step; a change
+ *              that does not parse stays in the field, shown as an error,
+ *              until it does
+ *   explicit   (in place on the canvas) Enter commits, Escape cancels, Tab
+ *              commits and asks for the next row
+ */
+
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import {
+  checkExprField, checkTextField, completeExpr, completeText, describeExpected,
+  type Completion, type CompletionResult, type Expected, type FieldCheck, type Project, type Scope,
+} from '@/bdf4'
+import { exprTokens, textTokens, type Token } from '@/lib/exprTokens'
+import styles from './CodeField.module.css'
+
+export interface CodeFieldProps {
+  kind: 'expr' | 'text'
+  value: string
+  scope: Scope | null
+  expected?: Expected
+  /** called with a source that parses (live) or on Enter/Tab/blur (explicit) */
+  onCommit: (src: string) => void
+  /** explicit mode: Escape */
+  onCancel?: () => void
+  /** explicit mode: Tab (after committing) — move to the next row */
+  onTab?: (shift: boolean) => void
+  /** live (inspector, the default) or explicit (in place on the canvas) */
+  mode?: 'live' | 'explicit'
+  /** the project for seen()/count() uid search */
+  project?: Project | null
+  /** the conversation being edited (its lines rank first in uid search) */
+  home?: string
+  placeholder?: string
+  autoFocus?: boolean
+  /** an empty value is allowed (an optional member: empty removes it) */
+  optional?: boolean
+  /** extra problems for this field from the project (diagnostics at its path) */
+  external?: { message: string; code: string }[]
+  label?: string
+  /** a short preview line under the field (texts) */
+  preview?: string
+  testId?: string
+  /** select the whole value on focus */
+  selectOnFocus?: boolean
+}
+
+interface Segment { t: string; k: Token['k']; err: boolean }
+
+/** Tokens split at error span edges, so errors can be underlined in the mirror. */
+function segments(src: string, kind: 'expr' | 'text', spans: { start: number; end: number }[]): Segment[] {
+  const tokens = kind === 'expr' ? exprTokens(src) : textTokens(src)
+  const out: Segment[] = []
+  let pos = 0
+  const inErr = (i: number) => spans.some(s => i >= s.start && i < Math.max(s.end, s.start + 1))
+  for (const tok of tokens) {
+    let run = '', runErr = inErr(pos)
+    for (const ch of tok.t) {
+      const e = inErr(pos)
+      if (e !== runErr && run) { out.push({ t: run, k: tok.k, err: runErr }); run = '' }
+      runErr = e
+      run += ch
+      pos++
+    }
+    if (run) out.push({ t: run, k: tok.k, err: runErr })
+  }
+  return out
+}
+
+export const CodeField = memo(function CodeField(p: CodeFieldProps) {
+  const { kind, value, scope, expected = { k: 'any' }, onCommit, mode = 'live', optional } = p
+  const [draft, setDraft] = useState(value)
+  const [focused, setFocused] = useState(false)
+  const [completion, setCompletion] = useState<CompletionResult | null>(null)
+  const [active, setActive] = useState(0)
+  const taRef = useRef<HTMLTextAreaElement>(null)
+  const mirrorRef = useRef<HTMLPreElement>(null)
+  const caretRef = useRef<HTMLSpanElement>(null)
+  const [caret, setCaret] = useState(0)
+  const [popAt, setPopAt] = useState<{ x: number; y: number; up: boolean } | null>(null)
+  const committed = useRef(value)
+
+  // a change from outside (undo, another view) replaces the draft unless the author is mid-edit with an unparsed draft
+  useEffect(() => {
+    if (value !== committed.current) { committed.current = value; setDraft(value) }
+  }, [value])
+
+  const check: FieldCheck = useMemo(() => {
+    if (!scope) return { diagnostics: [], parses: true }
+    if (draft.trim() === '') return { diagnostics: optional || kind === 'text' ? [] : [{ code: 'expr.syntax', message: 'an expression is needed here' }], parses: optional === true || kind === 'text' }
+    return kind === 'expr' ? checkExprField(draft, scope, expected) : checkTextField(draft, scope)
+  }, [draft, scope, expected, kind, optional])
+
+  const commit = useCallback((src: string) => {
+    committed.current = src
+    onCommit(src)
+  }, [onCommit])
+
+  const change = (src: string, cursor: number) => {
+    setDraft(src)
+    setCaret(cursor)
+    if (mode === 'live') {
+      const ok = !scope || src.trim() === '' ? (optional || kind === 'text' || src.trim() !== '') : (kind === 'expr' ? checkExprField(src, scope, expected) : checkTextField(src, scope)).parses
+      if (ok) commit(src)
+    }
+    refreshCompletion(src, cursor, false)
+  }
+
+  const refreshCompletion = (src: string, cursor: number, force: boolean) => {
+    if (!scope) return
+    const prev = src[cursor - 1] ?? ''
+    if (!force && !/[A-Za-z0-9_.(]/.test(prev)) { setCompletion(null); return }
+    const r = kind === 'expr' ? completeExpr(src, cursor, scope, p.project ?? undefined, p.home) : completeText(src, cursor, scope, p.project ?? undefined, p.home)
+    // nothing to show, or the only match is exactly what is typed
+    if (!r.items.length || (r.items.length === 1 && src.slice(r.from, r.to) === r.items[0].insert)) { setCompletion(null); return }
+    setCompletion({ ...r, items: r.items.slice(0, 80) })
+    setActive(0)
+  }
+
+  const accept = (c: Completion) => {
+    if (!completion) return
+    const src = draft.slice(0, completion.from) + c.insert + draft.slice(completion.to)
+    const cursor = completion.from + (c.caret ?? c.insert.length)
+    setCompletion(null)
+    change(src, cursor)
+    requestAnimationFrame(() => { const ta = taRef.current; if (ta) { ta.focus(); ta.setSelectionRange(cursor, cursor) } })
+    // an enum name or an entity head goes on to its members
+    if (c.insert.endsWith('.')) requestAnimationFrame(() => refreshCompletion(src, cursor, true))
+  }
+
+  // grow with the content
+  useLayoutEffect(() => {
+    const ta = taRef.current
+    if (!ta) return
+    ta.style.height = '0px'
+    ta.style.height = `${ta.scrollHeight}px`
+  }, [draft])
+
+  // where the completion list goes: below the caret, flipped up near the bottom, clamped to the window
+  useLayoutEffect(() => {
+    if (!completion || !caretRef.current) { setPopAt(null); return }
+    const r = caretRef.current.getBoundingClientRect()
+    const up = r.bottom + 260 > window.innerHeight
+    setPopAt({ x: Math.min(r.left, window.innerWidth - 380), y: up ? r.top - 4 : r.bottom + 4, up })
+  }, [completion, caret, draft])
+
+  useEffect(() => { if (p.autoFocus) requestAnimationFrame(() => { const ta = taRef.current; if (!ta) return; ta.focus(); if (p.selectOnFocus) ta.select(); else ta.setSelectionRange(ta.value.length, ta.value.length) }) }, [p.autoFocus, p.selectOnFocus])
+
+  const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    e.stopPropagation()
+    if (completion?.items.length) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); setActive(i => Math.min(i + 1, completion.items.length - 1)); return }
+      if (e.key === 'ArrowUp') { e.preventDefault(); setActive(i => Math.max(i - 1, 0)); return }
+      if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); accept(completion.items[active]); return }
+      if (e.key === 'Escape') { e.preventDefault(); setCompletion(null); return }
+    }
+    if (e.key === ' ' && e.ctrlKey) { e.preventDefault(); refreshCompletion(draft, e.currentTarget.selectionStart, true); return }
+    if (mode === 'explicit') {
+      if (e.key === 'Escape') { e.preventDefault(); setDraft(committed.current); p.onCancel?.(); return }
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (check.parses) commit(draft); return }
+      if (e.key === 'Tab') { e.preventDefault(); if (check.parses) { commit(draft); p.onTab?.(e.shiftKey) } return }
+    } else {
+      if (e.key === 'Enter' && kind === 'expr') { e.preventDefault(); return }      // expressions are one line
+      if (e.key === 'Escape') { e.preventDefault(); e.currentTarget.blur() }
+    }
+  }
+
+  const errs = check.diagnostics
+  const spans = errs.map(d => d.span).filter((s): s is { start: number; end: number } => !!s)
+  const segs = segments(draft, kind, spans)
+  const before = draft.slice(0, caret)
+
+  return (
+    <div className={styles.wrap} data-kind={kind} data-focused={focused || undefined} data-error={errs.length > 0 || (p.external?.length ?? 0) > 0 || undefined} data-testid={p.testId}>
+      <div className={styles.box}>
+        {focused && <pre className={`${styles.mirror} ${styles.probe} ${kind === 'expr' ? styles.code : styles.prose}`} aria-hidden="true">{before}<span ref={caretRef}>|</span></pre>}
+        <pre ref={mirrorRef} className={`${styles.mirror} ${kind === 'expr' ? styles.code : styles.prose}`} aria-hidden="true">
+          {segs.map((s, i) => <span key={i} className={`${styles[s.k] ?? ''} ${s.err ? styles.err : ''}`}>{s.t}</span>)}
+          {draft.length === 0 && <span className={styles.placeholder}>{p.placeholder ?? (kind === 'expr' ? (optional ? 'always' : 'expression') : 'Write the line…')}</span>}
+          {'\n'}
+        </pre>
+        <textarea
+          ref={taRef}
+          className={`${styles.input} ${kind === 'expr' ? styles.code : styles.prose}`}
+          value={draft}
+          spellCheck={kind === 'text'}
+          rows={1}
+          aria-label={p.label}
+          title={kind === 'expr' && expected.k !== 'any' ? `must be ${describeExpected(expected)} (Ctrl+Space: suggestions)` : undefined}
+          aria-invalid={errs.length > 0}
+          onChange={e => change(e.target.value, e.target.selectionStart)}
+          onKeyDown={onKey}
+          onSelect={e => setCaret(e.currentTarget.selectionStart)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => {
+            setFocused(false)
+            setCompletion(null)
+            if (mode === 'explicit' && check.parses && draft !== committed.current) commit(draft)
+          }}
+          onPointerDown={e => e.stopPropagation()}
+          onDoubleClick={e => e.stopPropagation()}
+        />
+      </div>
+      {(errs.length > 0 || (p.external?.length ?? 0) > 0) && (
+        <ul className={styles.problems}>
+          {errs.map((d, i) => <li key={i}><span className={styles.code_}>{d.code}</span> {d.message}{d.span ? <span className={styles.pos}> · col {d.span.start + 1}</span> : null}</li>)}
+          {!errs.length && p.external?.map((d, i) => <li key={`x${i}`}><span className={styles.code_}>{d.code}</span> {d.message}</li>)}
+        </ul>
+      )}
+      {p.preview !== undefined && p.preview !== draft && draft.includes('{') && <div className={styles.preview} title="Preview (Playtest values or defaults)">“{p.preview}”</div>}
+      {completion && popAt && createPortal(
+        <ul
+          className={styles.completions}
+          style={popAt.up ? { left: popAt.x, bottom: window.innerHeight - popAt.y } : { left: popAt.x, top: popAt.y }}
+          role="listbox"
+          data-testid="completions"
+          onPointerDown={e => e.preventDefault()}
+        >
+          {completion.items.map((c, i) => (
+            <li key={`${c.kind}:${c.insert}:${i}`} role="option" aria-selected={i === active} className={i === active ? styles.activeItem : undefined}
+              ref={el => { if (i === active) el?.scrollIntoView({ block: 'nearest' }) }}
+              onPointerDown={e => { e.preventDefault(); accept(c) }} onPointerEnter={() => setActive(i)}>
+              <span className={styles.kind} data-kind={c.kind}>{c.kind}</span>
+              <span className={styles.itemLabel}>{c.label}</span>
+              {c.detail && <span className={styles.detail}>{c.detail}</span>}
+            </li>
+          ))}
+        </ul>,
+        document.body,
+      )}
+    </div>
+  )
+})

@@ -4,7 +4,8 @@
  * Jump's target and bindings, an End's result. Never moves a port.
  *
  * A Line shows its first variant in full; further variants are collapsed
- * to a count and expand in place (view state, not saved).
+ * to a count and expand in place (view state, not saved). Double-click a
+ * variant's text to edit it in place (InPlace.tsx).
  */
 
 import { useState } from 'react'
@@ -23,29 +24,30 @@ export function LineBody({ node }: { node: LineNode }) {
   return (
     <>
       <div className={styles.speaker} data-kind={speaker.kind} title={speaker.kind === 'role' ? `speaker: ${node.speaker} (role, param or partner)` : `speaker: ${node.speaker}`}>{speaker.label}</div>
-      {first && <Variant v={first} />}
+      {first && <Variant v={first} onEdit={() => useViewStore.getState().editInPlace({ uid: node.uid, kind: 'variant', index: 0 })} />}
       {rest.length > 0 && (
         <button className={styles.moreVariants} onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); setExpanded(x => !x) }}>
           {expanded ? '▾' : '▸'} {rest.length} more variant{rest.length === 1 ? '' : 's'}
         </button>
       )}
-      {expanded && rest.map(v => <Variant key={v.uid} v={v} />)}
+      {expanded && rest.map((v, i) => <Variant key={v.uid} v={v} onEdit={() => useViewStore.getState().editInPlace({ uid: node.uid, kind: 'variant', index: i + 1 })} />)}
     </>
   )
 }
 
-function Variant({ v }: { v: LineNode['variants'][number] }) {
+function Variant({ v, onEdit }: { v: LineNode['variants'][number]; onEdit: () => void }) {
   return (
-    <div className={styles.variant}>
+    <div className={styles.variant} onDoubleClick={e => { e.stopPropagation(); onEdit() }} title="Double-click to edit">
       {v.when && <WhenChip src={v.when} />}
-      <Text src={v.text} className={styles.text} />
+      {v.text ? <Text src={v.text} className={styles.text} /> : <span className={styles.rowEmpty}>empty — double-click to write</span>}
       {v.direction && <div className={styles.direction}>({v.direction})</div>}
     </div>
   )
 }
 
 export function DoBody({ node }: { node: { do: LineNode['do'] } }) {
-  return <div className={styles.actions}>{(node.do ?? []).map((a, i) => <ActionLine key={i} a={a} />)}</div>
+  if (!node.do?.length) return <div className={styles.rowMuted}>no actions yet</div>
+  return <div className={styles.actions}>{node.do.map((a, i) => <ActionLine key={i} a={a} />)}</div>
 }
 
 export function TargetBody({ node }: { node: CallNode | JumpNode }) {
@@ -54,6 +56,7 @@ export function TargetBody({ node }: { node: CallNode | JumpNode }) {
   const local = node.target.startsWith('#')
   const target = local ? undefined : project?.index.conversationByAddress.get(node.target)
   const goto = () => {
+    if (!node.target) { useViewStore.getState().setPickTarget(node.uid); return }
     if (local) useViewStore.getState().focus(node.target.slice(1))
     else open(node.target, target && node.entry ? target.file.entries[node.entry] : undefined)
   }
@@ -62,7 +65,7 @@ export function TargetBody({ node }: { node: CallNode | JumpNode }) {
       <div className={styles.targetRow}>
         <span className={styles.rowKey}>{node.type === 'call' ? 'calls' : 'to'}</span>
         <button className={styles.link} onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); goto() }} title={local ? 'Go to the node' : `Open ${node.target}`}>
-          {local ? node.target : node.target}
+          {node.target || 'choose a target'}
         </button>
         {node.entry && <span className={styles.rowBadge} title="entry">{node.entry}</span>}
       </div>

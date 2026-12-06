@@ -8,6 +8,9 @@
  *   WorkingCopyStore          the unsaved state, autosaved so a reload loses
  *                             nothing: where the project came from, the saved
  *                             texts, and the current values of dirty files
+ *   DiskStamps                when each file was read or written (mtime, size),
+ *                             so a save can tell which files changed on disk
+ *                             since and ask before overwriting them
  *
  * Storage is injected (KeyValue): IndexedDB in the browser (idb.ts), a Map in
  * tests. A project opened from a folder remembers its directory handle under
@@ -16,7 +19,7 @@
 
 import { classifyPath } from '@/bdf4'
 import { ProjectDoc } from '../doc/ProjectDoc'
-import type { ProjectDirectory } from './directory'
+import type { FileStamp, ProjectDirectory } from './directory'
 
 /** Where the open project came from. */
 export type ProjectSource =
@@ -60,6 +63,35 @@ export async function saveProject(doc: ProjectDoc, dir: ProjectDirectory): Promi
   }
   doc.markSaved([...written, ...removed])
   return { written, removed }
+}
+
+/** What the editor last saw of each file on disk; compares against the disk now. */
+export class DiskStamps {
+  private readonly stamps = new Map<string, FileStamp>()
+
+  /** Record the current stamps of these paths (after reading or writing them). */
+  async record(dir: ProjectDirectory, paths: readonly string[]): Promise<void> {
+    for (const p of paths) {
+      // a file we cannot stat (removed, or no permission yet) is not compared later
+      const s = await dir.stat(p).catch(() => null)
+      if (s) this.stamps.set(p, s)
+      else this.stamps.delete(p)
+    }
+  }
+
+  /** The recorded paths among `paths` whose file changed on disk (modified, created or deleted) since. */
+  async changed(dir: ProjectDirectory, paths: readonly string[] = [...this.stamps.keys()]): Promise<string[]> {
+    const out: string[] = []
+    for (const p of paths) {
+      if (!this.stamps.has(p)) continue
+      const was = this.stamps.get(p)!
+      const now = await dir.stat(p).catch(() => null)
+      if (now === null || was.mtime !== now.mtime || was.size !== now.size) out.push(p)
+    }
+    return out
+  }
+
+  clear(): void { this.stamps.clear() }
 }
 
 export class WorkingCopyStore {

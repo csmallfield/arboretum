@@ -2,12 +2,14 @@
  * components/ProblemsPanel/ProblemsPanel.tsx — every diagnostic the library
  * reports for the current (unsaved) project, live: severity, code, message,
  * file and path; grouped by file, filterable by severity and by file. A
- * click goes to the node, scenario or declaration (navigate.ts).
+ * click goes to the node, scenario or declaration (navigate.ts). A problem
+ * with an unambiguous fix (the library's quick fixes) offers it as a button.
  */
 
 import { useMemo, useState } from 'react'
 import type { Severity } from '@/bdf4'
-import { useDiagnosticIndex, useProject } from '@/hooks/useProject'
+import { useDiagnosticIndex, useDoc, useProject } from '@/hooks/useProject'
+import { edits, quickFix } from '@/store/editActions'
 import { useViewStore } from '@/store/viewStore'
 import { navigateTo } from './navigate'
 import styles from './ProblemsPanel.module.css'
@@ -17,6 +19,7 @@ export function ProblemsPanel() {
   const setPanel = useViewStore(s => s.setPanel)
   const diag = useDiagnosticIndex()
   const project = useProject()
+  const doc = useDoc()
   const [show, setShow] = useState<Record<Severity, boolean>>({ error: true, warning: true, info: false })
   const [file, setFile] = useState('')
   const all = useMemo(() => diag?.diagnostics ?? [], [diag?.diagnostics])
@@ -44,12 +47,15 @@ export function ProblemsPanel() {
           <div key={f} className={styles.group}>
             <div className={styles.groupHead}>{f}<span className={styles.groupCount}>{list.length}</span></div>
             {list.map((d, i) => (
-              <button key={i} className={styles.item} onClick={() => navigateTo(d, project)}>
-                <span className={`${styles.icon} ${styles[`icon_${d.severity}`]}`}>{d.severity === 'error' ? '✕' : d.severity === 'warning' ? '!' : 'i'}</span>
-                <span className={styles.code}>{d.code}</span>
-                <span className={styles.msg}>{d.message}</span>
-                {d.path && <span className={styles.target}>{d.path}</span>}
-              </button>
+              <div key={i} className={styles.itemRow}>
+                <button className={styles.item} onClick={() => navigateTo(d, project)}>
+                  <span className={`${styles.icon} ${styles[`icon_${d.severity}`]}`}>{d.severity === 'error' ? '✕' : d.severity === 'warning' ? '!' : 'i'}</span>
+                  <span className={styles.code}>{d.code}</span>
+                  <span className={styles.msg}>{d.message}</span>
+                  {d.path && <span className={styles.target}>{d.path}</span>}
+                </button>
+                {doc && edits.fixesFor(doc, d).map((f, fi) => <button key={fi} className={styles.fix} onClick={() => quickFix(d, fi)} data-testid="problem-fix">{f.label}</button>)}
+              </div>
             ))}
           </div>
         ))}

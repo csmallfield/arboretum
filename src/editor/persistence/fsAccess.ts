@@ -74,6 +74,13 @@ export function handleDirectory(root: FileSystemDirectoryHandle): ProjectDirecto
       await w.write(text)
       await w.close()
     },
+    async stat(path) {
+      const { dirs, file } = split(path)
+      try {
+        const f = await (await (await folder(dirs, false)).getFileHandle(file)).getFile()
+        return { mtime: f.lastModified, size: f.size }
+      } catch { return null }
+    },
     async remove(path) {
       const { dirs, file } = split(path)
       try { await (await folder(dirs, false)).removeEntry(file) } catch (e) {

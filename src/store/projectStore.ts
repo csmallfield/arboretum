@@ -7,6 +7,13 @@
  * `revision` so components re-render, and autosaves the working copy to
  * IndexedDB (debounced) so a reload loses nothing.
  *
+ * Files changed on disk behind the editor's back (git, another editor) are
+ * noticed: Save compares each file's stamp with when it was read and asks
+ * before overwriting; on window focus, files changed on disk that are clean
+ * here are reloaded (one undo step), and dirty ones are reported.
+ * flushWorkingCopy() saves the working copy at once (on pagehide and when
+ * the tab is hidden), so a reload right after an edit loses nothing.
+ *
  * Sources (persistence/session.ts):
  *   example   Wayside, embedded at build time — the first launch
  *   folder    a directory opened with the File System Access API; Save
@@ -22,11 +29,12 @@ import type { ProjectDirectory } from '@/editor/persistence/directory'
 import { EXAMPLE_NAME, exampleFiles } from '@/editor/persistence/example'
 import { canOpenFolders, ensurePermission, handleDirectory, pickDirectory } from '@/editor/persistence/fsAccess'
 import { idbAvailable, idbDelete, idbGet, idbSet } from '@/editor/persistence/idb'
-import { mapKeyValue, readProject, saveProject, WorkingCopyStore, type KeyValue, type ProjectSource } from '@/editor/persistence/session'
+import { DiskStamps, mapKeyValue, readProject, saveProject, WorkingCopyStore, type KeyValue, type ProjectSource } from '@/editor/persistence/session'
 import { toast } from './toastStore'
 
 const kv: KeyValue = idbAvailable() ? { get: idbGet, set: idbSet, del: idbDelete } : mapKeyValue()
 const workingCopies = new WorkingCopyStore(kv)
+const stamps = new DiskStamps()
 
 interface ProjectState {
   doc: ProjectDoc | null
@@ -52,6 +60,15 @@ interface ProjectState {
   openHandle: (handle: FileSystemDirectoryHandle, remember?: boolean) => Promise<void>
   save: (all?: boolean) => Promise<void>
   revert: () => Promise<void>
+  /** check the folder for files changed on disk since they were read (window focus) */
+  checkDisk: () => Promise<void>
+}
+
+/** Save the working copy now (pagehide, tab hidden): a reload right after an edit loses nothing. */
+export function flushWorkingCopy(): void {
+  const { doc, source } = useProjectStore.getState()
+  if (autosaveTimer) { clearTimeout(autosaveTimer); autosaveTimer = null }
+  if (doc && source) void workingCopies.save(doc, source)
 }
 
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null
@@ -61,6 +78,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
   /** Install a doc as the open project. */
   const install = (doc: ProjectDoc, source: ProjectSource, directory: ProjectDirectory | null) => {
     unsubscribe?.()
+    stamps.clear()
+    if (directory) void stamps.record(directory, doc.paths())
     unsubscribe = doc.subscribe(() => {
       set({ revision: doc.revision })
       if (autosaveTimer) clearTimeout(autosaveTimer)
@@ -173,22 +192,55 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         toast.info('Saved in browser storage (no folder)')
         return
       }
+      // files changed on disk since they were read: ask before overwriting them
+      const conflicts = await stamps.changed(directory, all ? doc.paths() : doc.dirtyPaths())
+      if (conflicts.length && !confirm(`${conflicts.length} file(s) changed on disk since they were read:\n\n${conflicts.slice(0, 12).join('\n')}${conflicts.length > 12 ? '\n…' : ''}\n\nOverwrite them with the editor's version?`)) {
+        toast.warning('Save cancelled: files changed on disk')
+        return
+      }
       try {
         if (all) {
           const paths = doc.paths()
           for (const p of paths) await directory.write(p, doc.textOf(p)!)
           for (const p of doc.dirtyPaths()) if (!doc.has(p)) await directory.remove(p)
           doc.markSaved(doc.dirtyPaths())
+          await stamps.record(directory, paths)
           toast.success(`Saved all ${paths.length} files`)
         } else {
           const r = await saveProject(doc, directory)
           const n = r.written.length + r.removed.length
+          await stamps.record(directory, [...r.written, ...r.removed])
           toast.success(n ? `Saved ${n} file${n === 1 ? '' : 's'}` : 'Nothing to save')
         }
         await workingCopies.save(doc, source)
       } catch (e) {
         toast.error(`Save failed: ${(e as Error).message}`)
       }
+    },
+
+    async checkDisk() {
+      const { doc, directory, source } = get()
+      if (!doc || !directory || source?.kind !== 'folder') return
+      let changed: string[]
+      try { changed = await stamps.changed(directory) } catch { return }
+      if (!changed.length) return
+      const dirty = changed.filter(p => doc.isDirty(p))
+      const clean = changed.filter(p => !doc.isDirty(p))
+      if (clean.length) {
+        // clean here, changed there: take the disk's version (one undo step)
+        const changes = []
+        for (const p of clean) {
+          const text = await directory.read(p).catch(() => null)
+          let value: unknown = null
+          if (text !== null) { try { value = JSON.parse(text) } catch { continue } }
+          changes.push({ path: p, value })
+        }
+        doc.apply(changes, 'Reload from disk')
+        doc.markSaved(changes.map(c => c.path))
+        await stamps.record(directory, clean)
+        toast.info(`Reloaded ${clean.length} file${clean.length === 1 ? '' : 's'} changed on disk`)
+      }
+      if (dirty.length) toast.warning(`${dirty.length} file${dirty.length === 1 ? '' : 's'} changed on disk and here: ${dirty.slice(0, 3).join(', ')}${dirty.length > 3 ? '…' : ''}. Save will ask before overwriting.`)
     },
 
     async revert() {

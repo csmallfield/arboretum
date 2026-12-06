@@ -53,19 +53,19 @@ export function moveItems(address: string, moves: Record<string, Position>, labe
   useProjectStore.getState().apply([{ path: t.layoutPath, value }], label)
 }
 
-/** Move or resize a backdrop; nodes it carried move with it (same step). */
-export function moveBackdrop(address: string, index: number, rect: { x: number; y: number; w: number; h: number }, carried: Record<string, Position> = {}): void {
+/** Move or resize a backdrop (by uid); nodes it carried move with it (same step). */
+export function moveBackdrop(address: string, uid: string, rect: { x: number; y: number; w: number; h: number }, carried: Record<string, Position> = {}): void {
   const t = target(address)
   if (!t?.layout) return
-  let value = setBackdrop(t.layout, index, rect)
+  let value = setBackdrop(t.layout, uid, rect)
   if (Object.keys(carried).length) value = setPositions(value, { ...virtualPositions(t), ...carried })
   useProjectStore.getState().apply([{ path: t.layoutPath, value }], Object.keys(carried).length ? 'Move group' : 'Resize backdrop')
 }
 
-export function moveNote(address: string, index: number, p: Position): void {
+export function moveNote(address: string, uid: string, p: Position): void {
   const t = target(address)
   if (!t?.layout) return
-  useProjectStore.getState().apply([{ path: t.layoutPath, value: setNotePosition(t.layout, index, p) }], 'Move note')
+  useProjectStore.getState().apply([{ path: t.layoutPath, value: setNotePosition(t.layout, uid, p) }], 'Move note')
 }
 
 export function toggleCollapsed(address: string, uid: string): void {

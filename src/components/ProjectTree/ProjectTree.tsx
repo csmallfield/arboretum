@@ -13,14 +13,23 @@
  * Every item other than a conversation opens read-only in the inspector,
  * with where it is used. The filter matches names, titles and addresses.
  * Items are buttons, so the tree is reachable with Tab.
+ *
+ * Conversations are managed here: "+" in the Dialogue section, and the
+ * context menu of a conversation (open, move/rename, duplicate, delete, new
+ * conversation beside it) or of a folder (new conversation, new folder —
+ * folders exist through the conversations in them).
  */
 
 import { useMemo, useState } from 'react'
 import type { LoadedConversation, Project } from '@/bdf4'
+import { ContextMenu, type ContextMenuItem } from '@/components/ContextMenu/ContextMenu'
 import { KIND_META } from '@/components/Node/meta'
 import { worst } from '@/editor/graph/diagnosticIndex'
-import { useDiagnosticIndex, useProject } from '@/hooks/useProject'
+import { useDiagnosticIndex, useDoc, useProject } from '@/hooks/useProject'
+import { edits } from '@/store/editActions'
+import { toast } from '@/store/toastStore'
 import { useViewStore, type InspectorTarget } from '@/store/viewStore'
+import { ConversationDialog, type DialogMode } from './ConversationDialog'
 import styles from './ProjectTree.module.css'
 
 type SectionId = 'dialogue' | 'entities' | 'schema' | 'rules'
@@ -29,17 +38,21 @@ export function ProjectTree() {
   const project = useProject()
   const [filter, setFilter] = useState('')
   const [closed, setClosed] = useState<Set<string>>(() => new Set())
+  const [dialog, setDialog] = useState<DialogMode | null>(null)
   const toggle = (id: string) => setClosed(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const q = filter.trim().toLowerCase()
   if (!project) return <aside className={styles.panel} />
   const open = (id: string) => q !== '' || !closed.has(id)
-  const section = (id: SectionId, title: string, count: number, tint: string, body: React.ReactNode) => (
+  const section = (id: SectionId, title: string, count: number, tint: string, body: React.ReactNode, add?: () => void) => (
     <section className={styles.section} style={{ '--lp-tint': `var(--swatch-${tint})` } as React.CSSProperties}>
-      <button className={styles.sectionHead} onClick={() => toggle(id)} aria-expanded={open(id)}>
-        <span className={styles.caret}>{open(id) ? '▾' : '▸'}</span>
-        <span className={styles.sectionTitle}>{title}</span>
-        <span className={styles.count}>{count}</span>
-      </button>
+      <div className={styles.sectionHeadRow}>
+        <button className={styles.sectionHead} onClick={() => toggle(id)} aria-expanded={open(id)}>
+          <span className={styles.caret}>{open(id) ? '▾' : '▸'}</span>
+          <span className={styles.sectionTitle}>{title}</span>
+          <span className={styles.count}>{count}</span>
+        </button>
+        {add && <button className={styles.addConv} onClick={add} title="New conversation" aria-label="New conversation" data-testid="new-conversation">+</button>}
+      </div>
       {open(id) && body}
     </section>
   )
@@ -49,11 +62,12 @@ export function ProjectTree() {
         <input className={styles.filter} placeholder="Filter…" value={filter} onChange={e => setFilter(e.target.value)} aria-label="Filter the project tree" spellCheck={false} />
       </div>
       <div className={styles.scroll}>
-        {section('dialogue', 'Dialogue', project.conversations.length, 'sky', <DialogueTree project={project} q={q} open={open} toggle={toggle} />)}
+        {section('dialogue', 'Dialogue', project.conversations.length, 'sky', <DialogueTree project={project} q={q} open={open} toggle={toggle} onDialog={setDialog} />, () => setDialog({ kind: 'new', folder: useViewStore.getState().address?.split('/').slice(0, -1).join('/') ?? '' }))}
         {section('entities', 'Entities', project.entities.entries.size, 'amber', <Entities project={project} q={q} open={open} toggle={toggle} />)}
         {section('schema', 'Schema', project.schema.variables.size, 'violet', <Schema project={project} q={q} open={open} toggle={toggle} />)}
         {section('rules', 'Rules', project.schema.rules.size, 'sage', <Items q={q} items={[...project.schema.rules.keys()].sort().map(n => ({ id: n, label: n, meta: project.schema.rules.get(n)!.decl.returns, target: { kind: 'rule', name: n } as InspectorTarget, glyph: 'ƒ' }))} />)}
       </div>
+      {dialog && <ConversationDialog mode={dialog} onClose={() => setDialog(null)} />}
     </aside>
   )
 }
@@ -62,9 +76,36 @@ interface TreeProps { project: Project; q: string; open: (id: string) => boolean
 
 interface Folder { name: string; path: string; folders: Map<string, Folder>; convs: LoadedConversation[] }
 
-function DialogueTree({ project, q, open, toggle }: TreeProps) {
+function DialogueTree({ project, q, open, toggle, onDialog }: TreeProps & { onDialog: (m: DialogMode) => void }) {
   const address = useViewStore(s => s.address)
   const diag = useDiagnosticIndex()
+  const doc = useDoc()
+  const [menu, setMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null)
+  const convMenu = (c: LoadedConversation): ContextMenuItem[] => {
+    const folder = c.address.split('/').slice(0, -1).join('/')
+    return [
+      { label: 'Open', onClick: () => useViewStore.getState().open(c.address) },
+      { label: 'Move or rename…', divider: true, onClick: () => onDialog({ kind: 'move', address: c.address }) },
+      { label: 'Duplicate…', onClick: () => onDialog({ kind: 'duplicate', address: c.address }) },
+      { label: 'New conversation here…', onClick: () => onDialog({ kind: 'new', folder }) },
+      { label: 'Delete', danger: true, divider: true, onClick: () => {
+        if (!doc) return
+        const r = edits.removeConversation(doc, c.address)
+        if (!r.ok) {
+          if (r.report?.length && confirm(`${c.address} is referenced by:\n\n${r.report.join('\n')}\n\nDelete it anyway and leave those references dangling?`)) {
+            const f = edits.removeConversation(doc, c.address, true)
+            if (f.ok) toast.action(`Deleted ${c.address}`, { label: 'Undo', run: () => doc.undo() }, f.report)
+          }
+          return
+        }
+        toast.action(`Deleted ${c.address}`, { label: 'Undo', run: () => doc.undo() })
+      } },
+    ]
+  }
+  const folderMenu = (path: string): ContextMenuItem[] => [
+    { label: 'New conversation here…', onClick: () => onDialog({ kind: 'new', folder: path }) },
+    { label: 'New folder…', onClick: () => { const name = prompt('Folder name (it exists once a conversation is in it):'); if (name) onDialog({ kind: 'new', folder: `${path}/${name.trim()}` }) } },
+  ]
   const root = useMemo(() => {
     const r: Folder = { name: '', path: '', folders: new Map(), convs: [] }
     for (const c of project.conversations) {
@@ -85,7 +126,8 @@ function DialogueTree({ project, q, open, toggle }: TreeProps) {
     <>
       {[...f.folders.values()].sort((a, b) => (a.name < b.name ? -1 : 1)).filter(has).map(sub => (
         <div key={sub.path}>
-          <button className={styles.folder} style={{ paddingLeft: 12 + depth * 12 }} onClick={() => toggle(`dir:${sub.path}`)} aria-expanded={open(`dir:${sub.path}`)}>
+          <button className={styles.folder} style={{ paddingLeft: 12 + depth * 12 }} onClick={() => toggle(`dir:${sub.path}`)} aria-expanded={open(`dir:${sub.path}`)}
+            onContextMenu={e => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, items: folderMenu(sub.path) }) }} data-folder={sub.path}>
             <span className={styles.caret}>{open(`dir:${sub.path}`) ? '▾' : '▸'}</span>{sub.name}
           </button>
           {open(`dir:${sub.path}`) && render(sub, depth + 1)}
@@ -96,7 +138,8 @@ function DialogueTree({ project, q, open, toggle }: TreeProps) {
         const sev = worst(diag?.index.byConversation.get(c.address)?.filter(d => d.severity !== 'info'))
         return (
           <button key={c.address} className={`${styles.item} ${address === c.address ? styles.itemActive : ''}`} style={{ paddingLeft: 12 + depth * 12 }}
-            onClick={() => useViewStore.getState().open(c.address)} title={`${c.address}${c.file.title ? ` — ${c.file.title}` : ''} (${kind.label})`} data-conversation={c.address}>
+            onClick={() => useViewStore.getState().open(c.address)} title={`${c.address}${c.file.title ? ` — ${c.file.title}` : ''} (${kind.label})`} data-conversation={c.address}
+            onContextMenu={e => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, items: convMenu(c) }) }}>
             <span className={styles.glyph} data-swatch={kind.swatch} title={kind.label}>{kind.glyph}</span>
             <span className={styles.label}>{c.address.split('/').pop()}</span>
             {sev && <span className={styles.dot} data-severity={sev} />}
@@ -105,7 +148,12 @@ function DialogueTree({ project, q, open, toggle }: TreeProps) {
       })}
     </>
   )
-  return <div className={styles.list}>{render(root, 0)}</div>
+  return (
+    <div className={styles.list}>
+      {render(root, 0)}
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
+    </div>
+  )
 }
 
 function Entities({ project, q, open, toggle }: TreeProps) {
