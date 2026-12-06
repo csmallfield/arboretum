@@ -53,7 +53,7 @@ const blob = rt.save()                                    // JSON; rt.restore(bl
 | `formatFile(shape, value)` | Canonical JSON for a whole file (`'project'`, `'schema'`, `'cast'`, `'conversation'`, `'layout'`). |
 | `memoryFs(files)` / `nodeFs(dir)` | File-system adapters. |
 | `parseExpr`, `checkExpr(src, scope)` | Expression AST with spans; type, diagnostics and name resolutions. |
-| `parseText`, `checkText(src, scope)` | Line text: literals, `{name}`, ICU plural/select. |
+| `parseText`, `checkText(src, scope)` | Line text: literals, `{expression}`, ICU plural/select. |
 | `conversationScopes(project, conv)` | The scopes expressions in a conversation are checked in. |
 | `routesOf(node, path)`, `defaultRoute(node, path)` | Where each node can go; the single description of routing. |
 | `CATALOG`, `DIAGNOSTIC_CODES` | Every diagnostic code with severity and description. |

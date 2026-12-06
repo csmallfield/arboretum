@@ -1,11 +1,11 @@
 /*
- * text.test.ts — line text: literals, {name}, ICU plural/select, escapes.
+ * text.test.ts — line text: literals, {expression}, ICU plural/select, escapes.
  */
 
 import { describe, expect, it } from 'vitest'
 import { T, type Declared, type Scope } from '../scope'
 import { checkText, parseText, type TextPart } from '../text'
-import type { CastEntry, CastTypeDecl, EnumDecl, VariableDecl } from '../types'
+import type { CastEntry, CastTypeDecl, EnumDecl, FunctionDecl, VariableDecl } from '../types'
 
 const d = <X>(decl: X): Declared<X> => ({ decl, file: 'x', path: '' })
 const map = <X>(o: Record<string, X>) => new Map(Object.entries(o).map(([k, v]) => [k, d(v)]))
@@ -13,7 +13,7 @@ const scope: Scope = {
   schema: {
     enums: map<EnumDecl>({ Weather: { members: ['clear', 'rain'] } }),
     variables: map<VariableDecl>({ coins: { type: 'int' }, weather: { type: 'Weather' }, flag: { type: 'bool' }, word: { type: 'string' } }),
-    functions: new Map(), commands: new Map(), checkModels: new Map(),
+    functions: map<FunctionDecl>({ larger: { args: { a: 'int', b: 'int' }, returns: 'int' } }), commands: new Map(), checkModels: new Map(),
     types: map<CastTypeDecl>({ Person: { speaks: true, fields: { name: 'string' } } }),
   },
   cast: { entries: map<CastEntry>({ hero: { type: 'Person', player: true } }), player: 'hero' },
@@ -23,9 +23,9 @@ const scope: Scope = {
 const flat = (parts: TextPart[]): string => parts.map(p => {
   switch (p.k) {
     case 'literal': return p.text
-    case 'value': return `<${p.name}>`
+    case 'value': return `<${p.src.trim()}>`
     case 'number': return '#'
-    default: return `<${p.name} ${p.k}: ${p.cases.map(c => `${c.key}=${flat(c.parts)}`).join(' | ')}>`
+    default: return `<${p.src.trim()} ${p.k}: ${p.cases.map(c => `${c.key}=${flat(c.parts)}`).join(' | ')}>`
   }
 }).join('')
 
@@ -41,6 +41,14 @@ describe('text', () => {
     expect(ok('Plain prose, with apostrophes: don\'t.')).toBe('Plain prose, with apostrophes: don\'t.')
     expect(ok('Hello, {pc.name}. You have {coins}.')).toBe('Hello, <pc.name>. You have <coins>.')
     expect(ok('{ coins }')).toBe('<coins>')
+  })
+
+  it('takes a full expression, split from its form at the first comma outside parentheses and strings', () => {
+    expect(ok('{coins * 2 - 1} coins')).toBe('<coins * 2 - 1> coins')
+    expect(ok('{coins * 2, plural, one {# cap} other {# caps}}')).toBe('<coins * 2 plural: one=# cap | other=# caps>')
+    expect(ok('{larger(coins, 2), plural, one {#} other {#s}}')).toBe('<larger(coins, 2) plural: one=# | other=#s>')
+    expect(ok("{word + ', and }', select, other {y}}")).toBe("<word + ', and }' select: other=y>")
+    expect(ok("{flag ? 'yes' : 'no'}")).toBe("<flag ? 'yes' : 'no'>")
   })
 
   it('parses plural with exact keys and #, and select', () => {
@@ -78,10 +86,17 @@ describe('text', () => {
     expect(codes('{coins, select, other {x}}')).toEqual(['text.select_bad_type'])
     expect(codes('{weather, select, snow {x} other {y}}')).toEqual(['text.unknown_select_key'])
     expect(codes('{flag}')).toEqual([])
+    expect(codes('{coins + word}')).toEqual(['type.mismatch'])
+    expect(codes('{coins +}')).toEqual(['expr.syntax'])
+    expect(codes('{coins = 1}')).toEqual(['expr.assignment'])
+    expect(codes('{coins / 2, plural, other {x}}')).toEqual([])
+    expect(codes("{coins > 1 ? 'many' : 'one', select, many {x} other {y}}")).toEqual([])
   })
 
   it('gives spans inside the text', () => {
     const r = checkText('Hi {nobody}!', scope)
-    expect(r.diagnostics[0].span).toEqual({ start: 3, end: 11 })
+    expect(r.diagnostics[0].span).toEqual({ start: 4, end: 10 })
+    expect(checkText('Hi {coins + nobody}!', scope).diagnostics[0].span).toEqual({ start: 12, end: 18 })
+    expect(checkText('Hi {coins +}!', scope).diagnostics[0].span).toEqual({ start: 11, end: 12 })
   })
 })

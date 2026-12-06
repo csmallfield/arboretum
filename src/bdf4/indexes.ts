@@ -15,12 +15,12 @@
  * role are not attributed to any one actor).
  */
 
-import { parseExpr, walkExpr } from './expr'
+import { parseExpr, walkExpr, type Expr } from './expr'
 import { conversationScopes, dispatchActorType, type LoadedConversation, type Project } from './model'
 import { resolveName, type Resolution, type Scope } from './scope'
 import { conversationRefsOf, linesOf, nodePath, sitesOf } from './sites'
 import { at } from './diagnostics'
-import { forEachTextName, parseText } from './text'
+import { forEachTextExpr, parseText } from './text'
 import type { Node, Option, Scenario, Variant } from './types'
 
 export interface Reference {
@@ -118,18 +118,18 @@ export function buildIndex(project: Omit<Project, 'index'>): ProjectIndex {
     for (const site of sitesOf(conv.file)) {
       const scope = site.node ? scopes.node(site.node) : scopes.dispatch
       const where = ref(site.path, site.node)
+      const noteExpr = (expr: Expr) => walkExpr(expr, e => {
+        if (e.k === 'name') noteName(e.name, scope, where)
+        if (e.k === 'call') push(index.uses.functions, e.callee, where)
+      })
       switch (site.k) {
         case 'expr': {
           const p = parseExpr(site.src)
-          if (!p.ok) break
-          walkExpr(p.expr, e => {
-            if (e.k === 'name') noteName(e.name, scope, where)
-            if (e.k === 'call') push(index.uses.functions, e.callee, where)
-          })
+          if (p.ok) noteExpr(p.expr)
           break
         }
         case 'text':
-          forEachTextName(parseText(site.src).parts, name => noteName(name, scope, where))
+          forEachTextExpr(parseText(site.src).parts, part => noteExpr(part.expr))
           break
         case 'set_target':
           noteName(site.name, scope, where)

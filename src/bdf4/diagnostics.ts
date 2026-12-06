@@ -103,9 +103,9 @@ export const CATALOG = {
 
   // ── text ──
   'text.unbalanced': { severity: 'error', description: 'Text has an unmatched { or }.' },
-  'text.syntax': { severity: 'error', description: 'A text placeholder is malformed.' },
-  'text.plural_not_numeric': { severity: 'error', description: 'A plural placeholder\'s value is not a number.' },
-  'text.select_bad_type': { severity: 'error', description: 'A select placeholder\'s value is not an enum or a string.' },
+  'text.syntax': { severity: 'error', description: 'A text placeholder is malformed (empty, or an unknown form). A bad expression inside one is expr.syntax.' },
+  'text.plural_not_numeric': { severity: 'error', description: 'A plural placeholder\'s expression is not a number.' },
+  'text.select_bad_type': { severity: 'error', description: 'A select placeholder\'s expression is not an enum or a string.' },
   'text.missing_other': { severity: 'error', description: 'A plural or select placeholder has no other case.' },
   'text.unknown_select_key': { severity: 'error', description: 'A select key is not a member of the value\'s enum.' },
 

@@ -36,19 +36,27 @@ export interface CheckResult {
   diagnostics: LocalDiag[]
   /** how each name node resolved (keyed by the AST node) */
   names: Map<Expr, Resolution>
+  /** the static type of every sub-expression (keyed by the AST node); what the compiler (compile.ts) bakes into operators */
+  types: Map<Expr, Ty>
 }
 
 export function checkExpr(src: string, scope: Scope): CheckResult {
   const parsed = parseExpr(src)
-  if (!parsed.ok) return { type: T.unknown, diagnostics: [parsed.error], names: new Map() }
+  if (!parsed.ok) return { type: T.unknown, diagnostics: [parsed.error], names: new Map(), types: new Map() }
+  return checkParsed(parsed.expr, scope)
+}
+
+/** Type-check an already parsed expression (text placeholders are parsed by text.ts). */
+export function checkParsed(expr: Expr, scope: Scope): CheckResult {
   const c = new Checker(scope)
-  const type = c.check(parsed.expr)
-  return { expr: parsed.expr, type, diagnostics: c.diags, names: c.names }
+  const type = c.check(expr)
+  return { expr, type, diagnostics: c.diags, names: c.names, types: c.types }
 }
 
 class Checker {
   readonly diags: LocalDiag[] = []
   readonly names = new Map<Expr, Resolution>()
+  readonly types = new Map<Expr, Ty>()
   private readonly scope: Scope
   constructor(scope: Scope) { this.scope = scope }
 
@@ -58,6 +66,12 @@ class Checker {
   }
 
   check(e: Expr): Ty {
+    const t = this.typeOf(e)
+    this.types.set(e, t)
+    return t
+  }
+
+  private typeOf(e: Expr): Ty {
     switch (e.k) {
       case 'number': return e.int ? T.int : T.float
       case 'string': return T.string

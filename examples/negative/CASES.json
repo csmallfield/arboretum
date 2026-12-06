@@ -489,6 +489,13 @@
     "description": "A variant's text opens { and never closes it."
   },
   {
+    "folder": "text-placeholder-type",
+    "codes": [
+      "type.mismatch"
+    ],
+    "description": "A placeholder's expression adds a string to the int coins."
+  },
+  {
     "folder": "text-syntax",
     "codes": [
       "text.syntax"

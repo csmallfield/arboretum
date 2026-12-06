@@ -57,10 +57,14 @@ export interface Compiled {
 
 export function compileExpr(src: string, scope: Scope): Compiled {
   const parsed = parseExpr(src)
+  if (!parsed.ok) return { names: new Map() }
+  return compileParsed(parsed.expr, scope)
+}
+
+export function compileParsed(expr: Expr, scope: Scope): Compiled {
   const names = new Map<Expr, Resolution>()
-  if (!parsed.ok) return { names }
-  walkExpr(parsed.expr, e => { if (e.k === 'name') names.set(e, resolveName(e.name, scope)) })
-  return { expr: parsed.expr, names }
+  walkExpr(expr, e => { if (e.k === 'name') names.set(e, resolveName(e.name, scope)) })
+  return { expr, names }
 }
 
 /** A failure inside evaluation; caught by evalGate/evalValue and render.ts, never escapes the runtime. */

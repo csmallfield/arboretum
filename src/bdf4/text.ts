@@ -1,13 +1,16 @@
 /*
- * bdf4/text.ts — player-visible text (§9.2): prose, {name} substitutions and
- * the ICU MessageFormat plural/select subset.
+ * bdf4/text.ts — player-visible text (§9.2): prose, {expression}
+ * substitutions and the ICU MessageFormat plural/select subset.
  *
  *   Hello, {pc.name}.
- *   You have {coins, plural, =0 {no coins} one {# coin} other {# coins}}.
+ *   That's {price_of(lantern) - discount} coins.
+ *   You have {coins * 2, plural, =0 {no coins} one {# coin} other {# coins}}.
  *   {world.weather, select, rain {Wet out.} storm {Wild out.} other {Fine out.}}
  *
- * - A placeholder holds a name only, resolved like any expression name
- *   (scope.ts); any type prints.
+ * - A placeholder holds a full expression (expr.ts), split from the plural
+ *   or select form at the first top-level comma — one outside parentheses
+ *   and string literals — and ended by the first top-level `}`. Names
+ *   resolve like any expression's (scope.ts); any type prints.
  * - plural takes a number; keys are =N exact matches or the CLDR categories
  *   zero one two few many other; `#` inside a plural case is the number.
  * - select takes an enum (keys must be members) or a string; `other` is
@@ -19,30 +22,54 @@
  * parseText() is syntax only; checkText() adds name and type checks.
  */
 
-import type { LocalDiag, Span } from './diagnostics'
+import type { DiagnosticCode, LocalDiag, Span } from './diagnostics'
+import { parseExpr, type Expr } from './expr'
 import { IDENT_SOURCE } from './names'
-import { isNumeric, resolveName, resolutionType, tyName, type Resolution, type Scope } from './scope'
+import { isNumeric, tyName, type Scope, type Ty } from './scope'
+import { checkParsed, type CheckResult } from './typecheck'
+
+/** A placeholder's expression: the parsed AST (spans relative to `src`), its source, and where `src` starts in the text. */
+export interface TextExpr { expr: Expr; src: string; at: number }
 
 export type TextPart =
   | { k: 'literal'; text: string; span: Span }
-  | { k: 'value'; name: string; span: Span }
+  | ({ k: 'value'; span: Span } & TextExpr)
   /** `#` inside a plural case */
   | { k: 'number'; span: Span }
-  | { k: 'plural' | 'select'; name: string; nameSpan: Span; cases: TextCase[]; span: Span }
+  | ({ k: 'plural' | 'select'; cases: TextCase[]; span: Span } & TextExpr)
 
 export interface TextCase { key: string; keySpan: Span; parts: TextPart[] }
 
 export const PLURAL_CATEGORIES: readonly string[] = ['zero', 'one', 'two', 'few', 'many', 'other']
 const ESCAPABLE = '{}#\\'
 
-const NAME_RE = new RegExp(`${IDENT_SOURCE}(?:\\.${IDENT_SOURCE})*`, 'y')
+const NAME_RE = new RegExp(`${IDENT_SOURCE}`, 'y')
 const KEY_RE = new RegExp(`=\\d+|${IDENT_SOURCE}`, 'y')
 
 class TextFail {
   readonly diag: LocalDiag
-  constructor(code: 'text.syntax' | 'text.unbalanced' | 'text.missing_other', message: string, start: number, end: number) {
+  constructor(code: DiagnosticCode, message: string, start: number, end: number) {
     this.diag = { code, message, span: { start, end } }
   }
+}
+
+/**
+ * The end of a placeholder's expression starting at `from`: the index of the first `,` or `}`
+ * outside parentheses and single-quoted strings (with their \\' and \\\\ escapes), or -1 at the end of the text.
+ */
+function expressionEnd(src: string, from: number): number {
+  let depth = 0
+  for (let i = from; i < src.length; i++) {
+    const c = src[i]
+    if (c === "'") {
+      for (i++; i < src.length && src[i] !== "'"; i++) if (src[i] === '\\') i++
+      continue
+    }
+    if (c === '(') depth++
+    else if (c === ')') depth = Math.max(0, depth - 1)
+    else if (depth === 0 && (c === ',' || c === '}')) return i
+  }
+  return -1
 }
 
 export interface TextParseResult { parts: TextPart[]; diagnostics: LocalDiag[] }
@@ -81,21 +108,19 @@ export function parseText(src: string): TextParseResult {
     const open = i
     const unclosed = () => new TextFail('text.unbalanced', "unmatched '{' (write \\{ for a literal brace)", open, src.length)
     i++
-    ws()
-    NAME_RE.lastIndex = i
-    const nm = NAME_RE.exec(src)
-    if (!nm) {
-      if (i >= src.length) throw unclosed()
-      throw new TextFail('text.syntax', 'a placeholder must start with a name', open, Math.min(src.length, i + 1))
+    const stop = expressionEnd(src, i)
+    if (stop < 0) throw unclosed()
+    const exprSrc = src.slice(i, stop)
+    if (exprSrc.trim() === '') throw new TextFail('text.syntax', 'a placeholder needs an expression', open, stop + 1)
+    const parsed = parseExpr(exprSrc)
+    if (!parsed.ok) {
+      const span = parsed.error.span ?? { start: 0, end: exprSrc.length }
+      throw new TextFail(parsed.error.code, parsed.error.message, i + span.start, i + span.end)
     }
-    const name = nm[0]
-    const nameSpan = { start: i, end: i + name.length }
-    i += name.length
-    ws()
-    if (i >= src.length) throw unclosed()
-    if (src[i] === '}') { i++; return { k: 'value', name, span: { start: open, end: i } } }
-    if (src[i] !== ',') throw new TextFail('text.syntax', `expected '}' or ',' after "${name}"`, i, i + 1)
-    i++
+    const te: TextExpr = { expr: parsed.expr, src: exprSrc, at: i }
+    i = stop
+    if (src[i] === '}') { i++; return { k: 'value', ...te, span: { start: open, end: i } } }
+    i++ // the comma
     ws()
     const fmtStart = i
     NAME_RE.lastIndex = i
@@ -136,7 +161,7 @@ export function parseText(src: string): TextParseResult {
       cases.push({ key, keySpan, parts: body })
     }
     if (!cases.some(c => c.key === 'other')) throw new TextFail('text.missing_other', `${form} needs an "other" case`, open, i)
-    return { k: form, name, nameSpan, cases, span: { start: open, end: i } }
+    return { k: form, ...te, cases, span: { start: open, end: i } }
   }
 
   try {
@@ -147,31 +172,42 @@ export function parseText(src: string): TextParseResult {
   }
 }
 
-/** Visit every placeholder that names a value (value, plural, select), depth first. */
-export function forEachTextName(parts: readonly TextPart[], visit: (name: string, span: Span, part: TextPart) => void): void {
+export type ExprPart = Extract<TextPart, { k: 'value' | 'plural' | 'select' }>
+
+/** Visit every placeholder that holds an expression (value, plural, select), depth first. */
+export function forEachTextExpr(parts: readonly TextPart[], visit: (part: ExprPart) => void): void {
   for (const p of parts) {
-    if (p.k === 'value') visit(p.name, p.span, p)
+    if (p.k === 'value') visit(p)
     else if (p.k === 'plural' || p.k === 'select') {
-      visit(p.name, p.nameSpan, p)
-      for (const c of p.cases) forEachTextName(c.parts, visit)
+      visit(p)
+      for (const c of p.cases) forEachTextExpr(c.parts, visit)
     }
   }
 }
 
-export interface TextCheckResult extends TextParseResult { names: Map<TextPart, Resolution> }
+/** A placeholder expression's span within the whole text. */
+export const exprSpan = (p: TextExpr): Span => ({ start: p.at, end: p.at + p.src.length })
 
+export interface TextCheckResult extends TextParseResult {
+  /** each placeholder's type check (names, types), keyed by the part */
+  checks: Map<TextPart, CheckResult>
+}
+
+/** Parse a text and type-check every placeholder: any type prints; plural needs a number; select an enum or a string. */
 export function checkText(src: string, scope: Scope): TextCheckResult {
   const parsed = parseText(src)
   const diagnostics = [...parsed.diagnostics]
-  const names = new Map<TextPart, Resolution>()
-  forEachTextName(parsed.parts, (name, span, part) => {
-    const r = resolveName(name, scope)
-    names.set(part, r)
-    if (r.k === 'error') { diagnostics.push({ ...r.diag, span }); return }
-    const t = resolutionType(r)
-    if (t.k === 'unknown' || part.k === 'value' || part.k === 'literal' || part.k === 'number') return
+  const checks = new Map<TextPart, CheckResult>()
+  forEachTextExpr(parsed.parts, part => {
+    const r = checkParsed(part.expr, scope)
+    checks.set(part, r)
+    const shift = (s: Span | undefined): Span => (s ? { start: s.start + part.at, end: s.end + part.at } : exprSpan(part))
+    for (const d of r.diagnostics) diagnostics.push({ ...d, span: shift(d.span) })
+    const t: Ty = r.type
+    const span = exprSpan(part)
+    if (t.k === 'unknown' || part.k === 'value') return
     if (part.k === 'plural' && !isNumeric(t)) {
-      diagnostics.push({ code: 'text.plural_not_numeric', message: `plural needs a number; "${name}" is ${tyName(t)}`, span })
+      diagnostics.push({ code: 'text.plural_not_numeric', message: `plural needs a number; "${part.src.trim()}" is ${tyName(t)}`, span })
     }
     if (part.k === 'select') {
       if (t.k === 'enum') {
@@ -182,9 +218,9 @@ export function checkText(src: string, scope: Scope): TextCheckResult {
           }
         }
       } else if (t.k !== 'string') {
-        diagnostics.push({ code: 'text.select_bad_type', message: `select needs an enum or a string; "${name}" is ${tyName(t)}`, span })
+        diagnostics.push({ code: 'text.select_bad_type', message: `select needs an enum or a string; "${part.src.trim()}" is ${tyName(t)}`, span })
       }
     }
   })
-  return { parts: parsed.parts, diagnostics, names }
+  return { parts: parsed.parts, diagnostics, checks }
 }

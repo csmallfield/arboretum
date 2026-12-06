@@ -289,6 +289,8 @@ export const NEGATIVE_CASES: NegativeCase[] = [
   // ── text ──
   { folder: 'text-unbalanced', codes: ['text.unbalanced'], description: 'A variant\'s text opens { and never closes it.',
     build: b => { b.variant.text = 'Hello, {pc.name' } },
+  { folder: 'text-placeholder-type', codes: ['type.mismatch'], description: 'A placeholder\'s expression adds a string to the int coins.',
+    build: b => { b.variant.text = 'You have {coins + \' gold\'}.' } },
   { folder: 'text-syntax', codes: ['text.syntax'], description: 'A variant uses the unsupported ICU "number" form.',
     build: b => { b.variant.text = 'You have {coins, number}.' } },
   { folder: 'text-plural-not-numeric', codes: ['text.plural_not_numeric'], description: 'A plural is applied to the bool flag.a.',

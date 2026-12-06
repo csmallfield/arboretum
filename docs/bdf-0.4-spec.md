@@ -645,13 +645,25 @@ Unchanged in shape from 0.3, tightened in meaning.
 
 ### 9.2 Text
 
-Text is prose plus substitution. No logic.
+Text is prose plus substitution. No branching: what is said is chosen by
+variants, never inside a text.
 
-- `{name}` inserts a value: `{pc.name}`, `{caps}`, `{merchant.name}`.
+- `{expression}` inserts a value: `{pc.name}`, `{caps}`, `{merchant.name}`,
+  `{price_of(lantern) - discount}`. The placeholder holds a full expression
+  (§9.1), with the same names, types and failure rule (§10.5: a failed
+  placeholder renders as `''`) as any other.
 - Plurals and other grammar that depends on a value use ICU MessageFormat's
   plural and select forms, which translators and localization tools already
   understand:
-  `You have {caps, plural, one {# cap} other {# caps}}.`
+  `You have {caps, plural, one {# cap} other {# caps}}.`,
+  `{caps * 2, plural, one {# cap} other {# caps}}`.
+- **Splitting.** A placeholder's expression ends at the first `,` or `}`
+  that is *top-level* — outside parentheses and outside string literals —
+  so `{larger(a, b), plural, …}` and `{name + ', ' + title}` both work. What
+  follows a comma is `plural` or `select` and its cases.
+- **Types.** A value part takes any type (all print, §10.6); a plural's
+  expression must be a number; a select's an enum (keys must be members) or
+  a string; both need an `other` case.
 - Anything that changes *what is said* is a variant (§5.2), so each
   alternative is its own line with its own id, translation and recording.
 
@@ -1172,8 +1184,10 @@ mark places where the text above was wrong and has been fixed in place.
 
 ### Text
 
-13. **Placeholders hold names only**, resolved as in 6; any type prints.
-    `plural` takes a number (keys `=N` or `zero one two few many other`, `#`
+13. **Placeholders hold expressions** (*since 2026-12-06*; they held names
+    only before), split from their form at the first top-level comma (§9.2);
+    any type prints. A syntax error inside one is `expr.syntax`, with its
+    span inside the text. `plural` takes a number (keys `=N` or `zero one two few many other`, `#`
     is the number); `select` takes an enum (keys must be members) or a
     string; both need `other`; forms nest.
 14. **Escapes are backslashes**: `\{ \} \# \\`. ICU's apostrophe quoting is

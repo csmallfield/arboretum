@@ -26,9 +26,9 @@
  * of the text still renders.
  */
 
-import { EvalFailure, type EvalEnv, type Report } from './eval'
-import { resolveName, type CastView, type Resolution, type SchemaView, type Scope } from './scope'
-import { parseText, type TextPart } from './text'
+import { compileParsed, EvalFailure, evaluate, type Compiled, type EvalEnv, type Report } from './eval'
+import type { CastView, SchemaView, Scope } from './scope'
+import { forEachTextExpr, parseText, type TextPart } from './text'
 import { formatNumber, isNum, type Value } from './value'
 
 export type PluralCategory = 'zero' | 'one' | 'two' | 'few' | 'many' | 'other'
@@ -38,20 +38,14 @@ export const englishPlural: PluralRule = n => (n === 1 ? 'one' : 'other')
 
 export interface CompiledText {
   parts: TextPart[]
-  names: Map<TextPart, Resolution>
+  exprs: Map<TextPart, Compiled>
 }
 
 export function compileText(src: string, scope: Scope): CompiledText {
   const { parts } = parseText(src)
-  const names = new Map<TextPart, Resolution>()
-  const walk = (ps: readonly TextPart[]) => {
-    for (const p of ps) {
-      if (p.k === 'value' || p.k === 'plural' || p.k === 'select') names.set(p, resolveName(p.name, scope))
-      if (p.k === 'plural' || p.k === 'select') for (const c of p.cases) walk(c.parts)
-    }
-  }
-  walk(parts)
-  return { parts, names }
+  const exprs = new Map<TextPart, Compiled>()
+  forEachTextExpr(parts, p => exprs.set(p, compileParsed(p.expr, scope)))
+  return { parts, exprs }
 }
 
 export interface RenderContext {
@@ -92,11 +86,10 @@ function renderParts(parts: readonly TextPart[], t: CompiledText, ctx: RenderCon
 }
 
 function read(p: TextPart, t: CompiledText, ctx: RenderContext): Value | undefined {
-  const r = t.names.get(p)
+  const c = t.exprs.get(p)
   try {
-    if (!r || r.k === 'error') throw new EvalFailure('eval.unresolved', `"${'name' in p ? p.name : '?'}" does not resolve`)
-    if (r.k === 'enum_member') return { t: 'enum', e: r.enumName, v: r.member }
-    return ctx.env.read(r)
+    if (!c) throw new EvalFailure('eval.unresolved', 'the placeholder does not resolve')
+    return evaluate(c, ctx.env)
   } catch (e) {
     if (e instanceof EvalFailure) { ctx.report(e.code, e.message); return undefined }
     throw e

@@ -1,7 +1,7 @@
 {
   "l_524nxz33dn": "For you, {pc.name}, I'll knock off {discount, plural, =0 {nothing, sorry} one {a coin} other {# coins}}.",
   "l_nzbdktyq5a": "Coin first, questions after.",
-  "l_8hvap5zp87": "The lantern.",
+  "l_8hvap5zp87": "The lantern, {price_of(lantern) - discount, plural, one {# coin} other {# coins}}.",
   "l_6nqfzexz51": "A coil of rope.",
   "l_npeey98j60": "Nothing today.",
   "l_99egpw2fcb": "Good choice.",

@@ -43,7 +43,7 @@
           "uid": "l_8hvap5zp87",
           "when": "coins >= price_of(lantern) - discount",
           "if_unavailable": "lock",
-          "text": "The lantern.",
+          "text": "The lantern, {price_of(lantern) - discount, plural, one {# coin} other {# coins}}.",
           "next": "n_f0gy56dtbs"
         },
         {
