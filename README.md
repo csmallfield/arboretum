@@ -78,7 +78,8 @@ use the example and a working copy in browser storage; the toolbar says so.
   backdrops and notes from the layout file, diagnostics badges. Pan, zoom,
   box select, drag (nodes, scenarios, backdrops with their contents, notes),
   collapse, auto-layout (return edges left out, a barycenter pass, scenarios
-  and backdrops follow), frame. A wire back to the menu it came from (or any
+  and backdrops follow), frame, a **minimap** (shown for conversations of
+  24 nodes or more, toggled from the toolbar; click or drag to pan). A wire back to the menu it came from (or any
   very long backward wire) is a **return stub** — a short wire and a chip
   naming its target, which shows "returns: N"; hover shows the full wire,
   the toolbar's "Show return wires" draws them all in full. Arrows walk the
