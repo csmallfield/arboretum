@@ -23,6 +23,8 @@ function scope(over: Partial<Scope> = {}): Scope {
       functions: map<FunctionDecl>({ has_item: { args: { item: 'ref:Item' }, returns: 'bool' }, dist: { args: { to: 'ref:Person', scale: 'float' }, returns: 'float' } }),
       commands: map<CommandDecl>({}),
       checkModels: map<CheckModelDecl>({}),
+      tags: new Map(),
+      rules: new Map(),
       types: map<EntityTypeDecl>({
         Person: { speaks: true, fields: { name: 'string' }, variables: { rep: { type: 'Rep' } } },
         Item: { fields: { name: 'string' } },

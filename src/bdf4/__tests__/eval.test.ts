@@ -32,7 +32,7 @@ function env(vals: Record<string, Value>, draws: number[] = []): EvalEnv {
   return {
     entity: a => (a.k === 'pc' ? 'hero' : a.k === 'entity' ? a.id : none()),
     variable: name => vals[name] ?? none(),
-    entityVariable: none, field: none, param: none, result: none, local: none, call: none,
+    entityVariable: none, field: none, param: none, result: none, local: none, call: none, rule: none,
     random: () => draws.shift() ?? 0.5,
     count: () => 0,
     enumIndex: (e, m) => program.enumIndex(e, m),

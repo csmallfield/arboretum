@@ -655,3 +655,60 @@ describe('runtime failures', () => {
     expect(rt.start('nowhere')).toEqual({ kind: 'end' })
   })
 })
+
+describe('rules', () => {
+  const P = testProgram({
+    schema: { functions: { price: { args: { item: 'ref:Item' }, returns: 'int', mock: '5' } } },
+    rules: {
+      'shop.price': { params: { item: 'ref:Item', seller: 'ref:Person' }, returns: 'int', expr: 'price(item) - (seller.rep >= Rep.high ? 2 : 0)' },
+      'shop.cheap': { params: { item: 'ref:Item' }, returns: 'bool', expr: 'shop.price(item, ann) <= 3' },
+      'half': { params: { n: 'int' }, returns: 'float', expr: '10 / n' },
+      'broke': { returns: 'bool', expr: 'coins / (coins - coins) > 0' },
+    },
+    convs: { main: { partner: 'ref:Person', nodes: [
+      line('a', [
+        { when: 'broke() or true', text: 'Never: a failing rule fails the whole gate.' },
+        { when: 'shop.cheap(key)', text: 'Cheap at {shop.price(key, partner)}.' },
+        { text: 'Dear at {shop.price(key, partner)}; half is {half(4)}.' },
+      ], { next: n('e') }),
+      end('e'),
+    ] } },
+  })
+
+  it('are called from expressions with positional arguments; a failure fails the calling expression', () => {
+    const { rt } = playtest(P)
+    const s = rt.start('main', { partner: 'bob' })
+    expect(s.kind === 'line' && s.text).toBe('Dear at 5; half is 2.')
+    expect(rt.errors.map(e => e.code)).toEqual(['eval.division_by_zero'])
+    rt.setVariable('ann.rep', 'high')
+    const t = rt.start('main', { partner: 'ann' })
+    expect(t.kind === 'line' && t.text).toBe('Cheap at 3.')
+    expect(rt.errors.map(e => e.code)).toEqual(['eval.division_by_zero', 'eval.division_by_zero'])
+  })
+
+  it('evaluate() checks the host\'s arguments, works with or without a dialogue, and returns failures', () => {
+    const { rt } = playtest(P)
+    expect(rt.evaluate('shop.price', { item: 'key', seller: 'ann' })).toEqual({ ok: true, value: 5 })
+    expect(rt.evaluate('half', { n: 5 })).toEqual({ ok: true, value: 2 })
+    rt.start('main', { partner: 'bob' })
+    expect(rt.running).toBe(true)
+    expect(rt.evaluate('shop.cheap', { item: 'key' })).toEqual({ ok: true, value: false })
+    expect(rt.running).toBe(true)
+    const refused = [
+      rt.evaluate('nope'), rt.evaluate('half', {}), rt.evaluate('half', { n: 'two' }),
+      rt.evaluate('half', { n: 2, m: 1 }), rt.evaluate('shop.price', { item: 'ann', seller: 'ann' }),
+    ]
+    expect(refused.map(r => !r.ok && r.error.code)).toEqual(['rule.refused', 'rule.refused', 'rule.refused', 'rule.refused', 'rule.refused'])
+    const failed = rt.evaluate('broke')
+    expect(!failed.ok && failed.error.code).toBe('eval.division_by_zero')
+  })
+
+  it('compile to the rule node, and the conformance runner evaluates them', () => {
+    const pack = testPack({ rules: { 'two': { returns: 'int', expr: '1 + 1' } }, convs: { main: { nodes: [line('a', '{two()}', { next: n('e') }), end('e')] } } })
+    expect(pack.index.rules).toEqual({ two: { returns: 'int', expr: { k: 'add', type: 'int', a: { k: 'int', v: 1 }, b: { k: 'int', v: 1 } } } })
+    const chunk = Object.values(pack.chunks)[0]
+    expect(pack.strings.en[chunk.uid][l('a.0')].parts).toEqual([{ k: 'value', e: { k: 'rule', name: 'two', args: [] } }])
+    expect(playRuns(P, [{ evaluate: { rule: 'shop.price', args: { item: 'key', seller: 'bob' } } }, { evaluate: { rule: 'half', args: { n: 0 } } }]))
+      .toEqual(['@ evaluate shop.price item=key seller=bob', '= VALUE 5', '@ evaluate half n=0', '# eval.division_by_zero', '= ERROR eval.division_by_zero'])
+  })
+})

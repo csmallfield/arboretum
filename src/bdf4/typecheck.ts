@@ -16,9 +16,10 @@
  *     have the same type (or both be numeric);
  *   - builtins: seen(uid) → bool and count(uid) → int, taking a line or node
  *     uid token; random() → float; random(min, max) → int with int bounds;
- *   - declared functions take their args positionally, in declaration order,
- *     and are checked against the signature (ref:T args accept any entity
- *     reference of entity type T: an entity id, a role, partner, pc).
+ *   - declared functions and rules take their args positionally, in
+ *     declaration order, and are checked against the signature (ref:T args
+ *     accept any entity reference of entity type T: an entity id, a role,
+ *     partner, pc). Functions and rules share one namespace.
  *
  * Once a sub-expression is broken its type is `unknown`, which satisfies
  * every rule, so one mistake yields one diagnostic.
@@ -155,15 +156,18 @@ class Checker {
       ts.forEach((t, i) => { if (t.k !== 'unknown' && t.k !== 'int') this.report('type.mismatch', `random(min, max) bounds must be int, found ${tyName(t)}`, args[i]) })
       return T.int
     }
+    // a declared (game) function, else a rule: one namespace, a clash is reported where they are declared
     const fn = this.scope.schema.functions.get(callee)?.decl
-    if (!fn) {
+    const rule = fn ? undefined : this.scope.schema.rules.get(callee)?.decl
+    if (!fn && !rule) {
       this.checkAll(args)
-      this.diags.push({ code: 'ref.unknown_function', message: `unknown function "${callee}"`, span: e.calleeSpan })
+      this.diags.push({ code: 'ref.unknown_function', message: `unknown function or rule "${callee}"`, span: e.calleeSpan })
       return T.unknown
     }
-    const params = Object.entries(fn.args ?? {})
+    const sig = fn ? { args: fn.args, returns: fn.returns } : { args: rule!.params, returns: rule!.returns }
+    const params = Object.entries(sig.args ?? {})
     const ts = this.checkAll(args)
-    const ret = tyOf(fn.returns, this.scope.schema)
+    const ret = tyOf(sig.returns, this.scope.schema)
     if (args.length !== params.length) {
       this.report('type.arity', `${callee}() takes ${params.length} argument${params.length === 1 ? '' : 's'} (${params.map(p => p[0]).join(', ')}), found ${args.length}`, e)
       return ret

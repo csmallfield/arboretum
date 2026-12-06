@@ -9,7 +9,8 @@
  *     enum member (with its index), dialogue or game variable, per-entity
  *     variable (dialogue or game) or entity field of an entity, the entity
  *     itself, param, result, check-model local;
- *   - every entity head's kind: role, entity-id literal, pc, partner — in the
+ *   - every entity head's kind: role, entity-id literal, pc, partner, a
+ *     ref-typed param — in the
  *     order scope.ts entityHeadType tries them;
  *   - seen()/count(): the memory mode of the conversation that owns the uid;
  *   - operators from the static types the type checker recorded: int or
@@ -72,6 +73,7 @@ export function compileActor(head: string, scope: Scope): CEntity {
   if (scope.entities.entries.has(head)) return { k: 'entity', id: head }
   if (head === 'pc') return { k: 'pc' }
   if (head === 'partner') return { k: 'partner' }
+  if (scope.params.get(head)?.k === 'ref') return { k: 'param', name: head }
   return fail(`"${head}" is not an entity`)
 }
 
@@ -131,7 +133,10 @@ class Compiler {
           return { k: e.callee, uid: a.name, memory: this.env.memoryOf(a.name) }
         }
         if (e.callee === 'random') return e.args.length === 0 ? { k: 'random' } : { k: 'random_int', min: this.node(e.args[0]), max: this.node(e.args[1]) }
-        return { k: 'call', fn: e.callee, args: e.args.map(a => this.node(a)) }
+        const args = e.args.map(a => this.node(a))
+        if (this.env.scope.schema.functions.has(e.callee)) return { k: 'call', fn: e.callee, args }
+        if (this.env.scope.schema.rules.has(e.callee)) return { k: 'rule', name: e.callee, args }
+        return fail(`unknown function or rule "${e.callee}"`)
       }
       case 'unary':
         return e.op === 'not' ? { k: 'not', a: this.node(e.operand) } : { k: 'neg', type: this.num(e), a: this.node(e.operand) }

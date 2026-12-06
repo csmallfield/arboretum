@@ -552,6 +552,13 @@
     "description": "A select on Mood has a key \"angry\", which is not a member."
   },
   {
+    "folder": "rule-recursive",
+    "codes": [
+      "rule.recursive"
+    ],
+    "description": "Two rules call each other, so evaluating either would never end."
+  },
+  {
     "folder": "tag-unknown",
     "codes": [
       "tag.unknown"

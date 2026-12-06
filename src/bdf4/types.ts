@@ -115,6 +115,22 @@ export interface EntityTypeDecl {
   doc?: string
 }
 
+// ───────────────────────── rules/**/*.rules.json ─────────────────────────
+
+export interface RulesFile extends FileHeader {
+  /** rule name (a dotted identifier, in the function namespace) → rule */
+  rules: Record<string, RuleDecl>
+}
+
+/** A named, typed expression (§9.3), callable from any expression as name(args…) and by the host through evaluate(). */
+export interface RuleDecl {
+  /** positional, in declaration order */
+  params?: Record<string, TypeName>
+  returns: TypeName
+  expr: ExprSrc
+  doc?: string
+}
+
 // ───────────────────────── entities/*.entities.json ─────────────────────────
 
 export interface EntitiesFile extends FileHeader {

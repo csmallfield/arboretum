@@ -181,3 +181,25 @@ describe('scenarios', () => {
     expect(scenario(s => { s.seen = ['l_0000000000'] })).toEqual(['ref.unknown_uid @ scenarios[0].seen[0]'])
   })
 })
+
+describe('rules', () => {
+  const R = 'rules/test.rules.json'
+  const rules = (r: Obj) => withChanges({ [R]: o => { o.rules = r } })
+  it('type-checks a rule in its own scope: its params (ref-typed ones are entity heads), entities, pc; no partner, no roles', () => {
+    expect(rules({ 'ok.one': { params: { who: 'ref:Character', n: 'int' }, returns: 'bool', expr: 'who.rep >= Rep.friend and n > world.hour and pc.met' } })).toEqual([])
+    expect(rules({ bad: { returns: 'bool', expr: 'partner.met' } })).toEqual(['name.unknown @ rules.bad.expr'])
+    expect(rules({ bad: { returns: 'int', expr: 'result' } })).toEqual(['name.unknown @ rules.bad.expr'])
+    // a rule has no partner, so it reads only global memory
+    expect(rules({ ok: { returns: 'bool', expr: 'seen(l_5kekc5cggj)' }, bad: { returns: 'bool', expr: 'seen(l_8hvap5zp87)' } })).toEqual(['memory.needs_partner @ rules.bad.expr'])
+    expect(rules({ bad: { returns: 'int', expr: "'x'" } })).toEqual(['type.mismatch @ rules.bad.expr'])
+    expect(rules({ bad: { returns: 'Nope', expr: '1' } })).toEqual(['ref.unknown_type @ rules.bad.returns'])
+  })
+  it('keeps one function namespace, refuses reserved names and recursion, and checks calls like functions', () => {
+    expect(rules({ has_item: { returns: 'bool', expr: 'true' } })).toEqual(['decl.duplicate @ rules.has_item'])
+    expect(rules({ seen: { returns: 'bool', expr: 'true' }, 'pc.x': { returns: 'bool', expr: 'true' } })).toEqual(['name.reserved @ rules.seen', 'name.reserved @ rules["pc.x"]'])
+    expect(rules({ loop: { returns: 'int', expr: 'loop() + 1' } })).toEqual(['rule.recursive @ rules.loop.expr'])
+    expect(rules({ two: { params: { a: 'int' }, returns: 'int', expr: 'a' }, three: { returns: 'int', expr: "two('x') + two()" } }))
+      .toEqual(['type.mismatch @ rules.three.expr', 'type.arity @ rules.three.expr'])
+    expect(rules({ who: { params: { marta: 'int' }, returns: 'int', expr: '1' } })).toEqual(['name.ambiguous @ rules.who.params.marta'])
+  })
+})

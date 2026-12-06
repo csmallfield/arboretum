@@ -7,8 +7,9 @@
  *
  *   0. Enum.member            two segments whose head is a declared enum
  *   a. a declared variable    the exact dotted name (flag.met, quest.ledger.stage)
- *   b. an entity reference     head is an entity id, a role, `partner` or `pc`:
- *                               head alone       → the entity (type ref:<CastType>)
+ *   b. an entity reference     head is an entity id, a role, `partner`, `pc` or a
+ *                             param of a ref:<EntityType> type:
+ *                               head alone       → the entity (type ref:<EntityType>)
  *                               head.var         → a per-entity variable (writable)
  *                               head.field       → an entity-type field (read-only)
  *   c. a param                of the current conversation
@@ -63,7 +64,8 @@ export function isWritableVariable(d: VariableDecl): boolean {
 }
 
 /**
- * The entity type an entity head names: a role, an entity id, `pc` or `partner`.
+ * The entity type an entity head names: a role, an entity id, `pc`, `partner`, or a param of a
+ * ref:<EntityType> type (in a conversation or a rule).
  * undefined when `head` is not an entity; null for `partner` without a known type.
  */
 export function entityHeadType(head: string, scope: Scope): string | null | undefined {
@@ -73,6 +75,8 @@ export function entityHeadType(head: string, scope: Scope): string | null | unde
   if (entry) return entry.decl.type
   if (head === 'pc') return scope.entities.player ? scope.entities.entries.get(scope.entities.player)?.decl.type : undefined
   if (head === 'partner') return scope.partner
+  const param = scope.params.get(head)
+  if (param?.k === 'ref') return param.entityType
   return undefined
 }
 

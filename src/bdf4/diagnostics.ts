@@ -114,6 +114,9 @@ export const CATALOG = {
   'text.missing_other': { severity: 'error', description: 'A plural or select placeholder has no other case.' },
   'text.unknown_select_key': { severity: 'error', description: 'A select key is not a member of the value\'s enum.' },
 
+  // ── rules ──
+  'rule.recursive': { severity: 'error', description: 'A rule calls itself, directly or through other rules.' },
+
   // ── tags ──
   'tag.unknown': { severity: 'error', description: 'A tag is not declared: dispatch tags must be bare members of the dispatch namespace; every other tag must be <namespace>:<tag> with both declared.' },
 

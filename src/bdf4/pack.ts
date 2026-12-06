@@ -29,7 +29,7 @@ import type {
 } from './types'
 
 export const PACK_FORMAT = 'bdf-pack'
-export const PACK_VERSION = 2
+export const PACK_VERSION = 3
 
 /** A declared function: its mock (a constant expression) compiled. */
 export interface PackFunction {
@@ -46,6 +46,13 @@ export interface PackCheckModel {
   pass?: string
   fail?: string
   auto?: Record<string, CRoot>
+}
+
+/** A rule (§9.3): its expression compiled in the rule scope (its params, no partner, no roles). */
+export interface PackRule {
+  params?: Record<string, TypeName>
+  returns: TypeName
+  expr: CRoot
 }
 
 export interface PackSchema {
@@ -89,6 +96,8 @@ export interface PackIndex {
   dispatch: Record<string, PackDispatch[]>
   /** every node and line uid → its conversation's uid, sorted by uid */
   uids: Record<Uid, Uid>
+  /** rules, in the order the project declares them */
+  rules: Record<string, PackRule>
 }
 
 // ── compiled conversations: source nodes with expressions compiled, minus text, notes and context ──

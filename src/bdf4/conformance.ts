@@ -9,6 +9,7 @@
  *   { start: { conversation, entry?, node?, partner?, roles?, args? }, inputs }
  *   { find: { entity, tag }, inputs }     find(), then start the match with partner = entity
  *   { bark: { entity, tag } }             bark()
+ *   { evaluate: { rule, args? } }         evaluate(rule, args)
  *
  * Inputs answer decisions only; lines advance and blocking commands finish
  * by themselves. An input is an option index (options), an outcome name
@@ -24,6 +25,7 @@
  *   @ start <address>[ entry=<e>][ node=<uid>][ partner=<id>][ role.<r>=<id>…][ arg.<p>=<v>…]
  *   @ find <entity> <tag> -> <address>|none
  *   @ bark <entity> <tag> -> <address>|none
+ *   @ evaluate <rule>[ <param>=<value>…]               then = VALUE <value> or = ERROR <code>
  *   @ reload | @ stop | @ leave                       those inputs
  *   > <speaker id or ?> <line uid>: <text>
  *   ? <index> <option uid>[ (locked)] <text>          one line per option shown
@@ -72,6 +74,7 @@ export type Run =
   | { start: StartSpec; inputs?: Input[] }
   | { find: { entity: string; tag: string }; inputs?: Input[] }
   | { bark: { entity: string; tag: string } }
+  | { evaluate: { rule: string; args?: Record<string, JsonScalar> } }
 
 export interface ConformanceCase {
   name: string
@@ -232,6 +235,14 @@ export class Runner {
     this.started = true
     this.input = 0
     this.steps = 0
+    if ('evaluate' in run) {
+      const { rule, args = {} } = run.evaluate
+      this.out.push(`@ evaluate ${rule}${Object.entries(args).map(([k, v]) => ` ${k}=${scalar(v)}`).join('')}`)
+      const r = this.rt.evaluate(rule, args)
+      this.out.push(r.ok ? `= VALUE ${scalar(r.value)}` : `= ERROR ${r.error.code}`)
+      this.nextRun()
+      return
+    }
     if ('bark' in run) {
       const found = this.rt.find(run.bark.entity, run.bark.tag)
       this.out.push(`@ bark ${run.bark.entity} ${run.bark.tag} -> ${found?.conversation ?? 'none'}`)

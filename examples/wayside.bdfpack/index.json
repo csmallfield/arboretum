@@ -1,6 +1,6 @@
 {
   "format": "bdf-pack",
-  "version": 2,
+  "version": 3,
   "name": "Wayside Inn",
   "source_locale": "en",
   "locales": [
@@ -660,5 +660,6 @@
     "n_z7ab31hfwf": "c_82bgygsfdt",
     "n_zwefpqmzgc": "c_msmkfxs145",
     "n_zx5v2ks7za": "c_82bgygsfdt"
-  }
+  },
+  "rules": {}
 }

@@ -14,7 +14,7 @@
  *   EntityView      entities and the player
  */
 
-import type { EntityDecl, EntityTypeDecl, CheckModelDecl, CommandDecl, EnumDecl, FunctionDecl, TypeName, VariableDecl } from './types'
+import type { EntityDecl, EntityTypeDecl, CheckModelDecl, CommandDecl, EnumDecl, FunctionDecl, RuleDecl, TypeName, VariableDecl } from './types'
 
 // ───────────────────────── value types ─────────────────────────
 
@@ -73,6 +73,8 @@ export interface SchemaView extends TypeSchema {
   checkModels: ReadonlyMap<string, Declared<CheckModelDecl>>
   /** tag namespace → its tags */
   tags: ReadonlyMap<string, Declared<string[]>>
+  /** rules (rules/ files), in the function namespace */
+  rules: ReadonlyMap<string, Declared<RuleDecl>>
 }
 
 export interface EntityView {

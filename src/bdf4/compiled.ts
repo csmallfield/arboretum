@@ -11,10 +11,10 @@
  * looks at a value to decide what an operator means.
  *
  *   literals      int float bool str enum
- *   entities      entity (an entity-id literal)  role  partner  pc
+ *   entities      entity (an entity-id literal)  role  partner  pc  param (ref-typed)
  *   state         var game entity_var entity_game field param result local
  *   builtins      seen count random random_int
- *   functions     call
+ *   functions     call (a game function, through the host)  rule (a rule, by the runtime)
  *   operators     not neg add sub mul div mod concat eq ne lt le gt ge and or cond
  *
  * A root expression (the value of a `when`, an argument, …) may carry `src`,
@@ -38,6 +38,8 @@ export type CEntity =
   | { k: 'partner' }
   /** the entity flagged as the player */
   | { k: 'pc' }
+  /** a param of a ref:<EntityType> type: the entity it is bound to (in a conversation, or a rule's argument) */
+  | { k: 'param'; name: string }
 
 export type CExpr =
   | { k: 'int'; v: number }
@@ -71,6 +73,8 @@ export type CExpr =
   | { k: 'random_int'; min: CExpr; max: CExpr }
   /** a declared (game) function; args positional, in declaration order */
   | { k: 'call'; fn: string; args: CExpr[] }
+  /** a rule (§9.3), evaluated by the runtime in its own scope; args positional, in declaration order */
+  | { k: 'rule'; name: string; args: CExpr[] }
   | { k: 'not'; a: CExpr }
   /** arithmetic in the static result type: int truncates toward zero, float converts both sides */
   | { k: 'neg'; type: NumType; a: CExpr }

@@ -11,7 +11,7 @@
  */
 
 import type { CText } from './compiled'
-import type { PackCheckModel, PackChunk, PackFunction, PackIndex, PackNode, PackSource } from './pack'
+import type { PackCheckModel, PackChunk, PackFunction, PackIndex, PackNode, PackRule, PackSource } from './pack'
 import { sha256 } from './sha256'
 import { parseTypeName, T, type EntityView, type Declared, type Ty } from './ty'
 import type { EntityTypeDecl, CommandDecl, EnumDecl, Uid, VariableDecl } from './types'
@@ -25,6 +25,7 @@ export interface RuntimeSchema {
   commands: ReadonlyMap<string, Declared<CommandDecl>>
   checkModels: ReadonlyMap<string, Declared<PackCheckModel>>
   types: ReadonlyMap<string, Declared<EntityTypeDecl>>
+  rules: ReadonlyMap<string, Declared<PackRule>>
 }
 
 export interface LoadedChunk {
@@ -52,6 +53,7 @@ export class Program {
     this.schema = {
       enums: declared(s.enums), variables: declared(s.variables), functions: declared(s.functions),
       commands: declared(s.commands), checkModels: declared(s.check_models), types: declared(s.types),
+      rules: declared(source.index.rules),
     }
     const entries = declared(source.index.entities)
     const player = [...entries].find(([, e]) => e.decl.player)?.[0] ?? null

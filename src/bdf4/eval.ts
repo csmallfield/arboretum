@@ -72,6 +72,8 @@ export interface EvalEnv {
   local(name: string): Value
   /** a declared (game) function */
   call(name: string, args: Value[]): Value
+  /** a rule, evaluated in its own scope (its params bound to args); a failure inside fails the caller's expression */
+  rule(name: string, args: Value[]): Value
   random(): number
   /** the count of a node or line uid under its conversation's memory mode */
   count(uid: string, memory: Memory): number
@@ -133,6 +135,10 @@ export function evaluate(e: CExpr, env: EvalEnv): Value {
     case 'call': {
       const args = e.args.map(a => evaluate(a, env))
       return env.call(e.fn, args)
+    }
+    case 'rule': {
+      const args = e.args.map(a => evaluate(a, env))
+      return env.rule(e.name, args)
     }
     case 'not': return bool(!truth(evaluate(e.a, env), 'not'))
     case 'neg': {

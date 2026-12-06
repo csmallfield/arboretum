@@ -3,7 +3,7 @@
   "version": 3,
   "bdf": "0.4",
   "pack": "wayside.bdfpack",
-  "content": "de76b7d4dcdffe019a5781da83bb8c27c444ae1d5a0723fec20c02215474f6fc",
+  "content": "91e37f4df0f83b0d8f3ce2df0969b9b23eb58548eecbc07768ef3204a4d9e03f",
   "random": "lcg32: s = (s * 1664525 + 1013904223) mod 2^32; value = s / 2^32",
   "transcript": "docs/bdf-0.4-spec.md §17",
   "cases": [

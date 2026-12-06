@@ -47,7 +47,7 @@
 
 import { failOutcome, modelOutcome, rollDice } from './check'
 import type { CEntity, CRoot, CTarget, Memory } from './compiled'
-import { evalGate, evalValue, EvalFailure, type EvalEnv, type Report } from './eval'
+import { evalGate, evalValue, evaluate, EvalFailure, type EvalEnv, type Report } from './eval'
 import type { CheckStep, CommandCall, EndStep, HostProvider, LineStep, OptionsStep, Step, TraceEvent } from './host'
 import type { PackChunk, PackNode, PackOption } from './pack'
 import { pickIndex, type PickState } from './pick'
@@ -58,7 +58,7 @@ import { defaultRoute } from './routing'
 import type { RuntimeError, RuntimeErrorCode } from './runtime-errors'
 import { restoreRuntime, saveRuntime, type RestoreReport, type SaveBlob } from './save'
 import type { JsonScalar, Uid } from './types'
-import { coerce, fromJson, isNum, str, zeroValue, type Value } from './value'
+import { coerce, fromJson, isNum, str, toJson, zeroValue, type Value } from './value'
 import { Variables, type VarRef } from './vars'
 
 export interface RuntimeOptions {
@@ -128,6 +128,7 @@ export interface Frame {
 export interface CheckRecord { outcome: string; input: number; difficulty: number }
 
 export interface FindResult { conversation: string; uid: Uid }
+export type EvaluateResult = { ok: true; value: JsonScalar } | { ok: false; error: RuntimeError }
 export interface BarkResult { conversation: string; lines: LineStep[]; result?: string }
 
 /** A context expressions are evaluated in: a frame (or a frame-like view) and its conversation. */
@@ -157,6 +158,7 @@ export class Runtime {
   readonly errors: RuntimeError[] = []
   private readonly opts: RuntimeOptions
   private barking = false
+  private ruleDepth = 0
 
   constructor(program: Program, opts: RuntimeOptions) {
     this.program = program
@@ -339,6 +341,34 @@ export class Runtime {
     this.vars.restoreRun(run)
     Object.assign(this, saved)
     return { conversation: found.conversation, lines, ...(s.result !== undefined ? { result: s.result } : {}) }
+  }
+
+  /**
+   * Evaluate a rule (§9.3) for the host, with or without a dialogue running; nothing in dialogue
+   * state changes (a rule that calls random() draws from the generator). `args` bind the rule's
+   * params by name and are checked against their types: an unknown rule, a missing, unknown or
+   * ill-typed argument refuses the call (`rule.refused`). A failure while evaluating is reported
+   * like any expression failure and returned as the error.
+   */
+  evaluate(rule: string, args: Record<string, JsonScalar> = {}): EvaluateResult {
+    const failed = (): EvaluateResult => ({ ok: false, error: this.errors[this.errors.length - 1] })
+    const decl = this.program.schema.rules.get(rule)?.decl
+    if (!decl) { this.error('rule.refused', `no rule "${rule}"`); return failed() }
+    const params = decl.params ?? {}
+    const values: Value[] = []
+    for (const name of Object.keys(args)) if (!Object.hasOwn(params, name)) { this.error('rule.refused', `rule ${rule} has no param "${name}"`); return failed() }
+    for (const [name, t] of Object.entries(params)) {
+      const v = Object.hasOwn(args, name) ? fromJson(this.program.type(t), args[name], this.program.schema, this.program.entities) : null
+      if (!v) { this.error('rule.refused', `rule ${rule} needs a ${t} for "${name}", got ${JSON.stringify(args[name])}`); return failed() }
+      values.push(v)
+    }
+    try {
+      return { ok: true, value: toJson(this.callRule(rule, values)) }
+    } catch (e) {
+      if (!(e instanceof EvalFailure)) throw e
+      this.error(e.code, e.message)
+      return failed()
+    }
   }
 
   /** Set a dialogue-owned variable from a JSON literal (scenario setup); false if it is not one or the value does not fit. */
@@ -808,9 +838,37 @@ export class Runtime {
         if (!v) throw new EvalFailure('host.bad_value', `${name}() returned ${JSON.stringify(j)}, not a ${decl.returns}`)
         return v
       },
+      rule: (name, args) => this.callRule(name, args),
       random: () => this.rng.next(),
       count: (uid, memory) => this.seen.get(this.memoryKey(uid, memory, ctx.frame.partner)) ?? 0,
       enumIndex: (e, m) => this.program.enumIndex(e, m),
+    }
+  }
+
+  /**
+   * A rule (§9.3), evaluated in its own scope: its params bound to `args`, no partner, no roles.
+   * A failure inside throws EvalFailure, so it fails the expression that called the rule.
+   */
+  private callRule(name: string, args: Value[]): Value {
+    const decl = this.program.schema.rules.get(name)?.decl
+    if (!decl) throw new EvalFailure('eval.unresolved', `no rule "${name}"`)
+    const params = Object.entries(decl.params ?? {})
+    if (params.length !== args.length) throw new EvalFailure('eval.unresolved', `rule ${name} takes ${params.length} arguments, found ${args.length}`)
+    const bound: Record<string, Value> = {}
+    params.forEach(([p, t], i) => {
+      const c = coerce(this.program.type(t), args[i], this.program.entities)
+      if (!c) throw new EvalFailure('eval.type', `argument "${p}" of rule ${name} is not a ${t}`)
+      bound[p] = c
+    })
+    if (this.ruleDepth >= (this.opts.maxDepth ?? 64)) throw new EvalFailure('flow.stack_overflow', `rules nest deeper than ${this.opts.maxDepth ?? 64}`)
+    this.ruleDepth++
+    try {
+      const v = evaluate(decl.expr, this.env({ frame: { node: '', roles: {}, params: bound } }))
+      const c = coerce(this.program.type(decl.returns), v, this.program.entities)
+      if (!c) throw new EvalFailure('eval.type', `rule ${name} did not evaluate to a ${decl.returns}`)
+      return c
+    } finally {
+      this.ruleDepth--
     }
   }
 
@@ -845,6 +903,11 @@ export class Runtime {
       case 'pc':
         if (this.program.entities.player === null) throw new EvalFailure('state.unbound', 'there is no player entity')
         return this.program.entities.player
+      case 'param': {
+        const v = this.env(ctx).param(a.name)
+        if (v.t !== 'ref') throw new EvalFailure('eval.type', `param "${a.name}" is not an entity`)
+        return v.v
+      }
       case 'entity':
         if (!this.program.entities.entries.has(a.id)) throw new EvalFailure('state.unknown_entity', `no entity "${a.id}"`)
         return a.id

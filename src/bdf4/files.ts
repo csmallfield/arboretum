@@ -8,6 +8,7 @@
  *   project.json                       the project root file
  *   schema/**\/*.schema.json            declarations, merged
  *   entities/**\/*.entities.json        entities, merged
+ *   rules/**\/*.rules.json              named, typed expressions, merged
  *   dialogue/**\/*.conv.json            one conversation each; address = path
  *   dialogue/**\/*.layout.json          editor data beside a conversation
  *
@@ -16,13 +17,14 @@
 
 import type { ShapeName } from './shapes'
 
-export type FileKind = 'project' | 'schema' | 'entities' | 'conversation' | 'layout'
+export type FileKind = 'project' | 'schema' | 'entities' | 'rules' | 'conversation' | 'layout'
 
 interface FileKindInfo { kind: FileKind; suffix: string; folder: string | null; shape: ShapeName }
 
 export const FILE_KINDS: readonly FileKindInfo[] = [
   { kind: 'schema', suffix: '.schema.json', folder: 'schema/', shape: 'schema' },
   { kind: 'entities', suffix: '.entities.json', folder: 'entities/', shape: 'entities' },
+  { kind: 'rules', suffix: '.rules.json', folder: 'rules/', shape: 'rules' },
   { kind: 'conversation', suffix: '.conv.json', folder: 'dialogue/', shape: 'conversation' },
   { kind: 'layout', suffix: '.layout.json', folder: 'dialogue/', shape: 'layout' },
 ]

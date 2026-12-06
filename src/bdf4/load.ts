@@ -30,7 +30,7 @@ import { isJsonObject, parseJson } from './json'
 import type { LoadedConversation, Project, SourceFile } from './model'
 import type { EntityView, Declared, SchemaView } from './scope'
 import { checkField, type StructureContext } from './structure'
-import type { EntityDecl, EntitiesFile, ConversationFile, LayoutFile, ProjectFile, SchemaFile } from './types'
+import type { EntityDecl, EntitiesFile, ConversationFile, LayoutFile, ProjectFile, RulesFile, SchemaFile } from './types'
 
 interface Parsed { file: SourceFile; value: unknown; dropped: Set<string>; clean: boolean }
 
@@ -59,7 +59,7 @@ export function loadProject(fs: BdfFs): Project {
   const config = (parsed.find(p => p.file.kind === 'project')?.value as ProjectFile | undefined) ?? null
   if (!files.has(PROJECT_FILE)) diagnostics.push(diag('file.missing_project', 'the project has no project.json', { file: PROJECT_FILE }))
 
-  const schema = mergeSchema(parsed.filter(p => p.file.kind === 'schema'), diagnostics)
+  const schema = mergeSchema(parsed.filter(p => p.file.kind === 'schema'), parsed.filter(p => p.file.kind === 'rules'), diagnostics)
   const entities = mergeEntities(parsed.filter(p => p.file.kind === 'entities'), diagnostics)
 
   const layouts = new Map<string, Parsed>()
@@ -116,8 +116,16 @@ const SCHEMA_SECTIONS = [
   ['commands', 'commands'], ['check_models', 'checkModels'], ['types', 'types'], ['tags', 'tags'],
 ] as const satisfies readonly (readonly [keyof SchemaFile, keyof SchemaView])[]
 
-function mergeSchema(files: Parsed[], out: Diagnostic[]): SchemaView {
-  const merged = { enums: new Map(), variables: new Map(), functions: new Map(), commands: new Map(), checkModels: new Map(), types: new Map(), tags: new Map() }
+function mergeSchema(files: Parsed[], ruleFiles: Parsed[], out: Diagnostic[]): SchemaView {
+  const merged = { enums: new Map(), variables: new Map(), functions: new Map(), commands: new Map(), checkModels: new Map(), types: new Map(), tags: new Map(), rules: new Map() }
+  for (const p of ruleFiles) {
+    for (const [name, decl] of Object.entries((p.value as RulesFile).rules)) {
+      const path = at('rules', name)
+      const first = merged.rules.get(name) as Declared<unknown> | undefined
+      if (first) out.push(diag('decl.duplicate', `rule "${name}" is declared in ${first.file} and again in ${p.file.path}`, { file: p.file.path, path }))
+      else merged.rules.set(name, { decl, file: p.file.path, path })
+    }
+  }
   for (const p of files) {
     const s = p.value as SchemaFile
     for (const [section, key] of SCHEMA_SECTIONS) {

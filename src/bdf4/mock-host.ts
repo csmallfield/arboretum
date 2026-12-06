@@ -204,7 +204,7 @@ function constEnv(program: Program): EvalEnv {
       throw new EvalFailure('eval.unresolved', 'a constant expression names no such entity')
     },
     variable: none('variables'), entityVariable: none('variables'), field: none('fields'), param: none('params'),
-    result: none('result'), local: none('locals'), call: none('functions'), random: none('random'),
+    result: none('result'), local: none('locals'), call: none('functions'), rule: none('rules'), random: none('random'),
     count: () => 0,
     enumIndex: (e, m) => program.enumIndex(e, m),
   }

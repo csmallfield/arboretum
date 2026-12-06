@@ -58,6 +58,8 @@ export const opt = (name: string, text: string, next: string, extra: Obj = {}): 
 export interface TestProject {
   schema?: Obj
   entities?: Obj
+  /** rule name → rule (rules/main.rules.json) */
+  rules?: Obj
   convs: Record<string, Obj & { nodes: Obj[] }>
 }
 
@@ -99,6 +101,7 @@ export function testFiles(p: TestProject): Record<string, string> {
     'schema/core.schema.json': { ...H, ...merge(BASE_SCHEMA, p.schema) },
     'entities/main.entities.json': { ...H, entities: { ...BASE_ENTITIES, ...p.entities } },
   }
+  if (p.rules) files['rules/main.rules.json'] = { ...H, rules: p.rules }
   for (const [address, conv] of Object.entries(p.convs)) {
     const { nodes, ...rest } = conv
     files[`dialogue/${address}.conv.json`] = { ...H, uid: c(address), ...rest, entries: (rest.entries as Obj) ?? { start: nodes[0].uid }, nodes }

@@ -19,7 +19,7 @@ import type { FileKind } from './files'
 import type { ProjectIndex } from './indexes'
 import type { JsonValue } from './json'
 import { parseTypeName, type EntityView, type SchemaView, type Scope, type Ty } from './scope'
-import type { ConversationFile, LayoutFile, Memory, Node, ProjectFile } from './types'
+import type { ConversationFile, LayoutFile, Memory, Node, ProjectFile, RuleDecl } from './types'
 
 export interface SourceFile {
   path: string
@@ -136,6 +136,21 @@ export function conversationScopes(project: Pick<Project, 'schema' | 'entities' 
     base,
     dispatch: { ...base, roles: new Map(), params: new Map() },
     node: n => (results.has(n.uid) ? withResult : base),
+  }
+}
+
+/**
+ * The scope a rule's expression is checked in (§9.3): schema variables, entities (pc included) and
+ * the rule's own params — no partner, no roles, no result. seen()/count() see every uid, and a uid
+ * of a per_partner conversation is refused there (memory.needs_partner: a rule has no partner).
+ */
+export function ruleScope(project: Pick<Project, 'schema' | 'entities' | 'index'>, rule: RuleDecl): Scope {
+  const params = new Map<string, Ty>()
+  for (const [name, t] of Object.entries(rule.params ?? {})) params.set(name, parseTypeName(t, project.schema) ?? { k: 'unknown' })
+  return {
+    schema: project.schema, entities: project.entities, roles: new Map(), params, partner: null, result: false,
+    hasUid: uid => project.index.nodeByUid.has(uid) || project.index.lineByUid.has(uid),
+    uidOwner: uid => uidOwner(project, uid),
   }
 }
 

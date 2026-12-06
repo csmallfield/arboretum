@@ -104,7 +104,7 @@ function missingMessage(node: Node, kind: string): string {
 }
 
 /** Tarjan's strongly connected components. */
-function stronglyConnected(nodes: string[], succ: (u: string) => string[]): string[][] {
+export function stronglyConnected(nodes: string[], succ: (u: string) => string[]): string[][] {
   let counter = 0
   const index = new Map<string, number>()
   const low = new Map<string, number>()

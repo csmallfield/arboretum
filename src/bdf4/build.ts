@@ -29,10 +29,10 @@ import type { CRoot, CText, Memory } from './compiled'
 import { compileActor, compileAssignment, compileExpression, compileText, type CompileEnv } from './compile'
 import { hasErrors, type Diagnostic } from './diagnostics'
 import { isJsonObject, type JsonValue } from './json'
-import { conversationScopes, globalScope, memoryOf, type Project } from './model'
+import { conversationScopes, globalScope, memoryOf, ruleScope, type Project } from './model'
 import {
   PACK_FORMAT, PACK_VERSION, type Pack, type PackAction, type PackCheckModel, type PackChunk, type PackDispatch, type PackFunction,
-  type PackIndex, type PackNode, type PackOption, type PackInclude, type PackSchema,
+  type PackIndex, type PackNode, type PackOption, type PackInclude, type PackRule, type PackSchema,
 } from './pack'
 import type { Scope, Ty } from './scope'
 import { SHAPES, type Field, type ShapeName } from './shapes'
@@ -130,13 +130,22 @@ export function buildPack(project: Project, opts: BuildOptions = {}): BuildResul
   const entities = Object.fromEntries([...project.entities.entries].map(([id, d]) =>
     [id, compact(d.decl as unknown as JsonValue, { k: 'shape', shape: 'entity' })])) as unknown as PackIndex['entities']
 
+  const rules: Record<string, PackRule> = {}
+  for (const [name, { decl }] of project.schema.rules) {
+    rules[name] = {
+      ...(decl.params && Object.keys(decl.params).length ? { params: { ...decl.params } } : {}),
+      returns: decl.returns,
+      expr: compileExpression(decl.expr, envFor(ruleScope(project, decl))),
+    }
+  }
+
   const locale = project.config?.source_locale ?? 'en'
   const index: PackIndex = {
     format: PACK_FORMAT, version: PACK_VERSION,
     name: project.config?.name ?? '',
     source_locale: locale,
     locales: [locale],
-    schema, entities, conversations, dispatch, uids,
+    schema, entities, conversations, dispatch, uids, rules,
   }
   return { ok: true, pack: { index, chunks, strings: { [locale]: strings } } }
 }
