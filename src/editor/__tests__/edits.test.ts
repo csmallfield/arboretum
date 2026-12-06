@@ -54,6 +54,17 @@ describe('editing operations', () => {
     for (const t of NODE_TYPES) roundTrip(doc, () => createNode(doc, A, t, { x: 2000, y: 2000 }))
   })
 
+  it('places an unwired new node (the palette, the canvas centre) clear of the nodes already there', () => {
+    const doc = ProjectDoc.fromTexts(waysideTexts())
+    const first = conv(doc).nodes[0]
+    const at = doc.value<LayoutFile>(layoutPathOf(MARTA))!.positions![first.uid]
+    const made = createNode(doc, A, 'choice', { x: at.x, y: at.y }).created![0]
+    const p = doc.value<LayoutFile>(layoutPathOf(MARTA))!.positions![made]
+    // the asked-for spot is taken by the first node: the new one is moved off it
+    expect(p.x !== at.x || p.y !== at.y).toBe(true)
+    expect(Math.abs(p.y - at.y) >= 60 || Math.abs(p.x - at.x) >= 300).toBe(true)
+  })
+
   it('wires, rewires and clears ports; edits members with coalesced typing', () => {
     const doc = ProjectDoc.fromTexts(waysideTexts())
     const line = conv(doc).nodes.find((n): n is LineNode => n.type === 'line')!

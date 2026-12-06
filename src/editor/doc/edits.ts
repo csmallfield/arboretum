@@ -146,7 +146,9 @@ export function createNode(doc: ProjectDoc, address: string, type: NodeType, at:
       pos ??= placeAfter(doc, address, src.uid, port.id)
     }
   }
-  const layout = withPositions(t.file, t.layout, { [node.uid]: pos ?? freeSpot(t.file, t.layout, { x: 0, y: 0 }, 300) })
+  // a wired node keeps the place it was given (beside its source, or exactly where a wire was dropped);
+  // an unwired one (the palette, the canvas centre) moves to the nearest free spot, so it never covers a node
+  const layout = withPositions(t.file, t.layout, { [node.uid]: connect && pos ? pos : freeSpot(t.file, t.layout, pos ?? { x: 0, y: 0 }, 300) })
   apply(doc, { [t.path]: file, [t.lp]: layout }, connect ? `Add ${type} after ${connect.from}` : `Add ${type}`)
   return { ok: true, created: [node.uid] }
 }
