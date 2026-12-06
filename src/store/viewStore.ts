@@ -89,6 +89,9 @@ interface ViewState {
   pendingTarget: { type: 'call' | 'jump'; at: { x: number; y: number } | null; from?: PortRef } | null
   /** conversations whose return wires are drawn in full instead of as stubs (the toolbar toggle) */
   fullWires: ReadonlySet<string>
+  /** the canvas minimap: shown automatically for conversations that are not small, or as the author chose (remembered) */
+  minimap: 'auto' | 'show' | 'hide'
+  setMinimap: (m: 'auto' | 'show' | 'hide') => void
   /** a return stub or a node's "returns" badge under the pointer: its full wires are drawn while hovered */
   hoverReturn: { wire?: string; target?: string } | null
   /** the project search panel (Ctrl/Cmd+Shift+F) */
@@ -143,6 +146,11 @@ const loadFullWires = (): Set<string> => {
   try { return new Set(JSON.parse(localStorage.getItem(FULL_WIRES_KEY) ?? '[]') as string[]) } catch { return new Set() }
 }
 
+const MINIMAP_KEY = 'arboretum.minimap'
+const loadMinimap = (): 'auto' | 'show' | 'hide' => {
+  try { const v = localStorage.getItem(MINIMAP_KEY); return v === 'show' || v === 'hide' ? v : 'auto' } catch { return 'auto' }
+}
+
 let seq = 0
 
 export const useViewStore = create<ViewState>((set, get) => ({
@@ -163,6 +171,11 @@ export const useViewStore = create<ViewState>((set, get) => ({
   pendingTarget: null,
   fullWires: typeof localStorage !== 'undefined' ? loadFullWires() : new Set(),
   hoverReturn: null,
+  minimap: typeof localStorage !== 'undefined' ? loadMinimap() : 'auto',
+  setMinimap: m => {
+    try { if (m === 'auto') localStorage.removeItem(MINIMAP_KEY); else localStorage.setItem(MINIMAP_KEY, m) } catch { /* private mode: not remembered */ }
+    set({ minimap: m })
+  },
   searchOpen: false,
   usages: null,
   docs: [],

@@ -161,3 +161,28 @@
   background: var(--color-surface-raised); border: 1px solid var(--color-accent); border-radius: var(--radius-md); box-shadow: var(--shadow-lg);
 }
 .targetPromptLabel { font-size: var(--text-sm); color: var(--color-text-primary); white-space: nowrap; }
+
+/* the minimap (Minimap.tsx): bottom-right, above the grid, under menus */
+.minimap {
+  position:      absolute;
+  right:         12px;
+  bottom:        12px;
+  z-index:       4;
+  overflow:      hidden;
+  background:    var(--color-surface-raised);
+  border:        1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  box-shadow:    var(--shadow-md);
+  cursor:        pointer;
+  touch-action:  none;
+}
+.minimap canvas { display: block; }
+.minimapView {
+  position:       absolute;
+  left:           0;
+  top:            0;
+  border:         1.5px solid var(--color-accent);
+  background:     var(--color-selection-fill);
+  border-radius:  2px;
+  pointer-events: none;
+}

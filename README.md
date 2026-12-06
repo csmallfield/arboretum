@@ -169,7 +169,6 @@ points in `godot/data/`; a test fails if those copies drift.
 
 ## What's missing
 
-- **A minimap** (skipped).
 - **Diagnostics inside pickers** (field diagnostics are shown under the
   field; pickers do not mark invalid choices).
 - **Script view** (spec §13), recorded playthroughs as regression tests.

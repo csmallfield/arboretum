@@ -16,6 +16,8 @@
  *   - the graph comes from editor/graph/graph.ts (positions from the layout
  *     file, the rest placed by the library), and the canvas publishes its
  *     geometry for gestures (lib/canvasRegistry.ts);
+ *   - a minimap (Minimap.tsx) in the bottom-right corner for conversations
+ *     that are not small (or as the toolbar toggle says);
  *   - return wires (a hub branch going back to its menu, or any very long
  *     backward wire: isReturn) are drawn as short stubs with a chip naming
  *     the target, which shows a "returns: N" badge; the toolbar's "Show
@@ -41,6 +43,7 @@ import { NoteCard } from '@/components/Scenario/NoteCard'
 import { ScenarioCard } from '@/components/Scenario/ScenarioCard'
 import { buildGraph, SCENARIO_H, SCENARIO_W, shortLabel, type ConversationGraph } from '@/editor/graph/graph'
 import { measuredHeight } from '@/editor/graph/heights'
+import { minimapShown } from '@/editor/graph/minimap'
 import { geometryVersion, setCheckModels, SHAPE_CSS_VARS, WIRE_TO, wireFrom } from '@/editor/graph/shapes'
 import { useConversation, useDiagnosticIndex, useProject } from '@/hooks/useProject'
 import { publishCanvas, type WireGeo } from '@/lib/canvasRegistry'
@@ -52,6 +55,7 @@ import { useViewStore } from '@/store/viewStore'
 import { useViewerStore, type Viewport } from '@/store/viewerStore'
 import { AddNodeMenu, Palette } from './AddNodeMenu'
 import { createAt } from './create'
+import { Minimap } from './Minimap'
 import { TargetPrompt } from './TargetPrompt'
 import styles from './Canvas.module.css'
 
@@ -181,6 +185,10 @@ export function Canvas() {
   }, [wires])
 
   useEffect(() => { publishCanvas(boxes, wires) }, [boxes, wires])
+  const nodeTypes = useMemo(() => new Map(graph?.nodes.map(n => [n.uid, n.node.type]) ?? []), [graph])
+  const backdrops = useMemo(() => layout?.backdrops ?? [], [layout])
+  const minimapPref = useViewStore(s => s.minimap)
+  const showMinimap = !!graph && minimapShown(minimapPref, graph.nodes.length)
   const at = useMemo(() => new Map([...boxes].map(([k, r]) => [k, { x: r.x, y: r.y }])), [boxes])
 
   // ── which items are in view (recomputed on viewport changes; renders only when the set changes) ──
@@ -501,6 +509,7 @@ export function Canvas() {
       </div>
       <div ref={boxRef} className={styles.box} />
       {conv && <Palette />}
+      {showMinimap && <Minimap boxes={boxes} types={nodeTypes} backdrops={backdrops} shell={shellRef} />}
       {addMenu && <AddNodeMenu menu={addMenu} />}
       <TargetPrompt />
       {menu && <ContextMenu x={menu.x} y={menu.y} items={canvasMenu(menu.world)} onClose={() => setMenu(null)} />}

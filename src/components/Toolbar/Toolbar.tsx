@@ -18,6 +18,7 @@ import { canOpenFolders } from '@/editor/persistence/fsAccess'
 import { autoLayoutConversation } from '@/store/canvasActions'
 import { usePlayStore } from '@/store/playStore'
 import { useProjectStore } from '@/store/projectStore'
+import { minimapShown } from '@/editor/graph/minimap'
 import { useThemeStore } from '@/store/themeStore'
 import { useViewerStore } from '@/store/viewerStore'
 import { useViewStore } from '@/store/viewStore'
@@ -42,6 +43,8 @@ export function Toolbar() {
   const name = doc?.project.config?.name ?? source?.name ?? 'Arboretum'
   const dirty = doc?.dirtyPaths() ?? []
   const checking = useProjectStore(s => s.checking)
+  const openNodes = (view.address && doc?.project.index.conversationByAddress.get(view.address)?.file.nodes.length) || 0
+  const minimapOn = !!view.address && minimapShown(view.minimap, openNodes)
   const errors = diag?.diagnostics.filter(d => d.severity === 'error').length ?? 0
   const warnings = diag?.diagnostics.filter(d => d.severity === 'warning').length ?? 0
   const where = source?.kind === 'folder' ? `folder ${source.name}` : source?.kind === 'example' ? 'built-in example (browser copy)' : 'browser storage'
@@ -111,6 +114,8 @@ export function Toolbar() {
         <button className={styles.iconBtn} disabled={!view.address} aria-pressed={!!view.address && view.fullWires.has(view.address)} data-testid="toggle-return-wires"
           title={view.address && view.fullWires.has(view.address) ? 'Show return wires as stubs (this conversation)' : 'Show return wires in full (this conversation)'}
           aria-label="Show return wires" onClick={() => { if (view.address) view.toggleFullWires(view.address) }}><ReturnIcon /></button>
+        <button className={styles.iconBtn} disabled={!view.address} aria-pressed={minimapOn} data-testid="toggle-minimap"
+          title={minimapOn ? 'Hide the minimap' : 'Show the minimap'} aria-label="Minimap" onClick={() => view.setMinimap(minimapOn ? 'hide' : 'show')}><MinimapIcon /></button>
         <button className={styles.iconBtn} onClick={toggleTheme} title={theme === 'dark' ? 'Light theme' : 'Dark theme'} aria-label="Toggle theme">{theme === 'dark' ? <SunIcon /> : <MoonIcon />}</button>
       </div>
 
@@ -165,6 +170,15 @@ function LayoutIcon() {
     </svg>
   )
 }
+function MinimapIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+      <rect x="1.5" y="2.5" width="12" height="10" rx="1.5" stroke="currentColor" strokeWidth="1.3"/>
+      <rect x="7.5" y="7" width="4.5" height="3.8" rx="0.6" fill="currentColor"/>
+    </svg>
+  )
+}
+
 function ReturnIcon() {
   return (
     <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">

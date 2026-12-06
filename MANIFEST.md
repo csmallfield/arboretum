@@ -113,6 +113,7 @@ src/
     graph/
       shapes.ts             node geometry: header/row sizes, port offsets, height estimate (one place)
       graph.ts              a conversation as a canvas graph; editor-placed (virtual) positions
+      minimap.ts            the minimap's geometry and when it shows
       heights.ts            measured node heights
       diagnosticIndex.ts    diagnostics filed per conversation / node / scenario
     play/
@@ -137,7 +138,7 @@ src/
                             wireDrag (port-to-node wiring), exprTokens (syntax colouring), pendingEdits (field drafts),
                             drafts (a line's text as typed, shown on the canvas before the commit)
   components/
-    Toolbar/  ProjectTree/ (+ ConversationDialog)  Canvas/ (+ AddNodeMenu, create)
+    Toolbar/  ProjectTree/ (+ ConversationDialog)  Canvas/ (+ AddNodeMenu, create, Minimap)
     Node/ (NodeView, Rows, Bodies, Chips, meta, InPlace, portDrag)
     EdgeLayer/  Backdrop/  Scenario/ (cards, notes)  ConversationHeader/  StatusLine/
     Fields/ (CodeField: coloured, checked, completing expression / text field; Fields: typed inputs, pickers)
@@ -163,6 +164,12 @@ src/
   never moves a port. The edge layer and auto-layout use the same numbers,
   and `Node.module.css` reads them as CSS variables set from those
   constants.
+- The minimap (`Canvas/Minimap.tsx`, geometry in `editor/graph/minimap.ts`):
+  one `<canvas>` with one path per node type in its swatch colour, plus
+  backdrops, redrawn only when the graph or the theme changes; the viewport
+  rectangle is a div moved by the viewer-store subscription, so panning
+  costs a style write. Click or drag pans. Shown automatically from 24
+  nodes; the toolbar toggles it (remembered).
 - Return stubs: the canvas decides which wires are returns (a back edge to
   a Choice from the library's `backEdges`, or a backward wire longer than
   900 world units) and the edge layer draws them as a stub and a chip; the
