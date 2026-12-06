@@ -231,26 +231,26 @@ export const NEGATIVE_CASES: NegativeCase[] = [
   { folder: 'action-wait-ignored', codes: ['action.wait_ignored'], description: 'wait is given on ping, which is not blocking.',
     build: b => { b.line.do = [{ cmd: 'ping', wait: true }] } },
   { folder: 'include-not-choice', codes: ['include.not_choice'], description: 'A Choice includes "side", whose start is an End.',
-    build: b => { b.addConversation('side', { kind: 'topic' }); b.insertAfterLine(choice(b, [{ include: 'side' }, option(b)])) } },
+    build: b => { b.addConversation('side', { kind: 'topic' }); b.insertAfterLine(choice(b, [{ uid: b.uid('k'), include: 'side' }, option(b)])) } },
   { folder: 'include-nested', codes: ['include.nested'], description: 'A Choice includes "side", whose start Choice itself includes "side2".',
     build: b => {
       const e2 = { uid: b.uid('n'), type: 'end' }
       b.addConversation('side2', { kind: 'topic' }, [choice(b, [{ uid: b.uid('l'), text: 'Two.', next: e2.uid }]), e2])
       const e1 = { uid: b.uid('n'), type: 'end' }
-      b.addConversation('side', { kind: 'topic' }, [choice(b, [{ include: 'side2' }, { uid: b.uid('l'), text: 'One.', next: e1.uid }]), e1])
-      b.insertAfterLine(choice(b, [{ include: 'side' }, option(b)]))
+      b.addConversation('side', { kind: 'topic' }, [choice(b, [{ uid: b.uid('k'), include: 'side2' }, { uid: b.uid('l'), text: 'One.', next: e1.uid }]), e1])
+      b.insertAfterLine(choice(b, [{ uid: b.uid('k'), include: 'side' }, option(b)]))
     } },
   { folder: 'include-unbindable', codes: ['include.unbindable'], description: 'A Choice includes "side", which declares a role an include cannot bind.',
     build: b => {
       const e1 = { uid: b.uid('n'), type: 'end' }
       b.addConversation('side', { kind: 'topic', roles: { buddy: 'ref:Person' } }, [choice(b, [{ uid: b.uid('l'), text: 'One.', next: e1.uid }]), e1])
-      b.insertAfterLine(choice(b, [{ include: 'side' }, option(b)]))
+      b.insertAfterLine(choice(b, [{ uid: b.uid('k'), include: 'side' }, option(b)]))
     } },
   { folder: 'include-not-topic', codes: ['include.not_topic'], description: 'A Choice includes "side", a scene (its start is a Choice, but only topics can be included).',
     build: b => {
       const e1 = { uid: b.uid('n'), type: 'end' }
       b.addConversation('side', {}, [choice(b, [{ uid: b.uid('l'), text: 'One.', next: e1.uid }]), e1])
-      b.insertAfterLine(choice(b, [{ include: 'side' }, option(b)]))
+      b.insertAfterLine(choice(b, [{ uid: b.uid('k'), include: 'side' }, option(b)]))
     } },
 
   // ── partner and dispatch ──
@@ -290,18 +290,18 @@ export const NEGATIVE_CASES: NegativeCase[] = [
   { folder: 'flow-soft-lock', codes: ['flow.soft_lock'], description: 'A Choice\'s only option is conditional and there is no otherwise.',
     build: b => { b.insertAfterLine(choice(b, [option(b, { when: 'flag.a' })])) } },
   { folder: 'flow-no-default-case', codes: ['flow.no_default_case'], description: 'A first-pick Select has only a conditional case.',
-    build: b => { b.insertAfterLine({ uid: b.uid('n'), type: 'select', cases: [{ when: 'flag.a', next: b.end.uid }] }) } },
+    build: b => { b.insertAfterLine({ uid: b.uid('n'), type: 'select', cases: [{ uid: b.uid('k'), when: 'flag.a', next: b.end.uid }] }) } },
   { folder: 'flow-unreachable', codes: ['flow.unreachable'], description: 'A second End node is never routed to.',
     build: b => { b.conv.nodes.push({ uid: b.uid('n'), type: 'end' }) } },
   { folder: 'flow-contentless-cycle', codes: ['flow.contentless_cycle'], description: 'A Do and a Select route to each other with no Line or Choice between.',
     build: b => {
-      const sel = { uid: b.uid('n'), type: 'select', cases: [{ when: 'flag.a', next: '' }, { next: b.end.uid }] }
+      const sel = { uid: b.uid('n'), type: 'select', cases: [{ uid: b.uid('k'), when: 'flag.a', next: '' }, { uid: b.uid('k'), next: b.end.uid }] }
       const d = b.insertAfterLine({ uid: b.uid('n'), type: 'do', do: [{ set: 'flag.a', to: 'not flag.a' }], next: sel.uid })
       sel.cases[0].next = d.uid as string
       b.conv.nodes.splice(2, 0, sel)
     } },
   { folder: 'flow-weight-ignored', codes: ['flow.weight_ignored'], description: 'A case has a weight, but its Select picks first.',
-    build: b => { b.insertAfterLine({ uid: b.uid('n'), type: 'select', cases: [{ weight: 2, next: b.end.uid }] }) } },
+    build: b => { b.insertAfterLine({ uid: b.uid('n'), type: 'select', cases: [{ uid: b.uid('k'), weight: 2, next: b.end.uid }] }) } },
   { folder: 'flow-choice-in-bark', codes: ['flow.choice_in_bark'], description: 'A bark conversation contains a Choice.',
     build: b => { b.conv.kind = 'bark'; b.insertAfterLine(choice(b, [option(b)])) } },
   { folder: 'flow-blocking-in-bark', codes: ['flow.blocking_in_bark'], description: 'A bark conversation runs wave, a blocking command, without wait: false.',
@@ -349,6 +349,10 @@ export const NEGATIVE_CASES: NegativeCase[] = [
   // ── layout ──
   { folder: 'layout-unknown-uid', codes: ['layout.unknown_uid'], description: 'The layout file positions a node uid the conversation does not have.',
     build: b => { b.files['dialogue/main.layout.json'] = { ...HEADER, positions: { [b.uid('n')]: { x: 0, y: 0 } } } } },
+  { folder: 'layout-bad-color', codes: ['layout.bad_color'], description: 'A backdrop\'s color is a CSS colour ("#3b5b7a") instead of a swatch name.',
+    build: b => { b.files['dialogue/main.layout.json'] = { ...HEADER, backdrops: [{ uid: b.uid('b'), x: 0, y: 0, w: 300, h: 200, color: '#3b5b7a' }] } } },
+  { folder: 'scenario-no-partner', codes: ['scenario.no_partner'], description: 'The conversation is played with a Person partner, and its scenario names none.',
+    build: b => { b.conv.partner = 'ref:Person'; b.files['dialogue/main.layout.json'] = { ...HEADER, scenarios: [{ uid: b.uid('s'), title: 'No one to talk to' }] } } },
 ]
 
 /** The files of one case, as path → text. */

@@ -22,6 +22,7 @@ import { at, diag, type Diagnostic } from './diagnostics'
 import type { LoadedConversation } from './model'
 import { CONTENT_NODE_TYPES, defaultRoute, routesOf } from './routing'
 import { nodePath } from './sites'
+import { isOption } from './shapes'
 import type { Node } from './types'
 
 export function validateFlow(conv: LoadedConversation): Diagnostic[] {
@@ -56,7 +57,7 @@ export function validateFlow(conv: LoadedConversation): Diagnostic[] {
       }
     }
     if (node.type === 'choice') {
-      const open = node.options.some(o => 'uid' in o && o.when === undefined && !o.once)
+      const open = node.options.some(o => isOption(o) && o.when === undefined && !o.once)
       // a topic's start Choice may run out of options: the topic then returns (§5.3)
       const topicMenu = c.kind === 'topic' && node.uid === c.entries.start
       if (node.otherwise === undefined && !open && !topicMenu) emit('flow.soft_lock', 'no otherwise and no option without a when or once: the menu can end up empty', np, node.uid)

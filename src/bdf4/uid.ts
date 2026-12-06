@@ -1,12 +1,15 @@
 /*
- * bdf4/uid.ts — permanent identities for conversations, nodes, lines and
- * scenarios.
+ * bdf4/uid.ts — permanent identities for conversations, nodes, lines,
+ * scenarios, rows (Select cases, include rows) and board items (backdrops,
+ * notes).
  *
  * A uid is a one-letter kind prefix, an underscore and 10 characters of
  * Crockford-style lowercase base32 (digits and letters without i, l, o, u):
  *
  *   c_7h2k9m4q1x   conversation        n_3f8w0p5d2a   node
  *   l_9b4t6y1r8e   line (variant/option)  s_1a2b3c4d5e   scenario
+ *   k_4d7f2m9q0x   row (a Select case, a Choice include row)
+ *   b_8t1w5c3n6h   board item (a layout backdrop or note)
  *
  * Uids are random, never derived from content or position, so twenty writers
  * adding nodes to one file on different branches never collide. Generation
@@ -17,13 +20,13 @@
 export const UID_ALPHABET = '0123456789abcdefghjkmnpqrstvwxyz'
 export const UID_BODY_LENGTH = 10
 
-export type UidKind = 'c' | 'n' | 'l' | 's'
-export const UID_KINDS: readonly UidKind[] = ['c', 'n', 'l', 's']
+export type UidKind = 'c' | 'n' | 'l' | 's' | 'k' | 'b'
+export const UID_KINDS: readonly UidKind[] = ['c', 'n', 'l', 's', 'k', 'b']
 
 /** Returns a float in [0, 1), like Math.random. */
 export type RandomSource = () => number
 
-const UID_RE = /^([cnls])_([0-9a-hjkmnp-tv-z]{10})$/
+const UID_RE = /^([cnlskb])_([0-9a-hjkmnp-tv-z]{10})$/
 
 export function isUid(s: string, kind?: UidKind): boolean {
   const m = UID_RE.exec(s)

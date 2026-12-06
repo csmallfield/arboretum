@@ -197,10 +197,12 @@
       "pick": "random",
       "cases": [
         {
+          "uid": "k_4tvn5sc9t5",
           "weight": 3,
           "next": "n_s0z4ffj7dy"
         },
         {
+          "uid": "k_23a3seqacc",
           "weight": 1,
           "next": "n_w75tg2ccxc"
         }

@@ -28,8 +28,8 @@
  * case in examples/wayside.expected.json is, and never parse).
  *
  * A Setup is a scenario's starting state (layout files, §12.1) without its
- * start: variables (dialogue- or game-owned, global or per-entity), function
- * results, seen uids and the random seed. playtest() makes a runtime and a
+ * start: entities registered at run time, variables (dialogue- or game-owned,
+ * global or per-entity), function results, seen uids and the random seed. playtest() makes a runtime and a
  * mock host from one.
  */
 
@@ -60,6 +60,19 @@ export interface Setup {
   functions?: Record<string, JsonScalar>
   /** memory keys: a uid, or uid@<entity id> for a uid of a per_partner conversation */
   seen?: string[]
+  /** entities the game registers before anything else is applied (a scenario's runtime entities) */
+  entities?: EntitySpec[]
+}
+
+/**
+ * Register an entity as the game would: into the runtime, and — when ephemeral — into the host's
+ * ephemeral set too (host state, registered again into a fresh runtime on a reload). The one way the
+ * conformance runner's `register` runs and a setup's (a scenario's) `entities` register an entity.
+ */
+export function registerEntity(rt: Runtime, host: MockHost, e: EntitySpec): boolean {
+  const ok = rt.register(e.id, e.type, e.fields ?? {}, e.variables ?? {}, { ephemeral: !!e.ephemeral }).ok
+  if (ok && e.ephemeral) host.ephemeral.set(e.id, e)
+  return ok
 }
 
 export class MockHost implements HostProvider {
@@ -273,6 +286,8 @@ function constEnv(program: Program): EvalEnv {
  */
 export function applySetup(rt: Runtime, host: MockHost, setup: Setup): string[] {
   const problems: string[] = []
+  // registered first, so variables, roles and memory keys may name them
+  for (const e of setup.entities ?? []) if (!registerEntity(rt, host, e)) problems.push(e.id)
   for (const [key, value] of Object.entries(setup.variables ?? {})) {
     const r = varRef({ schema: rt.program.schema, entities: rt.entities }, key)
     if (r?.decl.owner === 'game') {
@@ -304,6 +319,7 @@ export function scenarioStart(s: Scenario): { setup: Setup; start: StartOptions 
       ...(s.variables ? { variables: s.variables } : {}),
       ...(s.functions ? { functions: s.functions } : {}),
       ...(s.seen ? { seen: s.seen } : {}),
+      ...(s.entities ? { entities: s.entities } : {}),
     },
     start: { ...(s.start ? { node: s.start } : {}), ...(s.partner ? { partner: s.partner } : {}), ...(s.roles ? { roles: s.roles } : {}) },
   }

@@ -92,6 +92,16 @@ function merge(base: Obj, over: Obj | undefined): Obj {
   return out
 }
 
+export const k = (name: string) => uidOf('k', name)
+
+/** Select cases and include rows get a uid derived from their node and position when a test leaves it out. */
+function rowUids(node: Obj): Obj {
+  const uid = node.uid as string
+  if (node.type === 'select') return { ...node, cases: (node.cases as Obj[]).map((cs, i) => ({ uid: k(`${uid}.${i}`), ...cs })) }
+  if (node.type === 'choice') return { ...node, options: (node.options as Obj[]).map((o, i) => ('include' in o ? { uid: k(`${uid}.${i}`), ...o } : o)) }
+  return node
+}
+
 /** The project's files as path → canonical text. */
 export function testFiles(p: TestProject): Record<string, string> {
   const H = { format: 'bdf', version: '0.4' }
@@ -103,7 +113,7 @@ export function testFiles(p: TestProject): Record<string, string> {
   if (p.rules) files['rules/main.rules.json'] = { ...H, rules: p.rules }
   for (const [address, conv] of Object.entries(p.convs)) {
     const { nodes, ...rest } = conv
-    files[`dialogue/${address}.conv.json`] = { ...H, uid: c(address), ...rest, entries: (rest.entries as Obj) ?? { start: nodes[0].uid }, nodes }
+    files[`dialogue/${address}.conv.json`] = { ...H, uid: c(address), ...rest, entries: (rest.entries as Obj) ?? { start: nodes[0].uid }, nodes: nodes.map(rowUids) }
   }
   return formatFiles(files)
 }

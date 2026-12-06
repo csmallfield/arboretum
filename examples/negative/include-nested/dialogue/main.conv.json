@@ -17,17 +17,18 @@
           "text": "Hello."
         }
       ],
-      "next": "n_9700ytm0kk"
+      "next": "n_gj5c6tvqnz"
     },
     {
-      "uid": "n_9700ytm0kk",
+      "uid": "n_gj5c6tvqnz",
       "type": "choice",
       "options": [
         {
+          "uid": "k_9700ytm0kk",
           "include": "side"
         },
         {
-          "uid": "l_qhrzhtdmqh",
+          "uid": "l_pz8zmskt4z",
           "text": "Go on.",
           "next": "n_8ezd3c9k6h"
         }

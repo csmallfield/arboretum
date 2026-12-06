@@ -30,7 +30,7 @@
 import {
   applySetup, buildPack, formatValue, fromJson, memorySource, MockHost, Program, Runtime, scenarioStart, toJson, varRef, zeroValue,
   type CommandCall, type Diagnostic, type EntitySpec, type FindCandidate, type JsonScalar, type LineStep, type Project,
-  type SaveBlob, type Scenario, type Step, type TraceEvent, type Value,
+  type SaveBlob, type Scenario, type ScenarioEntity, type Step, type TraceEvent, type Value,
 } from '@/bdf4'
 
 export type StartPoint =
@@ -532,9 +532,10 @@ export class PlayController {
 
   /**
    * The current state as a scenario starting at the run's start point (store/canvasActions.ts
-   * saveScenario writes it). A scenario cannot register entities, so anything naming or keyed to an
-   * entity registered at run time (a partner, a role, its per-entity variables, its memory keys) is
-   * left out and listed in `dropped`.
+   * saveScenario writes it). Entities registered at run time go into the scenario's `entities`
+   * (persistent and ephemeral alike, so the scenario plays as the run did), and with them whatever
+   * names or is keyed to them: a partner, roles, per-entity variables, memory keys. `dropped` lists
+   * what could not be kept (nothing, today; kept for the caller's report).
    */
   asScenario(uid: string, title: string): { conversation: string; scenario: Scenario; dropped: string[] } | null {
     const p = this.point
@@ -558,16 +559,19 @@ export class PlayController {
       roles = s?.roles
     }
     const dropped: string[] = []
-    const runtimeId = (id: string | undefined) => id !== undefined && this.rt.entities.registered.has(id)
-    const keep = (what: string, id: string | undefined) => { if (runtimeId(id)) { dropped.push(what); return false } return true }
-    if (!keep(`partner ${partner}`, partner)) partner = undefined
-    if (roles) roles = Object.fromEntries(Object.entries(roles).filter(([r, id]) => keep(`role ${r}`, id)))
-    const owner = (key: string) => key.slice(0, key.lastIndexOf('.')) || undefined
-    const names = (v: JsonScalar) => typeof v === 'string' && runtimeId(v)
+    const entities: ScenarioEntity[] = [...this.rt.entities.registered].sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, r]) => {
+      const d = this.rt.entities.entries.get(id)!.decl
+      return {
+        id, type: d.type,
+        ...(d.fields && Object.keys(d.fields).length ? { fields: sortKeys(d.fields) } : {}),
+        ...(d.variables && Object.keys(d.variables).length ? { variables: sortKeys(d.variables) } : {}),
+        ...(r.ephemeral ? { ephemeral: true } : {}),
+      }
+    })
     const variables: Record<string, JsonScalar> = {}
-    for (const [k, v] of this.rt.vars.values) { const j = toJson(v as Value); if (keep(k, owner(k)) && !(names(j) && keep(k, j as string))) variables[k] = j }
-    for (const [k, v] of this.host.values) if (keep(k, owner(k)) && !(names(v) && keep(k, v as string))) variables[k] = v
-    const seen = [...this.rt.seen].filter(([k, n]) => n > 0 && keep(k, k.includes('@') ? k.slice(k.indexOf('@') + 1) : undefined)).map(([k]) => k).sort()
+    for (const [k, v] of this.rt.vars.values) variables[k] = toJson(v as Value)
+    for (const [k, v] of this.host.values) variables[k] = v
+    const seen = [...this.rt.seen].filter(([, n]) => n > 0).map(([k]) => k).sort()
     const scenario: Scenario = {
       uid, title,
       ...(start ? { start } : {}),
@@ -577,6 +581,7 @@ export class PlayController {
       ...(this.host.functions.size ? { functions: sortKeys(Object.fromEntries(this.host.functions)) } : {}),
       ...(seen.length ? { seen } : {}),
       seed: this.options.seed,
+      ...(entities.length ? { entities } : {}),
     }
     return { conversation, scenario, dropped }
   }

@@ -79,7 +79,7 @@ function TypeMembers({ conv, node }: { conv: LoadedConversation; node: Node }) {
     case 'choice':
       return (
         <Section title="Options" count={node.options.length}>
-          {node.options.map((o, i) => 'uid' in o ? (
+          {node.options.map((o, i) => !('include' in o) ? (
             <div key={o.uid} className={styles.card}>
               <div className={styles.cardHead}><span>option {i + 1}{o.once ? ' · once' : ''}{o.when ? ` · ${o.if_unavailable ?? 'hide'} when unavailable` : ''}</span><Uid uid={o.uid} /></div>
               {o.when && <Field label="when"><ExprValue src={o.when} /></Field>}

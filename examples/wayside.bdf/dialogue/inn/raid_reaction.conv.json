@@ -15,14 +15,17 @@
       "pick": "first",
       "cases": [
         {
+          "uid": "k_dxj91jc1q6",
           "when": "raid.stage == EventStage.at_gates",
           "next": "n_dnh84fa4sx"
         },
         {
+          "uid": "k_01nk4q79xz",
           "when": "partner.rep >= Rep.friend",
           "next": "n_0c17xhyc9f"
         },
         {
+          "uid": "k_jw1tn7jayy",
           "next": "n_429pcgv792"
         }
       ]

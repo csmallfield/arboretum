@@ -75,7 +75,7 @@ describe('indexes', () => {
     const hub = marta.file.nodes.find(n => n.type === 'choice')!
     expect(p.index.nodeByUid.get(hub.uid)?.conversation).toBe(marta)
     const firstOption = hub.type === 'choice' ? hub.options[0] : undefined
-    expect(firstOption && 'uid' in firstOption && p.index.lineByUid.get(firstOption.uid)?.node).toBe(hub)
+    expect(firstOption && !('include' in firstOption) && p.index.lineByUid.get(firstOption.uid)?.node).toBe(hub)
     expect(p.index.duplicates).toEqual([])
   })
 

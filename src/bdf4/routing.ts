@@ -52,7 +52,7 @@ export function routesOf(node: RoutableNode, nodePath: string): Route[] {
       return [r('next', node.next, at(nodePath, 'next'), true)]
     case 'choice': {
       const out: Route[] = []
-      node.options.forEach((o, i) => { if ('uid' in o) out.push(r('option', o.next, at(at(at(nodePath, 'options'), i), 'next'), true)) })
+      node.options.forEach((o, i) => { if (!('include' in o)) out.push(r('option', o.next, at(at(at(nodePath, 'options'), i), 'next'), true)) })
       out.push(r('otherwise', node.otherwise, at(nodePath, 'otherwise'), false))
       return out
     }

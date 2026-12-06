@@ -118,7 +118,7 @@ describe('Workspace', () => {
     const r3 = edit(home.path, c => {
       for (const n of c.nodes) {
         if (n.type === 'line') n.variants = n.variants.filter(v => v.uid !== uid)
-        if (n.type === 'choice') n.options = n.options.filter(o => !('uid' in o) || o.uid !== uid)
+        if (n.type === 'choice') n.options = n.options.filter(o => o.uid !== uid)
       }
     })
     for (const a of namedBy) expect(r3.revalidated).toContain(a)

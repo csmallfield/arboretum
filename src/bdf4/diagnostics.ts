@@ -59,7 +59,7 @@ export const CATALOG = {
   'ref.unknown_check_model': { severity: 'error', description: 'A Check names a model the schema does not declare.' },
   'ref.unknown_uid': { severity: 'error', description: 'seen()/count() or a scenario names a line or node uid that does not exist.' },
   'ref.unknown_entity': { severity: 'error', description: 'A dispatch entity, scenario role or ref value is not an entity id (or entity type, for dispatch).' },
-  'entity.bad_id': { severity: 'error', description: 'An authored entity id contains ":", which is reserved for entities registered at runtime.' },
+  'entity.bad_id': { severity: 'error', description: 'An authored entity id contains ":", which is reserved for entities registered at runtime; or an entity a scenario registers has an id without one.' },
   'entity.player_count': { severity: 'error', description: 'Exactly one entity must be flagged as the player.' },
   'entity.unknown_variable': { severity: 'error', description: 'An entity overrides a variable its entity type does not declare per entity.' },
 
@@ -132,6 +132,8 @@ export const CATALOG = {
 
   // ── layout ──
   'layout.unknown_uid': { severity: 'warning', description: 'A layout file refers to a node or scenario uid the conversation does not have.' },
+  'layout.bad_color': { severity: 'error', description: 'A backdrop\'s color is not one of the swatch names (a name, never a CSS colour).' },
+  'scenario.no_partner': { severity: 'warning', description: 'A scenario of a conversation that declares a partner names none, so it cannot be played as written.' },
 } as const satisfies Record<string, CatalogEntry>
 
 export type DiagnosticCode = keyof typeof CATALOG

@@ -286,5 +286,5 @@ export class RuntimeCore {
 /** A Choice's option row by uid (not an include row). */
 export function optionOf(node: PackNode, uid: Uid): PackOption | undefined {
   if (node.type !== 'choice') return undefined
-  return node.options.find((o): o is PackOption => 'uid' in o && o.uid === uid)
+  return node.options.find((o): o is PackOption => !('include' in o) && o.uid === uid)
 }

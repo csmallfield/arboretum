@@ -12,7 +12,7 @@
  * two ever differ.
  */
 
-/** A uid: c_/n_/l_/s_ + 10 Crockford base32 characters (uid.ts). */
+/** A uid: c_/n_/l_/s_/k_/b_ + 10 Crockford base32 characters (uid.ts). */
 export type Uid = string
 /** Source of an expression (§9.1), e.g. "quest.stage >= Stage.active". */
 export type ExprSrc = string
@@ -249,6 +249,8 @@ export interface Option {
 }
 
 export interface IncludeRow {
+  /** the row's identity (k_), so selection, diagnostics and layout survive reordering */
+  uid: Uid
   /** conversation address whose start Choice's options are spliced in */
   include: string
   when?: ExprSrc
@@ -268,6 +270,8 @@ export interface SelectNode extends NodeBase {
 }
 
 export interface Case {
+  /** the case's identity (k_), so selection, wires and diagnostics follow it when cases are reordered */
+  uid: Uid
   when?: ExprSrc
   weight?: number
   next?: Uid
@@ -341,15 +345,20 @@ export interface LayoutFile extends FileHeader {
 export interface Position { x: number; y: number }
 
 export interface Backdrop {
+  /** b_ uid */
+  uid: Uid
   title?: string
   x: number
   y: number
   w: number
   h: number
+  /** a swatch name (SWATCHES in swatches.ts), never a CSS colour */
   color?: string
 }
 
 export interface LayoutNote {
+  /** b_ uid */
+  uid: Uid
   text: string
   x: number
   y: number
@@ -371,5 +380,19 @@ export interface Scenario {
   /** memory keys marked seen once: a uid, or uid@<entity id> for a uid of a per_partner conversation */
   seen?: string[]
   seed?: number
+  /** entities the game would register at run time (ids with ':'), registered before the scenario starts */
+  entities?: ScenarioEntity[]
   note?: string
+}
+
+/** An entity a scenario registers before it starts, as a game would with register() (§10.10). */
+export interface ScenarioEntity {
+  /** a runtime id: identifiers joined by ':' (gen:vendor_1) */
+  id: string
+  type: string
+  fields?: Record<string, JsonScalar>
+  /** per-entity variable overrides (dialogue-owned) */
+  variables?: Record<string, JsonScalar>
+  /** not saved with the game (§10.10) */
+  ephemeral?: boolean
 }

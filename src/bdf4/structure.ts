@@ -24,6 +24,9 @@ import { isJsonObject, type JsonValue } from './json'
 import { isDottedIdent, isIdent } from './names'
 import { SHAPES, nodeMembers, optionShape, type Field, type Member } from './shapes'
 import { isUid } from './uid'
+
+/** <runtime id>.<variable>: a per-entity variable of an entity registered at run time (gen:vendor_1.rep) */
+const RUNTIME_STATE_KEY = /^[A-Za-z_][A-Za-z0-9_]*(?::[A-Za-z0-9_]+)+\.[A-Za-z_][A-Za-z0-9_]*$/
 import { isIntInRange } from './value'
 
 export interface StructureContext {
@@ -82,6 +85,7 @@ export function checkField(value: JsonValue, field: Field, path: string, ctx: St
         else if (field.keys === 'entity_id' && !isIdent(key)) ctx.out.push(diag('decl.bad_name', `"${key}" is not a valid name`, { file: ctx.file, path: p }))
         if (field.keys === 'ident' && !isIdent(key)) ctx.out.push(diag('decl.bad_name', `"${key}" is not a valid name`, { file: ctx.file, path: p }))
         if (field.keys === 'dotted' && !isDottedIdent(key)) ctx.out.push(diag('decl.bad_name', `"${key}" is not a valid dotted name`, { file: ctx.file, path: p }))
+        if (field.keys === 'state_key' && !isDottedIdent(key) && !RUNTIME_STATE_KEY.test(key)) ctx.out.push(diag('decl.bad_name', `"${key}" is not a variable name`, { file: ctx.file, path: p }))
         const v = checkField(el, field.of, p, ctx)
         if (v !== undefined) out[key] = v
       }

@@ -1,0 +1,14 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "backdrops": [
+    {
+      "uid": "b_01zpgce7hq",
+      "x": 0,
+      "y": 0,
+      "w": 300,
+      "h": 200,
+      "color": "#3b5b7a"
+    }
+  ]
+}

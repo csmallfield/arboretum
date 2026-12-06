@@ -613,5 +613,19 @@
       "layout.unknown_uid"
     ],
     "description": "The layout file positions a node uid the conversation does not have."
+  },
+  {
+    "folder": "layout-bad-color",
+    "codes": [
+      "layout.bad_color"
+    ],
+    "description": "A backdrop's color is a CSS colour (\"#3b5b7a\") instead of a swatch name."
+  },
+  {
+    "folder": "scenario-no-partner",
+    "codes": [
+      "scenario.no_partner"
+    ],
+    "description": "The conversation is played with a Person partner, and its scenario names none."
   }
 ]

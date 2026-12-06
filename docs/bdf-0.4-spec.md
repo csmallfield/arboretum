@@ -170,6 +170,12 @@ once, never reused, never derived from content or position.
 | Conversation | `c_7h2k9m4q1x` | calls, dispatch, save state |
 | Node | `n_3f8w0p5d2a` | `next` references, save state, visit counts |
 | Line (a variant of a Line node, an option's text) | `l_9b4t6y1r8e` | string tables, VO files, `seen()` |
+| Row (a Select case, a Choice include row) | `k_4d7f2m9q0x` | the editor: selection, wires and diagnostics that follow a reordered row |
+| Board item (a layout backdrop or note) | `b_8t1w5c3n6h` | the editor: selection and moves |
+| Scenario | `s_1a2b3c4d5e` | Playtest |
+
+Rows and board items are editor identities: a build never copies them into
+the pack, and no runtime reads them (§16 #99).
 
 Random uids are what make twenty writers on git workable: two people adding
 nodes to the same file never collide, and nothing renumbers.
@@ -276,7 +282,7 @@ There is exactly one gate: `when`.
 
 **Shared option sets (decided, §14).** At Fallout scale, NPCs share topics
 ("Any work?", "Let's trade."). An option row may be
-`{ "include": "shared/common_topics" }`, splicing in the options of the
+`{ "uid": "k_…", "include": "shared/common_topics" }`, splicing in the options of the
 Choice at that conversation's `start` entry, so shared and local options mix
 in one menu.
 
@@ -343,9 +349,9 @@ in one menu.
   "uid": "n_dd33ee44ff", "type": "select",
   "pick": "first",
   "cases": [
-    { "when": "quest.ledger.stage == Stage.done",   "next": "n_..." },
-    { "when": "quest.ledger.stage == Stage.active", "next": "n_..." },
-    { "next": "n_..." }
+    { "uid": "k_1f4m8q2w6d", "when": "quest.ledger.stage == Stage.done",   "next": "n_..." },
+    { "uid": "k_7c3x9b5n0h", "when": "quest.ledger.stage == Stage.active", "next": "n_..." },
+    { "uid": "k_2z6t0r4y8e", "next": "n_..." }
   ]
 }
 ```
@@ -1643,7 +1649,8 @@ A **Scenario** is a starting state for a play-through:
   "variables": { "flag.met_piper": true, "special.charisma": 6, "piper.rep": "friend" },
   "functions": { "has_item(publick_occurrences)": true },
   "seen":      ["l_9b4t6y1r8e"],
-  "seed": 7
+  "seed": 7,
+  "entities":  [ { "id": "gen:vendor_7", "type": "Character", "fields": { "name": "Ansel", "voice": "m2" } } ]
 }
 ```
 
@@ -1656,6 +1663,13 @@ A **Scenario** is a starting state for a play-through:
   logged in the transcript as stubs. **No game is needed to test dialogue.**
 - A conversation can have any number of scenarios; they are saved in the
   layout file and in `tests/`.
+- **Runtime entities.** `entities` lists entities the game would register
+  while it runs (§10.10: a runtime id with `:`, a declared type, every
+  field, per-entity variable overrides, `ephemeral`). They are registered
+  before anything else is applied, so the scenario's `partner`, `roles`,
+  per-entity `variables` (`gen:vendor_7.rep`) and `seen` keys may name
+  them. A scenario of a conversation that declares a partner but names
+  none is `scenario.no_partner` (a warning: Playtest then asks for one).
 
 ### 12.2 Recorded playthroughs
 
@@ -1841,8 +1855,10 @@ mark places where the text above was wrong and has been fixed in place.
    otherwise silently lose one value.
 4. **Every conversation needs a `start` entry.**
 5. **Layout file shape.** `positions` (node and scenario uid → `{x, y}`),
-   `collapsed` (node uids), `backdrops` (`title, x, y, w, h, color`),
-   `notes` (`text, x, y`) and `scenarios`. Stale uids are a warning.
+   `collapsed` (node uids), `backdrops` (`uid, title, x, y, w, h, color`),
+   `notes` (`uid, text, x, y`) and `scenarios`. Stale uids are a warning.
+   *Since 2026-12-06 (§16 #99–#100)* backdrops and notes carry a `b_` uid
+   and a backdrop's `color` is a swatch name (`layout.bad_color`).
 
 ### Names and expressions
 
@@ -2306,6 +2322,29 @@ sub-decision the rulings left open.
     phases: every public call increments a counter while it runs, so in
     any host callback the counter is non-zero and `save()` is refused.
     `restore()` counts too.
+
+### Editing (recorded while building the editor's phase 2)
+
+99. **Rows and board items have uids.** Select cases and include rows carry
+    a required `k_` uid, layout backdrops and notes a required `b_` uid, so
+    an editor can select, wire and report them by identity rather than by
+    position (which shifts on every reorder). Missing is
+    `struct.missing_member`, repeated `uid.duplicate`. They are editor
+    identities only: the pack does not carry them (pack version unchanged,
+    4), runtimes never see them, and `seen()` cannot name them.
+100. **Backdrop colours are swatch names** (`src/bdf4/swatches.ts`: amber,
+    sage, sky, … wine), never CSS colours; anything else is
+    `layout.bad_color`. Each editor theme maps a name to its own colours.
+101. **Scenarios register runtime entities** (`entities`, §12.1), applied
+    through the same registration path as a conformance `register` run
+    (`registerEntity`, mock-host.ts); scenario `variables` keys may be
+    `<runtime id>.<variable>`. `scenario.no_partner` warns when a partnered
+    conversation's scenario names no partner.
+102. **Refactorings rewrite by span.** Renaming a conversation, an entry, a
+    role or a param, deleting or copying nodes (`src/bdf4/refactor.ts`,
+    `clone.ts`) rewrite names inside expressions and texts on the parsed
+    source at the exact spans of the name nodes (`rewrite.ts`), never by
+    searching text, so literals and similar names are left alone.
 
 ---
 

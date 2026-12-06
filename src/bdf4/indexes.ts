@@ -3,6 +3,8 @@
  *
  *   conversationByAddress / conversationByUid
  *   nodeByUid / lineByUid / scenarioByUid     every identity in the project
+ *   rowByUid                                  Select cases and include rows (k_),
+ *                                             layout backdrops and notes (b_)
  *   duplicates                                uids used more than once
  *   callers                                   address → calls, jumps, includes of it
  *   uses                                      variables, per-entity variables,
@@ -70,6 +72,8 @@ export interface ProjectIndex {
   nodeByUid: Map<string, UidHome & { node: Node }>
   lineByUid: Map<string, UidHome & { node: Node; line: Variant | Option }>
   scenarioByUid: Map<string, UidHome & { scenario: Scenario }>
+  /** rows (Select cases, include rows: k_) and board items (layout backdrops, notes: b_) */
+  rowByUid: Map<string, UidHome>
   /** a uid seen again after its first home */
   duplicates: { uid: string; first: Reference; again: Reference }[]
   callers: Map<string, (Reference & { kind: 'call' | 'jump' | 'include' })[]>
@@ -113,7 +117,7 @@ const SPECIFICITY_RANK = { entity: 2, type: 1, any: 0 } as const
 export function buildIndex(project: Omit<Project, 'index'>): ProjectIndex {
   const index: ProjectIndex = {
     conversationByAddress: new Map(), conversationByUid: new Map(),
-    nodeByUid: new Map(), lineByUid: new Map(), scenarioByUid: new Map(),
+    nodeByUid: new Map(), lineByUid: new Map(), scenarioByUid: new Map(), rowByUid: new Map(),
     duplicates: [], callers: new Map(), uidRefs: new Map(),
     uses: { variables: new Map(), entityVariables: new Map(), functions: new Map(), rules: new Map(), entities: new Map(), commands: new Map(), speakers: new Map() },
     ruleUses: new Map(),
@@ -143,6 +147,9 @@ export function buildIndex(project: Omit<Project, 'index'>): ProjectIndex {
       const path = at('scenarios', i)
       if (claim(scenario.uid, { conversation: conv.address, file: conv.layoutPath!, uid: scenario.uid, path: at(path, 'uid') })) index.scenarioByUid.set(scenario.uid, { conversation: conv, path, scenario })
     })
+    for (const r of rowsOf(conv)) {
+      if (claim(r.uid, { conversation: conv.address, file: r.file, uid: r.uid, path: at(r.path, 'uid') })) index.rowByUid.set(r.uid, { conversation: conv, path: r.path })
+    }
   }
 
   // references and uses (needs the identities above for scopes)
@@ -265,12 +272,26 @@ function conversationPart(project: Omit<Project, 'index'> & { index: ProjectInde
   return { refs, dispatch }
 }
 
-/** Every uid a conversation (with its layout) claims: the conversation, its nodes, lines and scenarios. */
+/** Every uid a conversation (with its layout) claims: the conversation, its nodes, lines, rows, scenarios and board items. */
 function claimedUids(view: ConversationView): string[] {
   const out = [view.file.uid, ...view.file.nodes.map(n => n.uid)]
   for (const { line } of linesOf(view.file)) out.push(line.uid)
   for (const s of view.layout?.scenarios ?? []) out.push(s.uid)
+  for (const r of rowsOf(view)) out.push(r.uid)
   return out
+}
+
+/** Select cases and include rows (k_) of a conversation, and its layout's backdrops and notes (b_), with their file and path. */
+function* rowsOf(view: ConversationView): Generator<{ uid: string; file: string; path: string }> {
+  for (const [ni, node] of view.file.nodes.entries()) {
+    if (node.type === 'select') for (const [ci, c] of node.cases.entries()) yield { uid: c.uid, file: view.path, path: at(at(nodePath(ni), 'cases'), ci) }
+    if (node.type === 'choice') {
+      for (const [oi, o] of node.options.entries()) if ('include' in o) yield { uid: o.uid, file: view.path, path: at(at(nodePath(ni), 'options'), oi) }
+    }
+  }
+  if (!view.layoutPath) return
+  for (const [i, b] of (view.layout?.backdrops ?? []).entries()) yield { uid: b.uid, file: view.layoutPath, path: at('backdrops', i) }
+  for (const [i, n] of (view.layout?.notes ?? []).entries()) yield { uid: n.uid, file: view.layoutPath, path: at('notes', i) }
 }
 
 /**
@@ -289,15 +310,17 @@ export function reindexConversation(project: Project, conv: LoadedConversation, 
     if (mine(index.nodeByUid.get(uid))) index.nodeByUid.delete(uid)
     if (mine(index.lineByUid.get(uid))) index.lineByUid.delete(uid)
     if (mine(index.scenarioByUid.get(uid))) index.scenarioByUid.delete(uid)
+    if (mine(index.rowByUid.get(uid))) index.rowByUid.delete(uid)
     if (index.conversationByUid.get(uid) === conv) index.conversationByUid.delete(uid)
   }
-  const taken = (uid: string) => index.nodeByUid.has(uid) || index.lineByUid.has(uid) || index.scenarioByUid.has(uid) || index.conversationByUid.has(uid)
+  const taken = (uid: string) => index.nodeByUid.has(uid) || index.lineByUid.has(uid) || index.scenarioByUid.has(uid) || index.rowByUid.has(uid) || index.conversationByUid.has(uid)
   const now = claimedUids(conv)
   if (new Set(now).size !== now.length || now.some(taken)) return false
   index.conversationByUid.set(conv.file.uid, conv)
   conv.file.nodes.forEach((node, i) => index.nodeByUid.set(node.uid, { conversation: conv, path: nodePath(i), node }))
   for (const { line, node, path } of linesOf(conv.file)) index.lineByUid.set(line.uid, { conversation: conv, path, node, line })
   conv.layout?.scenarios?.forEach((scenario, i) => index.scenarioByUid.set(scenario.uid, { conversation: conv, path: at('scenarios', i), scenario }))
+  for (const r of rowsOf(conv)) index.rowByUid.set(r.uid, { conversation: conv, path: r.path })
 
   // references and dispatch
   const old = conversationPart(project, before)

@@ -17,17 +17,18 @@
           "text": "Hello."
         }
       ],
-      "next": "n_ab44xa6ma1"
+      "next": "n_nxhtmx3gmw"
     },
     {
-      "uid": "n_ab44xa6ma1",
+      "uid": "n_nxhtmx3gmw",
       "type": "choice",
       "options": [
         {
+          "uid": "k_d02rbdeypp",
           "include": "side"
         },
         {
-          "uid": "l_d02rbdeypp",
+          "uid": "l_ab44xa6ma1",
           "text": "Go on.",
           "next": "n_8ezd3c9k6h"
         }

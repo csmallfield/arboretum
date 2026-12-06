@@ -24,6 +24,7 @@
       "type": "select",
       "cases": [
         {
+          "uid": "k_84rg6b9h9z",
           "weight": 2,
           "next": "n_8ezd3c9k6h"
         }

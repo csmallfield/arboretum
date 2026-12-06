@@ -10,6 +10,7 @@
 
 import { at } from './diagnostics'
 import { isLocalJump } from './routing'
+import { isOption } from './shapes'
 import type { Action, ConversationFile, LineNode, Node, Option, Variant } from './types'
 
 export type ExprRole = 'gate' | 'set_value' | 'command_arg' | 'call_arg' | 'call_partner' | 'check_input' | 'check_difficulty'
@@ -35,7 +36,7 @@ export function* actionsOf(conv: ConversationFile): Generator<ActionSite> {
     for (const [ai, action] of (node.do ?? []).entries()) yield { action, path: at(at(np, 'do'), ai), node }
     if (node.type === 'choice') {
       for (const [oi, row] of node.options.entries()) {
-        if (!('uid' in row)) continue
+        if (!isOption(row)) continue
         const op = at(at(np, 'options'), oi)
         for (const [ai, action] of (row.do ?? []).entries()) yield { action, path: at(at(op, 'do'), ai), node }
       }
@@ -62,7 +63,7 @@ export function* sitesOf(conv: ConversationFile): Generator<Site> {
       case 'choice':
         for (const [oi, row] of node.options.entries()) {
           const op = at(at(np, 'options'), oi)
-          if ('uid' in row) {
+          if (isOption(row)) {
             if (row.when !== undefined) yield { k: 'expr', role: 'gate', src: row.when, path: at(op, 'when'), node, option: row }
             yield { k: 'text', src: row.text, path: at(op, 'text'), node, line: row }
           } else yield* gate(row.when, at(op, 'when'))
@@ -108,7 +109,7 @@ export function* tagListsOf(conv: ConversationFile): Generator<{ tags: string[];
     }
     if (node.type === 'choice') {
       for (const [oi, row] of node.options.entries()) {
-        if ('uid' in row && row.tags) yield { tags: row.tags, path: at(at(at(np, 'options'), oi), 'tags'), dispatch: false, uid: row.uid }
+        if (isOption(row) && row.tags) yield { tags: row.tags, path: at(at(at(np, 'options'), oi), 'tags'), dispatch: false, uid: row.uid }
       }
     }
   }
@@ -142,7 +143,7 @@ export function* linesOf(conv: ConversationFile): Generator<{ line: Variant | Op
     const np = nodePath(ni)
     if (node.type === 'line') for (const [vi, v] of node.variants.entries()) yield { line: v, node, path: at(at(np, 'variants'), vi) }
     if (node.type === 'choice') {
-      for (const [oi, row] of node.options.entries()) if ('uid' in row) yield { line: row, node, path: at(at(np, 'options'), oi) }
+      for (const [oi, row] of node.options.entries()) if (isOption(row)) yield { line: row, node, path: at(at(np, 'options'), oi) }
     }
   }
 }

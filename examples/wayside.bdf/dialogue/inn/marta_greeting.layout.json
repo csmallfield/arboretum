@@ -32,16 +32,18 @@
   ],
   "backdrops": [
     {
+      "uid": "b_y9x0z80v39",
       "title": "Room for the night",
       "x": 600,
       "y": -300,
       "w": 700,
       "h": 180,
-      "color": "#3b5b7a"
+      "color": "cobalt"
     }
   ],
   "notes": [
     {
+      "uid": "b_xrkrg1x5qg",
       "text": "Every branch of the hub returns to it; only \"I'll be on my way\" leaves.",
       "x": 300,
       "y": 160
@@ -52,6 +54,7 @@
       "uid": "s_032c7w0rrz",
       "title": "A regular with a room, on a stormy night",
       "start": "n_j5scyvzeqb",
+      "partner": "marta",
       "variables": {
         "inn.room_paid": true,
         "marta.rep": "friend",

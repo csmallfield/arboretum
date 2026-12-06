@@ -16,7 +16,7 @@ export function ChoiceRows({ node }: { node: ChoiceNode }) {
   return (
     <div className={styles.rows}>
       {node.options.map((o, i) => {
-        if (!('uid' in o)) {
+        if ('include' in o) {
           return (
             <div key={`inc${i}`} className={`${styles.row} ${styles.includeRow}`} title={`Includes the options of ${o.include}${o.when ? `\nwhen ${o.when}` : ''}`}>
               <span className={styles.includeGlyph}>⊕</span>

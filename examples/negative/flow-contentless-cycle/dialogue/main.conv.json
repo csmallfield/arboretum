@@ -17,10 +17,10 @@
           "text": "Hello."
         }
       ],
-      "next": "n_84rg6b9h9z"
+      "next": "n_hknykxt15b"
     },
     {
-      "uid": "n_84rg6b9h9z",
+      "uid": "n_hknykxt15b",
       "type": "do",
       "do": [
         {
@@ -35,10 +35,12 @@
       "type": "select",
       "cases": [
         {
+          "uid": "k_84rg6b9h9z",
           "when": "flag.a",
-          "next": "n_84rg6b9h9z"
+          "next": "n_hknykxt15b"
         },
         {
+          "uid": "k_7w6449hr2x",
           "next": "n_8ezd3c9k6h"
         }
       ]

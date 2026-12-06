@@ -11,9 +11,9 @@
 import { at, diag, place, type Diagnostic } from './diagnostics'
 import { globalScope, type Project } from './model'
 import { BUILTIN_FUNCTIONS, RESERVED_NAMES } from './names'
-import { assignable, parseTypeName, resolveName, T, tyName, tyOf, type Ty } from './scope'
+import { assignable, parseTypeName, resolveName, T, tyName, tyOf, type EntityView, type SchemaView, type Ty } from './scope'
 import { checkExpr } from './typecheck'
-import type { ArgDecl, VariableDecl } from './types'
+import type { ArgDecl, EntityDecl, VariableDecl } from './types'
 import { checkValue, compareBindings } from './values'
 
 const ROLL_RE = /^[1-9]\d*d[1-9]\d*(?:[+-]\d+)?$/
@@ -151,27 +151,7 @@ export function validateSchema(project: Project): Diagnostic[] {
     if (RESERVED_NAMES.has(id)) out.push(diag('name.reserved', `"${id}" is reserved and cannot be an entity id`, { file, path }))
     if (schema.enums.has(id)) out.push(diag('name.ambiguous', `"${id}" is both an entity id and an enum`, { file, path }))
     if (decl.player) players.push({ id, file, path })
-    const type = schema.types.get(decl.type)?.decl
-    if (!type) { out.push(diag('ref.unknown_type', `entity type "${decl.type}" is not declared`, { file, path: at(path, 'type') })); continue }
-    const fields = type.fields ?? {}
-    const given = decl.fields ?? {}
-    const b = compareBindings(Object.keys(given), Object.keys(fields), Object.keys(fields))
-    for (const f of b.missing) out.push(diag('binding.missing', `${decl.type} field "${f}" is not given`, { file, path }))
-    for (const f of b.unknown) out.push(diag('binding.unknown', `${decl.type} has no field "${f}"`, { file, path: at(at(path, 'fields'), f) }))
-    for (const [f, v] of Object.entries(given)) {
-      if (fields[f] === undefined) continue
-      const problem = checkValue(tyOf(fields[f], schema), v, schema, entities)
-      if (problem) out.push(place(problem, { file, path: at(at(path, 'fields'), f) }))
-    }
-    // per-entity variable overrides: declared on the type, dialogue-owned, a value of its type
-    for (const [name, v] of Object.entries(decl.variables ?? {})) {
-      const p = at(at(path, 'variables'), name)
-      const pv = type.variables?.[name]
-      if (!pv) { out.push(diag('entity.unknown_variable', `${decl.type} declares no per-entity variable "${name}"`, { file, path: p })); continue }
-      if (pv.owner === 'game') { out.push(diag('struct.misplaced_member', `"${name}" is game-owned; the game supplies its value, so an entity cannot set it`, { file, path: p })); continue }
-      const problem = checkValue(tyOf(pv.type, schema), v, schema, entities)
-      if (problem) out.push(place(problem, { file, path: p }))
-    }
+    checkEntityBody(decl, file, path, schema, entities, out)
   }
   if (players.length === 0) {
     const file = [...entities.entries.values()][0]?.file ?? 'project.json'
@@ -182,6 +162,34 @@ export function validateSchema(project: Project): Diagnostic[] {
   }
 
   return out
+}
+
+/**
+ * An entity's type, fields and per-entity variable overrides against its declared type — the same
+ * rules for an authored entity and for one a scenario registers at run time (validate-layout.ts).
+ */
+export function checkEntityBody(decl: Pick<EntityDecl, 'type' | 'fields' | 'variables'>, file: string, path: string, schema: SchemaView, entities: EntityView, out: Diagnostic[]): void {
+  const type = schema.types.get(decl.type)?.decl
+  if (!type) { out.push(diag('ref.unknown_type', `entity type "${decl.type}" is not declared`, { file, path: at(path, 'type') })); return }
+  const fields = type.fields ?? {}
+  const given = decl.fields ?? {}
+  const b = compareBindings(Object.keys(given), Object.keys(fields), Object.keys(fields))
+  for (const f of b.missing) out.push(diag('binding.missing', `${decl.type} field "${f}" is not given`, { file, path }))
+  for (const f of b.unknown) out.push(diag('binding.unknown', `${decl.type} has no field "${f}"`, { file, path: at(at(path, 'fields'), f) }))
+  for (const [f, v] of Object.entries(given)) {
+    if (fields[f] === undefined) continue
+    const problem = checkValue(tyOf(fields[f], schema), v, schema, entities)
+    if (problem) out.push(place(problem, { file, path: at(at(path, 'fields'), f) }))
+  }
+  // per-entity variable overrides: declared on the type, dialogue-owned, a value of its type
+  for (const [name, v] of Object.entries(decl.variables ?? {})) {
+    const p = at(at(path, 'variables'), name)
+    const pv = type.variables?.[name]
+    if (!pv) { out.push(diag('entity.unknown_variable', `${decl.type} declares no per-entity variable "${name}"`, { file, path: p })); continue }
+    if (pv.owner === 'game') { out.push(diag('struct.misplaced_member', `"${name}" is game-owned; the game supplies its value, so an entity cannot set it`, { file, path: p })); continue }
+    const problem = checkValue(tyOf(pv.type, schema), v, schema, entities)
+    if (problem) out.push(place(problem, { file, path: p }))
+  }
 }
 
 export function describeResolution(k: string): string {

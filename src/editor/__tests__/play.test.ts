@@ -177,7 +177,7 @@ describe('PlayController', () => {
     expect(doc.project.index.scenarioByUid.has(made.scenario.uid)).toBe(false)
   })
 
-  it('a scenario saved while talking to a registered entity leaves that entity out (a scenario cannot register one)', () => {
+  it('a scenario saved while talking to a registered entity registers it too, and plays as the run did', () => {
     const doc = ProjectDoc.fromTexts(waysideTexts())
     const c = controller(doc)
     c.start({ kind: 'entry', conversation: 'road/bryn_farewell', entry: 'start' }, { seed: 1, partner: 'bryn' })
@@ -186,12 +186,16 @@ describe('PlayController', () => {
     c2.start({ kind: 'talk', entity: 'gen:wren', tag: 'talk' }, { seed: 1 }, c)
     playOn(c2, [0])
     const made = c2.asScenario('s_aaaaaaaaaa', 'with Wren')!
-    expect(made.scenario.partner).toBeUndefined()
-    expect(made.dropped).toContain('partner gen:wren')
-    expect(JSON.stringify(made.scenario)).not.toContain('gen:wren')
+    expect(made.scenario.partner).toBe('gen:wren')
+    expect(made.dropped).toEqual([])
+    expect(made.scenario.entities).toEqual([{ id: 'gen:wren', type: 'Character', fields: { name: 'Wren', voice: 'f' }, variables: { sells: true }, ephemeral: true }])
     const path = layoutPathOf(`dialogue/${made.conversation}.conv.json`)
     doc.apply([{ path, value: addScenario(doc.value<LayoutFile>(path), made.scenario) }], 'Save')
-    expect(doc.diagnostics.filter(d => d.file === path && d.severity === 'error')).toEqual([])
+    expect(doc.diagnostics.filter(d => d.file === path)).toEqual([])
+    const c3 = controller(doc)
+    c3.start({ kind: 'scenario', conversation: made.conversation, scenario: made.scenario.uid }, { seed: 1 })
+    expect(c3.step.kind).not.toBe('end')
+    expect(c3.items.some(i => i.k === 'error')).toBe(false)
   })
 
   it('refuses to build a project with errors, naming them', () => {

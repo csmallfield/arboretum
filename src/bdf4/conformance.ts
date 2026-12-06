@@ -83,7 +83,7 @@
  */
 
 import type { CheckStep, CommandCall, LineStep, Step, TraceEvent } from './host'
-import { MockHost, applySetup, type EntitySpec, type Setup } from './mock-host'
+import { MockHost, applySetup, registerEntity, type EntitySpec, type Setup } from './mock-host'
 import type { Program } from './program'
 import { Runtime, type StartOptions } from './runtime'
 import { argType, type EntityView } from './ty'
@@ -361,7 +361,7 @@ export class Runner {
     if ('register' in run) {
       const e = run.register
       this.out.push(`@ register ${e.id} ${e.type}${e.ephemeral ? ' ephemeral' : ''}`)
-      if (this.rt.register(e.id, e.type, e.fields, e.variables, { ephemeral: e.ephemeral }).ok && e.ephemeral) this.host.ephemeral.set(e.id, e)
+      registerEntity(this.rt, this.host, e)
       this.nextRun()
       return
     }

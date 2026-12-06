@@ -104,6 +104,7 @@
           "next": "n_243v2kxb32"
         },
         {
+          "uid": "k_nwd04przt3",
           "include": "shared/common_topics"
         },
         {
@@ -139,10 +140,12 @@
       "pick": "first",
       "cases": [
         {
+          "uid": "k_xg7t210d19",
           "when": "result == 'rented'",
           "next": "n_6vgma0ywyh"
         },
         {
+          "uid": "k_e4cenkhh34",
           "next": "n_6nxd7h36nv"
         }
       ]
@@ -369,14 +372,17 @@
       "pick": "first",
       "cases": [
         {
+          "uid": "k_w0m9qf8j4a",
           "when": "result == 'bar_the_door'",
           "next": "n_6hkk0qw0am"
         },
         {
+          "uid": "k_jhbj9vjyvq",
           "when": "result == 'steady'",
           "next": "n_4vw2m4y2ds"
         },
         {
+          "uid": "k_yjpyt2s5ej",
           "next": "n_mtrybh54dg"
         }
       ]

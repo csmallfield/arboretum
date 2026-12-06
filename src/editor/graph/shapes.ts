@@ -74,7 +74,7 @@ function rowPorts(node: Node, routes: Route[]): { route: number; row: number; id
   switch (node.type) {
     case 'choice': {
       let r = 0
-      node.options.forEach((o, row) => { if ('uid' in o) out.push({ route: r++, row, id: `option:${o.uid}` }) })
+      node.options.forEach((o, row) => { if (!('include' in o)) out.push({ route: r++, row, id: `option:${o.uid}` }) })
       out.push({ route: r, row: node.options.length, id: 'otherwise', label: 'otherwise' })
       return out
     }

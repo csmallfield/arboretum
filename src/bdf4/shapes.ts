@@ -34,8 +34,8 @@
 import type {
   Action, ArgDecl, Backdrop, CallNode, Case, EntityDecl, EntitiesFile, EntityTypeDecl, CheckModelDecl, CheckNode,
   ChoiceNode, CommandDecl, ConversationFile, Dispatch, DoNode, EndNode, EnumDecl, FunctionDecl,
-  IncludeRow, JumpNode, LayoutFile, LayoutNote, LineNode, NodeType, Option, ParamDecl, Position,
-  ProjectFile, RuleDecl, RulesFile, Scenario, SchemaFile, SelectNode, VariableDecl, Variant,
+  IncludeRow, JumpNode, LayoutFile, LayoutNote, LineNode, NodeType, Option, OptionRow, ParamDecl, Position,
+  ProjectFile, RuleDecl, RulesFile, Scenario, ScenarioEntity, SchemaFile, SelectNode, VariableDecl, Variant,
 } from './types'
 import type { UidKind } from './uid'
 
@@ -54,11 +54,12 @@ export type Field =
   | { readonly k: 'array'; readonly of: Field; readonly nonEmpty?: boolean }
   /**
    * user-keyed object; keys: identifiers, dotted identifiers, authored entity ids (identifiers; ':' is
-   * reserved for runtime ids), or anything. `order` names the ordered declaration its keys follow in
+   * reserved for runtime ids), state keys (a dotted name, or <runtime id>.<variable> for an entity a
+   * scenario registers), or anything. `order` names the ordered declaration its keys follow in
    * canonical form (else ascending): the action's command args, the Check's model's outcomes, the
    * model's own outcomes.
    */
-  | { readonly k: 'map'; readonly of: Field; readonly keys: 'ident' | 'dotted' | 'entity_id' | 'any'; readonly nonEmpty?: boolean; readonly order?: MapOrder }
+  | { readonly k: 'map'; readonly of: Field; readonly keys: 'ident' | 'dotted' | 'entity_id' | 'state_key' | 'any'; readonly nonEmpty?: boolean; readonly order?: MapOrder }
   | { readonly k: 'shape'; readonly shape: ShapeName }
   /** a node, discriminated by its `type` member */
   | { readonly k: 'node' }
@@ -117,6 +118,8 @@ const PICK = { name: 'pick', field: { k: 'oneOf', values: ['first', 'sequence', 
 
 const NODE_UID = { name: 'uid', field: { k: 'uid', kind: 'n' }, required: true } as const
 const LINE_UID = { name: 'uid', field: { k: 'uid', kind: 'l' }, required: true } as const
+const ROW_UID = { name: 'uid', field: { k: 'uid', kind: 'k' }, required: true } as const
+const BOARD_UID = { name: 'uid', field: { k: 'uid', kind: 'b' }, required: true } as const
 const nodeType = <T extends NodeType>(t: T) => ({ name: 'type', field: { k: 'oneOf', values: [t] }, required: true }) as const
 
 // ── node kinds ──
@@ -178,7 +181,7 @@ export const NODE_TYPES = Object.keys(NODE_SHAPES) as NodeType[]
 export type ShapeName =
   | 'project' | 'schema' | 'enum' | 'variable' | 'function' | 'command' | 'arg' | 'check_model' | 'entity_type'
   | 'entities' | 'entity' | 'conversation' | 'param' | 'dispatch' | 'variant' | 'option' | 'include'
-  | 'case' | 'action' | 'layout' | 'position' | 'backdrop' | 'layout_note' | 'scenario' | 'rules' | 'rule'
+  | 'case' | 'action' | 'layout' | 'position' | 'backdrop' | 'layout_note' | 'scenario' | 'scenario_entity' | 'rules' | 'rule'
 
 export const SHAPES: Record<ShapeName, readonly Member[]> = {
   project: members<ProjectFile>()([
@@ -269,10 +272,10 @@ export const SHAPES: Record<ShapeName, readonly Member[]> = {
     DO, NEXT, TAGS, NOTE,
   ]),
   include: members<IncludeRow>()([
-    { name: 'include', field: STRING, required: true }, WHEN, NOTE,
+    ROW_UID, { name: 'include', field: STRING, required: true }, WHEN, NOTE,
   ]),
   case: members<Case>()([
-    WHEN, { name: 'weight', field: NUMBER }, NEXT, NOTE,
+    ROW_UID, WHEN, { name: 'weight', field: NUMBER }, NEXT, NOTE,
   ]),
   action: members<Action>()([
     { name: 'set', field: STRING },
@@ -293,13 +296,13 @@ export const SHAPES: Record<ShapeName, readonly Member[]> = {
     { name: 'x', field: NUMBER, required: true }, { name: 'y', field: NUMBER, required: true },
   ]),
   backdrop: members<Backdrop>()([
-    { name: 'title', field: STRING },
+    BOARD_UID, { name: 'title', field: STRING },
     { name: 'x', field: NUMBER, required: true }, { name: 'y', field: NUMBER, required: true },
     { name: 'w', field: NUMBER, required: true }, { name: 'h', field: NUMBER, required: true },
     { name: 'color', field: STRING },
   ]),
   layout_note: members<LayoutNote>()([
-    { name: 'text', field: STRING, required: true },
+    BOARD_UID, { name: 'text', field: STRING, required: true },
     { name: 'x', field: NUMBER, required: true }, { name: 'y', field: NUMBER, required: true },
   ]),
   rules: members<RulesFile>()([
@@ -314,9 +317,16 @@ export const SHAPES: Record<ShapeName, readonly Member[]> = {
     { name: 'uid', field: { k: 'uid', kind: 's' }, required: true }, { name: 'title', field: STRING },
     { name: 'start', field: STRING }, { name: 'partner', field: STRING },
     { name: 'roles', field: { k: 'map', of: STRING, keys: 'ident' } },
-    { name: 'variables', field: { k: 'map', of: SCALAR, keys: 'dotted' } },
+    { name: 'variables', field: { k: 'map', of: SCALAR, keys: 'state_key' } },
     { name: 'functions', field: { k: 'map', of: SCALAR, keys: 'any' } },
-    { name: 'seen', field: STRINGS }, { name: 'seed', field: INT }, NOTE,
+    { name: 'seen', field: STRINGS }, { name: 'seed', field: INT },
+    { name: 'entities', field: { k: 'array', of: { k: 'shape', shape: 'scenario_entity' } } }, NOTE,
+  ]),
+  scenario_entity: members<ScenarioEntity>()([
+    { name: 'id', field: STRING, required: true }, { name: 'type', field: STRING, required: true },
+    { name: 'fields', field: { k: 'map', of: SCALAR, keys: 'ident' } },
+    { name: 'variables', field: { k: 'map', of: SCALAR, keys: 'ident' } },
+    { name: 'ephemeral', field: BOOL },
   ]),
 }
 
@@ -328,4 +338,9 @@ export function nodeMembers(type: unknown): readonly Member[] | undefined {
 /** Which shape a Choice row uses. */
 export function optionShape(row: object): ShapeName {
   return Object.hasOwn(row, 'include') ? 'include' : 'option'
+}
+
+/** A Choice row is an option unless it has `include` (both carry a uid: l_ for an option, k_ for an include row). */
+export function isOption(row: OptionRow): row is Option {
+  return !Object.hasOwn(row, 'include')
 }

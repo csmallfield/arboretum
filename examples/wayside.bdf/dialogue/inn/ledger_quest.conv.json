@@ -13,14 +13,17 @@
       "type": "select",
       "cases": [
         {
+          "uid": "k_g9878599bp",
           "when": "quest.ledger == Stage.done",
           "next": "n_44fdsz81cz"
         },
         {
+          "uid": "k_tet2768dg4",
           "when": "quest.ledger >= Stage.offered and has_item(ledger)",
           "next": "n_cq5q117qgg"
         },
         {
+          "uid": "k_weve46kxwx",
           "next": "n_den13ahsm7"
         }
       ]
