@@ -201,39 +201,63 @@ export function TagsField({ tags, onChange, dispatch = false, testId }: { tags: 
 
 export interface PickItem { key: string; label: string; detail?: string; group?: string }
 
-/** A searchable dropdown: a button that opens a filtered list (type, ↑/↓, Enter). Used for targets, speakers, variables, commands, nodes. */
-export function Picker({ items, onPick, value, placeholder = 'Choose…', compact, testId, open: openProp, onClose, label }: {
+/** A member of a conversation file whose diagnostics a control shows inside itself (its current value's problem). */
+export interface FieldAt { address: string; path: string }
+
+/** The worst diagnostic at a conversation member (for showing inside the control that edits it). */
+function useFieldDiagnostic(at: FieldAt | undefined): Diagnostic | undefined {
+  const doc = useDoc()
+  const file = at ? doc?.project.index.conversationByAddress.get(at.address)?.path : undefined
+  const list = useDiagnosticsAt(file, at?.path ?? '')
+  return list.find(d => d.severity === 'error') ?? list.find(d => d.severity === 'warning')
+}
+
+/**
+ * A searchable dropdown: a button that opens a filtered list (type, ↑/↓, Enter). Used for targets, speakers, variables, commands, nodes.
+ * `problems(keys)` says, for the choices in view, which would produce a diagnostic if picked and why (asked only while open, for at
+ * most the 200 shown — the library's nodeChoiceProblems behind it): those are dimmed, with the reason on hover. `at` names the member
+ * the picker edits: the current value's diagnostic is shown inside the button.
+ */
+export function Picker({ items, onPick, value, placeholder = 'Choose…', compact, testId, open: openProp, onClose, label, problems, at: field }: {
   items: PickItem[]; onPick: (i: PickItem) => void; value?: string; placeholder?: string; compact?: boolean; testId?: string
   /** open it right away (a Call just created opens its target picker) */
   open?: boolean; onClose?: () => void; label?: string
+  problems?: (keys: readonly string[]) => ReadonlyMap<string, string>
+  at?: FieldAt
 }) {
   const [open, setOpen] = useState(!!openProp)
   const [q, setQ] = useState('')
   const [active, setActive] = useState(0)
   const btn = useRef<HTMLButtonElement>(null)
-  const [at, setAt] = useState<{ x: number; y: number; w: number; up: boolean } | null>(null)
+  const [pos, setPos] = useState<{ x: number; y: number; w: number; up: boolean } | null>(null)
+  const current = useFieldDiagnostic(field)
   useEffect(() => { if (openProp) setOpen(true) }, [openProp])
   useEffect(() => {
     if (!open || !btn.current) return
     const r = btn.current.getBoundingClientRect()
     const up = r.bottom + 300 > window.innerHeight
-    setAt({ x: Math.min(r.left, window.innerWidth - 340), y: up ? r.top : r.bottom + 2, w: Math.max(r.width, 300), up })
+    setPos({ x: Math.min(r.left, window.innerWidth - 340), y: up ? r.top : r.bottom + 2, w: Math.max(r.width, 300), up })
   }, [open])
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase()
     return (s ? items.filter(i => i.label.toLowerCase().includes(s) || i.key.toLowerCase().includes(s) || i.detail?.toLowerCase().includes(s)) : items).slice(0, 200)
   }, [items, q])
+  const problemsRef = useRef(problems)
+  problemsRef.current = problems
+  const reasons = useMemo(() => (open && problemsRef.current ? problemsRef.current(filtered.map(i => i.key)) : null), [open, filtered])
   const close = () => { setOpen(false); setQ(''); onClose?.() }
   const pick = (i: PickItem) => { onPick(i); close() }
-  const current = items.find(i => i.key === value)
+  const shown = items.find(i => i.key === value)
   return (
     <>
-      <button ref={btn} className={`${styles.pickerButton} ${compact ? styles.compact : ''}`} onClick={() => setOpen(o => !o)} data-testid={testId} aria-haspopup="listbox" aria-label={label}>
-        <span className={value ? styles.pickerValue : styles.pickerPlaceholder}>{current?.label ?? value ?? placeholder}</span>
+      <button ref={btn} className={`${styles.pickerButton} ${compact ? styles.compact : ''}`} onClick={() => setOpen(o => !o)} data-testid={testId} aria-haspopup="listbox" aria-label={label}
+        data-severity={current?.severity} title={current ? `${current.code}: ${current.message}` : undefined} aria-invalid={current?.severity === 'error' || undefined}>
+        <span className={value ? styles.pickerValue : styles.pickerPlaceholder}>{shown?.label ?? value ?? placeholder}</span>
+        {current && <span className={styles.pickerProblem} data-testid={testId ? `${testId}-problem` : undefined}>⚠ {current.message}</span>}
         {!compact && <span className={styles.caret}>▾</span>}
       </button>
-      {open && at && createPortal(
-        <div className={styles.pop} style={at.up ? { left: at.x, bottom: window.innerHeight - at.y, width: at.w } : { left: at.x, top: at.y, width: at.w }} onPointerDown={e => e.stopPropagation()}>
+      {open && pos && createPortal(
+        <div className={styles.pop} style={pos.up ? { left: pos.x, bottom: window.innerHeight - pos.y, width: pos.w } : { left: pos.x, top: pos.y, width: pos.w }} onPointerDown={e => e.stopPropagation()}>
           <input
             className={styles.popSearch} autoFocus placeholder="Search…" value={q} data-testid={testId ? `${testId}-search` : undefined}
             onChange={e => { setQ(e.target.value); setActive(0) }}
@@ -248,14 +272,17 @@ export function Picker({ items, onPick, value, placeholder = 'Choose…', compac
           />
           <ul className={styles.popList} role="listbox">
             {filtered.length === 0 && <li className={styles.popEmpty}>No matches</li>}
-            {filtered.map((i, n) => (
-              <li key={i.key} role="option" aria-selected={n === active} className={n === active ? styles.popActive : undefined}
-                ref={el => { if (n === active) el?.scrollIntoView({ block: 'nearest' }) }}
-                onPointerDown={e => { e.preventDefault(); pick(i) }} onPointerEnter={() => setActive(n)}>
-                <span className={styles.popLabel}>{i.label}</span>
-                {i.detail && <span className={styles.popDetail}>{i.detail}</span>}
-              </li>
-            ))}
+            {filtered.map((i, n) => {
+              const why = reasons?.get(i.key)
+              return (
+                <li key={i.key} role="option" aria-selected={n === active} className={n === active ? styles.popActive : undefined} data-invalid={why ? '' : undefined} title={why}
+                  data-key={i.key} ref={el => { if (n === active) el?.scrollIntoView({ block: 'nearest' }) }}
+                  onPointerDown={e => { e.preventDefault(); pick(i) }} onPointerEnter={() => setActive(n)}>
+                  <span className={styles.popLabel}>{why && <span className={styles.popWarn} aria-label={`would be a problem: ${why}`}>⚠ </span>}{i.label}</span>
+                  {i.detail && <span className={styles.popDetail}>{i.detail}</span>}
+                </li>
+              )
+            })}
           </ul>
         </div>,
         document.body,

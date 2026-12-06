@@ -81,6 +81,7 @@ const blob = rt.save()                                    // JSON (null inside a
 | `backEdges(conv)` | The wires that return to an ancestor in flow order (auto-layout leaves them out; the editor draws them as return stubs). |
 | `walkProject(project, files, hooks)` (`walk.ts`) | Visit or rewrite every place a declaration is named, in the validator's scopes: names, calls and select keys in expressions and texts (translations too), set targets, speakers, command names and argument maps, tags, Check models and outcomes, types, literals, scenario keys, registered entities. |
 | `refactor-decl.ts`: `renameVariable`, `renameEntityVariable`, `renameField`, `renameEnum`, `renameEnumMember`, `reorderEnumMembers`, `renameFunction`, `setFunctionArgs`, `renameRule`, `setRuleParams`, `renameCommand`, `setCommandArgs`, `renameCheckModel`, `setOutcomes`, `renameTag`, `renameTagNamespace`, `renameEntityType`, `renameEntity`, `findUsages` | Declaration refactorings by span over the walker; argument lists change by a mapping (reorder, drop, add with a reported placeholder). |
+| `nodeChoiceProblems`, `conversationChoiceProblems`, `retargetNode` (`choices.ts`) | What picking each candidate value of a member would make the validator say (pickers mark invalid choices); a Call / Jump pointed at another conversation with its bindings kept or filled. |
 | `extractConversation` (`extract.ts`) | Move nodes into a new conversation the old one calls; refused with reasons unless the meaning is kept. |
 | `TextIndex`, `replaceText` (`search.ts`) | The project's text index (incremental `sync`), queries with kind / folder / speaker / tag filters and regex; replace in line text only. |
 | `sourceRev`, `lineStatus`, `targetLocales`, `validateLocales` (`locales.ts`) | Translations (§11): the source revision, missing / stale / ok, the strings-file checks. |
@@ -100,7 +101,7 @@ declarations each check read · `autolayout.ts` node
 positions · `clone.ts` copies under fresh uids · editing helpers:
 `paths.ts`, `rewrite.ts`, `refactor.ts`, `ports.ts`, `nodekit.ts`,
 `fields.ts`, `complete.ts`, `quickfix.ts`, `preview.ts`, `swatches.ts`,
-`walk.ts`, `refactor-decl.ts`, `extract.ts`, `search.ts`, `locales.ts`, `lines.ts` · `validate*.ts` checks (`validate-rules.ts` for rules) ·
+`walk.ts`, `refactor-decl.ts`, `extract.ts`, `choices.ts`, `search.ts`, `locales.ts`, `lines.ts` · `validate*.ts` checks (`validate-rules.ts` for rules) ·
 `diagnostics.ts` codes · `compile.ts` expressions and texts into the
 compiled form · `build.ts` the pack.
 

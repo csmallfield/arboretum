@@ -142,7 +142,7 @@ src/
     Toolbar/  ProjectTree/ (+ ConversationDialog)  Canvas/ (+ AddNodeMenu, create, Minimap)
     Node/ (NodeView, Rows, Bodies, Chips, meta, InPlace, portDrag)
     EdgeLayer/  Backdrop/  Scenario/ (cards, notes)  ConversationHeader/  StatusLine/
-    Fields/ (CodeField: coloured, checked, completing expression / text field; Fields: typed inputs, pickers)
+    Fields/ (CodeField: coloured, checked, completing expression / text field; Fields: typed inputs, pickers that mark invalid choices)
     Inspector/ (Inspector, NodeInspector, ActionsEditor, ConversationEditor, ScenarioEditor,
                 BoardInspector, WireInspector, members, goTo)
     Docs/ (DocView + DocTabs, parts/common, VariablesDoc, VariableForm, EnumsDoc, CallablesDoc, ArgsEditor,
@@ -207,6 +207,17 @@ form built from the same field components; edits are `declEdits.ts` (one
 `apply` each), renames and argument changes the library's refactorings,
 usages the library's `findUsages`. A type change is previewed with
 `ProjectDoc.trial` (applied to the workspace and taken back).
+
+## Pickers
+
+A picker asks the library which of the choices in view would produce a
+diagnostic if picked (`bdf4/choices.ts`: each candidate written into a copy —
+the node alone in its conversation through `validateConversation`, or the
+whole file through `validateFlow` for routes — so the answer is the
+validator's, never a second rule list); those are dimmed with the reason on
+hover. The current value's diagnostic shows inside the control. A Call or
+Jump changes target only through `retargetNode` (bindings kept or filled),
+which is also what its picker judges.
 
 ## Playtest
 

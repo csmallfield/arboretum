@@ -7,13 +7,16 @@
  * something, with the blocking default shown); reorder and remove.
  *
  * The list lives at `path` inside the conversation file (a node's `do`, or
- * an option's); every change goes through `onChange` as one edit.
+ * an option's); every change goes through `onChange` as one edit. The
+ * variable and command pickers mark the choices the validator would object
+ * to (bdf4/choices.ts) and show the current one's problem inside them.
  */
 
 import { useState } from 'react'
-import { commandArgs, isNumeric, newAction, parseTypeName, type Action, type Project, type SetOp } from '@/bdf4'
+import { commandArgs, isNumeric, newAction, parseTypeName, setAt as setPath, type Action, type Project, type SetOp } from '@/bdf4'
 import { Choice, ExprField, Picker, RowShell, Toggle, type PickItem } from '@/components/Fields/Fields'
 import { useDoc } from '@/hooks/useProject'
+import { nodeProblems } from './choiceChecks'
 import styles from './Inspector.module.css'
 
 const OPS: Record<string, SetOp[]> = { number: ['=', '+=', '-=', '*=', '/='], string: ['=', '+='], other: ['='] }
@@ -40,6 +43,9 @@ function writableVariables(project: Project, convRoles: string[], partner: boole
   return out
 }
 
+/** An action changed to another command: its declared arguments as placeholders, `at` kept. */
+const withCommand = (project: Project, a: Action, cmd: string): Action => ({ cmd, ...commandArgs(cmd, project), ...(a.at ? { at: a.at } : {}) })
+
 export function ActionsEditor({ address, path, actions, onChange, roles = [], partner = false, testId, required = false }: {
   address: string; path: string; actions: Action[] | undefined; onChange: (a: Action[] | undefined) => void; roles?: string[]; partner?: boolean; testId?: string
   /** the list must stay present when empty (a Do node's own list) */
@@ -54,6 +60,10 @@ export function ActionsEditor({ address, path, actions, onChange, roles = [], pa
   const move = (i: number, to: number) => { if (to < 0 || to >= list.length) return; const next = [...list]; const [x] = next.splice(i, 1); next.splice(to, 0, x); onChange(next) }
   const remove = (i: number) => { const next = list.filter((_, j) => j !== i); onChange(next.length ? next : required ? [] : undefined) }
   const vars = writableVariables(project, roles, partner)
+  // the node the list belongs to, and the list's path inside it: what the pickers' choice checks change
+  const m = /^nodes\[(\d+)\]\.(.+)$/.exec(path)
+  const node = m ? project.index.conversationByAddress.get(address)?.file.nodes[Number(m[1])] : undefined
+  const checks = (i: number, actionFor: (key: string) => Action) => (node && m ? nodeProblems(project, address, node, `${m[2]}[${i}]`, k => setPath(node, `${m[2]}[${i}]`, actionFor(k))) : undefined)
   const cmds: PickItem[] = [...project.schema.commands].map(([n, c]) => ({ key: n, label: n, detail: `(${(c.decl.args ?? []).map(a => `${a.name}: ${a.type}`).join(', ')})${c.decl.blocking ? ' · blocking' : ''}` })).sort((a, b) => (a.key < b.key ? -1 : 1))
   return (
     <div className={styles.list} data-testid={testId}>
@@ -67,7 +77,8 @@ export function ActionsEditor({ address, path, actions, onChange, roles = [], pa
             <RowShell key={i} index={i} title={<><span className={styles.kindBadge} data-kind="set">set</span>{target && <span className={styles.typeHint}>{target}</span>}</>}
               onUp={i > 0 ? () => move(i, i - 1) : undefined} onDown={i < list.length - 1 ? () => move(i, i + 1) : undefined} onRemove={() => remove(i)} testId={`action-${i}`} onDragStart={setDrag} onDropAt={to => { if (drag !== null) move(drag, to); setDrag(null) }}>
               <div className={styles.inline}>
-                <Picker items={vars} value={a.set} onPick={it => setAt(i, { ...a, set: it.key })} placeholder="variable" testId={`action-${i}-target`} label="variable to set" />
+                <Picker items={vars} value={a.set} onPick={it => setAt(i, { ...a, set: it.key })} placeholder="variable" testId={`action-${i}-target`} label="variable to set"
+                  problems={checks(i, k => ({ ...a, set: k }))} at={{ address, path: `${ap}.set` }} />
                 <Choice value={a.op ?? '='} options={ops} onChange={op => setAt(i, op === '=' || !op ? withoutKey({ ...a }, 'op') : { ...a, op })} label="operator" testId={`action-${i}-op`} />
               </div>
               <ExprField address={address} path={`${ap}.to`} value={a.to} onCommit={v => setAt(i, { ...a, to: v ?? '' })} label="value" testId={`action-${i}-to`} />
@@ -79,7 +90,8 @@ export function ActionsEditor({ address, path, actions, onChange, roles = [], pa
         return (
           <RowShell key={i} index={i} title={<><span className={styles.kindBadge} data-kind="cmd">cmd</span>{blocking && <span className={styles.typeHint}>{a.at === 'end' ? 'deferred' : a.wait === false ? 'blocking · no wait' : 'blocking · waits'}</span>}</>}
             onUp={i > 0 ? () => move(i, i - 1) : undefined} onDown={i < list.length - 1 ? () => move(i, i + 1) : undefined} onRemove={() => remove(i)} testId={`action-${i}`} onDragStart={setDrag} onDropAt={to => { if (drag !== null) move(drag, to); setDrag(null) }}>
-            <Picker items={cmds} value={a.cmd} onPick={it => setAt(i, { cmd: it.key, ...commandArgs(it.key, project), ...(a.at ? { at: a.at } : {}) })} placeholder="command" testId={`action-${i}-cmd`} label="command" />
+            <Picker items={cmds} value={a.cmd} onPick={it => setAt(i, withCommand(project, a, it.key))} placeholder="command" testId={`action-${i}-cmd`} label="command"
+              problems={checks(i, k => withCommand(project, a, k))} at={{ address, path: `${ap}.cmd` }} />
             {(decl?.args ?? []).map(arg => (
               <div key={arg.name} className={styles.argRow}>
                 <span className={styles.argName} title={arg.doc}>{arg.name}<span className={styles.required} title="required">*</span><span className={styles.typeHint}>{arg.type}</span></span>

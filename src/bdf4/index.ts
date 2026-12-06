@@ -54,6 +54,7 @@ export {
 export { SWATCHES, isSwatch, type Swatch } from './swatches'
 export { portsOf, setPort, firstOpenPort, type Port, type PortKind } from './ports'
 export { newNode, newOption, newCase, newVariant, newAction, commandArgs, literalFor, defaultSpeaker, moveRow, kindBlockers, type Gen } from './nodekit'
+export { nodeChoiceProblems, conversationChoiceProblems, retargetNode } from './choices'
 export { fieldScope, expectedAt, checkExprField, checkTextField, describeExpected, type Expected, type FieldCheck } from './fields'
 export { completeExpr, completeText, placeholderAt, type Completion, type CompletionKind, type CompletionResult } from './complete'
 export { quickFixes, QUICK_FIX_CODES, type QuickFix, type QuickFixContext } from './quickfix'

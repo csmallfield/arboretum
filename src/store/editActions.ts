@@ -11,7 +11,7 @@
  */
 
 import { moveItems } from './canvasActions'
-import { portsOf, type Fragment, type NodeType, type Position } from '@/bdf4'
+import { portsOf, retargetNode, type Fragment, type NodeType, type Position } from '@/bdf4'
 import * as E from '@/editor/doc/edits'
 import { buildGraph } from '@/editor/graph/graph'
 import { screenToWorld } from '@/lib/viewportMath'
@@ -80,7 +80,8 @@ export function createWithTarget(target: string): string | null {
   const address = v.address
   v.setPendingTarget(null)
   if (!p || !address) return null
-  const r = run(d => E.createNode(d, address, p.type, p.at, p.from ? { from: p.from.uid, port: p.from.port || undefined } : undefined, n => ({ ...n, target } as typeof n)))
+  // targeted the library's way: the bindings the target needs filled with placeholders (what its picker judged)
+  const r = run(d => E.createNode(d, address, p.type, p.at, p.from ? { from: p.from.uid, port: p.from.port || undefined } : undefined, n => retargetNode(d.project, n, target)))
   const uid = r?.created?.[0]
   if (!uid) return null
   v.select([uid], { kind: 'node', address, uid })

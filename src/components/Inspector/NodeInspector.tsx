@@ -20,7 +20,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import {
-  isOption, literalFor, newCase, newOption, newVariant, parseExpr, portsOf, walkExpr,
+  isOption, newCase, retargetNode, setAt, newOption, newVariant, parseExpr, portsOf, walkExpr,
   type ChoiceNode, type ConversationFile, type LoadedConversation, type Node, type Project,
 } from '@/bdf4'
 import { NODE_META } from '@/components/Node/meta'
@@ -31,6 +31,7 @@ import { edits, quickFix } from '@/store/editActions'
 import { usePlayStore } from '@/store/playStore'
 import { useViewStore } from '@/store/viewStore'
 import { ActionsEditor } from './ActionsEditor'
+import { nodeProblems } from './choiceChecks'
 import { goToField, nodeItems, summary } from './fieldNav'
 import { Head, Muted, Section, Target, Uid } from './members'
 import styles from './Inspector.module.css'
@@ -141,12 +142,19 @@ function ReachedFrom({ file, uid, address, entries }: { file: ConversationFile; 
 }
 
 /** A routing member: its target (a link), a picker to set it to any node of this conversation, and clear. */
-function RouteField({ address, file, value, onChange, testId }: { address: string; file: ConversationFile; value: string | undefined; onChange: (uid: string | undefined) => void; testId?: string }) {
+/**
+ * A routing member: its target (a link), a picker to set it to any node of this conversation, and clear. Nodes that would make a
+ * flow problem if picked (a loop with no content) are marked in the picker.
+ */
+function RouteField({ address, file, node, member, value, onChange, testId }: { address: string; file: ConversationFile; node: Node; member: string; value: string | undefined; onChange: (uid: string | undefined) => void; testId?: string }) {
+  const doc = useDoc()
   const items = useMemo(() => nodeItems(file), [file])
+  const problems = doc ? nodeProblems(doc.project, address, node, member, k => setAt(node, member, k), true) : undefined
+  const at = { address, path: `nodes[${file.nodes.findIndex(n => n.uid === node.uid)}].${member}` }
   return (
     <div className={styles.inline}>
       {value ? <Target uid={value} address={address} label={items.find(i => i.key === value)?.label ?? value} /> : <span className={styles.open} title="An open port — drag a wire from it on the canvas, or pick a node">open</span>}
-      <Picker items={items} value={undefined} onPick={i => onChange(i.key)} placeholder="→ node" compact testId={testId} label="route to a node" />
+      <Picker items={items} value={undefined} onPick={i => onChange(i.key)} placeholder="→ node" compact testId={testId} label="route to a node" problems={problems} at={at} />
       {value && <button className={styles.linkSmall} onClick={() => onChange(undefined)} aria-label="clear">clear</button>}
     </div>
   )
@@ -165,7 +173,8 @@ function TypeEditor({ conv, node, base, set, project }: { conv: LoadedConversati
       const speakers = speakerItems(project, file)
       return (
         <Section title="Line" count={node.variants.length}>
-          <Row label="speaker" path={`${base}.speaker`} required><Picker items={speakers} value={node.speaker} onPick={i => set('speaker', i.key, 'Change speaker')} testId="field-speaker" label="speaker" /></Row>
+          <Row label="speaker" path={`${base}.speaker`} required><Picker items={speakers} value={node.speaker} onPick={i => set('speaker', i.key, 'Change speaker')} testId="field-speaker" label="speaker"
+            problems={nodeProblems(project, a, node, 'speaker', k => ({ ...node, speaker: k }))} at={{ address: a, path: `${base}.speaker` }} /></Row>
           <Row label="pick"><Choice value={node.pick} options={['first', 'sequence', 'cycle', 'shuffle', 'random']} defaultLabel="first (default)" onChange={v => set('pick', v === 'first' ? undefined : v, 'Change pick')} label="pick" testId="field-pick" /></Row>
           <div className={styles.list}>
             {node.variants.map((v, i) => (
@@ -183,7 +192,7 @@ function TypeEditor({ conv, node, base, set, project }: { conv: LoadedConversati
             ))}
             <div className={styles.addRow}><button className={styles.addButton} onClick={() => set('variants', [...node.variants, newVariant(gen())], 'Add variant')} data-testid="add-variant">+ variant</button></div>
           </div>
-          <Row label="next" path={`${base}.next`}><RouteField address={a} file={file} value={node.next} onChange={u => set('next', u, u ? 'Connect' : 'Disconnect')} /></Row>
+          <Row label="next" path={`${base}.next`}><RouteField address={a} file={file} node={node} member={'next'} value={node.next} onChange={u => set('next', u, u ? 'Connect' : 'Disconnect')} /></Row>
         </Section>
       )
     }
@@ -203,7 +212,7 @@ function TypeEditor({ conv, node, base, set, project }: { conv: LoadedConversati
                 selected={useViewStore.getState().port?.port === `case:${c.uid}`}>
                 <Row label="when" path={`${base}.cases[${i}].when`}><ExprField address={a} path={`${base}.cases[${i}].when`} value={c.when} optional onCommit={w => set(`cases[${i}].when`, w, 'Edit case', `${c.uid}:when`)} placeholder="default (no condition)" testId={`case-${i}-when`} /></Row>
                 {random && <Row label="weight"><NumberInput value={c.weight} int={false} onCommit={w => set(`cases[${i}].weight`, w, 'Edit weight')} placeholder="1" /></Row>}
-                <Row label="next" path={`${base}.cases[${i}].next`}><RouteField address={a} file={file} value={c.next} onChange={u => set(`cases[${i}].next`, u, u ? 'Connect' : 'Disconnect')} /></Row>
+                <Row label="next" path={`${base}.cases[${i}].next`}><RouteField address={a} file={file} node={node} member={`cases[${i}].next`} value={c.next} onChange={u => set(`cases[${i}].next`, u, u ? 'Connect' : 'Disconnect')} /></Row>
               </RowShell>
             ))}
             <div className={styles.addRow}>
@@ -219,16 +228,13 @@ function TypeEditor({ conv, node, base, set, project }: { conv: LoadedConversati
       const outcomes = project.schema.checkModels.get(node.model)?.decl.outcomes ?? []
       return (
         <Section title="Check">
-          <Row label="model" path={`${base}.model`} required><Picker items={models} value={node.model} testId="field-model" onPick={i => {
-            // outcome wires are kept by outcome name when the new model has it
-            const next = project.schema.checkModels.get(i.key)?.decl.outcomes ?? []
-            const kept = Object.fromEntries(Object.entries(node.outcomes ?? {}).filter(([o]) => next.includes(o)))
-            edits.replaceNode(doc, a, node.uid, n => ({ ...n, model: i.key, outcomes: Object.keys(kept).length ? kept : undefined }) as Node, 'Change check model')
-          }} /></Row>
+          <Row label="model" path={`${base}.model`} required><Picker items={models} value={node.model} testId="field-model" at={{ address: a, path: `${base}.model` }}
+            problems={nodeProblems(project, a, node, 'model', k => withModel(project, node, k))}
+            onPick={i => edits.replaceNode(doc, a, node.uid, n => withModel(project, n as typeof node, i.key), 'Change check model')} /></Row>
           <Row label="input" path={`${base}.input`} required><ExprField address={a} path={`${base}.input`} value={node.input} onCommit={v => set('input', v ?? '0', 'Edit input', `${node.uid}:input`)} testId="field-input" /></Row>
           <Row label="difficulty" path={`${base}.difficulty`} required><ExprField address={a} path={`${base}.difficulty`} value={node.difficulty} onCommit={v => set('difficulty', v ?? '0', 'Edit difficulty', `${node.uid}:difficulty`)} testId="field-difficulty" /></Row>
           <Row label="retry"><Choice value={node.retry} options={['never', 'always', 'after_change']} defaultLabel="never (default)" onChange={v => set('retry', v === 'never' ? undefined : v, 'Change retry')} /></Row>
-          {outcomes.map(o => <Row key={o} label={`→ ${o}`} path={`${base}.outcomes.${o}`}><RouteField address={a} file={file} value={node.outcomes?.[o]} onChange={u => set(`outcomes.${o}`, u, u ? 'Connect' : 'Disconnect')} /></Row>)}
+          {outcomes.map(o => <Row key={o} label={`→ ${o}`} path={`${base}.outcomes.${o}`}><RouteField address={a} file={file} node={node} member={`outcomes.${o}`} value={node.outcomes?.[o]} onChange={u => set(`outcomes.${o}`, u, u ? 'Connect' : 'Disconnect')} /></Row>)}
         </Section>
       )
     }
@@ -237,7 +243,7 @@ function TypeEditor({ conv, node, base, set, project }: { conv: LoadedConversati
       return (
         <Section title="Actions" count={node.do.length}>
           <ActionsEditor address={a} path={`${base}.do`} actions={node.do} required onChange={v => set('do', v ?? [], 'Edit actions')} roles={Object.keys(file.roles ?? {})} partner={!!file.partner} testId="do-actions" />
-          <Row label="next" path={`${base}.next`}><RouteField address={a} file={file} value={node.next} onChange={u => set('next', u, u ? 'Connect' : 'Disconnect')} /></Row>
+          <Row label="next" path={`${base}.next`}><RouteField address={a} file={file} node={node} member={'next'} value={node.next} onChange={u => set('next', u, u ? 'Connect' : 'Disconnect')} /></Row>
         </Section>
       )
     case 'end': {
@@ -254,6 +260,13 @@ function TypeEditor({ conv, node, base, set, project }: { conv: LoadedConversati
       )
     }
   }
+}
+
+/** A Check with another model: its outcome wires kept by outcome name where the new model has it. */
+function withModel(project: Project, node: Extract<Node, { type: 'check' }>, model: string): Node {
+  const next = project.schema.checkModels.get(model)?.decl.outcomes ?? []
+  const kept = Object.fromEntries(Object.entries(node.outcomes ?? {}).filter(([o]) => next.includes(o)))
+  return { ...node, model, outcomes: Object.keys(kept).length ? kept : undefined } as Node
 }
 
 function speakerItems(project: Project, file: ConversationFile): PickItem[] {
@@ -319,7 +332,8 @@ function ChoiceEditor({ conv, node, base, set, project }: { conv: LoadedConversa
             const start = target?.nodes.find(n => n.uid === target.entries.start)
             return (
               <RowShell key={o.uid} index={i} onUp={up} onDown={down} onRemove={remove} testId={`option-${i}`} title={<span>row {i + 1} · include</span>} onDragStart={setDrag} onDropAt={dropOn}>
-                <Row label="topic" path={`${op}.include`} required><Picker items={topics} value={o.include} onPick={t => set(`options[${i}].include`, t.key, 'Change include')} testId={`include-${i}-topic`} placeholder="choose a topic set" /></Row>
+                <Row label="topic" path={`${op}.include`} required><Picker items={topics} value={o.include} onPick={t => set(`options[${i}].include`, t.key, 'Change include')} testId={`include-${i}-topic`} placeholder="choose a topic set"
+                  problems={nodeProblems(project, a, node, `options[${i}].include`, k => setAt(node, `options[${i}].include`, k))} at={{ address: a, path: `${op}.include` }} /></Row>
                 <Row label="when" path={`${op}.when`}><ExprField address={a} path={`${op}.when`} value={o.when} optional onCommit={w => set(`options[${i}].when`, w, 'Edit when', `${o.uid}:when`)} placeholder="always" /></Row>
                 {start?.type === 'choice' && <div className={styles.preview} data-testid={`include-${i}-preview`}>{start.options.filter(isOption).map(x => <span key={x.uid}>• {x.text || '(empty)'}{x.once ? ' · once' : ''}</span>)}</div>}
               </RowShell>
@@ -339,7 +353,7 @@ function ChoiceEditor({ conv, node, base, set, project }: { conv: LoadedConversa
                 <ActionsEditor address={a} path={`${op}.do`} actions={o.do} onChange={v => set(`options[${i}].do`, v, 'Edit actions')} roles={Object.keys(file.roles ?? {})} partner={!!file.partner} testId={`option-${i}-actions`} />
               </details>
               <Row label="tags"><TagsField tags={o.tags} onChange={t => set(`options[${i}].tags`, t, 'Edit tags')} /></Row>
-              <Row label="next" path={`${op}.next`}><RouteField address={a} file={file} value={o.next} onChange={u => set(`options[${i}].next`, u, u ? 'Connect' : 'Disconnect')} /></Row>
+              <Row label="next" path={`${op}.next`}><RouteField address={a} file={file} node={node} member={`options[${i}].next`} value={o.next} onChange={u => set(`options[${i}].next`, u, u ? 'Connect' : 'Disconnect')} /></Row>
             </RowShell>
           )
         })}
@@ -348,7 +362,7 @@ function ChoiceEditor({ conv, node, base, set, project }: { conv: LoadedConversa
           <button className={styles.addButton} onClick={() => set('options', [...node.options, { uid: uidsFor(doc)('k'), include: topics[0]?.key ?? '' }], 'Add include')} data-testid="add-include">+ include</button>
         </div>
       </div>
-      <Row label="otherwise" path={`${base}.otherwise`}><RouteField address={a} file={file} value={node.otherwise} onChange={u => set('otherwise', u, u ? 'Connect' : 'Disconnect')} /></Row>
+      <Row label="otherwise" path={`${base}.otherwise`}><RouteField address={a} file={file} node={node} member={'otherwise'} value={node.otherwise} onChange={u => set('otherwise', u, u ? 'Connect' : 'Disconnect')} /></Row>
     </Section>
   )
 }
@@ -369,29 +383,20 @@ function TargetEditor({ conv, node, base, set, project }: { conv: LoadedConversa
     ...Object.entries(target.roles ?? {}).map(([n, t]) => ({ name: n, type: t, required: true, kind: 'role', def: undefined })),
   ].sort((x, y) => (x.name < y.name ? -1 : 1)) : []
   useEffect(() => { if (pickTarget === node.uid) return () => useViewStore.getState().setPickTarget(null) }, [pickTarget, node.uid])
-  const retarget = (address: string) => {
-    // keep the bindings the new target still declares
-    const t = project.index.conversationByAddress.get(address)?.file
-    const declared = new Set([...Object.keys(t?.params ?? {}), ...Object.keys(t?.roles ?? {})])
-    edits.replaceNode(doc, a, node.uid, n => {
-      const c = n as typeof node
-      const args = Object.fromEntries(Object.entries(c.args ?? {}).filter(([k]) => declared.has(k)))
-      for (const [r, ty] of Object.entries(t?.roles ?? {})) if (!(r in args)) args[r] = literalFor(ty, project)
-      for (const [p, d] of Object.entries(t?.params ?? {})) if (!(p in args) && d.default === undefined) args[p] = literalFor(d.type, project)
-      const out = { ...c, target: address, args: Object.keys(args).length ? args : undefined, entry: c.entry && t?.entries[c.entry] ? c.entry : undefined, partner: t?.partner ? c.partner : undefined }
-      return JSON.parse(JSON.stringify(out)) as Node
-    }, `Target ${address}`)
-  }
+  // the library's retargeting (bindings kept or filled): the same transform the target picker's checks judge
+  const retarget = (address: string) => edits.replaceNode(doc, a, node.uid, n => retargetNode(project, n, address), `Target ${address}`)
   return (
     <Section title={node.type === 'call' ? 'Call' : 'Jump'}>
       {node.type === 'jump' && <Row label="to"><Choice value={local ? 'local' : 'conversation'} options={[{ value: 'conversation', label: 'a conversation' }, { value: 'local', label: 'a node here (#uid)' }]} onChange={v => set('target', v === 'local' ? `#${file.entries.start}` : '', 'Change jump')} /></Row>}
       {local ? (
-        <Row label="node" path={`${base}.target`} required><Picker items={nodeItems(file)} value={node.target.slice(1)} onPick={i => set('target', `#${i.key}`, 'Change jump')} testId="field-jump-node" /></Row>
+        <Row label="node" path={`${base}.target`} required><Picker items={nodeItems(file)} value={node.target.slice(1)} onPick={i => set('target', `#${i.key}`, 'Change jump')} testId="field-jump-node"
+          problems={nodeProblems(project, a, node, 'target', k => ({ ...node, target: `#${k}` }), true)} at={{ address: a, path: `${base}.target` }} /></Row>
       ) : (
         <>
           <Row label="target" path={`${base}.target`} required>
             <div className={styles.inline}>
-              <Picker items={targets} value={node.target || undefined} onPick={i => retarget(i.key)} placeholder="choose a conversation" testId="field-target" open={pickTarget === node.uid} onClose={() => useViewStore.getState().setPickTarget(null)} label="target conversation" />
+              <Picker items={targets} value={node.target || undefined} onPick={i => retarget(i.key)} placeholder="choose a conversation" testId="field-target" open={pickTarget === node.uid} onClose={() => useViewStore.getState().setPickTarget(null)} label="target conversation"
+                problems={nodeProblems(project, a, node, 'target', k => retargetNode(project, node, k))} at={{ address: a, path: `${base}.target` }} />
               {node.target && target && <button className={styles.linkSmall} onClick={() => useViewStore.getState().open(node.target)}>open</button>}
             </div>
           </Row>
@@ -406,7 +411,7 @@ function TargetEditor({ conv, node, base, set, project }: { conv: LoadedConversa
           {target?.partner && <Row label="partner" path={`${base}.partner`}><ExprField address={a} path={`${base}.partner`} value={node.partner} optional onCommit={v => set('partner', v, 'Edit partner', `${node.uid}:partner`)} placeholder="passed on" testId="field-call-partner" /></Row>}
         </>
       )}
-      {node.type === 'call' && <Row label="next" path={`${base}.next`}><RouteField address={a} file={file} value={node.next} onChange={u => set('next', u, u ? 'Connect' : 'Disconnect')} /></Row>}
+      {node.type === 'call' && <Row label="next" path={`${base}.next`}><RouteField address={a} file={file} node={node} member={'next'} value={node.next} onChange={u => set('next', u, u ? 'Connect' : 'Disconnect')} /></Row>}
     </Section>
   )
 }

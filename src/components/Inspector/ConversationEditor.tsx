@@ -8,7 +8,7 @@
  */
 
 import { useState } from 'react'
-import { kindBlockers, type ConversationKind, type LoadedConversation, type Project } from '@/bdf4'
+import { kindBlockers, setAt, type ConversationKind, type LoadedConversation, type Project } from '@/bdf4'
 import { Choice, ExprField, NumberInput, Picker, RenameInput, TagsField, TextInput, type PickItem } from '@/components/Fields/Fields'
 import { KIND_META } from '@/components/Node/meta'
 import { useDiagnosticIndex, useDoc } from '@/hooks/useProject'
@@ -17,6 +17,7 @@ import { toast } from '@/store/toastStore'
 import { useViewStore } from '@/store/viewStore'
 import { Head, Muted, Section, Target, Uid, UsedBy, Diagnostics } from './members'
 import { nodeItems } from './fieldNav'
+import { conversationProblems } from './choiceChecks'
 import styles from './Inspector.module.css'
 
 export function ConversationEditor({ conv, project }: { conv: LoadedConversation; project: Project }) {
@@ -114,7 +115,8 @@ export function ConversationEditor({ conv, project }: { conv: LoadedConversation
             onClick={() => set('dispatch', { tags: [project.schema.tags.get('dispatch')?.decl[0] ?? 'talk'] }, 'Add dispatch')}>+ dispatch block</button>
         ) : (
           <>
-            <Row label="entity"><Picker items={entities} value={f.dispatch.entity} onPick={i => set('dispatch.entity', i.key, 'Change dispatch entity')} placeholder="any entity" testId="dispatch-entity" />{f.dispatch.entity && <button className={styles.linkSmall} onClick={() => set('dispatch.entity', undefined, 'Any entity')}>any</button>}</Row>
+            <Row label="entity"><Picker items={entities} value={f.dispatch.entity} onPick={i => set('dispatch.entity', i.key, 'Change dispatch entity')} placeholder="any entity" testId="dispatch-entity"
+              problems={conversationProblems(project, a, 'dispatch', k => setAt(f, 'dispatch.entity', k))} at={{ address: a, path: 'dispatch.entity' }} />{f.dispatch.entity && <button className={styles.linkSmall} onClick={() => set('dispatch.entity', undefined, 'Any entity')}>any</button>}</Row>
             <Row label="tags" path="dispatch.tags"><TagsField dispatch tags={f.dispatch.tags} onChange={t => { if (t?.length) set('dispatch.tags', t, 'Edit dispatch tags'); else toast.warning('A dispatch block needs at least one tag — remove the block instead') }} /></Row>
             <Row label="when" path="dispatch.when"><ExprField address={a} path="dispatch.when" value={f.dispatch.when} optional onCommit={v => set('dispatch.when', v, 'Edit dispatch when', `${f.uid}:dwhen`)} placeholder="always" /></Row>
             <Row label="priority"><NumberInput value={f.dispatch.priority} onCommit={v => set('dispatch.priority', v, 'Edit priority')} placeholder="0" /></Row>

@@ -97,7 +97,10 @@ use the example and a working copy in browser storage; the toolbar says so.
   The inspector edits every member of every node, the conversation (kind,
   partner, memory, interrupt, dispatch, entries, roles, params — renames
   rewrite every caller), scenarios, backdrops (title, swatch) and notes.
-  Expression and text fields colour, check and complete as you type (names,
+  Pickers (target, include topic, speaker, the variable a `set` writes,
+  command, check model, routes, dispatch entity) dim the choices the
+  validator would object to, with the reason on hover, and show the current
+  value's problem inside the control. Expression and text fields colour, check and complete as you type (names,
   enum members, entity fields, functions, `{…}` placeholders with an insert
   menu for plural / select), with a preview of the text. Call / Jump
   targets are picked from a list or by clicking a node on the canvas.
@@ -170,8 +173,6 @@ points in `godot/data/`; a test fails if those copies drift.
 
 ## What's missing
 
-- **Diagnostics inside pickers** (field diagnostics are shown under the
-  field; pickers do not mark invalid choices).
 - **Script view** (spec §13), recorded playthroughs as regression tests.
 - **Engines other than Godot.**
 
