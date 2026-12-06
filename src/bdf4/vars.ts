@@ -1,0 +1,126 @@
+/*
+ * bdf4/vars.ts — variable storage and routing (spec §6.2, §6.6).
+ *
+ * Dialogue-owned variables live here; game-owned ones are read and written
+ * through the host. One key space for both kinds:
+ *
+ *   flag.met_piper     a global variable (its declared, dotted name)
+ *   marta.rep          a per-actor variable: "<cast id>.<variable>"
+ *
+ * A dialogue-owned variable that was never set reads as its starting value:
+ * for a per-actor variable the actor's cast-entry override, else the
+ * declared default, else the type's zero value (a ref with no default has
+ * none, and reading it fails). Only values that have been set are stored,
+ * so a save carries only what play changed.
+ *
+ * Scopes: reset(scope) forgets every stored value of that scope, so the
+ * variables read as their starting values again. The runtime resets
+ * `conversation` scope when a dialogue starts at top level and `run` scope
+ * when it ends (runtime.ts). `save` scope is never reset.
+ *
+ * Failures throw EvalFailure (eval.ts), so a failed read fails its
+ * expression and a failed write skips its action.
+ */
+
+import { EvalFailure } from './eval'
+import type { HostProvider } from './host'
+import type { Program } from './program'
+import type { VariableDecl, VariableScope } from './types'
+import { coerce, fromJson, toJson, zeroValue, type Value } from './value'
+
+/** What a storage key names: a global variable, or an actor's per-actor variable. */
+export type VarRef =
+  | { k: 'global'; key: string; decl: VariableDecl }
+  | { k: 'actor'; key: string; actor: string; variable: string; decl: VariableDecl }
+
+/** What a storage key names, against a program's schema and cast. */
+export function varRef(program: Pick<Program, 'schema' | 'cast'>, key: string): VarRef | undefined {
+  const g = program.schema.variables.get(key)
+  if (g) return { k: 'global', key, decl: g.decl }
+  const dot = key.indexOf('.')
+  if (dot < 0) return undefined
+  return actorVarRef(program, key.slice(0, dot), key.slice(dot + 1))
+}
+
+export function actorVarRef(program: Pick<Program, 'schema' | 'cast'>, actor: string, variable: string): VarRef | undefined {
+  const entry = program.cast.entries.get(actor)?.decl
+  const decl = entry && program.schema.types.get(entry.type)?.decl.variables?.[variable]
+  return decl ? { k: 'actor', key: `${actor}.${variable}`, actor, variable, decl } : undefined
+}
+
+export class Variables {
+  readonly values = new Map<string, Value>()
+  private readonly program: Program
+  private readonly host: HostProvider
+
+  constructor(program: Program, host: HostProvider) {
+    this.program = program
+    this.host = host
+  }
+
+  /** Resolve a storage key; undefined when it names nothing declared. */
+  ref(key: string): VarRef | undefined {
+    return varRef(this.program, key)
+  }
+
+  actorRef(actor: string, variable: string): VarRef | undefined {
+    return actorVarRef(this.program, actor, variable)
+  }
+
+  read(r: VarRef): Value {
+    const ty = this.program.type(r.decl.type)
+    if (r.decl.owner === 'game') {
+      const j = this.host.getVariable(r.key)
+      const v = j === undefined ? null : fromJson(ty, j, this.program.schema, this.program.cast)
+      if (!v) throw new EvalFailure('host.bad_value', `the game has no ${r.decl.type} value for "${r.key}" (got ${JSON.stringify(j)})`)
+      return v
+    }
+    const stored = this.values.get(r.key)
+    if (stored) return stored
+    const start = this.start(r)
+    if (!start) throw new EvalFailure('state.unbound', `"${r.key}" has no value and no default`)
+    return start
+  }
+
+  /** The starting value of a dialogue-owned variable (override, default, zero). */
+  start(r: VarRef): Value | null {
+    const { schema, cast } = this.program
+    const ty = this.program.type(r.decl.type)
+    const override = r.k === 'actor' ? cast.entries.get(r.actor)?.decl.variables?.[r.variable] : undefined
+    const literal = override ?? r.decl.default
+    if (literal !== undefined) return fromJson(ty, literal, schema, cast)
+    return zeroValue(ty, schema)
+  }
+
+  write(r: VarRef, v: Value): void {
+    const ty = this.program.type(r.decl.type)
+    const c = coerce(ty, v, this.program.cast)
+    if (!c) throw new EvalFailure('eval.type', `a ${v.t} cannot be stored in "${r.key}" (${r.decl.type})`)
+    if (r.decl.owner === 'game') {
+      if (r.decl.access !== 'read_write') throw new EvalFailure('state.not_writable', `"${r.key}" is a game variable with read access`)
+      this.host.setVariable(r.key, toJson(c))
+      return
+    }
+    this.values.set(r.key, c)
+  }
+
+  reset(scope: VariableScope): void {
+    for (const key of [...this.values.keys()]) {
+      if ((this.ref(key)?.decl.scope ?? 'save') === scope) this.values.delete(key)
+    }
+  }
+
+  /** Every dialogue-owned variable with its current value (null: no value), sorted by key. */
+  dump(): [string, Value | null][] {
+    const out: [string, Value | null][] = []
+    const add = (r: VarRef | undefined) => {
+      if (!r || r.decl.owner === 'game') return
+      out.push([r.key, this.values.get(r.key) ?? this.start(r)])
+    }
+    for (const name of this.program.schema.variables.keys()) add(this.ref(name))
+    for (const [id, entry] of this.program.cast.entries) {
+      for (const v of Object.keys(this.program.schema.types.get(entry.decl.type)?.decl.variables ?? {})) add(this.actorRef(id, v))
+    }
+    return out.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  }
+}

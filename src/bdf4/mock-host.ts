@@ -1,0 +1,209 @@
+/*
+ * bdf4/mock-host.ts — a HostProvider with no game behind it (spec §12.1).
+ *
+ * Used by tests, conformance and (later) the editor's Playtest. Game-owned
+ * state is mocked in this order:
+ *
+ *   variables   the setup's value → the declaration's `mock` → the type's zero value
+ *   functions   the setup's value for that exact call → the declaration's `mock`
+ *               (a constant expression) → the return type's zero value
+ *
+ * (A ref-typed variable or function with neither has no value; the runtime
+ * reports it.) Writes to game-owned variables update the mock and are
+ * recorded in `writes`; every command the runtime runs is recorded in
+ * `commands`, in order. No check is resolved here unless `checks` forces it.
+ *
+ * Function calls are matched by a canonical key, `name(arg, …)`, with each
+ * argument written as a literal of its declared type: strings quoted
+ * ('text'), enum members as Enum.member, actors as cast ids, numbers as
+ * formatNumber prints them. A setup key written as source ("has_item(ledger)",
+ * "greet(Rep.friend, 'hi')") is brought to the same form.
+ *
+ * A Setup is a scenario's starting state (layout files, §12.1) without its
+ * start: variables (dialogue- or game-owned, global or per-actor), function
+ * results, seen uids and the random seed. playtest() makes a runtime and a
+ * mock host from one.
+ */
+
+import { EvalFailure, evaluate, type EvalEnv } from './eval'
+import type { CheckRequest, CommandCall, HostProvider } from './host'
+import type { Program } from './program'
+import { Runtime, type RuntimeOptions, type StartOptions } from './runtime'
+import type { JsonScalar, Scenario, Uid } from './types'
+import { formatNumber, fromJson, ref, toJson, zeroValue, type Value } from './value'
+import { varRef } from './vars'
+
+export interface Setup {
+  seed?: number
+  variables?: Record<string, JsonScalar>
+  /** a call written as source → its result */
+  functions?: Record<string, JsonScalar>
+  seen?: Uid[]
+}
+
+export class MockHost implements HostProvider {
+  readonly program: Program
+  /** game-owned variable values set by the setup or written by dialogue */
+  readonly values = new Map<string, JsonScalar>()
+  /** canonical call key → result */
+  readonly functions = new Map<string, JsonScalar>()
+  /** game-owned variables dialogue wrote, with their latest value */
+  readonly writes = new Map<string, JsonScalar>()
+  readonly commands: CommandCall[] = []
+  /** check node uid → outcome to impose through resolveCheck */
+  readonly checks = new Map<Uid, string>()
+  /** called for every command after it is recorded */
+  onCommand?: (c: CommandCall) => void
+
+  constructor(program: Program) {
+    this.program = program
+  }
+
+  getVariable(name: string): JsonScalar | undefined {
+    if (this.values.has(name)) return this.values.get(name)
+    const r = varRef(this.program, name)
+    if (!r || r.decl.owner !== 'game') return undefined
+    if (r.decl.mock !== undefined) return r.decl.mock
+    const zero = zeroValue(this.program.type(r.decl.type), this.program.schema)
+    return zero ? toJson(zero) : undefined
+  }
+
+  setVariable(name: string, value: JsonScalar): void {
+    this.values.set(name, value)
+    this.writes.set(name, value)
+  }
+
+  callFunction(name: string, args: JsonScalar[]): JsonScalar | undefined {
+    const decl = this.program.schema.functions.get(name)?.decl
+    if (!decl) return undefined
+    const key = this.callKey(name, args)
+    if (key !== undefined && this.functions.has(key)) return this.functions.get(key)
+    if (decl.mock !== undefined) {
+      try {
+        return toJson(evaluate(this.program.constExpr(decl.mock), constEnv(this.program)))
+      } catch (e) {
+        if (!(e instanceof EvalFailure)) throw e
+        return undefined
+      }
+    }
+    const zero = zeroValue(this.program.type(decl.returns), this.program.schema)
+    return zero ? toJson(zero) : undefined
+  }
+
+  command(call: CommandCall): void {
+    this.commands.push(call)
+    this.onCommand?.(call)
+  }
+
+  resolveCheck(req: CheckRequest): string | undefined {
+    return this.checks.get(req.node)
+  }
+
+  /** Mock a function result for a call written as source; false if the key is not a call of a declared function. */
+  mockFunction(source: string, value: JsonScalar): boolean {
+    const c = this.program.constExpr(source)
+    if (c.expr?.k !== 'call' || !this.program.schema.functions.has(c.expr.callee)) return false
+    try {
+      const env = constEnv(this.program)
+      const args = c.expr.args.map(a => toJson(evaluate({ expr: a, names: c.names }, env)))
+      const key = this.callKey(c.expr.callee, args)
+      if (key === undefined) return false
+      this.functions.set(key, value)
+      return true
+    } catch (e) {
+      if (!(e instanceof EvalFailure)) throw e
+      return false
+    }
+  }
+
+  /** The canonical key of a call (see the header); undefined if an argument does not fit its declared type. */
+  callKey(name: string, args: JsonScalar[]): string | undefined {
+    const params = Object.values(this.program.schema.functions.get(name)?.decl.args ?? {})
+    const parts: string[] = []
+    for (const [i, j] of args.entries()) {
+      const ty = this.program.type(params[i] ?? '?')
+      const v = fromJson(ty, j, this.program.schema, this.program.cast)
+      if (!v) return undefined
+      parts.push(literal(v))
+    }
+    return `${name}(${parts.join(', ')})`
+  }
+
+  /** An independent copy (for save/restore tests: the game's state is the game's to save). */
+  clone(): MockHost {
+    const m = new MockHost(this.program)
+    for (const [k, v] of this.values) m.values.set(k, v)
+    for (const [k, v] of this.functions) m.functions.set(k, v)
+    for (const [k, v] of this.writes) m.writes.set(k, v)
+    for (const [k, v] of this.checks) m.checks.set(k, v)
+    m.commands.push(...this.commands)
+    return m
+  }
+}
+
+function literal(v: Value): string {
+  switch (v.t) {
+    case 'string': return `'${v.v.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
+    case 'enum': return `${v.e}.${v.v}`
+    case 'int': case 'float': return formatNumber(v.v)
+    case 'bool': return v.v ? 'true' : 'false'
+    case 'ref': return v.v
+  }
+}
+
+/** An environment for constant expressions: literals, enum members and actors only. */
+function constEnv(program: Program): EvalEnv {
+  return {
+    read: r => {
+      if (r.k === 'actor' && r.actor === 'pc' && program.cast.player) return ref(program.cast.player)
+      if (r.k === 'actor' && program.cast.entries.has(r.actor)) return ref(r.actor)
+      throw new EvalFailure('eval.unresolved', 'a constant expression cannot read state')
+    },
+    call: () => { throw new EvalFailure('eval.unresolved', 'a constant expression cannot call functions') },
+    random: () => { throw new EvalFailure('eval.unresolved', 'a constant expression cannot draw') },
+    count: () => 0,
+    enumMembers: name => program.schema.enums.get(name)?.decl.members,
+  }
+}
+
+/**
+ * Apply a setup to a fresh runtime and its mock host. Returns the keys that
+ * could not be applied (undeclared names, values that do not fit, unknown
+ * uids), so a caller can report them.
+ */
+export function applySetup(rt: Runtime, host: MockHost, setup: Setup): string[] {
+  const problems: string[] = []
+  for (const [key, value] of Object.entries(setup.variables ?? {})) {
+    const r = varRef(rt.program, key)
+    if (r?.decl.owner === 'game') {
+      if (fromJson(rt.program.type(r.decl.type), value, rt.program.schema, rt.program.cast)) host.values.set(r.key, value)
+      else problems.push(key)
+    } else if (!rt.setVariable(key, value)) problems.push(key)
+  }
+  for (const [call, value] of Object.entries(setup.functions ?? {})) if (!host.mockFunction(call, value)) problems.push(call)
+  for (const uid of setup.seen ?? []) {
+    if (Object.hasOwn(rt.program.index.uids, uid)) rt.markSeen(uid)
+    else problems.push(uid)
+  }
+  return problems
+}
+
+/** A runtime and mock host in the setup's state. */
+export function playtest(program: Program, setup: Setup = {}, opts: Omit<RuntimeOptions, 'host' | 'seed'> = {}): { rt: Runtime; host: MockHost; problems: string[] } {
+  const host = new MockHost(program)
+  const rt = new Runtime(program, { ...opts, host, seed: setup.seed ?? 1 })
+  return { rt, host, problems: applySetup(rt, host, setup) }
+}
+
+/** A layout-file scenario as a setup and start options. */
+export function scenarioStart(s: Scenario): { setup: Setup; start: StartOptions } {
+  return {
+    setup: {
+      ...(s.seed !== undefined ? { seed: s.seed } : {}),
+      ...(s.variables ? { variables: s.variables } : {}),
+      ...(s.functions ? { functions: s.functions } : {}),
+      ...(s.seen ? { seen: s.seen } : {}),
+    },
+    start: { ...(s.start ? { node: s.start } : {}), ...(s.roles ? { roles: s.roles } : {}) },
+  }
+}

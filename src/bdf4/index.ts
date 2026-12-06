@@ -1,11 +1,14 @@
 /*
- * bdf4 — the BDF 0.4 schema, model, loader, canonical writer and static
- * validator, as a pure TypeScript library (no React, no DOM, no Node except
- * fs-node.ts, which is imported separately).
+ * bdf4 — the BDF 0.4 schema, model, loader, canonical writer, static
+ * validator, pack builder and reference runtime, as a pure TypeScript
+ * library (no React, no DOM, no Node except fs-node.ts, which is imported
+ * separately).
  *
  *   const project = loadProject(memoryFs(files))      // or nodeFs(dir) from './fs-node'
  *   const diagnostics = validateProject(project)
  *   const text = formatFile('conversation', value)    // canonical JSON
+ *   const built = buildPack(project)                  // → { ok, pack } | { ok: false, diagnostics }
+ *   const rt = new Runtime(new Program(memorySource(built.pack)), { host })
  */
 
 export * from './types'
@@ -25,3 +28,14 @@ export { loadProject } from './load'
 export { conversationScopes, type Project, type LoadedConversation, type SourceFile } from './model'
 export type { ProjectIndex, Reference, DispatchCandidate } from './indexes'
 export { validateProject } from './validate'
+export { buildPack, type BuildResult } from './build'
+export { writePack, filesSource, memorySource, packJson, PACK_FORMAT, PACK_VERSION, type Pack, type PackIndex, type PackChunk, type PackNode, type PackSource } from './pack'
+export { Program, type LoadedChunk } from './program'
+export { Runtime, type RuntimeOptions, type StartOptions, type Frame, type FindResult, type BarkResult } from './runtime'
+export type { Step, LineStep, OptionsStep, CommandStep, CheckStep, EndStep, OfferedOption, CommandCall, CheckRequest, HostProvider, TraceEvent } from './host'
+export { RUNTIME_ERRORS, type RuntimeError, type RuntimeErrorCode } from './runtime-errors'
+export { MockHost, applySetup, playtest, scenarioStart, type Setup } from './mock-host'
+export type { SaveBlob, RestoreReport } from './save'
+export { runScript, explore, Runner, type ConformanceCase, type Run, type Input, type StartSpec } from './conformance'
+export { englishPlural, type PluralRule } from './render'
+export { formatValue, formatNumber, type Value } from './value'

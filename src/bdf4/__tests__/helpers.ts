@@ -1,0 +1,131 @@
+/*
+ * helpers.ts — small in-memory projects for runtime tests.
+ *
+ *   const p = testProgram({ convs: { main: { nodes: [line('a', 'Hi.', { next: n('end') }), end('end')] } } })
+ *   play(p, 'main', [0, 'roll'])   → the conformance transcript lines (without the final state dump)
+ *
+ * Uids are derived from short names (n('end'), l('hi'), c('main')), so tests
+ * read like prose and still use valid, stable uids. A default schema (Person
+ * who speaks, an ordered Rep enum, coins, a coin-flip check model) and cast
+ * (hero the player, ann, bob, key) are merged with whatever a test adds.
+ * The project must validate without errors, or testProgram throws with the
+ * diagnostics.
+ */
+
+import { buildPack } from '../build'
+import { runScript, type Input, type Run, type StartSpec } from '../conformance'
+import { classifyPath, shapeOfKind } from '../files'
+import { formatFile } from '../format'
+import { memoryFs } from '../fs'
+import { loadProject } from '../load'
+import type { Setup } from '../mock-host'
+import { memorySource, type Pack } from '../pack'
+import { Program } from '../program'
+import { UID_ALPHABET } from '../uid'
+
+type Obj = Record<string, unknown>
+
+function uidOf(kind: string, name: string): string {
+  let h1 = 0x811c9dc5, h2 = 0x01000193
+  for (const ch of `${kind}:${name}`) {
+    h1 = Math.imul(h1 ^ ch.charCodeAt(0), 0x01000193) >>> 0
+    h2 = Math.imul(h2 ^ ch.charCodeAt(0), 0x5bd1e995) >>> 0
+  }
+  let body = ''
+  for (let i = 0; i < 10; i++) {
+    const h = i < 5 ? h1 >>> (i * 6) : h2 >>> ((i - 5) * 6)
+    body += UID_ALPHABET[h & 31]
+  }
+  return `${kind}_${body}`
+}
+
+export const n = (name: string) => uidOf('n', name)
+export const l = (name: string) => uidOf('l', name)
+export const c = (name: string) => uidOf('c', name)
+
+/** A Line node with one variant per text (variant uids l(`${name}.${i}`)). */
+export function line(name: string, texts: string | (string | Obj)[], extra: Obj = {}): Obj {
+  const list = Array.isArray(texts) ? texts : [texts]
+  return {
+    uid: n(name), type: 'line', speaker: 'ann',
+    ...extra,
+    variants: list.map((t, i) => (typeof t === 'string' ? { uid: l(`${name}.${i}`), text: t } : { uid: l(`${name}.${i}`), ...t })),
+  }
+}
+export const end = (name: string, extra: Obj = {}): Obj => ({ uid: n(name), type: 'end', ...extra })
+export const opt = (name: string, text: string, next: string, extra: Obj = {}): Obj => ({ uid: l(name), text, ...extra, next: n(next) })
+
+export interface TestProject {
+  schema?: Obj
+  cast?: Obj
+  convs: Record<string, Obj & { nodes: Obj[] }>
+}
+
+const BASE_SCHEMA: Obj = {
+  enums: { Rep: { members: ['low', 'mid', 'high'], ordered: true }, Mood: { members: ['calm', 'cross'] } },
+  variables: {
+    coins: { type: 'int', owner: 'game', access: 'read_write', mock: 10 },
+    stat: { type: 'int', owner: 'game', mock: 3 },
+  },
+  commands: {
+    wave: { args: { who: 'ref:Person' }, blocking: true },
+    ping: { args: { n: 'int' } },
+  },
+  check_models: { flip: { compare: 'input >= difficulty', outcomes: ['heads', 'tails'] } },
+  types: {
+    Person: { speaks: true, fields: { name: 'string' }, variables: { rep: { type: 'Rep', default: 'mid' } } },
+    Item: { fields: { name: 'string' } },
+  },
+}
+const BASE_CAST: Obj = {
+  hero: { type: 'Person', player: true, fields: { name: 'Hero' } },
+  ann: { type: 'Person', fields: { name: 'Ann' } },
+  bob: { type: 'Person', fields: { name: 'Bob' } },
+  key: { type: 'Item', fields: { name: 'Key' } },
+}
+
+function merge(base: Obj, over: Obj | undefined): Obj {
+  const out: Obj = structuredClone(base)
+  for (const [k, v] of Object.entries(over ?? {})) out[k] = { ...(out[k] as Obj | undefined), ...(v as Obj) }
+  return out
+}
+
+/** The project's files as path → canonical text. */
+export function testFiles(p: TestProject): Record<string, string> {
+  const H = { format: 'bdf', version: '0.4' }
+  const files: Record<string, Obj> = {
+    'project.json': { ...H, name: 'Test', source_locale: 'en' },
+    'schema/core.schema.json': { ...H, ...merge(BASE_SCHEMA, p.schema) },
+    'cast/main.cast.json': { ...H, cast: { ...BASE_CAST, ...p.cast } },
+  }
+  for (const [address, conv] of Object.entries(p.convs)) {
+    const { nodes, ...rest } = conv
+    files[`dialogue/${address}.conv.json`] = { ...H, uid: c(address), ...rest, entries: (rest.entries as Obj) ?? { start: nodes[0].uid }, nodes }
+  }
+  return Object.fromEntries(Object.entries(files).map(([path, v]) => [path, formatFile(shapeOfKind(classifyPath(path)!.kind), v)]))
+}
+
+export function testPack(p: TestProject): Pack {
+  const r = buildPack(loadProject(memoryFs(testFiles(p))))
+  if (!r.ok) throw new Error(`test project does not build:\n${r.diagnostics.map(d => `${d.code} ${d.file} ${d.path ?? ''}: ${d.message}`).join('\n')}`)
+  return r.pack
+}
+
+export function testProgram(p: TestProject): Program {
+  return new Program(memorySource(testPack(p)))
+}
+
+const DUMP = /^(errors=|var |seen |check |game )/
+
+/** Play runs and return the transcript; `dump` keeps the final state lines. */
+export function playRuns(program: Program, runs: Run[], setup?: Setup, dump = false): string[] {
+  const t = runScript(program, { ...(setup ? { setup } : {}), runs }).transcript
+  return dump ? t : t.filter(x => !DUMP.test(x))
+}
+
+export function play(program: Program, conversation: string, inputs: Input[] = [], opts: Omit<StartSpec, 'conversation'> = {}, setup?: Setup): string[] {
+  return playRuns(program, [{ start: { conversation, ...opts }, inputs }], setup)
+}
+
+/** The spoken text of the `>` lines only. */
+export const said = (t: string[]) => t.filter(x => x.startsWith('> ')).map(x => x.slice(x.indexOf(': ') + 2))

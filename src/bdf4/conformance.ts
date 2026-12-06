@@ -1,0 +1,298 @@
+/*
+ * bdf4/conformance.ts — scripted playthroughs as plain-text transcripts
+ * (spec §17). A runtime in any engine is correct when, given the same pack,
+ * setup and inputs, it prints the same transcript byte for byte.
+ *
+ * A case is a setup (Setup, mock-host.ts: seed, variables, function results,
+ * seen uids) and one or more runs played in order on the same state:
+ *
+ *   { start: { conversation, entry?, node?, partner?, roles?, args? }, inputs }
+ *   { find: { actor, tag }, inputs }     find(), then start the match with partner = actor
+ *   { bark: { actor, tag } }             bark()
+ *
+ * Inputs answer decisions only; lines advance and blocking commands finish
+ * by themselves. An input is an option index (options), an outcome name
+ * (check: impose it), "roll" (check: accept the runtime's outcome — rolled,
+ * computed or remembered), or "reload" (at any decision: save, restore into
+ * a fresh runtime over the same game state, continue).
+ *
+ * Transcript lines, in the order things happen:
+ *
+ *   @ start <address>[ entry=<e>][ node=<uid>][ partner=<id>][ role.<r>=<id>…][ arg.<p>=<v>…]
+ *   @ find <actor> <tag> -> <address>|none
+ *   @ bark <actor> <tag> -> <address>|none
+ *   @ reload
+ *   > <speaker id or ?> <line uid>: <text>
+ *   ? <index> <option uid>[ (locked)] <text>          one line per option shown
+ *   * <index> <option uid>                            the pick
+ *   ! <command>[ <arg>=<value>…]                      a non-blocking command
+ *   !! <command>[ <arg>=<value>…]                     a blocking command (waited for)
+ *   !> <command>[ <arg>=<value>…]                     a deferred command, delivered at the end
+ *   % check <node uid> <model> input=<n> difficulty=<n>[ roll=<n> dice=<d>,<d>…][ remembered] -> <outcome>
+ *   % <outcome>                                       the outcome taken
+ *   + call <address> <entry>
+ *   + include <address>
+ *   ~ jump <address> <entry>
+ *   - return[ <result>]
+ *   # <runtime error code>[ <uid>]
+ *   = END[ <result>]                                  a run ended
+ *   = END cut                                         inputs ran out at a decision (or 400 steps)
+ *
+ * then, after the last run:
+ *
+ *   errors=<number of # lines>
+ *   var <name>=<value>       every dialogue-owned variable, per-actor ones as <cast id>.<name>,
+ *                            sorted by name (code point order); "-" when it has no value
+ *   seen <uid>=<count>       every non-zero count, sorted by uid
+ *   check <uid>=<outcome>    every remembered check result, sorted by uid
+ *   game <name>=<value>      every game-owned variable dialogue wrote, its last value, sorted
+ *
+ * Values print as value.ts formatValue does: numbers without decimal noise,
+ * true/false, enum member names, cast ids, strings as they are. Command
+ * arguments print in the order the action wrote them; roles and args in the
+ * order given.
+ */
+
+import type { CommandCall, LineStep, Step, TraceEvent } from './host'
+import { MockHost, applySetup, type Setup } from './mock-host'
+import type { Program } from './program'
+import { Runtime, type StartOptions } from './runtime'
+import type { JsonScalar } from './types'
+import { formatNumber, formatValue } from './value'
+
+export type Input = number | string
+
+export interface StartSpec extends StartOptions { conversation: string }
+
+export type Run =
+  | { start: StartSpec; inputs?: Input[] }
+  | { find: { actor: string; tag: string }; inputs?: Input[] }
+  | { bark: { actor: string; tag: string } }
+
+export interface ConformanceCase {
+  name: string
+  setup?: Setup
+  runs: Run[]
+  transcript: string[]
+}
+
+export interface ScriptResult {
+  transcript: string[]
+  /** the decisions on offer when the inputs ran out (empty when the case finished) */
+  pending: Input[]
+}
+
+const MAX_STEPS = 400
+
+const scalar = (v: JsonScalar): string => (typeof v === 'number' ? formatNumber(v) : String(v))
+const command = (c: CommandCall): string =>
+  `${c.deferred ? '!>' : c.wait ? '!!' : '!'} ${c.cmd}${Object.entries(c.args).map(([k, v]) => ` ${k}=${scalar(v)}`).join('')}`
+
+function traceLine(e: TraceEvent): string {
+  switch (e.kind) {
+    case 'call': return `+ call ${e.conversation} ${e.entry}`
+    case 'include': return `+ include ${e.conversation}`
+    case 'jump': return `~ jump ${e.conversation} ${e.entry}`
+    case 'return': return `- return${e.result !== undefined ? ` ${e.result}` : ''}`
+    case 'error': return `# ${e.error.code}${e.error.uid ? ` ${e.error.uid}` : ''}`
+  }
+}
+
+const lineText = (s: LineStep) => `> ${s.speaker ?? '?'} ${s.uid}: ${s.text}`
+
+/** What a resumable runner needs to continue: used by `reload` and by the save/restore property test. */
+export interface Snapshot {
+  blob: unknown
+  host: MockHost
+  out: string[]
+  run: number
+  input: number
+  started: boolean
+}
+
+/**
+ * Plays a case one step at a time. tick() handles the current step and
+ * returns false once the case is over; snapshot()/Runner.resume() let a test
+ * stop anywhere, save, and continue in a fresh runtime.
+ */
+export class Runner {
+  readonly program: Program
+  readonly c: Pick<ConformanceCase, 'setup' | 'runs'>
+  out: string[] = []
+  pending: Input[] = []
+  host: MockHost
+  rt: Runtime
+  private run = 0
+  private input = 0
+  private started = false
+  private step: Step = { kind: 'end' }
+  private steps = 0
+  private done = false
+
+  constructor(program: Program, c: Pick<ConformanceCase, 'setup' | 'runs'>, snapshot?: Snapshot) {
+    this.program = program
+    this.c = c
+    this.host = snapshot ? snapshot.host : new MockHost(program)
+    this.rt = this.runtime()
+    this.host.onCommand = cmd => this.out.push(command(cmd))
+    if (snapshot) {
+      Object.assign(this, { out: [...snapshot.out], run: snapshot.run, input: snapshot.input, started: snapshot.started })
+      this.step = this.rt.restore(snapshot.blob).step
+    } else {
+      applySetup(this.rt, this.host, c.setup ?? {})
+    }
+  }
+
+  private runtime(): Runtime {
+    return new Runtime(this.program, { host: this.host, seed: this.c.setup?.seed ?? 1, trace: e => this.out.push(traceLine(e)) })
+  }
+
+  snapshot(): Snapshot {
+    return { blob: JSON.parse(JSON.stringify(this.rt.save())), host: this.host.clone(), out: [...this.out], run: this.run, input: this.input, started: this.started }
+  }
+
+  get finished(): boolean { return this.done }
+
+  /** The kind of step the runner rests on (meaningful once a run has started). */
+  get resting(): Step['kind'] { return this.step.kind }
+
+  /** Handle one step; false when the case is over. */
+  tick(): boolean {
+    if (this.done) return false
+    const run = this.c.runs[this.run]
+    if (!run) { this.finish(); return false }
+    if (!this.started) { this.begin(run); return true }
+    if (++this.steps > MAX_STEPS) { this.cut([]); return false }
+    const s = this.step
+    const inputs = 'inputs' in run ? run.inputs ?? [] : []
+    switch (s.kind) {
+      case 'line':
+        this.out.push(lineText(s))
+        this.step = this.rt.advance()
+        return true
+      case 'command':
+        this.step = this.rt.commandDone()
+        return true
+      case 'end':
+        this.out.push(`= END${s.result !== undefined ? ` ${s.result}` : ''}`)
+        this.nextRun()
+        return true
+      case 'options': {
+        s.options.forEach((o, i) => this.out.push(`? ${i} ${o.uid}${o.locked ? ' (locked)' : ''} ${o.text}`))
+        const pick = this.decision(inputs, s.options.flatMap((o, i) => (o.locked ? [] : [i])))
+        if (pick === undefined) return false
+        if (pick === 'reload') return true
+        this.out.push(`* ${pick} ${s.options[Number(pick)]?.uid ?? '?'}`)
+        this.step = this.rt.choose(Number(pick))
+        return true
+      }
+      case 'check': {
+        this.out.push(`% check ${s.node} ${s.model} input=${formatNumber(s.input)} difficulty=${formatNumber(s.difficulty)}`
+          + `${s.roll !== undefined ? ` roll=${s.roll} dice=${(s.dice ?? []).join(',')}` : ''}${s.remembered ? ' remembered' : ''} -> ${s.outcome}`)
+        const how = this.decision(inputs, s.remembered ? ['roll'] : [...s.outcomes, 'roll'])
+        if (how === undefined) return false
+        if (how === 'reload') return true
+        const before = this.rt.step
+        this.step = how === 'roll' ? this.rt.checkDone() : this.rt.checkDone(String(how))
+        if (this.step !== before) this.out.push(`% ${how === 'roll' ? s.outcome : how}`)
+        return true
+      }
+    }
+  }
+
+  /** The next input, or undefined (case cut, pending set) when none is left; handles reload. */
+  private decision(inputs: Input[], pending: Input[]): Input | undefined {
+    const i = inputs[this.input]
+    if (i === undefined) { this.cut(pending); return undefined }
+    this.input++
+    if (i === 'reload') {
+      this.out.push('@ reload')
+      const blob = JSON.parse(JSON.stringify(this.rt.save()))
+      this.rt = this.runtime()
+      this.step = this.rt.restore(blob).step
+    }
+    return i
+  }
+
+  private begin(run: Run): void {
+    this.started = true
+    this.input = 0
+    this.steps = 0
+    if ('bark' in run) {
+      const found = this.rt.find(run.bark.actor, run.bark.tag)
+      this.out.push(`@ bark ${run.bark.actor} ${run.bark.tag} -> ${found?.conversation ?? 'none'}`)
+      const r = found ? this.rt.bark(run.bark.actor, run.bark.tag, l => this.out.push(lineText(l))) : null
+      if (r) this.out.push(`= END${r.result !== undefined ? ` ${r.result}` : ''}`)
+      this.nextRun()
+      return
+    }
+    let start: StartSpec
+    if ('find' in run) {
+      const found = this.rt.find(run.find.actor, run.find.tag)
+      this.out.push(`@ find ${run.find.actor} ${run.find.tag} -> ${found?.conversation ?? 'none'}`)
+      if (!found) { this.nextRun(); return }
+      start = { conversation: found.conversation, partner: run.find.actor }
+    } else {
+      start = run.start
+      this.out.push(`@ start ${start.conversation}${start.entry ? ` entry=${start.entry}` : ''}${start.node ? ` node=${start.node}` : ''}`
+        + `${start.partner ? ` partner=${start.partner}` : ''}`
+        + Object.entries(start.roles ?? {}).map(([k, v]) => ` role.${k}=${v}`).join('')
+        + Object.entries(start.args ?? {}).map(([k, v]) => ` arg.${k}=${scalar(v)}`).join(''))
+    }
+    const { conversation, ...opts } = start
+    this.step = this.rt.start(conversation, opts)
+  }
+
+  private nextRun(): void {
+    this.run++
+    this.started = false
+  }
+
+  private cut(pending: Input[]): void {
+    this.out.push('= END cut')
+    this.pending = pending
+    this.finish()
+  }
+
+  private finish(): void {
+    if (this.done) return
+    this.done = true
+    this.out.push(`errors=${this.out.filter(l => l.startsWith('# ')).length}`)
+    for (const [name, v] of this.rt.vars.dump()) this.out.push(`var ${name}=${v ? formatValue(v) : '-'}`)
+    const sortedKeys = <T>(m: Map<string, T>) => [...m].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    for (const [uid, n] of sortedKeys(this.rt.seen)) if (n > 0) this.out.push(`seen ${uid}=${n}`)
+    for (const [uid, c] of sortedKeys(this.rt.checks)) this.out.push(`check ${uid}=${c.outcome}`)
+    for (const [name, v] of sortedKeys(this.host.writes)) this.out.push(`game ${name}=${scalar(v)}`)
+  }
+}
+
+/** Play a case to its end (or until its inputs run out). */
+export function runScript(program: Program, c: Pick<ConformanceCase, 'setup' | 'runs'>): ScriptResult {
+  const r = new Runner(program, c)
+  while (r.tick()) { /* step */ }
+  return { transcript: r.out, pending: r.pending }
+}
+
+/**
+ * Every permutation of decisions through one run, depth-first: option
+ * indexes in order, and for a check each outcome then "roll". Paths stop at
+ * `maxDecisions` (ending "= END cut", still a replayable case) and at most
+ * `maxPaths` cases are produced.
+ */
+export function explore(program: Program, run: Run, opts: { label: string; setup?: Setup; maxDecisions?: number; maxPaths?: number }): ConformanceCase[] {
+  const { maxDecisions = 6, maxPaths = 40, setup } = opts
+  const cases: ConformanceCase[] = []
+  const walk = (inputs: Input[]) => {
+    if (cases.length >= maxPaths) return
+    const withInputs: Run = 'bark' in run ? run : { ...run, inputs }
+    const c = { ...(setup ? { setup } : {}), runs: [withInputs] }
+    const r = runScript(program, c)
+    if (r.pending.length === 0 || inputs.length >= maxDecisions) {
+      cases.push({ name: `${opts.label} [${inputs.join(',') || '-'}]`, ...c, transcript: r.transcript })
+      return
+    }
+    for (const next of r.pending) walk([...inputs, next])
+  }
+  walk([])
+  return cases
+}

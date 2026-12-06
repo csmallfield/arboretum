@@ -1,0 +1,443 @@
+/*
+ * runtime.test.ts — one focused test per runtime rule (spec §5–§8, §10),
+ * on small in-memory projects (helpers.ts).
+ */
+
+import { describe, expect, it } from 'vitest'
+import { MockHost, playtest } from '../mock-host'
+import { memorySource } from '../pack'
+import { Program } from '../program'
+import { Rng } from '../rng'
+import { Runtime } from '../runtime'
+import { end, l, line, n, opt, play, playRuns, said, testPack, testProgram } from './helpers'
+
+/** An independent LCG for checking draws. */
+function lcgValues(seed: number, count: number): number[] {
+  let s = seed >>> 0
+  return Array.from({ length: count }, () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296 })
+}
+
+describe('random source', () => {
+  it('is the 0.3 LCG, and permutation is Fisher–Yates from the top', () => {
+    const r = new Rng(7)
+    const v = lcgValues(7, 3)
+    expect([r.next(), r.next(), r.next()]).toEqual(v)
+    const p = new Rng(7).permutation(4)
+    const a = [0, 1, 2, 3]
+    const draws = lcgValues(7, 3)
+    for (let i = 3, k = 0; i >= 1; i--, k++) { const j = Math.floor(draws[k] * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
+    expect(p).toEqual(a)
+    expect(new Rng(1).permutation(4)).toEqual([3, 2, 1, 0])
+  })
+})
+
+describe('line variants and pick modes', () => {
+  const program = (pick: string, extra: object = {}) => testProgram({
+    convs: { main: { nodes: [line('a', ['A', 'B', 'C'], { pick, next: n('end'), ...extra }), end('end')] } },
+  })
+  const times = (p: Program, k: number) => said(playRuns(p, Array.from({ length: k }, () => ({ start: { conversation: 'main' } }))))
+
+  it('first, sequence and cycle', () => {
+    expect(times(program('first'), 3)).toEqual(['A', 'A', 'A'])
+    expect(times(program('sequence'), 5)).toEqual(['A', 'B', 'C', 'C', 'C'])
+    expect(times(program('cycle'), 5)).toEqual(['A', 'B', 'C', 'A', 'B'])
+  })
+
+  it('random draws once per pick: P[floor(value * |P|)]', () => {
+    const v = lcgValues(1, 4)
+    expect(times(program('random'), 4)).toEqual(v.map(x => ['A', 'B', 'C'][Math.floor(x * 3)]))
+  })
+
+  it('shuffle deals every variant once per bag, in Fisher–Yates order for the seed', () => {
+    const r = new Rng(1)
+    const bag1 = r.permutation(3)
+    const bag2 = r.permutation(3)
+    expect(times(program('shuffle'), 6)).toEqual([...bag1, ...bag2].map(i => ['A', 'B', 'C'][i]))
+  })
+
+  it('picks only among passing variants; a Line with none is skipped with its actions', () => {
+    const p = testProgram({
+      schema: { variables: { 'f.x': { type: 'bool', default: false }, 'f.n': { type: 'int', default: 0 } } },
+      convs: { main: { nodes: [
+        line('a', [{ text: 'never', when: 'f.x' }], { next: n('b'), do: [{ set: 'f.n', op: '+=', to: '1' }] }),
+        line('b', [{ text: 'X', when: 'f.x' }, 'Y'], { pick: 'sequence', next: n('end') }),
+        end('end'),
+      ] } },
+    })
+    const t = playRuns(p, [{ start: { conversation: 'main' } }], undefined, true)
+    expect(said(t)).toEqual(['Y'])
+    expect(t).toContain('var f.n=0')
+    expect(t).not.toContain(`seen ${n('a')}=1`)
+    expect(t).toContain(`seen ${n('b')}=1`)
+  })
+
+  it('chooses variants before the node\'s actions run, renders text after them', () => {
+    const p = testProgram({
+      schema: { variables: { met: { type: 'bool', default: false }, k: { type: 'int', default: 1 } } },
+      convs: { main: { nodes: [
+        line('a', [{ text: 'First time, k={k}.', when: 'not met' }, 'Again.'], { do: [{ set: 'met', to: 'true' }, { set: 'k', to: '5' }], next: n('end') }),
+        end('end'),
+      ] } },
+    })
+    expect(said(play(p, 'main'))).toEqual(['First time, k=5.'])
+  })
+})
+
+describe('gate rule', () => {
+  it('skips a node with a false when through its default route', () => {
+    const p = testProgram({
+      schema: { variables: { f: { type: 'bool', default: false } } },
+      convs: { main: { nodes: [
+        line('a', 'skipped', { when: 'f', next: n('ch') }),
+        { uid: n('ch'), type: 'choice', when: 'f', options: [opt('o', 'Never', 'end')], otherwise: n('sel') },
+        { uid: n('sel'), type: 'select', when: 'f', cases: [{ when: 'true', next: n('end') }, { next: n('b') }] },
+        line('b', 'shown', { next: n('end') }),
+        end('end'),
+      ] } },
+    })
+    expect(said(play(p, 'main'))).toEqual(['shown'])
+  })
+})
+
+describe('choices', () => {
+  const p = testProgram({
+    schema: { variables: { f: { type: 'bool', default: false } } },
+    convs: { main: { nodes: [
+      { uid: n('hub'), type: 'choice', options: [
+        opt('once', 'Once only', 'back', { once: true }),
+        opt('locked', 'Locked', 'back', { when: 'f', if_unavailable: 'lock' }),
+        opt('hidden', 'Hidden', 'back', { when: 'f' }),
+        opt('flip', 'Unlock', 'back', { do: [{ set: 'f', to: 'true' }] }),
+      ], otherwise: n('end') },
+      line('back', 'Back.', { next: n('hub') }),
+      end('end'),
+    ] } },
+  })
+
+  it('hides once options after a pick, shows locked ones, opens them when the gate passes', () => {
+    const t = play(p, 'main', [0])
+    expect(t.filter(x => x.startsWith('?'))).toEqual([
+      `? 0 ${l('once')} Once only`, `? 1 ${l('locked')} (locked) Locked`, `? 2 ${l('flip')} Unlock`,
+      `? 0 ${l('locked')} (locked) Locked`, `? 1 ${l('flip')} Unlock`,
+    ])
+    const u = play(p, 'main', [2])
+    expect(u.filter(x => x.startsWith('?')).slice(3)).toEqual([`? 0 ${l('once')} Once only`, `? 1 ${l('locked')} Locked`, `? 2 ${l('hidden')} Hidden`, `? 3 ${l('flip')} Unlock`])
+  })
+
+  it('refuses a locked or missing option and keeps waiting', () => {
+    const t = play(p, 'main', [1, 9, 2])
+    expect(t).toContain(`# input.invalid ${n('hub')}`)
+    expect(t.filter(x => x.startsWith('* '))).toEqual([`* 1 ${l('locked')}`, `* 9 ?`, `* 2 ${l('flip')}`])
+  })
+
+  it('takes otherwise when no option is open', () => {
+    const q = testProgram({
+      schema: { variables: { f: { type: 'bool', default: false } } },
+      convs: { main: { nodes: [
+        { uid: n('hub'), type: 'choice', options: [opt('a', 'A', 'end', { when: 'f', if_unavailable: 'lock' })], otherwise: n('o') },
+        line('o', 'Otherwise.', { next: n('end') }), end('end'),
+      ] } },
+    })
+    expect(said(play(q, 'main'))).toEqual(['Otherwise.'])
+  })
+
+  it('counts a picked option\'s line as seen and runs its actions', () => {
+    const t = playRuns(p, [{ start: { conversation: 'main' }, inputs: [2, 3] }], undefined, true)
+    expect(t).toContain(`seen ${l('flip')}=2`)
+    expect(t).toContain('var f=true')
+  })
+})
+
+describe('includes', () => {
+  const p = testProgram({
+    schema: { variables: { asked: { type: 'int', default: 0 } } },
+    convs: {
+      main: { dispatch: { actor: 'ann', tags: ['talk'] }, nodes: [
+        { uid: n('hub'), type: 'choice', do: [{ set: 'asked', op: '+=', to: '1' }], options: [{ include: 'topics' }, opt('bye', 'Bye.', 'end')] },
+        end('end', { result: 'left' }),
+      ] },
+      topics: { kind: 'topic', params: { mood: { type: 'string', default: 'fine' } }, nodes: [
+        { uid: n('t.menu'), type: 'choice', options: [opt('t.how', 'How are you, {partner.name}?', 't.ans', { when: "mood == 'fine'", do: [{ set: 'partner.rep', to: 'Rep.high' }] })], otherwise: n('t.end') },
+        line('t.ans', 'I am {mood}.', { speaker: 'partner', next: n('t.end') }),
+        end('t.end', { result: 'ignored' }),
+      ] },
+    },
+  })
+
+  it('runs the included conversation and returns to the including Choice, entered again', () => {
+    const t = playRuns(p, [{ start: { conversation: 'main', partner: 'bob' }, inputs: [0, 1] }], undefined, true)
+    expect(t.filter(x => !x.startsWith('var') && !x.startsWith('seen') && x !== 'errors=0')).toEqual([
+      '@ start main partner=bob',
+      `? 0 ${l('t.how')} How are you, Bob?`, `? 1 ${l('bye')} Bye.`, `* 0 ${l('t.how')}`,
+      '+ include topics',
+      `> bob ${l('t.ans.0')}: I am fine.`,
+      '- return ignored',
+      `? 0 ${l('t.how')} How are you, Bob?`, `? 1 ${l('bye')} Bye.`, `* 1 ${l('bye')}`,
+      '= END left',
+    ])
+    expect(t).toContain('var asked=2')
+    expect(t).toContain('var bob.rep=high')
+  })
+})
+
+describe('actions', () => {
+  const p = testProgram({
+    schema: { variables: {
+      i: { type: 'int', default: 7 }, f: { type: 'float', default: 3 }, s: { type: 'string', default: 'a' },
+      ro: { type: 'int', owner: 'game', mock: 1 },
+    } },
+    convs: {
+      main: { roles: { who: 'ref:Person' }, nodes: [
+        { uid: n('d'), type: 'do', do: [
+          { set: 'i', op: '/=', to: '2' }, { set: 'i', op: '*=', to: '-3' }, { set: 'i', op: '-=', to: '1' },
+          { set: 'f', op: '/=', to: '2' }, { set: 'f', op: '+=', to: 'i' },
+          { set: 's', op: '+=', to: "'b'" }, { set: 's', to: "s + '!'" },
+          { set: 'who.rep', to: 'Rep.low' }, { set: 'coins', op: '-=', to: '4' },
+          { cmd: 'ping', args: { n: '1' } }, { cmd: 'wave', args: { who: 'who' } }, { cmd: 'ping', args: { n: '2' }, at: 'end' },
+          { cmd: 'wave', args: { who: 'pc' }, wait: false }, { cmd: 'ping', args: { n: '3' } },
+        ], next: n('a') },
+        line('a', 'Done.', { next: n('end') }),
+        end('end'),
+      ] },
+    },
+  })
+
+  it('applies every set operator with int truncation, float widening and string concatenation', () => {
+    const t = playRuns(p, [{ start: { conversation: 'main', roles: { who: 'bob' } } }], undefined, true)
+    expect(t).toEqual(expect.arrayContaining(['var i=-10', 'var f=-8.5', 'var s=ab!', 'var bob.rep=low', 'game coins=6']))
+  })
+
+  it('orders non-blocking, blocking and deferred commands', () => {
+    const t = play(p, 'main', [], { roles: { who: 'bob' } })
+    expect(t.filter(x => /^(!|>|=)/.test(x))).toEqual([
+      '! ping n=1', '!! wave who=bob', '! wave who=hero', '! ping n=3', `> ann ${l('a.0')}: Done.`, '!> ping n=2', '= END',
+    ])
+  })
+
+  it('rests on a blocking command until commandDone, and refuses other calls meanwhile', () => {
+    const { rt, host } = playtest(p)
+    let s = rt.start('main', { roles: { who: 'bob' } })
+    expect(s.kind).toBe('command')
+    expect(host.commands.map(x => x.cmd)).toEqual(['ping', 'wave'])
+    expect(rt.advance()).toBe(s)
+    expect(rt.errors.map(e => e.code)).toEqual(['input.invalid'])
+    s = rt.commandDone()
+    expect(s.kind).toBe('line')
+  })
+})
+
+describe('checks', () => {
+  const p = testProgram({
+    schema: {
+      variables: { n: { type: 'int', default: 0 } },
+      check_models: {
+        d6: { roll: '1d6+1', compare: 'roll + input >= difficulty', outcomes: ['crit', 'pass', 'miss', 'fumble'], pass: 'pass', fail: 'miss', auto: { crit: 'roll == 7', fumble: 'roll == 2' } },
+      },
+    },
+    convs: { main: { nodes: [
+      { uid: n('hub'), type: 'choice', options: [
+        opt('never', 'Never', 'c.never'), opt('always', 'Always', 'c.always'), opt('change', 'Change', 'c.change'), opt('bump', 'Bump', 'bump'), opt('bye', 'Bye', 'end'),
+      ] },
+      { uid: n('c.never'), type: 'check', model: 'd6', input: 'n', difficulty: '5', retry: 'never', outcomes: { crit: n('hub'), pass: n('hub'), miss: n('hub'), fumble: n('hub') } },
+      { uid: n('c.always'), type: 'check', model: 'flip', input: 'n', difficulty: '1', retry: 'always', outcomes: { heads: n('hub'), tails: n('hub') } },
+      { uid: n('c.change'), type: 'check', model: 'flip', input: 'n', difficulty: '1', retry: 'after_change', outcomes: { heads: n('hub'), tails: n('hub') } },
+      { uid: n('bump'), type: 'do', do: [{ set: 'n', op: '+=', to: '1' }], next: n('hub') },
+      end('end'),
+    ] } },
+  })
+  const checks = (inputs: (number | string)[], seed = 1) => play(p, 'main', inputs, {}, { seed }).filter(x => x.startsWith('%'))
+
+  it('rolls dice (NdM+K), tries auto in outcome order, then compare', () => {
+    const v = lcgValues(1, 1)[0]
+    const roll = 1 + Math.floor(v * 6) + 1
+    const outcome = roll === 7 ? 'crit' : roll === 2 ? 'fumble' : roll >= 5 ? 'pass' : 'miss'
+    expect(checks([0, 'roll', 4])[0]).toBe(`% check ${n('c.never')} d6 input=0 difficulty=5 roll=${roll} dice=${roll - 1} -> ${outcome}`)
+  })
+
+  it('retry never remembers the first result for good', () => {
+    const t = checks([0, 'fumble', 0, 'roll', 4])
+    expect(t[2]).toBe(`% check ${n('c.never')} d6 input=0 difficulty=5 remembered -> fumble`)
+  })
+
+  it('retry always resolves afresh; after_change only when input or difficulty changed', () => {
+    expect(checks([1, 'tails', 1, 'roll', 4])[2]).toBe(`% check ${n('c.always')} flip input=0 difficulty=1 -> tails`)
+    const t = checks([2, 'heads', 2, 'roll', 3, 2, 'roll', 4])
+    expect(t[2]).toBe(`% check ${n('c.change')} flip input=0 difficulty=1 remembered -> heads`)
+    expect(t[4]).toBe(`% check ${n('c.change')} flip input=1 difficulty=1 -> heads`)
+  })
+
+  it('lets the host resolve a check, and refuses outcomes the model does not have', () => {
+    const { rt, host } = playtest(p)
+    host.checks.set(n('c.always'), 'heads')
+    rt.start('main')
+    const s = rt.choose(1)
+    expect(s).toMatchObject({ kind: 'check', outcome: 'heads', remembered: false })
+    expect(s.kind === 'check' && s.roll).toBe(undefined)
+    expect(rt.checkDone('edge')).toBe(s)
+    expect(rt.errors.map(e => e.code)).toEqual(['check.bad_outcome'])
+    expect(rt.checkDone().kind).toBe('options')
+  })
+})
+
+describe('calls, jumps and ends', () => {
+  const p = testProgram({
+    convs: {
+      main: { nodes: [
+        { uid: n('call'), type: 'call', target: 'shop', entry: 'deal', args: { seller: 'bob', price: '2 + 3' }, next: n('after') },
+        line('after', [{ text: 'Bought.', when: "result == 'yes'" }, 'Not bought ({result}).'], { next: n('j') }),
+        { uid: n('j'), type: 'jump', target: '#' + n('last') },
+        line('skipped', 'never', { next: n('last') }),
+        { uid: n('last'), type: 'jump', target: 'other', entry: 'alt', args: { k: '9' } },
+      ] },
+      shop: { kind: 'topic', roles: { seller: 'ref:Person' }, params: { price: { type: 'int' } }, entries: { start: n('s.a'), deal: n('s.b') }, nodes: [
+        line('s.a', 'never', { next: n('s.b') }),
+        line('s.b', '{seller.name} wants {price}.', { speaker: 'seller', next: n('s.call') }),
+        { uid: n('s.call'), type: 'call', target: 'inner', next: n('s.end') },
+        end('s.end', { result: 'yes' }),
+      ] },
+      inner: { kind: 'topic', nodes: [line('i.a', 'Deep inside.', { speaker: 'pc', next: n('i.end') }), end('i.end', { result: 'deep' })] },
+      other: { params: { k: { type: 'int', default: 0 } }, entries: { start: n('o.a'), alt: n('o.b') }, nodes: [
+        line('o.a', 'never', { next: n('o.end') }),
+        line('o.b', 'Other {k}.', { next: n('o.end') }),
+        end('o.end', { result: 'over' }),
+      ] },
+    },
+  })
+
+  it('binds params and roles, nests calls, returns results, jumps by #uid and to an entry of another file', () => {
+    expect(play(p, 'main')).toEqual([
+      '@ start main',
+      '+ call shop deal',
+      `> bob ${l('s.b.0')}: Bob wants 5.`,
+      '+ call inner start',
+      `> hero ${l('i.a.0')}: Deep inside.`,
+      '- return deep',
+      '- return yes',
+      `> ann ${l('after.0')}: Bought.`,
+      '~ jump other alt',
+      `> ann ${l('o.b.0')}: Other 9.`,
+      '= END over',
+    ])
+  })
+
+  it('a jump inside a call returns to the original caller', () => {
+    const q = testProgram({
+      convs: {
+        main: { nodes: [{ uid: n('c'), type: 'call', target: 'a', next: n('x') }, line('x', 'Back with {result}.', { next: n('e') }), end('e')] },
+        a: { kind: 'topic', nodes: [{ uid: n('a.j'), type: 'jump', target: 'b' }] },
+        b: { kind: 'topic', nodes: [end('b.e', { result: 'b' })] },
+      },
+    })
+    expect(said(play(q, 'main'))).toEqual(['Back with b.'])
+  })
+})
+
+describe('scopes', () => {
+  const p = testProgram({
+    schema: { variables: {
+      sv: { type: 'int', default: 0 }, cv: { type: 'int', scope: 'conversation', default: 0 }, rv: { type: 'int', scope: 'run', default: 0 },
+    } },
+    convs: {
+      main: { nodes: [line('a', 'sv={sv} cv={cv} rv={rv}', { do: [{ set: 'sv', op: '+=', to: '1' }, { set: 'cv', op: '+=', to: '1' }, { set: 'rv', op: '+=', to: '1' }], next: n('e') }), end('e')] },
+      bark: { kind: 'bark', dispatch: { actor: 'ann', tags: ['bark'] }, nodes: [line('b', 'cv={cv} rv={rv}', { do: [{ set: 'rv', op: '+=', to: '1' }], next: n('b.e') }), end('b.e')] },
+    },
+  })
+
+  it('save persists, conversation resets at each top-level start, run resets when the dialogue ends; barks reset neither', () => {
+    const t = playRuns(p, [{ start: { conversation: 'main' } }, { bark: { actor: 'ann', tag: 'bark' } }, { start: { conversation: 'main' } }], undefined, true)
+    // the bark's own write to rv is not reset by the bark, so the next dialogue sees it
+    expect(said(t)).toEqual(['sv=1 cv=1 rv=1', 'cv=1 rv=1', 'sv=2 cv=1 rv=2'])
+    expect(t).toEqual(expect.arrayContaining(['var sv=2', 'var cv=1', 'var rv=0']))
+  })
+})
+
+describe('dispatch', () => {
+  const conv = (actor: string | undefined, priority: number, when?: string) => ({
+    dispatch: { ...(actor ? { actor } : {}), tags: ['talk'], priority, ...(when ? { when } : {}) },
+    nodes: [end('e')],
+  })
+  it('orders by priority, then cast id over cast type over any actor, then address; when gates', () => {
+    const mk = (convs: Record<string, ReturnType<typeof conv>>) => {
+      const fixed = Object.fromEntries(Object.entries(convs).map(([a, cv]) => [a, { ...cv, nodes: [end(`${a}.e`)] }]))
+      const { rt } = playtest(testProgram({ schema: { variables: { f: { type: 'bool', default: false } } }, convs: fixed }))
+      return rt
+    }
+    expect(mk({ b_any: conv(undefined, 0), a_type: conv('Person', 0), c_cast: conv('ann', 0) }).find('ann', 'talk')?.conversation).toBe('c_cast')
+    expect(mk({ b_any: conv(undefined, 0), a_type: conv('Person', 0) }).find('ann', 'talk')?.conversation).toBe('a_type')
+    expect(mk({ b_any: conv(undefined, 1), a_cast: conv('ann', 0) }).find('ann', 'talk')?.conversation).toBe('b_any')
+    expect(mk({ z: conv('ann', 0), y: conv('ann', 0) }).find('ann', 'talk')?.conversation).toBe('y')
+    expect(mk({ a: conv('ann', 5, 'f'), b: conv('ann', 0, 'partner.rep == Rep.mid') }).find('ann', 'talk')?.conversation).toBe('b')
+    expect(mk({ a: conv('ann', 5) }).find('bob', 'talk')).toBe(null)
+    expect(mk({ a: conv('ann', 5) }).find('ann', 'bark')).toBe(null)
+  })
+})
+
+describe('host-owned state', () => {
+  const p = testProgram({
+    schema: { variables: { 'w.temp': { type: 'float', owner: 'game', mock: 1.5 } }, functions: { greet: { args: { who: 'ref:Person', loud: 'bool' }, returns: 'string', mock: "'hi'" } } },
+    convs: { main: { nodes: [line('a', '{coins} {stat} {w.temp} ', { next: n('b'), do: [{ set: 'coins', op: '+=', to: 'stat' }] }), line('b', [{ text: 'loud', when: "greet(bob, true) == 'HEY'" }, 'quiet'], { next: n('e') }), end('e')] } },
+  })
+
+  it('reads through the host with mocks, setup values and exact function calls; writes are recorded', () => {
+    const t = playRuns(p, [{ start: { conversation: 'main' } }], { variables: { stat: 4 }, functions: { 'greet(bob, true)': 'HEY' } }, true)
+    expect(said(t)).toEqual(['14 4 1.5 ', 'loud'])
+    expect(t).toContain('game coins=14')
+  })
+
+  it('treats a host value of the wrong type as a failure with a fallback', () => {
+    const host = new MockHost(p)
+    host.values.set('stat', 'lots')
+    const rt = new Runtime(p, { host })
+    const s = rt.start('main')
+    expect(s.kind === 'line' && s.text).toBe('10  1.5 ')
+    expect(rt.errors.map(e => e.code)).toEqual(['host.bad_value', 'host.bad_value'])
+  })
+})
+
+describe('runtime failures', () => {
+  const p = testProgram({
+    schema: { variables: { z: { type: 'int', default: 0 }, i: { type: 'int', default: 1 } } },
+    convs: { main: { nodes: [
+      line('a', [{ text: 'never', when: '1 / z > 0' }, 'Value: [{z}]'], { next: n('b'), do: [{ set: 'i', to: '5 % z' }, { set: 'i', op: '+=', to: 'random(3, 1)' }] }),
+      line('b', [{ text: 'short-circuit', when: 'false and 1 / z > 0' }, 'fine'], { speaker: 'partner', next: n('e') }),
+      end('e'),
+    ] } },
+  })
+
+  it('a failed when is false, a failed set is skipped, an unbound speaker is null; nothing throws', () => {
+    const t = playRuns(p, [{ start: { conversation: 'main' } }], undefined, true)
+    expect(said(t)).toEqual(['Value: [0]', 'fine'])
+    expect(t.filter(x => x.startsWith('#'))).toEqual([
+      `# eval.division_by_zero ${n('a')}`, `# eval.division_by_zero ${n('a')}`, `# eval.bad_range ${n('a')}`, `# state.unbound ${n('b')}`,
+    ])
+    expect(t).toContain(`> ? ${l('b.1')}: fine`)
+    expect(t).toContain('var i=1')
+  })
+
+  it('a failed placeholder renders as the empty string', () => {
+    const q = testProgram({ convs: { main: { nodes: [line('a', 'Hello, {partner.name}!', { next: n('e') }), end('e')] } } })
+    expect(said(play(q, 'main'))).toEqual(['Hello, !'])
+  })
+
+  it('ends a run that loops without presenting anything (a hand-edited pack)', () => {
+    const pack = testPack({ convs: { main: { nodes: [{ uid: n('d1'), type: 'do', do: [{ cmd: 'ping', args: { n: '1' } }], next: n('l') }, line('l', 'x', { next: n('e') }), end('e')] } } })
+    const chunk = Object.values(pack.chunks)[0]
+    ;(chunk.nodes[0] as { next?: string }).next = n('d1')
+    const rt = new Runtime(new Program(memorySource(pack)), { host: new MockHost(new Program(memorySource(pack))), loopLimit: 50 })
+    expect(rt.start('main')).toEqual({ kind: 'end' })
+    expect(rt.errors.map(e => e.code)).toEqual(['flow.loop_guard'])
+  })
+
+  it('survives stale references in a pack', () => {
+    const pack = testPack({ convs: { main: { nodes: [line('a', 'x', { next: n('e') }), end('e')] } } })
+    const chunk = Object.values(pack.chunks)[0]
+    ;(chunk.nodes[0] as { next?: string }).next = n('gone')
+    ;(chunk.nodes[0] as { do?: object[] }).do = [{ cmd: 'nope' }, { set: 'nothing', to: '1' }]
+    const program = new Program(memorySource(pack))
+    const rt = new Runtime(program, { host: new MockHost(program) })
+    expect(rt.start('main').kind).toBe('line')
+    expect(rt.advance()).toEqual({ kind: 'end' })
+    expect(rt.errors.map(e => e.code)).toEqual(['command.unknown', 'state.not_writable', 'flow.missing_node'])
+    expect(rt.start('nowhere')).toEqual({ kind: 'end' })
+  })
+})

@@ -1,0 +1,226 @@
+/*
+ * bdf4/save.ts — save state (spec §10.4): the blob and tolerant restore.
+ *
+ * The blob holds only dialogue-owned state; game-owned variables are the
+ * game's to save.
+ *
+ *   format, version   "bdf-save", 1
+ *   content           SHA-256 of the pack's index.json the save was made with
+ *   variables         dialogue-owned values that were set ("flag.met": true, "marta.rep": "friend")
+ *   seen              node and line uid → count
+ *   checks            check node uid → { outcome, input, difficulty }
+ *   picks             node uid → { cursor, order? }
+ *   random            the generator state
+ *   deferred          commands queued with at: "end", with evaluated args
+ *   stack             the call stack, bottom first: each frame as runtime.ts keeps it
+ *                     (conversation, node, phase, partner, roles, params as JSON, result,
+ *                     and the resting phase's data: variant, options, check, command, action)
+ *
+ * Maps are written with sorted keys, so equal states give equal blobs.
+ *
+ * Restore never throws and tolerates stale content (a newer pack):
+ *   - a different `content` hash is reported (contentChanged), not refused;
+ *   - unknown uids, undeclared or no-longer-dialogue-owned variables and
+ *     values that no longer fit their type are dropped and reported;
+ *   - deferred commands that are no longer declared are dropped;
+ *   - the lowest stack frame that points at missing content (conversation,
+ *     node, variant, option, role, command, check model) is dropped with
+ *     everything above it; the frame below resumes as if its callee had
+ *     ended without a result; if no frame remains the dialogue ends as at
+ *     an End (deferred commands are delivered).
+ * A blob that is not a bdf-save version 1 restores nothing.
+ */
+
+import type { CommandCall, Step } from './host'
+import type { PackNode } from './pack'
+import type { PickState } from './pick'
+import type { CheckRecord, Frame, Phase, Runtime } from './runtime'
+import type { RuntimeError } from './runtime-errors'
+import type { JsonScalar, Uid } from './types'
+import { fromJson, toJson } from './value'
+
+export interface SavedFrame extends Omit<Frame, 'params'> {
+  params: Record<string, JsonScalar>
+}
+
+export interface SaveBlob {
+  format: 'bdf-save'
+  version: 1
+  content: string
+  variables: Record<string, JsonScalar>
+  seen: Record<Uid, number>
+  checks: Record<Uid, CheckRecord>
+  picks: Record<Uid, PickState>
+  random: number
+  deferred: { cmd: string; args: Record<string, JsonScalar>; node: Uid }[]
+  stack: SavedFrame[]
+}
+
+export interface RestoreReport {
+  ok: boolean
+  /** the save was made with a different pack index */
+  contentChanged: boolean
+  /** problems found while restoring (also in runtime.errors) */
+  errors: RuntimeError[]
+  /** the step the runtime now rests on */
+  step: Step
+}
+
+const sorted = <T>(m: Iterable<[string, T]>): Record<string, T> =>
+  Object.fromEntries([...m].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T
+
+export function saveRuntime(rt: Runtime): SaveBlob {
+  return {
+    format: 'bdf-save',
+    version: 1,
+    content: rt.program.contentHash,
+    variables: sorted([...rt.vars.values].map(([k, v]) => [k, toJson(v)])),
+    seen: sorted(rt.seen),
+    checks: sorted([...rt.checks].map(([k, v]) => [k, { ...v }])),
+    picks: sorted([...rt.picks].map(([k, v]) => [k, clone(v)])),
+    random: rt.rng.state,
+    deferred: rt.deferred.map(d => ({ cmd: d.cmd, args: { ...d.args }, node: d.node })),
+    stack: rt.stack.map(f => ({ ...clone({ ...f, params: {} }), params: sorted(Object.entries(f.params).map(([k, v]) => [k, toJson(v)])) })),
+  }
+}
+
+const PHASES: readonly Phase[] = ['enter', 'actions', 'command', 'line', 'options', 'check', 'call', 'include']
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+export function restoreRuntime(rt: Runtime, blob: unknown): RestoreReport {
+  const before = rt.errors.length
+  const report = (ok: boolean, contentChanged: boolean, step: Step): RestoreReport =>
+    ({ ok, contentChanged, errors: rt.errors.slice(before), step })
+  if (!isObj(blob) || blob.format !== 'bdf-save' || blob.version !== 1) {
+    rt.error('save.bad_format', 'not a bdf-save version 1 blob')
+    return report(false, false, rt.step)
+  }
+  const { program } = rt
+  const known = (uid: string) => Object.hasOwn(program.index.uids, uid)
+
+  rt.vars.values.clear(); rt.seen.clear(); rt.checks.clear(); rt.picks.clear()
+  rt.deferred = []; rt.stack = []
+  const contentChanged = blob.content !== program.contentHash
+
+  for (const [key, j] of Object.entries(isObj(blob.variables) ? blob.variables : {})) {
+    const r = rt.vars.ref(key)
+    if (!r || r.decl.owner === 'game') { rt.error('save.unknown_variable', `"${key}" is not a dialogue-owned variable`); continue }
+    const v = fromJson(program.type(r.decl.type), j, program.schema, program.cast)
+    if (!v) { rt.error('save.bad_value', `${JSON.stringify(j)} does not fit "${key}" (${r.decl.type})`); continue }
+    rt.vars.values.set(r.key, v)
+  }
+  for (const [uid, n] of Object.entries(isObj(blob.seen) ? blob.seen : {})) {
+    if (!known(uid)) { rt.error('save.unknown_uid', `seen: no uid ${uid}`); continue }
+    if (typeof n === 'number' && Number.isInteger(n) && n > 0) rt.seen.set(uid, n)
+  }
+  for (const [uid, c] of Object.entries(isObj(blob.checks) ? blob.checks : {})) {
+    if (!known(uid)) { rt.error('save.unknown_uid', `checks: no uid ${uid}`); continue }
+    if (isObj(c) && typeof c.outcome === 'string' && typeof c.input === 'number' && typeof c.difficulty === 'number') {
+      rt.checks.set(uid, { outcome: c.outcome, input: c.input, difficulty: c.difficulty })
+    }
+  }
+  for (const [uid, p] of Object.entries(isObj(blob.picks) ? blob.picks : {})) {
+    if (!known(uid)) { rt.error('save.unknown_uid', `picks: no uid ${uid}`); continue }
+    if (isObj(p) && typeof p.cursor === 'number') rt.picks.set(uid, { cursor: p.cursor, ...(Array.isArray(p.order) ? { order: p.order.filter(x => typeof x === 'number') } : {}) })
+  }
+  if (typeof blob.random === 'number') rt.rng.state = blob.random >>> 0
+  for (const d of Array.isArray(blob.deferred) ? blob.deferred : []) {
+    if (!isObj(d) || typeof d.cmd !== 'string' || !program.schema.commands.has(d.cmd)) { rt.error('save.unknown_command', `deferred: command ${isObj(d) ? String(d.cmd) : '?'} is not declared`); continue }
+    const call: CommandCall = { cmd: d.cmd, args: isObj(d.args) ? (d.args as Record<string, JsonScalar>) : {}, wait: false, deferred: true, node: typeof d.node === 'string' ? d.node : '' }
+    rt.deferred.push(call)
+  }
+
+  const saved = Array.isArray(blob.stack) ? blob.stack : []
+  for (const raw of saved) {
+    const f = frameFrom(rt, raw)
+    if (!f) { rt.error('save.stale_frame', `a saved frame (${isObj(raw) ? `${String(raw.conversation)} ${String(raw.node)}` : '?'}) points at content that no longer exists`); break }
+    rt.stack.push(f)
+  }
+  if (saved.length === 0) return report(true, contentChanged, rt.step = { kind: 'end' })
+  const top = rt.stack[rt.stack.length - 1]
+  const step = top && rt.stack.length === saved.length && ['line', 'options', 'command', 'check'].includes(top.phase) ? rt.present(top) : rt.run()
+  return report(true, contentChanged, step)
+}
+
+/** A saved frame as a live one, or null when it points at missing content. */
+function frameFrom(rt: Runtime, raw: unknown): Frame | null {
+  const { program } = rt
+  if (!isObj(raw) || typeof raw.conversation !== 'string' || typeof raw.node !== 'string' || !PHASES.includes(raw.phase as Phase)) return null
+  const conv = program.conversation(raw.conversation)
+  const node = conv?.nodes.get(raw.node)
+  if (!conv || !node) return null
+  const phase = raw.phase as Phase
+  const f: Frame = { conversation: conv.chunk.uid, node: node.uid, phase, roles: {}, params: {} }
+
+  if (raw.partner !== undefined) {
+    if (typeof raw.partner !== 'string' || !program.cast.entries.has(raw.partner)) return null
+    f.partner = raw.partner
+  }
+  for (const [role, id] of Object.entries(isObj(raw.roles) ? raw.roles : {})) {
+    if (!conv.roleNames.has(role) || typeof id !== 'string' || !program.cast.entries.has(id)) return null
+    f.roles[role] = id
+  }
+  for (const [name, j] of Object.entries(isObj(raw.params) ? raw.params : {})) {
+    const decl = conv.chunk.params?.[name]
+    const v = decl && fromJson(program.type(decl.type), j, program.schema, program.cast)
+    if (v) f.params[name] = v
+    else rt.error('save.bad_value', `param "${name}" of ${conv.chunk.address} dropped`)
+  }
+  if (isObj(raw.result) && typeof raw.result.node === 'string' && typeof raw.result.value === 'string') f.result = { node: raw.result.node, value: raw.result.value }
+
+  const option = typeof raw.option === 'string' ? raw.option : undefined
+  const optionNode = option === undefined ? undefined : optionOf(node, option)
+  if (option !== undefined && !optionNode) return null
+  if (option !== undefined) f.option = option
+  const actions = (optionNode ? optionNode.do : node.do) ?? []
+  if (raw.action !== undefined) {
+    if (typeof raw.action !== 'number' || raw.action < 0 || raw.action > actions.length) return null
+    f.action = raw.action
+  }
+  switch (phase) {
+    case 'line': {
+      if (node.type !== 'line' || !node.variants.some(v => v.uid === raw.variant)) return null
+      f.variant = raw.variant as string
+      break
+    }
+    case 'options': {
+      if (node.type !== 'choice' || !Array.isArray(raw.options)) return null
+      const out: Frame['options'] = []
+      for (const o of raw.options) {
+        if (!isObj(o) || typeof o.uid !== 'string' || typeof o.conversation !== 'string') return null
+        const c = program.conversation(o.conversation)
+        const home = c && (c.chunk.uid === conv.chunk.uid ? node : c.nodes.get(c.chunk.entries.start))
+        if (!home || !optionOf(home, o.uid)) return null
+        out.push({ uid: o.uid, locked: o.locked === true, conversation: o.conversation })
+      }
+      f.options = out
+      break
+    }
+    case 'command': {
+      const c = raw.command
+      if (!isObj(c) || typeof c.cmd !== 'string' || !program.schema.commands.has(c.cmd) || f.action === undefined || f.action >= actions.length) return null
+      f.command = { cmd: c.cmd, args: isObj(c.args) ? (c.args as Record<string, JsonScalar>) : {}, wait: true, deferred: false, node: node.uid }
+      break
+    }
+    case 'check': {
+      const c = raw.check
+      if (node.type !== 'check' || !isObj(c) || typeof c.model !== 'string' || !program.schema.checkModels.has(c.model)) return null
+      if (typeof c.outcome !== 'string' || typeof c.input !== 'number' || typeof c.difficulty !== 'number') return null
+      f.check = {
+        model: c.model, input: c.input, difficulty: c.difficulty, outcome: c.outcome, remembered: c.remembered === true,
+        ...(typeof c.roll === 'number' ? { roll: c.roll, dice: Array.isArray(c.dice) ? c.dice.filter((x): x is number => typeof x === 'number') : [] } : {}),
+      }
+      break
+    }
+    case 'call': if (node.type !== 'call') return null; break
+    case 'include': if (node.type !== 'choice') return null; break
+  }
+  if (f.variant === undefined && typeof raw.variant === 'string' && node.type === 'line' && node.variants.some(v => v.uid === raw.variant)) f.variant = raw.variant
+  return f
+}
+
+function optionOf(node: PackNode, uid: string) {
+  return node.type === 'choice' ? node.options.find(o => 'uid' in o && o.uid === uid) as { do?: PackNode['do'] } | undefined : undefined
+}
