@@ -4,7 +4,7 @@
   "legend": [
     {
       "n": 1,
-      "label": "**Line** under **insert on this wire**: a new Line goes between the two nodes."
+      "label": "**Line** under **Insert a node here**: a new Line goes between the two nodes, wired to both."
     }
   ]
 }

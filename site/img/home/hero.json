@@ -1,0 +1,22 @@
+{
+  "width": 1600,
+  "height": 900,
+  "legend": [
+    {
+      "n": 1,
+      "label": "A conversation as a graph: lines, choices, conditions and calls."
+    },
+    {
+      "n": 2,
+      "label": "Playtest runs it right away, with no game."
+    },
+    {
+      "n": 3,
+      "label": "The player’s options, as the game would offer them."
+    },
+    {
+      "n": 4,
+      "label": "Every problem is caught as you type."
+    }
+  ]
+}

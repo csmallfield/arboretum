@@ -27,6 +27,10 @@ Nothing you do in the example can break anything: it lives in your browser, and 
 
 Take a moment to find each part. You use all of them in the next ten minutes.
 
+The editor follows your system's light or dark setting. The theme button in the toolbar switches it; here is the same window in the light theme:
+
+![The same editor window in the light theme, with the theme button in the toolbar marked](img/quickstart/tour-light.png)
+
 ## Start a new project
 
 1. Click **File ▾** at the top right, then **New project…**.
@@ -78,7 +82,7 @@ The ferrywoman should say a second thing before you answer. You add it on the wi
 
    ![The Choice with the second option being edited after Tab](img/quickstart/options-tab.png)
 
-3. Press <kbd>Enter</kbd>.
+3. Press <kbd>Enter</kbd> to keep the text, then <kbd>Esc</kbd> to close the editor. The hint under the options says the same: *Enter keeps · Tab next option · Esc closes*.
 
 Both options still lead to the same End. Next you give *Not tonight.* a reply of its own.
 
@@ -146,7 +150,7 @@ The folder now holds five small text files: `project.json` (the project's name a
 ## What just happened
 
 - You wrote a conversation as a graph: two **Line** nodes, a **Choice** with two options, and two **End** nodes.
-- You edited text right on the canvas: double-click to edit, <kbd>Tab</kbd> to the next option, <kbd>Enter</kbd> to finish.
+- You edited text right on the canvas: double-click to edit, <kbd>Tab</kbd> to the next option, <kbd>Enter</kbd> to keep, <kbd>Esc</kbd> to close.
 - The editor checked the conversation as you worked. A node with no way out is an error, and some errors have a **quick fix**.
 - **Playtest** ran the conversation with no game, from the project as it was.
 - **Save** wrote the project as a folder of plain JSON files.

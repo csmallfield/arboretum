@@ -1,0 +1,10 @@
+{
+  "width": 1440,
+  "height": 900,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The **theme** button switches between dark and light."
+    }
+  ]
+}

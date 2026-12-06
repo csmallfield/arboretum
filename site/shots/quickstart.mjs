@@ -28,6 +28,14 @@ export default async function ({ page, ed, shot }) {
     ],
   })
 
+  // the same window, light theme (the one light image on the site)
+  await page.click('[aria-label="Toggle theme"]'); await wait(400)
+  await shot('tour-light', {
+    pad: 0, crop: { x: 0, y: 0, width: 1440, height: 900 },
+    callouts: [{ target: '[aria-label="Toggle theme"]', label: 'The **theme** button switches between dark and light.' }],
+  })
+  await page.click('[aria-label="Toggle theme"]'); await wait(400)
+
   // ── 2. a new project ──
   await page.click('text=File ▾'); await wait(250)
   await shot('file-menu', { crop: '[role="menu"]', pad: 10, callouts: [{ target: 'text=New project…', label: '**New project…**' }] })
