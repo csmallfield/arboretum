@@ -1,0 +1,31 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "uid": "c_jaxhbxfp9s",
+  "title": "Main",
+  "entries": {
+    "start": "n_46py63km9j"
+  },
+  "nodes": [
+    {
+      "uid": "n_46py63km9j",
+      "type": "line",
+      "speaker": "ann",
+      "variants": [
+        {
+          "uid": "l_d1fc0vevvg",
+          "text": "Hello."
+        }
+      ],
+      "next": "n_8ezd3c9k6h"
+    },
+    {
+      "uid": "n_8ezd3c9k6h",
+      "type": "end"
+    },
+    {
+      "type": "say",
+      "uid": "n_01zpgce7hq"
+    }
+  ]
+}

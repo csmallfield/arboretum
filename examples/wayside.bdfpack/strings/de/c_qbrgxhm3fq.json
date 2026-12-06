@@ -1,0 +1,156 @@
+{
+  "l_4p0tjbe5ct": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Schon wieder da? Dasselbe wie vorhin, nehme ich an."
+      }
+    ]
+  },
+  "l_5ac6ezvwew": {
+    "parts": [
+      {
+        "k": "select",
+        "e": {
+          "k": "game",
+          "name": "world.weather"
+        },
+        "cases": {
+          "other": [
+            {
+              "k": "lit",
+              "v": "Guten Abend."
+            }
+          ],
+          "rain": [
+            {
+              "k": "lit",
+              "v": "Nass da draußen."
+            }
+          ],
+          "storm": [
+            {
+              "k": "lit",
+              "v": "Mach die Tür zu, der Wind hat Zähne."
+            }
+          ]
+        }
+      },
+      {
+        "k": "lit",
+        "v": " Was darf's sein?"
+      }
+    ]
+  },
+  "l_5dcww252jj": {
+    "parts": [
+      {
+        "k": "value",
+        "e": {
+          "k": "field",
+          "of": {
+            "k": "pc"
+          },
+          "name": "name"
+        }
+      },
+      {
+        "k": "lit",
+        "v": "! Dein Hocker ist noch warm."
+      }
+    ]
+  },
+  "l_8vskpqq48q": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Ich mach mich auf den Weg."
+      }
+    ]
+  },
+  "l_9wtermgb7e": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Bitte schön."
+      }
+    ]
+  },
+  "l_mg0zkf7g2m": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Schenk mir ein Bier ein."
+      }
+    ]
+  },
+  "l_pcg5trpnv1": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Dir läuft der Regen ja in Strömen herunter. Setz dich, bevor du mir den Boden flutest."
+      }
+    ]
+  },
+  "l_tzzrw47fgz": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Das "
+      },
+      {
+        "k": "plural",
+        "e": {
+          "k": "var",
+          "name": "inn.rounds"
+        },
+        "cases": {
+          "=0": [
+            {
+              "k": "lit",
+              "v": "sind keine"
+            }
+          ],
+          "one": [
+            {
+              "k": "lit",
+              "v": "ist "
+            },
+            {
+              "k": "hash"
+            },
+            {
+              "k": "lit",
+              "v": " Runde"
+            }
+          ],
+          "other": [
+            {
+              "k": "lit",
+              "v": "sind "
+            },
+            {
+              "k": "hash"
+            },
+            {
+              "k": "lit",
+              "v": " Runden"
+            }
+          ]
+        }
+      },
+      {
+        "k": "lit",
+        "v": " heute Abend. Ich zähle mit, wohlgemerkt."
+      }
+    ]
+  },
+  "l_z4cvah2c2e": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Ich brauche ein Zimmer für die Nacht."
+      }
+    ]
+  }
+}

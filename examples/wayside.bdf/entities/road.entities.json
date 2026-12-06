@@ -1,0 +1,27 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "entities": {
+    "bryn": {
+      "type": "Character",
+      "fields": {
+        "name": "Bryn Oakes",
+        "voice": "bryn"
+      }
+    },
+    "lantern": {
+      "type": "Item",
+      "fields": {
+        "name": "Lantern",
+        "price": 9
+      }
+    },
+    "rope": {
+      "type": "Item",
+      "fields": {
+        "name": "Coil of rope",
+        "price": 3
+      }
+    }
+  }
+}

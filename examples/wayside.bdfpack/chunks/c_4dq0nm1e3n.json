@@ -1,0 +1,70 @@
+{
+  "uid": "c_4dq0nm1e3n",
+  "address": "road/wandering_pedlar",
+  "kind": "scene",
+  "partner": "Character",
+  "entries": {
+    "start": "n_dpj3zane6t"
+  },
+  "nodes": [
+    {
+      "uid": "n_dpj3zane6t",
+      "type": "line",
+      "speaker": {
+        "k": "partner"
+      },
+      "variants": [
+        {
+          "uid": "l_h531pgbf0c"
+        }
+      ],
+      "next": "n_cq62jjvbf3"
+    },
+    {
+      "uid": "n_cq62jjvbf3",
+      "type": "choice",
+      "options": [
+        {
+          "uid": "l_0zzphn0vff",
+          "next": "n_pp0cqjaq38"
+        },
+        {
+          "uid": "l_t547658snm",
+          "next": "n_7xbdeyfq31"
+        }
+      ]
+    },
+    {
+      "uid": "n_pp0cqjaq38",
+      "type": "call",
+      "target": "shared/barter",
+      "entry": "open",
+      "args": [
+        {
+          "name": "discount",
+          "value": {
+            "k": "rule",
+            "name": "haggle_bonus",
+            "args": [
+              {
+                "k": "partner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "merchant",
+          "value": {
+            "k": "partner"
+          }
+        }
+      ],
+      "next": "n_cq62jjvbf3"
+    },
+    {
+      "uid": "n_7xbdeyfq31",
+      "type": "end",
+      "result": "left"
+    }
+  ]
+}

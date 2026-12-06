@@ -1,4 +1,5 @@
-.canvasShell {
+/* Canvas.module.css — the canvas shell, its world plane and layers (salvaged from the original editor). */
+.shell {
   flex:     1;
   position: relative;
 
@@ -57,17 +58,13 @@
   overscroll-behavior: contain;
 }
 
-.drawMode {
-  cursor: crosshair !important;
-}
-.drawMode * { cursor: crosshair !important; }
-
 /*
  * .world
  *
- * The world is a fixed-size (WORLD_SIZE x WORLD_SIZE) div positioned
- * absolutely inside the canvasShell. Pan/zoom is implemented as a
- * CSS transform written from React state on every render:
+ * The world is a zero-size div at the shell's top-left; everything in it is
+ * absolutely positioned in world coordinates (negative ones too) and
+ * overflows it. Pan/zoom is a CSS transform written by a store
+ * subscription (Canvas.tsx), not by React renders:
  *
  *   transform: translate3d(-vx*z, -vy*z, 0) scale(z)
  *   transform-origin: 0 0
@@ -92,66 +89,30 @@
 }
 
 /*
- * pointer-events: none on layer divs is the critical fix.
- * Without it, every click on "empty canvas" targets the layer div
- * instead of the world div, silently breaking double-click create,
- * right-click menu, space-drag pan, and middle-mouse pan.
- * Cards and backdrops inside keep pointer-events: auto (default),
- * so they still receive their own events normally.
+ * pointer-events: none on layer divs: empty-canvas presses must reach the
+ * shell (pan, box-select, click to deselect). Items opt back in.
  */
-.backdropLayer {
+.layer {
   position:       absolute;
-  inset:          0;
+  left:           0;
+  top:            0;
   pointer-events: none;
 }
+.items { z-index: 2; }   /* above the edge layer (z-index 1) */
 
-.cardLayer {
-  position:       absolute;
-  inset:          0;
-  pointer-events: none;
-  z-index:        2;   /* above EdgeLayer (z-index:1) so ports beat edge hit-strokes */
-}
-
-/* Draw preview rect */
-.drawPreview {
+/* box selection (screen coordinates, inside the shell) */
+.box {
   position:         absolute;
-  left:             0;
-  top:              0;
-  border:           2px dashed var(--color-accent);
-  border-radius:    var(--radius-lg);
-  background-color: var(--color-accent-subtle);
+  display:          none;
+  background-color: var(--color-selection-fill);
+  border:           1px solid var(--color-selection-stroke);
+  border-radius:    var(--radius-sm);
   pointer-events:   none;
-}
-
-/* Creation mode banner */
-.creationBanner {
-  position:         absolute;
-  bottom:           calc(28px + var(--space-3));
-  left:             50%;
-  transform:        translateX(-50%);
-  padding:          var(--space-2) var(--space-4);
-  background-color: var(--color-surface-overlay);
-  border:           1px solid var(--color-border-strong);
-  border-radius:    var(--radius-full);
-  font-family:      var(--font-ui);
-  font-size:        var(--text-sm);
-  color:            var(--color-text-secondary);
-  box-shadow:       var(--shadow-md);
-  pointer-events:   none;
-  white-space:      nowrap;
-  z-index:          var(--z-toolbar);
-}
-.creationBanner strong { color: var(--color-accent); }
-
-/* Selecto rubber-band */
-:global(.selecto-selection) {
-  background-color: var(--color-selection-fill) !important;
-  border:           1px solid var(--color-selection-stroke) !important;
-  border-radius:    var(--radius-sm) !important;
+  z-index:          4;
 }
 
 /* Empty state */
-.emptyState {
+.empty {
   position:        absolute;
   inset:           0;
   display:         flex;
@@ -163,7 +124,6 @@
   z-index:         var(--z-card-hover);
 }
 
-.emptyIcon      { color: var(--color-text-muted); opacity: 0.5; margin-bottom: var(--space-1); }
 .emptyPrimary   {
   font-family: var(--font-display); font-size: var(--text-xl); font-weight: var(--weight-semibold);
   font-variation-settings: 'wght' 600, 'WONK' 0.3, 'opsz' 21;
@@ -171,17 +131,33 @@
 }
 .emptySecondary { font-size: var(--text-sm); color: var(--color-text-muted); opacity: 0.5; }
 
-.shortcuts {
-  display: flex; gap: var(--space-4); margin-top: var(--space-3); flex-wrap: wrap; justify-content: center;
+
+/* ── adding nodes ── */
+.menuOverlay { position: fixed; inset: 0; z-index: 900; }
+.addMenu {
+  position: fixed; width: 340px; display: flex; flex-direction: column;
+  background: var(--color-surface-overlay); border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); overflow: hidden;
 }
-.shortcut       { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); }
-.shortcutLabel  { font-size: var(--text-xs); color: var(--color-text-muted); opacity: 0.5; letter-spacing: 0.04em; text-transform: uppercase; }
-.shortcutKeys   { display: flex; align-items: center; gap: 3px; }
-.kbd            {
-  display: inline-flex; align-items: center; justify-content: center;
-  padding: 2px var(--space-2); border-radius: var(--radius-xs);
-  font-family: var(--font-ui); font-size: var(--text-xs); font-weight: var(--weight-medium);
-  color: var(--color-text-muted); background-color: var(--color-surface-raised);
-  border: 1px solid var(--color-border-strong); line-height: 1.4; white-space: nowrap;
+.addSearch { margin: 8px; height: 30px; padding: 0 10px; font-size: var(--text-sm); color: var(--color-text-primary); background: var(--color-surface-inset); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); outline: none; }
+.addSearch:focus { border-color: var(--color-border-focus); }
+.addList { list-style: none; padding: 0 6px 6px; max-height: 360px; overflow-y: auto; }
+.addList li { display: grid; grid-template-columns: 12px 64px minmax(0, 1fr); align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--radius-sm); cursor: pointer; }
+.addActive { background: var(--color-accent-muted); }
+.addDot { width: 10px; height: 10px; border-radius: var(--radius-full); flex-shrink: 0; }
+.addLabel { font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--color-text-primary); }
+.addHint { font-size: var(--text-xs); color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette {
+  position: absolute; left: 10px; top: 112px; z-index: 20; display: flex; flex-direction: column; gap: 2px;
+  padding: 4px; background: var(--color-surface-raised); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-sm);
 }
-.plus           { font-size: var(--text-xs); color: var(--color-text-muted); opacity: 0.5; }
+.paletteButton { display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 6px; border-radius: var(--radius-sm); font-size: var(--text-xs); color: var(--color-text-secondary); text-align: left; cursor: grab; }
+.paletteButton:hover { background: var(--color-surface-hover); color: var(--color-text-primary); }
+.paletteButton:focus-visible { outline: 2px solid var(--color-border-focus); }
+.paletteLabel { white-space: nowrap; }
+/* a new Call / Jump asking for its target (nothing is written before one is picked) */
+.targetPrompt {
+  position: absolute; left: 50%; top: 120px; transform: translateX(-50%); z-index: 30;
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px; min-width: 360px;
+  background: var(--color-surface-raised); border: 1px solid var(--color-accent); border-radius: var(--radius-md); box-shadow: var(--shadow-lg);
+}
+.targetPromptLabel { font-size: var(--text-sm); color: var(--color-text-primary); white-space: nowrap; }

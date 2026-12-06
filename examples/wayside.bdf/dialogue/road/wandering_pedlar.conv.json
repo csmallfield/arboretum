@@ -1,0 +1,65 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "uid": "c_4dq0nm1e3n",
+  "title": "Any travelling seller",
+  "kind": "scene",
+  "partner": "ref:Character",
+  "dispatch": {
+    "entity": "Character",
+    "tags": [
+      "talk"
+    ],
+    "when": "partner.sells and not raid_news()",
+    "priority": 5
+  },
+  "entries": {
+    "start": "n_dpj3zane6t"
+  },
+  "nodes": [
+    {
+      "uid": "n_dpj3zane6t",
+      "type": "line",
+      "speaker": "partner",
+      "variants": [
+        {
+          "uid": "l_h531pgbf0c",
+          "text": "{partner.name}, at your service. Wares from three valleys."
+        }
+      ],
+      "next": "n_cq62jjvbf3"
+    },
+    {
+      "uid": "n_cq62jjvbf3",
+      "type": "choice",
+      "options": [
+        {
+          "uid": "l_0zzphn0vff",
+          "text": "Let's see them.",
+          "next": "n_pp0cqjaq38"
+        },
+        {
+          "uid": "l_t547658snm",
+          "text": "Not today.",
+          "next": "n_7xbdeyfq31"
+        }
+      ]
+    },
+    {
+      "uid": "n_pp0cqjaq38",
+      "type": "call",
+      "target": "shared/barter",
+      "entry": "open",
+      "args": {
+        "discount": "haggle_bonus(partner)",
+        "merchant": "partner"
+      },
+      "next": "n_cq62jjvbf3"
+    },
+    {
+      "uid": "n_7xbdeyfq31",
+      "type": "end",
+      "result": "left"
+    }
+  ]
+}

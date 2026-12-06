@@ -1,0 +1,26 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "rules": {
+    "even": {
+      "params": [
+        {
+          "name": "n",
+          "type": "int"
+        }
+      ],
+      "returns": "bool",
+      "expr": "n == 0 or odd(n - 1)"
+    },
+    "odd": {
+      "params": [
+        {
+          "name": "n",
+          "type": "int"
+        }
+      ],
+      "returns": "bool",
+      "expr": "n != 0 and even(n - 1)"
+    }
+  }
+}

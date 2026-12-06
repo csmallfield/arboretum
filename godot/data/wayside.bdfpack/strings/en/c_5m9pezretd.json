@@ -1,0 +1,48 @@
+{
+  "l_5q2xmar5kr": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Hm."
+      }
+    ]
+  },
+  "l_d3sd15njx7": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Sit, sit. "
+      },
+      {
+        "k": "value",
+        "e": {
+          "k": "field",
+          "of": {
+            "k": "pc"
+          },
+          "name": "name"
+        }
+      },
+      {
+        "k": "lit",
+        "v": ", isn't it?"
+      }
+    ]
+  },
+  "l_gr8mrtxxnk": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Busy."
+      }
+    ]
+  },
+  "l_yzdzcgkfq5": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Mm?"
+      }
+    ]
+  }
+}

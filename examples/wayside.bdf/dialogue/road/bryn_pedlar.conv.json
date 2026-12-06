@@ -1,0 +1,176 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "uid": "c_zm8sdpyza5",
+  "title": "Bryn the pedlar",
+  "kind": "scene",
+  "partner": "ref:Character",
+  "interrupt": "never",
+  "dispatch": {
+    "entity": "bryn",
+    "tags": [
+      "talk"
+    ],
+    "priority": 10
+  },
+  "entries": {
+    "start": "n_50zywb4wjc"
+  },
+  "nodes": [
+    {
+      "uid": "n_50zywb4wjc",
+      "type": "line",
+      "speaker": "bryn",
+      "pick": "shuffle",
+      "variants": [
+        {
+          "uid": "l_k0z94cs77p",
+          "text": "Pots, rope, lanterns, rumours. Rumours cost extra."
+        },
+        {
+          "uid": "l_jefe3z9zab",
+          "text": "Ah, a customer. Or a thief. Hard to tell in this light."
+        },
+        {
+          "uid": "l_85w3fv1xqn",
+          "text": "Don't touch the cart."
+        }
+      ],
+      "next": "n_k96vqxbrm1"
+    },
+    {
+      "uid": "n_k96vqxbrm1",
+      "type": "choice",
+      "options": [
+        {
+          "uid": "l_n8c5m6xn5b",
+          "text": "Let's see the wares.",
+          "next": "n_945za6t7na"
+        },
+        {
+          "uid": "l_y7ejdyb6nq",
+          "when": "not seen(n_dh0vsrr2xw)",
+          "text": "Your prices are robbery.",
+          "next": "n_a5nd9afge6"
+        },
+        {
+          "uid": "k_kdz54mke7h",
+          "include": "shared/common_topics"
+        },
+        {
+          "uid": "l_31xj8ar0h4",
+          "text": "Safe travels.",
+          "next": "n_jy67x4h1m8"
+        }
+      ]
+    },
+    {
+      "uid": "n_945za6t7na",
+      "type": "call",
+      "target": "shared/barter",
+      "entry": "open",
+      "args": {
+        "discount": "bryn.rep >= Rep.friend ? 3 : count(n_dh0vsrr2xw)",
+        "merchant": "bryn"
+      },
+      "next": "n_k96vqxbrm1"
+    },
+    {
+      "uid": "n_a5nd9afge6",
+      "type": "check",
+      "model": "d20_crit",
+      "input": "stats.wits + (last.tone == Tone.sharp ? 1 : 0)",
+      "difficulty": "14",
+      "retry": "after_change",
+      "outcomes": {
+        "critical": "n_9kxnzcvext",
+        "success": "n_dh0vsrr2xw",
+        "failure": "n_fd61n5kt09",
+        "fumble": "n_mh9znkq67n"
+      }
+    },
+    {
+      "uid": "n_9kxnzcvext",
+      "type": "line",
+      "speaker": "bryn",
+      "variants": [
+        {
+          "uid": "l_retyqwkk2w",
+          "text": "Ha! I like you. Half price, and I'm ashamed of myself."
+        }
+      ],
+      "do": [
+        {
+          "set": "bryn.rep",
+          "to": "Rep.ally"
+        }
+      ],
+      "next": "n_k96vqxbrm1"
+    },
+    {
+      "uid": "n_dh0vsrr2xw",
+      "type": "line",
+      "speaker": "bryn",
+      "variants": [
+        {
+          "uid": "l_2t99gqqxeg",
+          "text": "Fine, fine. A coin off."
+        }
+      ],
+      "do": [
+        {
+          "set": "bryn.rep",
+          "to": "Rep.friend"
+        }
+      ],
+      "next": "n_k96vqxbrm1"
+    },
+    {
+      "uid": "n_fd61n5kt09",
+      "type": "line",
+      "speaker": "bryn",
+      "variants": [
+        {
+          "uid": "l_sjfnys7m1h",
+          "text": "Robbery is what I'd call your offer."
+        }
+      ],
+      "do": [
+        {
+          "set": "last.tone",
+          "to": "Tone.sharp"
+        }
+      ],
+      "next": "n_k96vqxbrm1"
+    },
+    {
+      "uid": "n_mh9znkq67n",
+      "type": "line",
+      "speaker": "bryn",
+      "variants": [
+        {
+          "uid": "l_n0wap9x110",
+          "text": "Out. Come back when you've learnt some manners."
+        }
+      ],
+      "do": [
+        {
+          "set": "bryn.rep",
+          "to": "Rep.wary"
+        }
+      ],
+      "next": "n_5t0k3t39m5"
+    },
+    {
+      "uid": "n_5t0k3t39m5",
+      "type": "jump",
+      "target": "road/bryn_farewell"
+    },
+    {
+      "uid": "n_jy67x4h1m8",
+      "type": "jump",
+      "target": "road/bryn_farewell",
+      "entry": "friendly"
+    }
+  ]
+}

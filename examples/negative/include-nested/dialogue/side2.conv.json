@@ -1,0 +1,26 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "uid": "c_hknykxt15b",
+  "kind": "topic",
+  "entries": {
+    "start": "n_7w6449hr2x"
+  },
+  "nodes": [
+    {
+      "uid": "n_7w6449hr2x",
+      "type": "choice",
+      "options": [
+        {
+          "uid": "l_84rg6b9h9z",
+          "text": "Two.",
+          "next": "n_01zpgce7hq"
+        }
+      ]
+    },
+    {
+      "uid": "n_01zpgce7hq",
+      "type": "end"
+    }
+  ]
+}

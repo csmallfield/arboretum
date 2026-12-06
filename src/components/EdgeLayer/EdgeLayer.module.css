@@ -1,34 +1,39 @@
+/* The wire layer: below nodes, above the grid; the svg overflows its 1×1 box. */
 .layer {
   position: absolute;
   left: 0;
   top: 0;
-  pointer-events: none;   /* the svg itself ignores events; hit paths opt back in */
+  pointer-events: none;
   overflow: visible;
-  z-index: 1;             /* below nodes (cards layer), above grid */
+  z-index: 1;
 }
-
 .edge {
   fill: none;
-  stroke: var(--color-border-strong);
+  stroke: var(--color-wire);
   stroke-width: 2;
   transition: stroke var(--duration-fast) var(--easing-out);
 }
-.hit {
-  fill: none;
-  stroke: transparent;
-  stroke-width: 14;
-  pointer-events: stroke;
-  cursor: pointer;
-}
-.selected { stroke: var(--color-accent); stroke-width: 2.5; }
-.high { stroke-width: 2.75; }
-.low  { stroke-dasharray: 2 3; opacity: 0.75; }
-.conditional { stroke-dasharray: 6 4; }
-
-.pending {
-  fill: none;
-  stroke: var(--color-accent);
-  stroke-width: 2;
-  stroke-dasharray: 5 4;
-  pointer-events: none;
-}
+.arrow { fill: var(--color-text-muted); }
+.arrowHot { fill: var(--color-accent); }
+.hot { stroke: var(--color-accent); stroke-width: 2.5; }
+.live { stroke: var(--color-status-success); stroke-width: 3; }
+.scenario { stroke-dasharray: 5 5; stroke: var(--color-accent); opacity: 0.7; }
+.hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
+.hit:hover + .edge { stroke: var(--color-accent-hover); }
+.selected { stroke: var(--color-accent); stroke-width: 3.5; filter: drop-shadow(0 0 4px var(--color-accent-muted)); }
+.otherwise { stroke-dasharray: 6 4; }
+.temp { stroke: var(--color-accent); stroke-dasharray: 6 4; stroke-width: 2.5; pointer-events: none; }
+.handle { fill: var(--color-surface-base); stroke: var(--color-accent); stroke-width: 3; pointer-events: all; cursor: grab; }
+.handle:hover { fill: var(--color-accent); }
+.label, .labelBg { font-family: var(--font-ui); font-size: 12px; font-weight: 600; dominant-baseline: auto; }
+.label { fill: var(--color-accent-hover); }
+.labelBg { stroke: var(--color-surface-base); stroke-width: 5px; stroke-linejoin: round; fill: var(--color-surface-base); }
+:global([data-theme="light"]) .label { fill: var(--color-accent); }
+/* return stubs: the chip at the stub's end, and the full wire drawn while it is hovered */
+.ghost { stroke: var(--color-accent); stroke-dasharray: 7 5; stroke-width: 2; opacity: 0.85; pointer-events: none; }
+.chip { pointer-events: all; cursor: pointer; }
+.chip rect { fill: var(--color-surface-raised); stroke: var(--color-border-strong); stroke-width: 1.5; }
+.chip text { font-family: var(--font-ui); font-size: 11px; font-weight: 600; fill: var(--color-text-secondary); }
+.chip:hover rect, .chipHot rect { stroke: var(--color-accent); fill: var(--color-accent-muted); }
+.chip:hover text, .chipHot text { fill: var(--color-accent-hover); }
+:global([data-theme="light"]) .chip:hover text, :global([data-theme="light"]) .chipHot text { fill: var(--color-accent); }

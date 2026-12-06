@@ -1,0 +1,124 @@
+{
+  "l_1qvcg0mk5r": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "You'll regret that."
+      }
+    ]
+  },
+  "l_35pp80sqj9": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Fine. Outside, then."
+      }
+    ]
+  },
+  "l_37dfxxdmw0": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Here, for your trouble."
+      }
+    ]
+  },
+  "l_4f5vp9d7ae": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Fine. Nobody touches the barrels till Marta's down."
+      }
+    ]
+  },
+  "l_4vm5pjcanp": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Calm? You weren't here."
+      }
+    ]
+  },
+  "l_cz1c5samj6": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Someone's been at the barrels. "
+      },
+      {
+        "k": "value",
+        "e": {
+          "k": "field",
+          "of": {
+            "k": "role",
+            "name": "brawler"
+          },
+          "name": "name"
+        }
+      },
+      {
+        "k": "lit",
+        "v": " swears it wasn't him."
+      }
+    ]
+  },
+  "l_ks50zc93b7": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Say that again."
+      }
+    ]
+  },
+  "l_mc3fg3cjyz": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Alright, alright. I had one mug. Maybe three."
+      }
+    ]
+  },
+  "l_p1f7ej8zpr": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "I'm not scared of you."
+      }
+    ]
+  },
+  "l_tprzxh62qj": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Found this behind the barrels. Means nothing to me."
+      }
+    ]
+  },
+  "l_w0qexe6t2j": {
+    "parts": [
+      {
+        "k": "value",
+        "e": {
+          "k": "field",
+          "of": {
+            "k": "role",
+            "name": "brawler"
+          },
+          "name": "name"
+        }
+      },
+      {
+        "k": "lit",
+        "v": " did it. Look at him."
+      }
+    ]
+  },
+  "l_w639e1n0p7": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Everyone calm down."
+      }
+    ]
+  }
+}

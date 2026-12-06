@@ -1,3 +1,0 @@
-- move "paste here" on the canvas right-click menu, to the top when there is a pastable item in the clipboard. Current functionality is perfect just move it to the top please.
-
--just like with "player character" flag, if a graph already has a node defined as root, give a warning when trying to assign that on a new node.

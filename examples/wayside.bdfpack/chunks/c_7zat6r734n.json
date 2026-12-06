@@ -1,0 +1,113 @@
+{
+  "uid": "c_7zat6r734n",
+  "address": "road/bryn_farewell",
+  "kind": "scene",
+  "interrupt": "never",
+  "entries": {
+    "friendly": "n_7npyft92g5",
+    "start": "n_2dd2c9yw2x"
+  },
+  "nodes": [
+    {
+      "uid": "n_7npyft92g5",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "bryn"
+      },
+      "pick": "sequence",
+      "variants": [
+        {
+          "uid": "l_qgndw5r6wc"
+        },
+        {
+          "uid": "l_7krnqwdn4y"
+        }
+      ],
+      "next": "n_27kc7kgc95"
+    },
+    {
+      "uid": "n_27kc7kgc95",
+      "type": "do",
+      "do": [
+        {
+          "cmd": "play_anim",
+          "args": [
+            {
+              "name": "actor",
+              "value": {
+                "k": "entity",
+                "id": "bryn"
+              }
+            },
+            {
+              "name": "clip",
+              "value": {
+                "k": "str",
+                "v": "wave"
+              }
+            }
+          ],
+          "wait": true
+        },
+        {
+          "cmd": "fade",
+          "args": [
+            {
+              "name": "seconds",
+              "value": {
+                "k": "float",
+                "v": 1.5
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "camera",
+          "args": [
+            {
+              "name": "shot",
+              "value": {
+                "k": "str",
+                "v": "wide_road"
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "fade",
+          "args": [
+            {
+              "name": "seconds",
+              "value": {
+                "k": "float",
+                "v": 2.5
+              }
+            }
+          ],
+          "wait": true,
+          "at": "end"
+        }
+      ],
+      "next": "n_29yezdhaj6"
+    },
+    {
+      "uid": "n_2dd2c9yw2x",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "bryn"
+      },
+      "variants": [
+        {
+          "uid": "l_n6rbfrvh3n"
+        }
+      ],
+      "next": "n_29yezdhaj6"
+    },
+    {
+      "uid": "n_29yezdhaj6",
+      "type": "end"
+    }
+  ]
+}

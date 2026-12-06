@@ -1,0 +1,36 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "uid": "c_jaxhbxfp9s",
+  "title": "Main",
+  "kind": "bark",
+  "entries": {
+    "start": "n_46py63km9j"
+  },
+  "nodes": [
+    {
+      "uid": "n_46py63km9j",
+      "type": "line",
+      "speaker": "ann",
+      "variants": [
+        {
+          "uid": "l_d1fc0vevvg",
+          "text": "Hello."
+        }
+      ],
+      "do": [
+        {
+          "cmd": "wave",
+          "args": {
+            "who": "ann"
+          }
+        }
+      ],
+      "next": "n_8ezd3c9k6h"
+    },
+    {
+      "uid": "n_8ezd3c9k6h",
+      "type": "end"
+    }
+  ]
+}

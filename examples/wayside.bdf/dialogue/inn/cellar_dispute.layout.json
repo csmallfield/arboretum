@@ -1,0 +1,18 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "scenarios": [
+    {
+      "uid": "s_1dy3ke63br",
+      "title": "Old Dov is the brawler, and he can't stand you",
+      "roles": {
+        "brawler": "dov"
+      },
+      "variables": {
+        "dov.rep": "hostile",
+        "stats.grit": 1
+      },
+      "seed": 3
+    }
+  ]
+}

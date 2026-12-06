@@ -1,135 +1,117 @@
-import { create } from 'zustand'
-import { DialogueRuntime, type Step, type TraceEvent } from '@/lib/runtime'
-import type { Value } from '@/lib/expr'
-import type { ComposedModel, Key } from '@/types/model'
-import { useProjectStore, entryConvKey } from '@/store/projectStore'
-import { useGraphStore } from '@/store/graphStore'
-import { useSelectionStore } from '@/store/selectionStore'
-
 /*
- * playStore — the Playtest session. It owns one DialogueRuntime (lib/runtime,
- * the same interpreter an engine port would mirror) and flattens what it does
- * into a transcript the PlayPanel renders. The runtime is mutable, so `tick`
- * is bumped after every call to re-render subscribers.
+ * store/playStore.ts — Playtest for React: the current PlayController, the
+ * run options the panel edits, and whether the run is stale.
  *
- * A session plays the model as it was when the session started; `stale` tells
- * the panel the project has been edited since, so it can offer a restart.
+ * A run is built from the project as it is when Play is pressed (unsaved
+ * edits included). When the project changes afterwards the run is STALE
+ * (its revision is older than the doc's); the panel says so and restarts on
+ * one click — or replays to the same point: the same start, seed and
+ * inputs on the current project (`replaySame`), so a writer can fix a line
+ * and see it again where they were in one click. A project with errors
+ * cannot be built: `buildErrors` lists them so the panel can offer to jump
+ * to each.
  */
 
-export type TranscriptItem =
-  | { kind: 'line'; speaker: string | null; text: string; entryKey: Key }
-  | { kind: 'choice'; text: string; entryKey?: Key }
-  | { kind: 'trace'; event: TraceEvent }
-  | { kind: 'end'; reason: string; message: string }
+import { flushPendingEdits } from '@/lib/pendingEdits'
+import { create } from 'zustand'
+import type { Diagnostic } from '@/bdf4'
+import { fitOptions } from '@/editor/play/defaults'
+import { PlayController, type Input, type RunOptions, type StartPoint } from '@/editor/play/PlayController'
+import { useProjectStore } from './projectStore'
 
-type StartAt = { conversation: Key } | { entry: Key }
+export type PlayTab = 'dialogue' | 'state' | 'tools'
 
-interface PlayStore {
-  open: boolean
-  rt: DialogueRuntime | null
-  tick: number
-  transcript: TranscriptItem[]
-  startedAt: StartAt | null
-  follow: boolean
-  showTrace: boolean
-  /** variable + inventory state carried across restarts when "keep state" is on */
+interface PlayState {
+  controller: PlayController | null
+  /** bumped whenever the controller changes */
+  version: number
+  buildErrors: Diagnostic[]
+  tab: PlayTab
+  options: RunOptions
+  autoCommands: boolean
   keepState: boolean
+  follow: boolean
+  /** the last save from the Tools tab, as JSON text (editable before restoring) */
+  savedBlob: string
+  setSavedBlob: (text: string) => void
 
-  setOpen: (v: boolean) => void
-  toggle: () => void
-  start: (at: StartAt) => void
+  play: (point: StartPoint, options?: Partial<RunOptions>, fresh?: boolean) => void
+  /** restart on the current project from the same inputs (to the same point, if they still apply) */
+  replaySame: () => void
+  input: (i: Input) => void
   restart: () => void
-  advance: () => void
-  choose: (i: number) => void
-  rollCheck: () => void
-  resolveCheck: (success: boolean) => void
-  setVar: (name: string, value: Value) => void
-  setItem: (id: string, count: number) => void
-  resetState: () => void
-  setFollow: (v: boolean) => void
-  setShowTrace: (v: boolean) => void
-  setKeepState: (v: boolean) => void
-  isStale: (model: ComposedModel | null) => boolean
+  stepBack: () => void
+  setTab: (t: PlayTab) => void
+  setOptions: (o: Partial<RunOptions>) => void
+  setFlag: (flag: 'autoCommands' | 'keepState' | 'follow', on: boolean) => void
 }
 
-let traceCursor = 0
+let unsubscribe: (() => void) | null = null
 
-export const usePlayStore = create<PlayStore>((set, get) => {
-  /** Append everything new the runtime produced, then follow it on the canvas. */
-  const absorb = (step: Step) => {
-    const { rt, transcript, follow } = get()
-    if (!rt) return
-    const next = [...transcript]
-    for (; traceCursor < rt.trace.length; traceCursor++) {
-      const ev = rt.trace[traceCursor]
-      if (ev.kind === 'choice') next.push({ kind: 'choice', text: ev.message, entryKey: ev.entryKey })
-      else next.push({ kind: 'trace', event: ev })
+export const usePlayStore = create<PlayState>((set, get) => ({
+  controller: null,
+  version: 0,
+  buildErrors: [],
+  tab: 'dialogue',
+  options: { seed: 1 },
+  autoCommands: false,
+  keepState: false,
+  follow: true,
+  savedBlob: '',
+  setSavedBlob: text => set({ savedBlob: text }),
+
+  play(point, options, fresh = false) {
+    flushPendingEdits()
+    const doc = useProjectStore.getState().doc
+    if (!doc) return
+    const merged = { ...get().options, ...options }
+    // entry and node starts: a partner and roles that fit the conversation (defaults when not chosen)
+    const opts = point.kind === 'entry' || point.kind === 'node' || point.kind === 'scenario' ? { ...merged, ...fitOptions(doc.project, point.conversation, merged) } : merged
+    const built = PlayController.build(doc.project, doc.revision)
+    if (!built.ok) { set({ buildErrors: built.errors, controller: null, options: opts, version: get().version + 1 }); return }
+    const previous = get().controller
+    const c = built.controller
+    c.autoCommands = get().autoCommands
+    unsubscribe?.()
+    unsubscribe = c.subscribe(() => set({ version: c.version }))
+    c.start(point, opts, !fresh && get().keepState && previous ? previous : undefined)
+    set({ controller: c, buildErrors: [], options: opts, version: get().version + 1, tab: get().tab === 'tools' ? 'tools' : get().tab })
+  },
+
+  input(i) {
+    get().controller?.input(i)
+  },
+
+  restart() {
+    const c = get().controller
+    const doc = useProjectStore.getState().doc
+    if (!c?.point) return
+    // a stale run restarts on a fresh build of the current project
+    if (doc && c.revision !== doc.revision) get().play(c.point, c.options)
+    else c.restart()
+  },
+
+  stepBack() {
+    get().controller?.stepBack()
+  },
+
+  replaySame() {
+    const c = get().controller
+    if (!c?.point) return
+    const inputs = [...c.inputs]
+    get().play(c.point, c.options, true)
+    const next = get().controller
+    if (next && next !== c) next.replay(inputs)
+  },
+
+  setTab: tab => set({ tab }),
+  setOptions: o => set(s => ({ options: { ...s.options, ...o } })),
+  setFlag: (flag, on) => {
+    set({ [flag]: on } as Pick<PlayState, typeof flag>)
+    const c = get().controller
+    if (flag === 'autoCommands' && c) {
+      c.autoCommands = on
+      if (on && c.step.kind === 'command') c.input({ k: 'command' })
     }
-    if (step.type === 'line') next.push({ kind: 'line', speaker: step.speaker, text: step.text, entryKey: step.entryKey })
-    if (step.type === 'end') next.push({ kind: 'end', reason: step.reason, message: step.message })
-    set(s => ({ transcript: next, tick: s.tick + 1 }))
-    if (follow && rt.current && rt.model.entries[rt.current]) focusEntry(rt.current)
-  }
-
-  return {
-    open: false,
-    rt: null,
-    tick: 0,
-    transcript: [],
-    startedAt: null,
-    follow: true,
-    showTrace: true,
-    keepState: false,
-
-    setOpen: (v) => set({ open: v }),
-    toggle: () => set(s => ({ open: !s.open })),
-
-    start: (at) => {
-      const model = useProjectStore.getState().model
-      if (!model) return
-      const prev = get().rt
-      const carry = get().keepState && prev
-      const rt = new DialogueRuntime(model, carry
-        ? { variables: Object.fromEntries(Object.entries(prev.vars).filter(([n]) => n in model.variables)), inventory: prev.inventory }
-        : { inventory: prev?.inventory })
-      traceCursor = 0
-      set({ rt, transcript: [], startedAt: at, open: true })
-      absorb(rt.start(at))
-    },
-    restart: () => { const at = get().startedAt; if (at) get().start(at) },
-
-    advance: () => { const rt = get().rt; if (rt) absorb(rt.advance()) },
-    choose: (i) => { const rt = get().rt; if (rt) absorb(rt.choose(i)) },
-    rollCheck: () => {
-      const rt = get().rt
-      if (!rt || rt.step.type !== 'check') return
-      const r = rt.rollCheck()
-      rt.trace.push({ kind: 'note', message: r.detail, entryKey: rt.step.entryKey })
-      absorb(rt.resolveCheck(r.success))
-    },
-    resolveCheck: (success) => { const rt = get().rt; if (rt) absorb(rt.resolveCheck(success)) },
-
-    setVar: (name, value) => { const rt = get().rt; if (rt) { rt.setVar(name, value); set(s => ({ tick: s.tick + 1 })) } },
-    setItem: (id, count) => {
-      const rt = get().rt
-      if (!rt) return
-      if (count > 0) rt.inventory[id] = count; else delete rt.inventory[id]
-      set(s => ({ tick: s.tick + 1 }))
-    },
-    resetState: () => { const rt = get().rt; if (rt) { rt.resetVariables(); rt.inventory = {}; set(s => ({ tick: s.tick + 1 })) } },
-
-    setFollow: (v) => set({ follow: v }),
-    setShowTrace: (v) => set({ showTrace: v }),
-    setKeepState: (v) => set({ keepState: v }),
-    isStale: (model) => { const rt = get().rt; return !!rt && !!model && rt.model !== model },
-  }
-})
-
-/** Select an entry on the canvas, switching graph if it lives in another one. */
-export function focusEntry(entryKey: Key): void {
-  const graph = useGraphStore.getState()
-  const conv = entryConvKey(entryKey)
-  if (graph.activeConversation !== conv) graph.setActiveConversation(conv)
-  useSelectionStore.getState().select(entryKey)
-  useGraphStore.getState().setInspectorTarget({ kind: 'entry', key: entryKey })
-}
+  },
+}))

@@ -1,0 +1,81 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "uid": "c_nf2xc1cbqp",
+  "title": "How the innkeeper takes the raid news",
+  "kind": "logic",
+  "partner": "ref:Character",
+  "entries": {
+    "start": "n_xp9a43xx6c"
+  },
+  "nodes": [
+    {
+      "uid": "n_xp9a43xx6c",
+      "type": "select",
+      "pick": "first",
+      "cases": [
+        {
+          "uid": "k_dxj91jc1q6",
+          "when": "raid.stage == EventStage.at_gates",
+          "next": "n_dnh84fa4sx"
+        },
+        {
+          "uid": "k_01nk4q79xz",
+          "when": "partner.rep >= Rep.friend",
+          "next": "n_0c17xhyc9f"
+        },
+        {
+          "uid": "k_jw1tn7jayy",
+          "next": "n_429pcgv792"
+        }
+      ]
+    },
+    {
+      "uid": "n_dnh84fa4sx",
+      "type": "do",
+      "do": [
+        {
+          "cmd": "play_sound",
+          "args": {
+            "cue": "'alarm_bell'"
+          }
+        },
+        {
+          "cmd": "play_sound",
+          "args": {
+            "cue": "'shutters'"
+          },
+          "at": "end"
+        }
+      ],
+      "next": "n_1v8tn2wzkz"
+    },
+    {
+      "uid": "n_429pcgv792",
+      "type": "check",
+      "model": "threshold",
+      "input": "stats.grit",
+      "difficulty": "3",
+      "retry": "always",
+      "outcomes": {
+        "success": "n_0c17xhyc9f",
+        "failure": "n_wh489sdyym"
+      }
+    },
+    {
+      "uid": "n_1v8tn2wzkz",
+      "type": "end",
+      "result": "bar_the_door"
+    },
+    {
+      "uid": "n_0c17xhyc9f",
+      "type": "end",
+      "result": "steady"
+    },
+    {
+      "uid": "n_wh489sdyym",
+      "type": "end",
+      "result": "worried"
+    }
+  ]
+}

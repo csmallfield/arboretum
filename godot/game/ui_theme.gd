@@ -1,5 +1,5 @@
 # =============================================================================
-# game/ui_theme.gd — the sample player's dark theme, built in code.
+# game/ui_theme.gd — the sample game's dark theme, built in code.
 #
 # Kept in code (not a .tres) so the whole sample is readable as plain text and
 # needs no editor round-trip. Colours and spacing live here; the screens only
@@ -19,8 +19,10 @@ const PLAYER: Color = Color("#9ab8f0")
 const EVENT: Color = Color("#c79af0")
 const ERROR: Color = Color("#f08a8a")
 const OK: Color = Color("#8fd3a6")
+const WARN: Color = Color("#e6b35c")
+const COMMAND: Color = Color("#7fc8d9")
 
-const FONT_SIZE: int = 18
+const FONT_SIZE: int = 15
 
 
 static func _box(color: Color, border: Color = Color(0, 0, 0, 0), radius: int = 8, pad: int = 10) -> StyleBoxFlat:
@@ -85,6 +87,17 @@ static func build() -> Theme:
 	# progress bar
 	t.set_stylebox("background", "ProgressBar", _box(BG, BORDER, 6, 0))
 	t.set_stylebox("fill", "ProgressBar", _box(ACCENT.darkened(0.25), Color(0, 0, 0, 0), 6, 0))
+
+	# tabs
+	t.set_stylebox("panel", "TabContainer", _box(PANEL, BORDER, 10, 10))
+	t.set_stylebox("tab_selected", "TabContainer", _box(PANEL_LIGHT, ACCENT.darkened(0.3), 6, 8))
+	t.set_stylebox("tab_unselected", "TabContainer", _box(PANEL, BORDER, 6, 8))
+	t.set_stylebox("tab_hovered", "TabContainer", _box(PANEL_LIGHT, BORDER, 6, 8))
+	t.set_color("font_selected_color", "TabContainer", ACCENT)
+	t.set_color("font_unselected_color", "TabContainer", MUTED)
+	t.set_color("font_hovered_color", "TabContainer", TEXT)
+	# spin boxes share the LineEdit look
+	t.set_stylebox("normal", "SpinBox", _box(BG, BORDER, 6, 4))
 
 	t.set_constant("separation", "VBoxContainer", 8)
 	t.set_constant("separation", "HBoxContainer", 8)

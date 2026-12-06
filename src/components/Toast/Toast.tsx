@@ -21,7 +21,11 @@ export function ToastStack() {
           role="status"
         >
           <span className={styles.icon}>{ICONS[t.kind]}</span>
-          <span className={styles.message}>{t.message}</span>
+          <span className={styles.message}>
+            {t.message}
+            {t.details?.length ? <span className={styles.details}>{t.details.slice(0, 6).map((d, i) => <span key={i}>{d}</span>)}{t.details.length > 6 ? <span>… and {t.details.length - 6} more</span> : null}</span> : null}
+          </span>
+          {t.action && <button className={styles.action} onClick={() => { t.action!.run(); remove(t.id) }}>{t.action.label}</button>}
           <button
             className={styles.dismiss}
             onClick={() => remove(t.id)}

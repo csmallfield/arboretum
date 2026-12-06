@@ -1,0 +1,761 @@
+{
+  "uid": "c_qbrgxhm3fq",
+  "address": "inn/marta_greeting",
+  "kind": "scene",
+  "partner": "Character",
+  "interrupt": "suspend",
+  "on_resume": "resumed",
+  "entries": {
+    "after_cellar": "n_qm4aps4cev",
+    "resumed": "n_gfs31c5x8t",
+    "start": "n_g096tvs85b"
+  },
+  "nodes": [
+    {
+      "uid": "n_g096tvs85b",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "marta"
+      },
+      "pick": "first",
+      "variants": [
+        {
+          "uid": "l_pcg5trpnv1",
+          "when": {
+            "k": "not",
+            "a": {
+              "k": "entity_var",
+              "of": {
+                "k": "entity",
+                "id": "marta"
+              },
+              "name": "met"
+            }
+          },
+          "direction": "brisk, not unkind"
+        },
+        {
+          "uid": "l_5dcww252jj",
+          "when": {
+            "k": "ge",
+            "type": "enum",
+            "a": {
+              "k": "entity_var",
+              "of": {
+                "k": "entity",
+                "id": "marta"
+              },
+              "name": "rep"
+            },
+            "b": {
+              "k": "enum",
+              "enum": "Rep",
+              "member": "friend",
+              "index": 3
+            }
+          }
+        },
+        {
+          "uid": "l_4p0tjbe5ct",
+          "when": {
+            "k": "rule",
+            "name": "served_today",
+            "args": [
+              {
+                "k": "entity",
+                "id": "marta"
+              }
+            ]
+          }
+        },
+        {
+          "uid": "l_5ac6ezvwew"
+        }
+      ],
+      "do": [
+        {
+          "set": {
+            "k": "entity_var",
+            "of": {
+              "k": "entity",
+              "id": "marta"
+            },
+            "name": "met"
+          },
+          "to": {
+            "k": "bool",
+            "v": true
+          }
+        }
+      ],
+      "next": "n_j5scyvzeqb",
+      "tags": [
+        "beat:greeting"
+      ]
+    },
+    {
+      "uid": "n_j5scyvzeqb",
+      "type": "choice",
+      "options": [
+        {
+          "uid": "l_z4cvah2c2e",
+          "when": {
+            "k": "not",
+            "a": {
+              "k": "var",
+              "name": "inn.room_paid"
+            }
+          },
+          "if_unavailable": "hide",
+          "next": "n_x57jc0nfg1"
+        },
+        {
+          "uid": "l_mg0zkf7g2m",
+          "do": [
+            {
+              "set": {
+                "k": "var",
+                "name": "talk.asked"
+              },
+              "to": {
+                "k": "add",
+                "type": "int",
+                "a": {
+                  "k": "var",
+                  "name": "talk.asked"
+                },
+                "b": {
+                  "k": "int",
+                  "v": 1
+                }
+              }
+            }
+          ],
+          "next": "n_ftmgxk5mny"
+        },
+        {
+          "uid": "l_5kekc5cggj",
+          "once": true,
+          "next": "n_nqwpyhd6q2"
+        },
+        {
+          "uid": "l_v6xqsz78vm",
+          "when": {
+            "k": "ge",
+            "type": "number",
+            "a": {
+              "k": "game",
+              "name": "stats.wits"
+            },
+            "b": {
+              "k": "int",
+              "v": 4
+            }
+          },
+          "if_unavailable": "lock",
+          "next": "n_4dxwr3nb64",
+          "tags": [
+            "tone:dry"
+          ]
+        },
+        {
+          "uid": "l_v3kanz2zg7",
+          "next": "n_243v2kxb32"
+        },
+        {
+          "include": "shared/common_topics"
+        },
+        {
+          "uid": "l_jpbvgfgd1e",
+          "when": {
+            "k": "rule",
+            "name": "raid_news",
+            "args": []
+          },
+          "next": "n_2wk02dzmfr",
+          "tags": [
+            "tone:sharp"
+          ]
+        },
+        {
+          "uid": "l_8vskpqq48q",
+          "next": "n_4mytctzv0j"
+        }
+      ],
+      "otherwise": "n_4mytctzv0j"
+    },
+    {
+      "uid": "n_x57jc0nfg1",
+      "type": "call",
+      "target": "inn/room_for_night",
+      "args": [
+        {
+          "name": "nights",
+          "value": {
+            "k": "cond",
+            "test": {
+              "k": "ge",
+              "type": "number",
+              "a": {
+                "k": "game",
+                "name": "world.hour"
+              },
+              "b": {
+                "k": "int",
+                "v": 22
+              }
+            },
+            "then": {
+              "k": "int",
+              "v": 1
+            },
+            "else": {
+              "k": "int",
+              "v": 2
+            }
+          }
+        }
+      ],
+      "next": "n_03tghmyfvr"
+    },
+    {
+      "uid": "n_03tghmyfvr",
+      "type": "select",
+      "pick": "first",
+      "cases": [
+        {
+          "when": {
+            "k": "eq",
+            "a": {
+              "k": "result"
+            },
+            "b": {
+              "k": "str",
+              "v": "rented"
+            }
+          },
+          "next": "n_6vgma0ywyh"
+        },
+        {
+          "next": "n_6nxd7h36nv"
+        }
+      ]
+    },
+    {
+      "uid": "n_6vgma0ywyh",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "marta"
+      },
+      "variants": [
+        {
+          "uid": "l_ywcgcf835t"
+        }
+      ],
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_6nxd7h36nv",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "marta"
+      },
+      "variants": [
+        {
+          "uid": "l_78gf8jkpyk"
+        }
+      ],
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_ftmgxk5mny",
+      "type": "do",
+      "do": [
+        {
+          "set": {
+            "k": "game",
+            "name": "coins"
+          },
+          "to": {
+            "k": "sub",
+            "type": "int",
+            "a": {
+              "k": "game",
+              "name": "coins"
+            },
+            "b": {
+              "k": "call",
+              "fn": "price_of",
+              "args": [
+                {
+                  "k": "entity",
+                  "id": "ale"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "set": {
+            "k": "var",
+            "name": "inn.rounds"
+          },
+          "to": {
+            "k": "add",
+            "type": "int",
+            "a": {
+              "k": "var",
+              "name": "inn.rounds"
+            },
+            "b": {
+              "k": "int",
+              "v": 1
+            }
+          }
+        },
+        {
+          "set": {
+            "k": "var",
+            "name": "inn.tab"
+          },
+          "to": {
+            "k": "add",
+            "type": "float",
+            "a": {
+              "k": "var",
+              "name": "inn.tab"
+            },
+            "b": {
+              "k": "float",
+              "v": 0.5
+            }
+          }
+        },
+        {
+          "set": {
+            "k": "entity_var",
+            "of": {
+              "k": "entity",
+              "id": "marta"
+            },
+            "name": "last_served_day"
+          },
+          "to": {
+            "k": "game",
+            "name": "world.day"
+          }
+        },
+        {
+          "cmd": "play_anim",
+          "args": [
+            {
+              "name": "actor",
+              "value": {
+                "k": "entity",
+                "id": "marta"
+              }
+            },
+            {
+              "name": "clip",
+              "value": {
+                "k": "str",
+                "v": "pour_ale"
+              }
+            }
+          ],
+          "wait": true
+        },
+        {
+          "cmd": "give_item",
+          "args": [
+            {
+              "name": "item",
+              "value": {
+                "k": "entity",
+                "id": "ale"
+              }
+            },
+            {
+              "name": "count",
+              "value": {
+                "k": "int",
+                "v": 1
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "play_sound",
+          "args": [
+            {
+              "name": "cue",
+              "value": {
+                "k": "str",
+                "v": "mug_slide"
+              }
+            }
+          ]
+        }
+      ],
+      "next": "n_emm36bmgk7"
+    },
+    {
+      "uid": "n_emm36bmgk7",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "marta"
+      },
+      "pick": "sequence",
+      "variants": [
+        {
+          "uid": "l_9wtermgb7e"
+        },
+        {
+          "uid": "l_2k1xrxnh2a"
+        },
+        {
+          "uid": "l_tzzrw47fgz"
+        }
+      ],
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_4dxwr3nb64",
+      "type": "check",
+      "model": "threshold",
+      "input": {
+        "k": "game",
+        "name": "stats.wits"
+      },
+      "difficulty": {
+        "k": "add",
+        "type": "int",
+        "a": {
+          "k": "int",
+          "v": 4
+        },
+        "b": {
+          "k": "cond",
+          "test": {
+            "k": "lt",
+            "type": "enum",
+            "a": {
+              "k": "entity_var",
+              "of": {
+                "k": "entity",
+                "id": "marta"
+              },
+              "name": "rep"
+            },
+            "b": {
+              "k": "enum",
+              "enum": "Rep",
+              "member": "neutral",
+              "index": 2
+            }
+          },
+          "then": {
+            "k": "int",
+            "v": 2
+          },
+          "else": {
+            "k": "int",
+            "v": 0
+          }
+        }
+      },
+      "retry": "always",
+      "outcomes": {
+        "failure": "n_0m9br532bh",
+        "success": "n_7d3gd5tasd"
+      }
+    },
+    {
+      "uid": "n_7d3gd5tasd",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "marta"
+      },
+      "variants": [
+        {
+          "uid": "l_zj5a4p0bzp"
+        }
+      ],
+      "do": [
+        {
+          "set": {
+            "k": "entity_var",
+            "of": {
+              "k": "entity",
+              "id": "marta"
+            },
+            "name": "rep"
+          },
+          "to": {
+            "k": "enum",
+            "enum": "Rep",
+            "member": "friend",
+            "index": 3
+          }
+        },
+        {
+          "set": {
+            "k": "var",
+            "name": "inn.tab"
+          },
+          "to": {
+            "k": "mul",
+            "type": "float",
+            "a": {
+              "k": "var",
+              "name": "inn.tab"
+            },
+            "b": {
+              "k": "float",
+              "v": 0.5
+            }
+          }
+        }
+      ],
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_0m9br532bh",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "marta"
+      },
+      "variants": [
+        {
+          "uid": "l_wjjmg2n2c5"
+        }
+      ],
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_243v2kxb32",
+      "type": "call",
+      "target": "shared/barter",
+      "args": [
+        {
+          "name": "discount",
+          "value": {
+            "k": "rule",
+            "name": "haggle_bonus",
+            "args": [
+              {
+                "k": "entity",
+                "id": "marta"
+              }
+            ]
+          }
+        },
+        {
+          "name": "merchant",
+          "value": {
+            "k": "entity",
+            "id": "marta"
+          }
+        }
+      ],
+      "next": "n_q7d9yb9jgv"
+    },
+    {
+      "uid": "n_q7d9yb9jgv",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "marta"
+      },
+      "variants": [
+        {
+          "uid": "l_60nysnyydw",
+          "when": {
+            "k": "eq",
+            "a": {
+              "k": "result"
+            },
+            "b": {
+              "k": "str",
+              "v": "bought"
+            }
+          }
+        },
+        {
+          "uid": "l_2z55kzpepm"
+        }
+      ],
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_nqwpyhd6q2",
+      "type": "call",
+      "target": "inn/ledger_quest",
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_qm4aps4cev",
+      "type": "line",
+      "when": {
+        "k": "ge",
+        "type": "enum",
+        "a": {
+          "k": "var",
+          "name": "quest.ledger"
+        },
+        "b": {
+          "k": "enum",
+          "enum": "Stage",
+          "member": "active",
+          "index": 2
+        }
+      },
+      "speaker": {
+        "k": "entity",
+        "id": "marta"
+      },
+      "variants": [
+        {
+          "uid": "l_febcvbmqsr"
+        }
+      ],
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_4mytctzv0j",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "marta"
+      },
+      "pick": "random",
+      "variants": [
+        {
+          "uid": "l_bk6zr5vhfc"
+        },
+        {
+          "uid": "l_8bv6baa6fa"
+        },
+        {
+          "uid": "l_cpd2awd834"
+        }
+      ],
+      "next": "n_3as0zg1p4c"
+    },
+    {
+      "uid": "n_3as0zg1p4c",
+      "type": "end",
+      "result": "left"
+    },
+    {
+      "uid": "n_2wk02dzmfr",
+      "type": "call",
+      "target": "inn/raid_reaction",
+      "next": "n_p5yj04vdd3"
+    },
+    {
+      "uid": "n_p5yj04vdd3",
+      "type": "select",
+      "pick": "first",
+      "cases": [
+        {
+          "when": {
+            "k": "eq",
+            "a": {
+              "k": "result"
+            },
+            "b": {
+              "k": "str",
+              "v": "bar_the_door"
+            }
+          },
+          "next": "n_6hkk0qw0am"
+        },
+        {
+          "when": {
+            "k": "eq",
+            "a": {
+              "k": "result"
+            },
+            "b": {
+              "k": "str",
+              "v": "steady"
+            }
+          },
+          "next": "n_4vw2m4y2ds"
+        },
+        {
+          "next": "n_mtrybh54dg"
+        }
+      ]
+    },
+    {
+      "uid": "n_6hkk0qw0am",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "marta"
+      },
+      "variants": [
+        {
+          "uid": "l_5vshyehbbz"
+        }
+      ],
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_4vw2m4y2ds",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "marta"
+      },
+      "variants": [
+        {
+          "uid": "l_d3wdr0z6gw"
+        }
+      ],
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_mtrybh54dg",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "marta"
+      },
+      "variants": [
+        {
+          "uid": "l_h7sv05932p",
+          "direction": "quiet, worried"
+        }
+      ],
+      "next": "n_j5scyvzeqb"
+    },
+    {
+      "uid": "n_gfs31c5x8t",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "marta"
+      },
+      "variants": [
+        {
+          "uid": "l_1vd0wsfx51",
+          "direction": "catching her breath after the interruption"
+        }
+      ],
+      "next": "n_cbc7pwv6st"
+    },
+    {
+      "uid": "n_cbc7pwv6st",
+      "type": "end"
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "uid": "c_75gwcvb6vt",
+  "title": "The torn ledger",
+  "kind": "topic",
+  "entries": {
+    "start": "n_h2fmg3feaa"
+  },
+  "nodes": [
+    {
+      "uid": "n_h2fmg3feaa",
+      "type": "select",
+      "cases": [
+        {
+          "uid": "k_g9878599bp",
+          "when": "quest.ledger == Stage.done",
+          "next": "n_44fdsz81cz"
+        },
+        {
+          "uid": "k_tet2768dg4",
+          "when": "quest.ledger >= Stage.offered and has_item(ledger)",
+          "next": "n_cq5q117qgg"
+        },
+        {
+          "uid": "k_weve46kxwx",
+          "next": "n_den13ahsm7"
+        }
+      ]
+    },
+    {
+      "uid": "n_den13ahsm7",
+      "type": "line",
+      "speaker": "marta",
+      "variants": [
+        {
+          "uid": "l_61rs5nqce4",
+          "text": "Ledger? Only one I know is mine, and it balances. Mostly."
+        }
+      ],
+      "do": [
+        {
+          "set": "quest.ledger",
+          "to": "Stage.offered"
+        }
+      ],
+      "next": "n_k2pky48cx2"
+    },
+    {
+      "uid": "n_cq5q117qgg",
+      "type": "line",
+      "speaker": "marta",
+      "variants": [
+        {
+          "uid": "l_2xzeqxqx2j",
+          "text": "That's my old ledger! Where on earth... no, don't tell me."
+        }
+      ],
+      "do": [
+        {
+          "cmd": "take_item",
+          "args": {
+            "item": "ledger",
+            "count": "item_count(ledger)"
+          }
+        },
+        {
+          "set": "quest.ledger",
+          "to": "Stage.done"
+        },
+        {
+          "set": "marta.rep",
+          "to": "Rep.ally"
+        },
+        {
+          "set": "coins",
+          "op": "+=",
+          "to": "10"
+        }
+      ],
+      "next": "n_k2pky48cx2"
+    },
+    {
+      "uid": "n_44fdsz81cz",
+      "type": "line",
+      "speaker": "marta",
+      "variants": [
+        {
+          "uid": "l_1w0sjm67gk",
+          "text": "You've done enough. Drink's on me, once."
+        }
+      ],
+      "next": "n_k2pky48cx2"
+    },
+    {
+      "uid": "n_k2pky48cx2",
+      "type": "end"
+    }
+  ]
+}

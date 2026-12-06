@@ -1,0 +1,74 @@
+{
+  "l_2h5wze68ws": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Here. Take it."
+      }
+    ]
+  },
+  "l_75ma5tek4v": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Six. The price is the price."
+      }
+    ]
+  },
+  "l_bv48xesk7j": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Six? For a room over a taproom?"
+      }
+    ]
+  },
+  "l_rjvaw2cyyf": {
+    "parts": [
+      {
+        "k": "plural",
+        "e": {
+          "k": "param",
+          "name": "nights"
+        },
+        "cases": {
+          "one": [
+            {
+              "k": "lit",
+              "v": "One night"
+            }
+          ],
+          "other": [
+            {
+              "k": "hash"
+            },
+            {
+              "k": "lit",
+              "v": " nights"
+            }
+          ]
+        }
+      },
+      {
+        "k": "lit",
+        "v": ", six coins a night. Up front."
+      }
+    ]
+  },
+  "l_t9hq4bv62t": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Fine. Five. Don't tell Dov."
+      }
+    ]
+  },
+  "l_yc87ev78qb": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Too rich for me."
+      }
+    ]
+  }
+}

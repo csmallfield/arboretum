@@ -1,3 +1,8 @@
+/*
+ * store/themeStore.ts — dark / light theme, persisted in localStorage and
+ * applied to <html data-theme> (tokens.css switches on it) before first paint.
+ */
+
 import { create } from 'zustand'
 
 type Theme = 'dark' | 'light'

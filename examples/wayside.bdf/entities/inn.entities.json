@@ -1,0 +1,60 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "entities": {
+    "ale": {
+      "type": "Item",
+      "fields": {
+        "name": "Mug of ale",
+        "price": 2
+      }
+    },
+    "dov": {
+      "type": "Character",
+      "fields": {
+        "name": "Old Dov",
+        "voice": "dov"
+      },
+      "variables": {
+        "rep": "wary"
+      }
+    },
+    "ledger": {
+      "type": "Item",
+      "fields": {
+        "name": "Torn ledger",
+        "price": 0
+      }
+    },
+    "marta": {
+      "type": "Character",
+      "fields": {
+        "name": "Marta Vell",
+        "voice": "marta"
+      },
+      "note": "Runs the Wayside; sharp, fair, tired."
+    },
+    "oskar": {
+      "type": "Character",
+      "fields": {
+        "name": "Oskar",
+        "voice": "oskar"
+      }
+    },
+    "room_key": {
+      "type": "Item",
+      "fields": {
+        "name": "Room key",
+        "price": 6
+      }
+    },
+    "traveller": {
+      "type": "Character",
+      "player": true,
+      "fields": {
+        "name": "Traveller",
+        "voice": "pc"
+      }
+    }
+  }
+}

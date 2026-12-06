@@ -1,0 +1,211 @@
+{
+  "uid": "c_82bgygsfdt",
+  "address": "inn/room_for_night",
+  "kind": "topic",
+  "params": {
+    "nights": {
+      "type": "int",
+      "default": 1
+    }
+  },
+  "entries": {
+    "start": "n_ht8pqkq8vt"
+  },
+  "nodes": [
+    {
+      "uid": "n_ht8pqkq8vt",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "marta"
+      },
+      "variants": [
+        {
+          "uid": "l_rjvaw2cyyf"
+        }
+      ],
+      "next": "n_r50vgx9yv0"
+    },
+    {
+      "uid": "n_r50vgx9yv0",
+      "type": "choice",
+      "options": [
+        {
+          "uid": "l_2h5wze68ws",
+          "when": {
+            "k": "ge",
+            "type": "number",
+            "a": {
+              "k": "game",
+              "name": "coins"
+            },
+            "b": {
+              "k": "mul",
+              "type": "int",
+              "a": {
+                "k": "param",
+                "name": "nights"
+              },
+              "b": {
+                "k": "int",
+                "v": 6
+              }
+            }
+          },
+          "if_unavailable": "lock",
+          "next": "n_r29wm2sew4"
+        },
+        {
+          "uid": "l_bv48xesk7j",
+          "once": true,
+          "next": "n_zx5v2ks7za",
+          "tags": [
+            "tone:dry"
+          ]
+        },
+        {
+          "uid": "l_yc87ev78qb",
+          "next": "n_cyvg2by87f"
+        }
+      ]
+    },
+    {
+      "uid": "n_r29wm2sew4",
+      "type": "do",
+      "do": [
+        {
+          "set": {
+            "k": "game",
+            "name": "coins"
+          },
+          "to": {
+            "k": "sub",
+            "type": "int",
+            "a": {
+              "k": "game",
+              "name": "coins"
+            },
+            "b": {
+              "k": "mul",
+              "type": "int",
+              "a": {
+                "k": "param",
+                "name": "nights"
+              },
+              "b": {
+                "k": "int",
+                "v": 6
+              }
+            }
+          }
+        },
+        {
+          "set": {
+            "k": "var",
+            "name": "inn.room_paid"
+          },
+          "to": {
+            "k": "bool",
+            "v": true
+          }
+        },
+        {
+          "cmd": "give_item",
+          "args": [
+            {
+              "name": "item",
+              "value": {
+                "k": "entity",
+                "id": "room_key"
+              }
+            },
+            {
+              "name": "count",
+              "value": {
+                "k": "int",
+                "v": 1
+              }
+            }
+          ]
+        }
+      ],
+      "next": "n_wsqvg8c3c2"
+    },
+    {
+      "uid": "n_zx5v2ks7za",
+      "type": "check",
+      "model": "d20",
+      "input": {
+        "k": "game",
+        "name": "stats.grit"
+      },
+      "difficulty": {
+        "k": "int",
+        "v": 15
+      },
+      "retry": "never",
+      "outcomes": {
+        "failure": "n_7255qh53kb",
+        "success": "n_z7ab31hfwf"
+      }
+    },
+    {
+      "uid": "n_z7ab31hfwf",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "marta"
+      },
+      "variants": [
+        {
+          "uid": "l_t9hq4bv62t"
+        }
+      ],
+      "do": [
+        {
+          "set": {
+            "k": "var",
+            "name": "inn.tab"
+          },
+          "to": {
+            "k": "div",
+            "type": "float",
+            "a": {
+              "k": "var",
+              "name": "inn.tab"
+            },
+            "b": {
+              "k": "int",
+              "v": 3
+            }
+          }
+        }
+      ],
+      "next": "n_r50vgx9yv0"
+    },
+    {
+      "uid": "n_7255qh53kb",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "marta"
+      },
+      "variants": [
+        {
+          "uid": "l_75ma5tek4v"
+        }
+      ],
+      "next": "n_r50vgx9yv0"
+    },
+    {
+      "uid": "n_wsqvg8c3c2",
+      "type": "end",
+      "result": "rented"
+    },
+    {
+      "uid": "n_cyvg2by87f",
+      "type": "end",
+      "result": "refused"
+    }
+  ]
+}

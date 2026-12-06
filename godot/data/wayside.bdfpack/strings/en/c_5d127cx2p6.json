@@ -1,0 +1,51 @@
+{
+  "l_3v89yxe976": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "The Wayside. Last roof for twenty miles."
+      }
+    ]
+  },
+  "l_nt6bg6e2q8": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Any news on the road?"
+      }
+    ]
+  },
+  "l_pqx4p1w7cg": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Where exactly am I?"
+      }
+    ]
+  },
+  "l_s6p7jz3fzk": {
+    "parts": [
+      {
+        "k": "select",
+        "e": {
+          "k": "game",
+          "name": "world.weather"
+        },
+        "cases": {
+          "other": [
+            {
+              "k": "lit",
+              "v": "Carts from the east. Slow ones."
+            }
+          ],
+          "storm": [
+            {
+              "k": "lit",
+              "v": "Nobody's on the road in this."
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

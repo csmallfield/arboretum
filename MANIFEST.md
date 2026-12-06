@@ -1,109 +1,202 @@
 # Arboretum — architecture
 
-How the editor is put together and where things live. For what it does and how
-to run it see [`README.md`](README.md); for how a conversation plays see
-[`docs/runtime-semantics.md`](docs/runtime-semantics.md).
+How the editor is put together and where things live. For what it does and
+how to run it see [`README.md`](README.md); for the format see
+[`docs/bdf-0.4-spec.md`](docs/bdf-0.4-spec.md); for the library's API see
+[`src/bdf4/README.md`](src/bdf4/README.md).
 
-## The keystone decision
+## The keystone decisions
 
-**The validator's composed model is the editor's runtime model.** The store
-holds exactly what `compose()` produces — flat `Record<Key, …>` maps of
-entries, assets and conversations plus a `LinkRec[]`, keyed `"module:id"`.
-There is no card/entity/instance triple: a canvas node *is* one BDF dialogue
-entry. `compose.ts` and `decompose.ts` are the load/save boundary; everything
-between mutates the composed model directly.
+1. **The files are the model.** The source of truth is the set of project
+   files as parsed JSON — exactly the shapes `src/bdf4/types.ts` describes
+   (`project.json`, schema, entities, rules, conversations, layouts). There
+   is no editor-specific model. Everything derived — the loaded `Project`,
+   its indexes, the diagnostics, the pack Playtest runs — is computed from
+   the files by the library.
+2. **One way to change anything.** `ProjectDoc.apply([{ path, value }],
+   label)` replaces whole file values (new objects; nothing is mutated in
+   place), records one undo step, marks the files dirty, and refreshes the
+   derived data incrementally through the library's `Workspace`. Every
+   editing operation is a function in `src/editor/doc/edits.ts` that
+   computes new file values (with the library's pure helpers) and makes one
+   `apply`; `batch(label, fn)` folds several into one step, and a coalescing
+   key folds a typing burst into one. An operation whose result the loader
+   would reject structurally is refused, not applied.
+3. **The library does the format.** Validation, indexes and find-usages,
+   routing (`routesOf`), auto-layout, canonical text, the runtime, dispatch
+   explanation — all in `src/bdf4/` with tests. The app never re-derives
+   what a node's outputs are or whether something is valid.
 
 ```
-ProjectFiles (on-disk BDF)
-   │  projectGuard → compose()                decompose()  │
-   ▼                                                       ▲
-ComposedModel ──► projectStore (the spine) ──► save / export / autosave
-   │                   ├─ positions · backdrops · idCounters · entryMeta  (x-editor overlay)
-   │                   └─ undo/redo via structuredClone snapshots
-   ├─► validate()  ──► validationStore ──► Problems panel + node badges
-   └─► DialogueRuntime ──► playStore ──► Playtest panel
+directory (FS Access / OPFS) ─ readProject ─► ProjectDoc ◄─ working copy (IndexedDB)
+                                               │  apply(changes) → undo step, dirty marks
+                                               ▼
+                                   bdf4 Workspace (incremental)
+                                   project · index · diagnostics
+                    ┌──────────────────┼─────────────────────┬────────────────┐
+                    ▼                  ▼                     ▼                ▼
+             project tree       canvas (graph.ts)        problems       PlayController
+             inspector          layout edits ─► apply                 (buildPack → Runtime
+                                                                        + MockHost)
+saveProject ◄── dirty files, canonical text (workspace.textOf)
 ```
 
-Both `validate()` and `DialogueRuntime` sit on the same expression engine
-(`lib/expr.ts`), so the editor can never flag as valid something the runtime
-reads differently.
+### Incremental refresh
+
+`Workspace.set(path, value)` (`src/bdf4/workspace.ts`) re-reads only the
+changed file. A layout edit re-runs that conversation's layout checks; a
+conversation edit swaps its contribution to the index and re-checks it,
+plus its callers when its *surface* changed (uid, kind, partner, memory,
+entries, roles, params, the shape of its start Choice) and whoever names a
+uid that appeared or disappeared (`index.uidRefs`). Schema, entities and
+rules re-merge and re-check everything, without re-parsing — except an
+edit that only changes docs or notes, which swaps the declarations in place
+and re-runs the project-wide declaration checks (1.4 ms per keystroke at
+2,000 conversations, against ~1 s). A strings file (translations) re-checks
+only its conversation. A change touching more than twelve files (a rename)
+re-reads them and refreshes once (`setMany`: 0.9 s for 311 files). A test proves
+the diagnostics always equal a full `validateProject(loadProject())` after
+every kind of edit and every negative fixture applied and reverted.
+Measured on 2,000 conversations / 41,500 nodes
+(`src/editor/__tests__/scale.test.ts`): a layout edit ~8 ms, a content edit
+~5 ms, a keystroke in a field ~5 ms, creating a wired node ~15–35 ms,
+copy + paste ~25–35 ms, delete ~13 ms, undo / redo ~10 ms — each asserted
+under 50 ms, with incremental diagnostics asserted equal to a full
+recompute.
+
+Fields commit when typing pauses (250 ms), on blur, and before undo, save,
+the working-copy flush and Playtest (`lib/pendingEdits.ts`): a commit
+re-validates the conversation and re-renders the canvas, which in a
+300-node conversation costs more than a frame, so it is not done per
+keystroke.
 
 ## Layout
 
 ```
 src/
-  types/
-    bdf.ts            on-disk shapes (the authoritative description of the format)
-    model.ts          ComposedModel, roles, ports
-  lib/                pure logic — no React, no stores
-    compose · decompose     load/save boundary
-    projectGuard            shape check on untrusted input before compose
-    expr                    expression language: tokenizer, parser, evaluator, text templates
-    builtins                the engine functions (signature, arity, doc)
-    validate                live validation, on the parser
-    runtime                 reference interpreter (what Playtest and an engine port follow)
-    nodeKinds               authoring presets over the five roles; migration of older sets
-    ports · layout · nodeMetrics · geometry · viewGraph · edgeRegistry · viewportMath
-    setEffect               structured face of a Set node's effect string
-    templatePresets · exampleProject · idAllocator · world
-    __tests__/              round-trip, expressions, runtime, store behaviour, node kinds
-  store/
-    projectStore      THE SPINE: model + overlay + every mutation
-    validationStore · historyStore · snapshot
-    playStore         the Playtest session
-    graphStore · selectionStore · viewerStore · connectStore
-    themeStore · toastStore · tooltipStore · editorSignalStore
-  hooks/
-    useProjectFiles   persistence: autosave, import, save in place, engine export
-    useNodeDrag · useLongPress · useMediaQuery
+  bdf4/                     the format library (pure: no React, relative imports)
+  editor/                   the editor's logic — no React; tested in node
+    doc/
+      ProjectDoc.ts         files, apply / undo / redo, dirty, working copy
+      ops.ts                layout edits as pure functions (positions, backdrops, notes, collapsed, scenarios)
+      edits.ts              every editing operation (nodes, wiring, rows, entries, conversations, extract, board items, scenarios, quick fixes)
+      declEdits.ts          declarations, entities, rules, project.json and declaration files (plain edits + the library's refactorings)
+    persistence/
+      directory.ts          ProjectDirectory interface + in-memory implementation
+      fsAccess.ts           over a FileSystemDirectoryHandle (picked folder or OPFS)
+      idb.ts                tiny IndexedDB key-value store
+      session.ts            readProject, saveProject, WorkingCopyStore
+      example.ts            Wayside embedded with import.meta.glob ?raw
+      templates.ts          File ▸ New project: the empty starter and the Wayside copy
+    graph/
+      shapes.ts             node geometry: header/row sizes, port offsets, height estimate (one place)
+      graph.ts              a conversation as a canvas graph; editor-placed (virtual) positions
+      heights.ts            measured node heights
+      diagnosticIndex.ts    diagnostics filed per conversation / node / scenario
+    play/
+      PlayController.ts     Playtest: start points, transcript, inputs, replay, state, tools, save-as-scenario, locale
+      tryRule.ts            "try it" for a rule: against the running Playtest, else the defaults
+    search/textIndex.ts     the open project's text index (bdf4 search.ts), synced lazily
+      defaults.ts           a sensible partner and roles for a start
+    __tests__/              doc, persistence, play, scale (+ synthetic project generator)
+  store/                    Zustand bindings
+    projectStore.ts         the open ProjectDoc; open / save / revert; autosave
+    viewStore.ts            open conversation, back/forward, selection, inspector target, panels, centre documents (tabs),
+                            return-wire toggle, a pending Call/Jump, usages shown
+    dialogStore.ts          the app's own dialogs (never prompt/confirm/alert)
+    usageActions.ts         Find usages / Rename… wherever a name appears
+    playStore.ts            the PlayController, run options, stale flag
+    canvasActions.ts        canvas gestures → layout edits (one undo step each)
+    editActions.ts          editing gestures → edits.ts (auto-connect, clipboard, delete with Undo toast, nudge, reorder, quick fix)
+    viewerStore · themeStore · toastStore    (salvaged)
+  hooks/                    useProject (revision-aware reads), useItemDrag, useSpeakerLabel, useLongPress
+  lib/                      viewportMath, geometry (wire beziers, backward U loops), canvasRegistry (gesture geometry),
+                            wireDrag (port-to-node wiring), exprTokens (syntax colouring), pendingEdits (field drafts),
+                            drafts (a line's text as typed, shown on the canvas before the commit)
   components/
-    Toolbar · LeftPanel · Canvas (Backdrop, EdgeLayer, Node, PortalNode)
-    Inspector (ExpressionInput, NameInput) · ProblemsPanel · PlayPanel
-    AtomStrip · TabMenu · ContextMenu · TemplatePicker · Toast · Tooltip
+    Toolbar/  ProjectTree/ (+ ConversationDialog)  Canvas/ (+ AddNodeMenu, create)
+    Node/ (NodeView, Rows, Bodies, Chips, meta, InPlace, portDrag)
+    EdgeLayer/  Backdrop/  Scenario/ (cards, notes)  ConversationHeader/  StatusLine/
+    Fields/ (CodeField: coloured, checked, completing expression / text field; Fields: typed inputs, pickers)
+    Inspector/ (Inspector, NodeInspector, ActionsEditor, ConversationEditor, ScenarioEditor,
+                BoardInspector, WireInspector, members, goTo)
+    Docs/ (DocView + DocTabs, parts/common, VariablesDoc, VariableForm, EnumsDoc, CallablesDoc, ArgsEditor,
+           CheckModelsDoc, TagsDoc, TypesDoc, EntitiesDoc, RulesDoc, SettingsDoc, LineSheet)
+    SearchPanel/  Dialog/  Canvas/TargetPrompt
+    ProblemsPanel/  PlayPanel/ (PlayPanel, Transcript, Prompt, StateTab, ToolsTab, ValueInput)
+    QuickOpen/  ContextMenu/  Toast/  Code/
+  styles/                   tokens.css (dark + light), globals.css
 ```
 
-## Roles and node kinds
+## Canvas
 
-The format has five roles: `say`, `choice`, `hub`, `branch`, `silent`. Older
-role names (`line`, `condition`, `switch`, `set`, `event`, `jump`) are mapped
-on load by `normalizeRole`.
+- The world is a transformed div; a store subscription writes the
+  transform and the grid's background directly, so panning never renders
+  React. The set of items in view (plus a margin) is recomputed on viewport
+  changes and only a change of that set renders.
+- Node geometry is computed from data (`shapes.ts`): single-output nodes
+  carry their port in the header; Choice options, Select cases and Check
+  outcomes are fixed-height rows each with a port; free content is below and
+  never moves a port. The edge layer and auto-layout use the same numbers,
+  and `Node.module.css` reads them as CSS variables set from those
+  constants.
+- Return stubs: the canvas decides which wires are returns (a back edge to
+  a Choice from the library's `backEdges`, or a backward wire longer than
+  900 world units) and the edge layer draws them as a stub and a chip; the
+  target's NodeView shows "returns: N". Drags update stub and chip
+  imperatively like any wire.
+- Drags (nodes, scenarios, backdrops, notes) write transforms and wire
+  paths directly during the gesture (`lib/canvasRegistry.ts`) and commit
+  once. A wire drag from a port is imperative too (`lib/wireDrag.ts`): a
+  temporary path in the edge layer, the node under the pointer marked as
+  the drop target; one `connect` (or `createNode` on empty canvas) at the
+  end.
+- Ports are named by stable ids from the library (`portsOf`: `next`,
+  `option:<uid>`, `case:<uid>`, `otherwise`, `outcome:<name>`, `jump`), so
+  a reorder or an edit never re-points a wire. A wire going backwards is
+  drawn as a U under the nodes.
+- A node the editor creates gets a position written with it (beside its
+  source, or at the canvas centre), so nothing moves; if it lands off
+  screen the view pans by the minimum to show it. Nodes the layout file does not place are placed by the library's
+  `placeMissing()` and written with the first move in that conversation.
 
-Authors pick a **node kind** — Say, Ask, Check, Hub, Branch, Jump, Set, Event —
-which is a role plus the inspector fields it exposes plus a colour. Kinds are
-editor opinion, stored in the template (`node_kinds`) and stamped per entry in
-`x-editor.entryMeta`; the engine only ever sees roles.
+## Documents
 
-## Persistence
+Every editor of what is not a conversation graph is a document tab in the
+centre (`viewStore.openDoc`); the canvas is the first tab and the inspector
+is hidden while a document is shown. A document is a list and a detail
+form built from the same field components; edits are `declEdits.ts` (one
+`apply` each), renames and argument changes the library's refactorings,
+usages the library's `findUsages`. A type change is previewed with
+`ProjectDoc.trial` (applied to the workspace and taken back).
 
-- **Autosave** to `localStorage` (one slot, debounced) so a refresh is safe.
-- **Save / Save as** write one round-trippable `.bundle.bdf.json`. Chromium
-  browsers write the file in place through the File System Access API; others
-  download it.
-- **Import** takes a bundle, or loose BDF modules assembled by `kind`. Input
-  is shape-checked first; non-fatal load notes (duplicate ids, module
-  mismatches) appear in the Problems panel.
-- **Export for engine** strips `x-editor` and canvas positions.
+## Playtest
 
-## Deliberate deviations from the original design
+`PlayController` builds the project as it is (`buildPack(project, { debug:
+true })`), runs the library's `Runtime` with the library's `MockHost`, and
+records a transcript. Determinism makes step back work: the state a run
+starts from is captured (save blob, host values, ephemeral entities), every
+input after that is recorded, and step back replays all but the last
+decision from that baseline with the same seed. Keep-state carries a run's
+end state into the next run (across rebuilds, since restore tolerates
+changed content).
 
-1. **Overlay lives in `projectStore`**, not a separate editor store, so one
-   undo snapshot captures model and layout together.
-2. **Single-file bundle** rather than a per-module split on disk; the `.bdfdb`
-   SQLite path is not built.
-3. **Portal nodes** (cross-conversation link targets) are positioned
-   deterministically and are not draggable.
-4. **Backdrops** are plain `{id, title, note, color, position, size}`.
+## Tests
 
-## Known limits
+`npm run test` (Vitest, node): the library's suites (`src/bdf4/__tests__/`,
+including workspace, auto-layout, identity, refactorings and the editing
+helpers) and the editor's (`src/editor/__tests__/`: document, every edit
+operation with undo / redo round trips and a property test of hundreds of
+random edits that must stay loadable, canonical and incrementally valid,
+persistence against an in-memory directory and files changed on disk, the
+Playtest controller, the scale test). The UI is verified in
+a real browser with Playwright scripts outside the repo (they drive the
+OPFS-backed folder path through `window.__arboretum`).
 
-- Validation and undo both work on the whole model per mutation: fine at the
-  scale of the bundled projects (tens of entries), untested at thousands.
-- `Inspector.tsx` and `projectStore.ts` are large single files.
-- Touch can pan, pinch and create, but not draw wires.
-- Cross-graph navigation is click-a-portal only: no breadcrumb or back.
+## Salvaged from the 0.3 editor
 
-## Verifying
-
-```
-npm run check     # eslint · vitest · tsc -b && vite build
-```
+Design tokens and global styles; the canvas's pan/zoom/pinch maths and
+viewer store; the wire bezier geometry and the imperative drag-with-wires
+technique; backdrops (move with contents, resize); context menu; toast; the
+Tab menu shell (now quick open); theme store; long-press hook. Everything
+that encoded 0.3 is gone (git history keeps it).

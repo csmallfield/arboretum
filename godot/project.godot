@@ -6,8 +6,8 @@ config_version=5
 
 [application]
 
-config/name="BDF Player"
-config/description="Plays Arboretum BDF branching-dialogue projects; includes the reference conformance check."
+config/name="BDF 0.4 · Wayside"
+config/description="The BDF 0.4 runtime for Godot and a small sample game (Wayside) that uses every part of the engine contract; includes the reference conformance check."
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 config/icon="res://icon.svg"

@@ -1,0 +1,77 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "uid": "c_5m9pezretd",
+  "title": "Any patron, when spoken to",
+  "kind": "scene",
+  "partner": "ref:Character",
+  "memory": "per_partner",
+  "dispatch": {
+    "entity": "Character",
+    "tags": [
+      "talk"
+    ],
+    "priority": 0
+  },
+  "entries": {
+    "start": "n_8xv02g82wn"
+  },
+  "nodes": [
+    {
+      "uid": "n_8xv02g82wn",
+      "type": "line",
+      "speaker": "partner",
+      "pick": "random",
+      "variants": [
+        {
+          "uid": "l_yzdzcgkfq5",
+          "text": "Mm?"
+        },
+        {
+          "uid": "l_gr8mrtxxnk",
+          "text": "Busy."
+        },
+        {
+          "uid": "l_d3sd15njx7",
+          "when": "partner.rep >= Rep.friend",
+          "text": "Sit, sit. {pc.name}, isn't it?"
+        }
+      ],
+      "next": "n_2pgnghbvdq"
+    },
+    {
+      "uid": "n_2pgnghbvdq",
+      "type": "select",
+      "pick": "cycle",
+      "cases": [
+        {
+          "uid": "k_bscse94xq4",
+          "next": "n_gfy4nv6qdj"
+        },
+        {
+          "uid": "k_tfh4y25v4t",
+          "next": "n_s8kqz7ksey"
+        }
+      ]
+    },
+    {
+      "uid": "n_gfy4nv6qdj",
+      "type": "line",
+      "speaker": "partner",
+      "variants": [
+        {
+          "uid": "l_5q2xmar5kr",
+          "text": "Hm."
+        }
+      ],
+      "next": "n_s8kqz7ksey",
+      "tags": [
+        "gesture:shrug"
+      ]
+    },
+    {
+      "uid": "n_s8kqz7ksey",
+      "type": "end"
+    }
+  ]
+}

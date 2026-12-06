@@ -1,0 +1,126 @@
+{
+  "uid": "c_nf2xc1cbqp",
+  "address": "inn/raid_reaction",
+  "kind": "logic",
+  "partner": "Character",
+  "entries": {
+    "start": "n_xp9a43xx6c"
+  },
+  "nodes": [
+    {
+      "uid": "n_xp9a43xx6c",
+      "type": "select",
+      "pick": "first",
+      "cases": [
+        {
+          "when": {
+            "k": "eq",
+            "a": {
+              "k": "entity_game",
+              "of": {
+                "k": "entity",
+                "id": "raid"
+              },
+              "name": "stage"
+            },
+            "b": {
+              "k": "enum",
+              "enum": "EventStage",
+              "member": "at_gates",
+              "index": 3
+            }
+          },
+          "next": "n_dnh84fa4sx"
+        },
+        {
+          "when": {
+            "k": "ge",
+            "type": "enum",
+            "a": {
+              "k": "entity_var",
+              "of": {
+                "k": "partner"
+              },
+              "name": "rep"
+            },
+            "b": {
+              "k": "enum",
+              "enum": "Rep",
+              "member": "friend",
+              "index": 3
+            }
+          },
+          "next": "n_0c17xhyc9f"
+        },
+        {
+          "next": "n_429pcgv792"
+        }
+      ]
+    },
+    {
+      "uid": "n_dnh84fa4sx",
+      "type": "do",
+      "do": [
+        {
+          "cmd": "play_sound",
+          "args": [
+            {
+              "name": "cue",
+              "value": {
+                "k": "str",
+                "v": "alarm_bell"
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "play_sound",
+          "args": [
+            {
+              "name": "cue",
+              "value": {
+                "k": "str",
+                "v": "shutters"
+              }
+            }
+          ],
+          "at": "end"
+        }
+      ],
+      "next": "n_1v8tn2wzkz"
+    },
+    {
+      "uid": "n_429pcgv792",
+      "type": "check",
+      "model": "threshold",
+      "input": {
+        "k": "game",
+        "name": "stats.grit"
+      },
+      "difficulty": {
+        "k": "int",
+        "v": 3
+      },
+      "retry": "always",
+      "outcomes": {
+        "failure": "n_wh489sdyym",
+        "success": "n_0c17xhyc9f"
+      }
+    },
+    {
+      "uid": "n_1v8tn2wzkz",
+      "type": "end",
+      "result": "bar_the_door"
+    },
+    {
+      "uid": "n_0c17xhyc9f",
+      "type": "end",
+      "result": "steady"
+    },
+    {
+      "uid": "n_wh489sdyym",
+      "type": "end",
+      "result": "worried"
+    }
+  ]
+}

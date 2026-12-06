@@ -1,0 +1,198 @@
+{
+  "uid": "c_75gwcvb6vt",
+  "address": "inn/ledger_quest",
+  "kind": "topic",
+  "entries": {
+    "start": "n_h2fmg3feaa"
+  },
+  "nodes": [
+    {
+      "uid": "n_h2fmg3feaa",
+      "type": "select",
+      "cases": [
+        {
+          "when": {
+            "k": "eq",
+            "a": {
+              "k": "var",
+              "name": "quest.ledger"
+            },
+            "b": {
+              "k": "enum",
+              "enum": "Stage",
+              "member": "done",
+              "index": 3
+            }
+          },
+          "next": "n_44fdsz81cz"
+        },
+        {
+          "when": {
+            "k": "and",
+            "a": {
+              "k": "ge",
+              "type": "enum",
+              "a": {
+                "k": "var",
+                "name": "quest.ledger"
+              },
+              "b": {
+                "k": "enum",
+                "enum": "Stage",
+                "member": "offered",
+                "index": 1
+              }
+            },
+            "b": {
+              "k": "call",
+              "fn": "has_item",
+              "args": [
+                {
+                  "k": "entity",
+                  "id": "ledger"
+                }
+              ]
+            }
+          },
+          "next": "n_cq5q117qgg"
+        },
+        {
+          "next": "n_den13ahsm7"
+        }
+      ]
+    },
+    {
+      "uid": "n_den13ahsm7",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "marta"
+      },
+      "variants": [
+        {
+          "uid": "l_61rs5nqce4"
+        }
+      ],
+      "do": [
+        {
+          "set": {
+            "k": "var",
+            "name": "quest.ledger"
+          },
+          "to": {
+            "k": "enum",
+            "enum": "Stage",
+            "member": "offered",
+            "index": 1
+          }
+        }
+      ],
+      "next": "n_k2pky48cx2"
+    },
+    {
+      "uid": "n_cq5q117qgg",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "marta"
+      },
+      "variants": [
+        {
+          "uid": "l_2xzeqxqx2j"
+        }
+      ],
+      "do": [
+        {
+          "cmd": "take_item",
+          "args": [
+            {
+              "name": "item",
+              "value": {
+                "k": "entity",
+                "id": "ledger"
+              }
+            },
+            {
+              "name": "count",
+              "value": {
+                "k": "call",
+                "fn": "item_count",
+                "args": [
+                  {
+                    "k": "entity",
+                    "id": "ledger"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "set": {
+            "k": "var",
+            "name": "quest.ledger"
+          },
+          "to": {
+            "k": "enum",
+            "enum": "Stage",
+            "member": "done",
+            "index": 3
+          }
+        },
+        {
+          "set": {
+            "k": "entity_var",
+            "of": {
+              "k": "entity",
+              "id": "marta"
+            },
+            "name": "rep"
+          },
+          "to": {
+            "k": "enum",
+            "enum": "Rep",
+            "member": "ally",
+            "index": 4
+          }
+        },
+        {
+          "set": {
+            "k": "game",
+            "name": "coins"
+          },
+          "to": {
+            "k": "add",
+            "type": "int",
+            "a": {
+              "k": "game",
+              "name": "coins"
+            },
+            "b": {
+              "k": "int",
+              "v": 10
+            }
+          }
+        }
+      ],
+      "next": "n_k2pky48cx2"
+    },
+    {
+      "uid": "n_44fdsz81cz",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "marta"
+      },
+      "variants": [
+        {
+          "uid": "l_1w0sjm67gk"
+        }
+      ],
+      "next": "n_k2pky48cx2"
+    },
+    {
+      "uid": "n_k2pky48cx2",
+      "type": "end"
+    }
+  ]
+}

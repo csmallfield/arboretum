@@ -1,0 +1,76 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "uid": "c_5d127cx2p6",
+  "title": "Small talk anyone can make",
+  "kind": "topic",
+  "partner": "ref:Character",
+  "memory": "per_partner",
+  "entries": {
+    "start": "n_q47syx4c32"
+  },
+  "nodes": [
+    {
+      "uid": "n_q47syx4c32",
+      "type": "choice",
+      "options": [
+        {
+          "uid": "l_nt6bg6e2q8",
+          "when": "world.weather != Weather.clear",
+          "text": "Any news on the road?",
+          "do": [
+            {
+              "set": "talk.asked",
+              "op": "+=",
+              "to": "1"
+            }
+          ],
+          "next": "n_ngqrq44hb4"
+        },
+        {
+          "uid": "l_pqx4p1w7cg",
+          "once": true,
+          "text": "Where exactly am I?",
+          "do": [
+            {
+              "cmd": "play_anim",
+              "args": {
+                "actor": "partner",
+                "clip": "'point_east'"
+              }
+            }
+          ],
+          "next": "n_vt5vjhhtgf"
+        }
+      ]
+    },
+    {
+      "uid": "n_ngqrq44hb4",
+      "type": "line",
+      "speaker": "partner",
+      "variants": [
+        {
+          "uid": "l_s6p7jz3fzk",
+          "text": "{world.weather, select, storm {Nobody's on the road in this.} other {Carts from the east. Slow ones.}}"
+        }
+      ],
+      "next": "n_063y10jmwk"
+    },
+    {
+      "uid": "n_vt5vjhhtgf",
+      "type": "line",
+      "speaker": "partner",
+      "variants": [
+        {
+          "uid": "l_3v89yxe976",
+          "text": "The Wayside. Last roof for twenty miles."
+        }
+      ],
+      "next": "n_063y10jmwk"
+    },
+    {
+      "uid": "n_063y10jmwk",
+      "type": "end"
+    }
+  ]
+}

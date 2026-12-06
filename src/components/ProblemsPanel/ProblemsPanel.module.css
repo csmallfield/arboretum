@@ -1,8 +1,9 @@
+/* ProblemsPanel.module.css — the bottom dock (the original editor's, with grouping and filters). */
 .panel {
   display: flex;
   flex-direction: column;
-  height: 200px;
-  flex: 0 0 200px;
+  height: 220px;
+  flex: 0 0 220px;
   background: var(--color-surface-base);
   border-top: 1px solid var(--color-border);
 }
@@ -21,14 +22,29 @@
   font-weight: 600;
   color: var(--color-text-primary);
 }
-.counts {
-  display: flex;
-  gap: var(--space-3);
-  font-family: var(--font-ui);
-  font-size: 0.78rem;
+.toggle {
+  font-size: 0.75rem; padding: 2px 8px; border-radius: var(--radius-full);
+  border: 1px solid var(--color-border); color: var(--color-text-muted); opacity: 0.7;
 }
-.errCount { color: var(--color-status-error); }
-.warnCount { color: var(--color-status-warning); }
+.toggle[aria-pressed="true"] { opacity: 1; }
+.toggle[data-severity="error"][aria-pressed="true"] { color: var(--color-status-error); border-color: var(--color-status-error); background: var(--color-status-error-surface); }
+.toggle[data-severity="warning"][aria-pressed="true"] { color: var(--color-status-warning); border-color: var(--color-status-warning); background: var(--color-status-warning-surface); }
+.toggle[data-severity="info"][aria-pressed="true"] { color: var(--color-text-secondary); border-color: var(--color-border-strong); background: var(--color-surface-inset); }
+.fileFilter {
+  margin-left: var(--space-2); font-size: 0.78rem; width: 180px;
+  color: var(--color-text-primary); background: var(--color-surface-inset);
+  border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 2px 8px;
+}
+.fileFilter:focus { border-color: var(--color-accent); }
+.group { display: flex; flex-direction: column; }
+.groupHead {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; gap: var(--space-2); align-items: center;
+  padding: 3px var(--space-4); font-family: var(--font-mono); font-size: 0.72rem;
+  color: var(--color-text-secondary); background: var(--color-surface-inset); border-bottom: 1px solid var(--color-border);
+}
+.groupCount { color: var(--color-text-muted); }
+.code { flex: 0 0 auto; font-family: var(--font-mono); font-size: 0.72rem; color: var(--color-text-secondary); }
 .closeBtn {
   margin-left: auto;
   background: none;
@@ -78,8 +94,9 @@
   font-size: 0.7rem;
   font-weight: 700;
 }
-.iconErr { background: var(--color-status-error-surface); color: var(--color-status-error); }
-.iconWarn { background: var(--color-status-warning-surface); color: var(--color-status-warning); }
+.icon_error { background: var(--color-status-error-surface); color: var(--color-status-error); }
+.icon_warning { background: var(--color-status-warning-surface); color: var(--color-status-warning); }
+.icon_info { background: var(--color-surface-inset); color: var(--color-text-muted); }
 
 .msg { flex: 1; color: var(--color-text-primary); }
 .target {
@@ -91,3 +108,11 @@
   padding: 2px var(--space-2);
   border-radius: var(--radius-sm);
 }
+.itemRow { display: flex; align-items: center; gap: 6px; padding-right: 8px; }
+.itemRow .item { flex: 1; min-width: 0; }
+.fix {
+  flex-shrink: 0; font-size: var(--text-2xs); font-weight: var(--weight-semibold); color: var(--color-text-on-accent);
+  background: var(--color-accent); border-radius: var(--radius-xs); padding: 2px 8px; white-space: nowrap;
+}
+.fix:hover { background: var(--color-accent-hover); }
+.fix:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 1px; }

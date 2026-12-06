@@ -1,6 +1,5 @@
 /*
- * Brainboard Global Styles
- * Imports token file, applies base reset, sets typography defaults.
+ * styles/globals.css — base reset and typography defaults (from Brainboard).
  * Component-specific styles live in their own CSS Modules.
  */
 
@@ -20,6 +19,12 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  /*
+   * Inter's contextual alternates turn "5x8" into "5×8": wrong inside uids, addresses and code, which
+   * appear everywhere (inspector, tree, canvas, inputs, completion lists). Off for every element, here
+   * and nowhere else (form controls do not inherit font features, so the universal rule is the one place).
+   */
+  font-feature-settings: 'calt' 0;
 }
 
 html {
@@ -113,7 +118,7 @@ body {
 
 /* --- Interactive base styles --- */
 
-button {
+button, select {
   font-family: var(--font-ui);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);

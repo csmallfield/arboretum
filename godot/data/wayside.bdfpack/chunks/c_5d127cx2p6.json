@@ -1,0 +1,111 @@
+{
+  "uid": "c_5d127cx2p6",
+  "address": "shared/common_topics",
+  "kind": "topic",
+  "partner": "Character",
+  "memory": "per_partner",
+  "entries": {
+    "start": "n_q47syx4c32"
+  },
+  "nodes": [
+    {
+      "uid": "n_q47syx4c32",
+      "type": "choice",
+      "options": [
+        {
+          "uid": "l_nt6bg6e2q8",
+          "when": {
+            "k": "ne",
+            "a": {
+              "k": "game",
+              "name": "world.weather"
+            },
+            "b": {
+              "k": "enum",
+              "enum": "Weather",
+              "member": "clear",
+              "index": 0
+            }
+          },
+          "do": [
+            {
+              "set": {
+                "k": "var",
+                "name": "talk.asked"
+              },
+              "to": {
+                "k": "add",
+                "type": "int",
+                "a": {
+                  "k": "var",
+                  "name": "talk.asked"
+                },
+                "b": {
+                  "k": "int",
+                  "v": 1
+                }
+              }
+            }
+          ],
+          "next": "n_ngqrq44hb4"
+        },
+        {
+          "uid": "l_pqx4p1w7cg",
+          "once": true,
+          "do": [
+            {
+              "cmd": "play_anim",
+              "args": [
+                {
+                  "name": "actor",
+                  "value": {
+                    "k": "partner"
+                  }
+                },
+                {
+                  "name": "clip",
+                  "value": {
+                    "k": "str",
+                    "v": "point_east"
+                  }
+                }
+              ],
+              "wait": true
+            }
+          ],
+          "next": "n_vt5vjhhtgf"
+        }
+      ]
+    },
+    {
+      "uid": "n_ngqrq44hb4",
+      "type": "line",
+      "speaker": {
+        "k": "partner"
+      },
+      "variants": [
+        {
+          "uid": "l_s6p7jz3fzk"
+        }
+      ],
+      "next": "n_063y10jmwk"
+    },
+    {
+      "uid": "n_vt5vjhhtgf",
+      "type": "line",
+      "speaker": {
+        "k": "partner"
+      },
+      "variants": [
+        {
+          "uid": "l_3v89yxe976"
+        }
+      ],
+      "next": "n_063y10jmwk"
+    },
+    {
+      "uid": "n_063y10jmwk",
+      "type": "end"
+    }
+  ]
+}
