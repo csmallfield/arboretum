@@ -1,0 +1,14 @@
+{
+  "width": 380,
+  "height": 82,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**interrupt: suspend** — an interruption parks this conversation instead of ending it."
+    },
+    {
+      "n": 2,
+      "label": "**on resume**: an entry played when it comes back."
+    }
+  ]
+}

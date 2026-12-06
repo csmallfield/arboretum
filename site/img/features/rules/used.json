@@ -1,0 +1,10 @@
+{
+  "width": 667,
+  "height": 186,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The rules called like functions: `ferry.safe()` gates the Line, `ferry.fare(ferry.trips)` fills its text."
+    }
+  ]
+}

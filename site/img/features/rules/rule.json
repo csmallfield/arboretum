@@ -1,0 +1,18 @@
+{
+  "width": 788,
+  "height": 452,
+  "legend": [
+    {
+      "n": 1,
+      "label": "A typed **param**, *trips*: callers pass it, like a function argument."
+    },
+    {
+      "n": 2,
+      "label": "The expression, checked against **returns**."
+    },
+    {
+      "n": 3,
+      "label": "**try it**: evaluated with *trips = 7* against the defaults (or the running Playtest)."
+    }
+  ]
+}

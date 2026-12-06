@@ -1,0 +1,14 @@
+{
+  "width": 400,
+  "height": 169,
+  "legend": [
+    {
+      "n": 1,
+      "label": "A runtime id has a colon: *gen:traveller_1*. Authored ids never do."
+    },
+    {
+      "n": 2,
+      "label": "**Register**: what a game does when it generates an NPC."
+    }
+  ]
+}

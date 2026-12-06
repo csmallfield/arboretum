@@ -1,0 +1,14 @@
+{
+  "width": 1220,
+  "height": 362,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The strip shows the policy: **INTERRUPT suspend · on resume where_were_we**."
+    },
+    {
+      "n": 2,
+      "label": "The *where_were_we* entry, not wired from the story: it is reached only on resume."
+    }
+  ]
+}

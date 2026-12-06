@@ -1,0 +1,14 @@
+{
+  "width": 196,
+  "height": 101,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**Find usages**"
+    },
+    {
+      "n": 2,
+      "label": "**Rename…**: the same refactoring, from anywhere a name appears."
+    }
+  ]
+}

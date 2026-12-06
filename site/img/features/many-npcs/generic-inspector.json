@@ -1,0 +1,18 @@
+{
+  "width": 380,
+  "height": 563,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**partner: ref:Character** — whoever it is, `partner` is a Character."
+    },
+    {
+      "n": 2,
+      "label": "**memory: per_partner** — every *once* and *seen* is kept per character."
+    },
+    {
+      "n": 3,
+      "label": "Dispatch with no entity: a candidate for **any** Character, priority 0."
+    }
+  ]
+}

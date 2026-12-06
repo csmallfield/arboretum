@@ -1,0 +1,10 @@
+{
+  "width": 788,
+  "height": 124,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**locales**: the languages to translate into, besides the **source locale**."
+    }
+  ]
+}

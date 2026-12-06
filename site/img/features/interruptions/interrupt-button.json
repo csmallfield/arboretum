@@ -1,0 +1,10 @@
+{
+  "width": 400,
+  "height": 87,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**⏸ Interrupt (suspend)**: what the game does when a raid, a fight or a cut-scene cuts in."
+    }
+  ]
+}

@@ -46,6 +46,8 @@ for (const name of names) {
   const ed = editor(page)
   let count = 0
   const shot = async (file, opts) => { count++; return shoot(page, join(root, 'site', 'img', meta.page ?? name, file + '.png'), opts) }
+  // a screenshot of another page (an image of something that is not the editor, annotated the same way)
+  shot.on = async (other, file, opts) => { count++; return shoot(other, join(root, 'site', 'img', meta.page ?? name, file + '.png'), opts) }
   try {
     await mod.default({ page, ed, shot, url })
     if (!ed.checkedClean) throw new Error('the script did not assert that the project has no error diagnostics')

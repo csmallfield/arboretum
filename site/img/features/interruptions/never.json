@@ -1,0 +1,10 @@
+{
+  "width": 400,
+  "height": 87,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**never**: the button is disabled; the game’s interrupt() is refused and the scene goes on."
+    }
+  ]
+}

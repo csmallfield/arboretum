@@ -1,0 +1,10 @@
+{
+  "width": 400,
+  "height": 98,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**Evaluate**: what the game’s own systems would get — `false` in the storm set on the State tab."
+    }
+  ]
+}

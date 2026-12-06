@@ -1,0 +1,14 @@
+{
+  "width": 280,
+  "height": 241,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**Save** (<kbd>Ctrl</kbd>+<kbd>S</kbd>): writes the changed files. In browser storage it first asks for a folder."
+    },
+    {
+      "n": 2,
+      "label": "**Open folder…**: open a project folder from disk."
+    }
+  ]
+}

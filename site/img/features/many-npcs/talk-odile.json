@@ -1,0 +1,14 @@
+{
+  "width": 383,
+  "height": 128,
+  "legend": [
+    {
+      "n": 1,
+      "label": "Odile’s own greeting wins: priority 10, and it names her."
+    },
+    {
+      "n": 2,
+      "label": "The generic one matches but loses."
+    }
+  ]
+}

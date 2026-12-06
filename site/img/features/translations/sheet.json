@@ -1,0 +1,14 @@
+{
+  "width": 1158,
+  "height": 207,
+  "legend": [
+    {
+      "n": 1,
+      "label": "Each line’s status in French: **stale**, **ok**, **missing**."
+    },
+    {
+      "n": 2,
+      "label": "**Export shown**: the lines as CSV, for a translator or a recording session."
+    }
+  ]
+}

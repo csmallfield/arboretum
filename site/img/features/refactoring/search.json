@@ -1,0 +1,18 @@
+{
+  "width": 960,
+  "height": 139,
+  "legend": [
+    {
+      "n": 1,
+      "label": "Search line text, names, expressions, notes and uids; filter by kind, folder, speaker and tag."
+    },
+    {
+      "n": 2,
+      "label": "**Aa**, match case: only *quiet*, not *Quiet*."
+    },
+    {
+      "n": 3,
+      "label": "**Replace** in line text, with a preview first."
+    }
+  ]
+}

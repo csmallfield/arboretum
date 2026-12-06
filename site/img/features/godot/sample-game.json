@@ -1,0 +1,22 @@
+{
+  "width": 1100,
+  "height": 720,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**Talk**: every character, with what dispatch would play for them (`find(entity, \"talk\")`)."
+    },
+    {
+      "n": 2,
+      "label": "The dialogue: each **line** step with its speaker."
+    },
+    {
+      "n": 3,
+      "label": "The **options** step: numbered buttons; a locked option is shown disabled."
+    },
+    {
+      "n": 4,
+      "label": "Game-owned state the runtime reads through the host (coins, time, weather…)."
+    }
+  ]
+}
