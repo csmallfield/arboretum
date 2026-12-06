@@ -1,9 +1,9 @@
 {
   "format": "bdf-conformance",
-  "version": 2,
+  "version": 3,
   "bdf": "0.4",
   "pack": "wayside.bdfpack",
-  "content": "4f1b62d4bb62944d8d829c996664807642254c4e2c30e7089b0d877a2179c8d0",
+  "content": "e802e576e6126f5832510e69a8b914296205224afea8c7c2257865b60f830411",
   "random": "lcg32: s = (s * 1664525 + 1013904223) mod 2^32; value = s / 2^32",
   "transcript": "docs/bdf-0.4-spec.md §17",
   "cases": [
@@ -206,7 +206,7 @@
       ]
     },
     {
-      "name": "inn/cellar_dispute [0,failure]",
+      "name": "inn/cellar_dispute [0,failure,0]",
       "runs": [
         {
           "start": {
@@ -217,7 +217,8 @@
           },
           "inputs": [
             0,
-            "failure"
+            "failure",
+            0
           ]
         }
       ],
@@ -232,6 +233,76 @@
         "% failure",
         "> dov l_4vm5pjcanp: Calm? You weren't here.",
         "> dov l_1qvcg0mk5r: You'll regret that.",
+        "? 0 l_35pp80sqj9 Fine. Outside, then.",
+        "? 1 l_p1f7ej8zpr I'm not scared of you.",
+        "* 0 l_35pp80sqj9",
+        "!> start_combat with=dov",
+        "= END settled",
+        "errors=0",
+        "var bryn.met=false",
+        "var bryn.rep=neutral",
+        "var dov.met=false",
+        "var dov.rep=wary",
+        "var inn.last_server=oskar",
+        "var inn.room_paid=false",
+        "var inn.rounds=0",
+        "var inn.tab=0",
+        "var last.tone=warm",
+        "var marta.met=false",
+        "var marta.rep=neutral",
+        "var oskar.met=false",
+        "var oskar.rep=neutral",
+        "var quest.ledger=active",
+        "var talk.asked=0",
+        "var traveller.met=false",
+        "var traveller.rep=neutral",
+        "seen l_1qvcg0mk5r=1",
+        "seen l_35pp80sqj9=1",
+        "seen l_4vm5pjcanp=1",
+        "seen l_cz1c5samj6=1",
+        "seen l_w639e1n0p7=1",
+        "seen n_4kx8sfbt9x=1",
+        "seen n_58zxr8bbsn=1",
+        "seen n_9amz1agn7g=1",
+        "seen n_c8m7kjy083=1",
+        "seen n_ht75qa792k=1",
+        "seen n_v1a19169ve=1",
+        "seen n_vr0sdkrqk0=1",
+        "seen n_w98mj44vq2=1",
+        "check n_9amz1agn7g=failure"
+      ]
+    },
+    {
+      "name": "inn/cellar_dispute [0,failure,1]",
+      "runs": [
+        {
+          "start": {
+            "conversation": "inn/cellar_dispute",
+            "roles": {
+              "brawler": "dov"
+            }
+          },
+          "inputs": [
+            0,
+            "failure",
+            1
+          ]
+        }
+      ],
+      "transcript": [
+        "@ start inn/cellar_dispute role.brawler=dov",
+        "! camera shot=cellar_wide",
+        "> oskar l_cz1c5samj6: Someone's been at the barrels. Old Dov swears it wasn't him.",
+        "? 0 l_w639e1n0p7 Everyone calm down.",
+        "? 1 l_w0qexe6t2j Old Dov did it. Look at him.",
+        "* 0 l_w639e1n0p7",
+        "% check n_9amz1agn7g d20_crit input=2 difficulty=15 roll=5 dice=5 -> failure",
+        "% failure",
+        "> dov l_4vm5pjcanp: Calm? You weren't here.",
+        "> dov l_1qvcg0mk5r: You'll regret that.",
+        "? 0 l_35pp80sqj9 Fine. Outside, then.",
+        "? 1 l_p1f7ej8zpr I'm not scared of you.",
+        "* 1 l_p1f7ej8zpr",
         "!> start_combat with=dov",
         "= END settled",
         "errors=0",
@@ -255,19 +326,21 @@
         "seen l_1qvcg0mk5r=1",
         "seen l_4vm5pjcanp=1",
         "seen l_cz1c5samj6=1",
+        "seen l_p1f7ej8zpr=1",
         "seen l_w639e1n0p7=1",
         "seen n_4kx8sfbt9x=1",
         "seen n_58zxr8bbsn=1",
         "seen n_9amz1agn7g=1",
         "seen n_c8m7kjy083=1",
         "seen n_ht75qa792k=1",
+        "seen n_v1a19169ve=1",
         "seen n_vr0sdkrqk0=1",
         "seen n_w98mj44vq2=1",
         "check n_9amz1agn7g=failure"
       ]
     },
     {
-      "name": "inn/cellar_dispute [0,fumble]",
+      "name": "inn/cellar_dispute [0,fumble,0]",
       "runs": [
         {
           "start": {
@@ -278,7 +351,8 @@
           },
           "inputs": [
             0,
-            "fumble"
+            "fumble",
+            0
           ]
         }
       ],
@@ -292,6 +366,73 @@
         "% check n_9amz1agn7g d20_crit input=2 difficulty=15 roll=5 dice=5 -> failure",
         "% fumble",
         "> dov l_1qvcg0mk5r: You'll regret that.",
+        "? 0 l_35pp80sqj9 Fine. Outside, then.",
+        "? 1 l_p1f7ej8zpr I'm not scared of you.",
+        "* 0 l_35pp80sqj9",
+        "!> start_combat with=dov",
+        "= END settled",
+        "errors=0",
+        "var bryn.met=false",
+        "var bryn.rep=neutral",
+        "var dov.met=false",
+        "var dov.rep=wary",
+        "var inn.last_server=oskar",
+        "var inn.room_paid=false",
+        "var inn.rounds=0",
+        "var inn.tab=0",
+        "var last.tone=warm",
+        "var marta.met=false",
+        "var marta.rep=neutral",
+        "var oskar.met=false",
+        "var oskar.rep=neutral",
+        "var quest.ledger=active",
+        "var talk.asked=0",
+        "var traveller.met=false",
+        "var traveller.rep=neutral",
+        "seen l_1qvcg0mk5r=1",
+        "seen l_35pp80sqj9=1",
+        "seen l_cz1c5samj6=1",
+        "seen l_w639e1n0p7=1",
+        "seen n_4kx8sfbt9x=1",
+        "seen n_58zxr8bbsn=1",
+        "seen n_9amz1agn7g=1",
+        "seen n_c8m7kjy083=1",
+        "seen n_ht75qa792k=1",
+        "seen n_v1a19169ve=1",
+        "seen n_w98mj44vq2=1",
+        "check n_9amz1agn7g=fumble"
+      ]
+    },
+    {
+      "name": "inn/cellar_dispute [0,fumble,1]",
+      "runs": [
+        {
+          "start": {
+            "conversation": "inn/cellar_dispute",
+            "roles": {
+              "brawler": "dov"
+            }
+          },
+          "inputs": [
+            0,
+            "fumble",
+            1
+          ]
+        }
+      ],
+      "transcript": [
+        "@ start inn/cellar_dispute role.brawler=dov",
+        "! camera shot=cellar_wide",
+        "> oskar l_cz1c5samj6: Someone's been at the barrels. Old Dov swears it wasn't him.",
+        "? 0 l_w639e1n0p7 Everyone calm down.",
+        "? 1 l_w0qexe6t2j Old Dov did it. Look at him.",
+        "* 0 l_w639e1n0p7",
+        "% check n_9amz1agn7g d20_crit input=2 difficulty=15 roll=5 dice=5 -> failure",
+        "% fumble",
+        "> dov l_1qvcg0mk5r: You'll regret that.",
+        "? 0 l_35pp80sqj9 Fine. Outside, then.",
+        "? 1 l_p1f7ej8zpr I'm not scared of you.",
+        "* 1 l_p1f7ej8zpr",
         "!> start_combat with=dov",
         "= END settled",
         "errors=0",
@@ -314,18 +455,20 @@
         "var traveller.rep=neutral",
         "seen l_1qvcg0mk5r=1",
         "seen l_cz1c5samj6=1",
+        "seen l_p1f7ej8zpr=1",
         "seen l_w639e1n0p7=1",
         "seen n_4kx8sfbt9x=1",
         "seen n_58zxr8bbsn=1",
         "seen n_9amz1agn7g=1",
         "seen n_c8m7kjy083=1",
         "seen n_ht75qa792k=1",
+        "seen n_v1a19169ve=1",
         "seen n_w98mj44vq2=1",
         "check n_9amz1agn7g=fumble"
       ]
     },
     {
-      "name": "inn/cellar_dispute [0,roll]",
+      "name": "inn/cellar_dispute [0,roll,0]",
       "runs": [
         {
           "start": {
@@ -336,7 +479,8 @@
           },
           "inputs": [
             0,
-            "roll"
+            "roll",
+            0
           ]
         }
       ],
@@ -351,6 +495,76 @@
         "% failure",
         "> dov l_4vm5pjcanp: Calm? You weren't here.",
         "> dov l_1qvcg0mk5r: You'll regret that.",
+        "? 0 l_35pp80sqj9 Fine. Outside, then.",
+        "? 1 l_p1f7ej8zpr I'm not scared of you.",
+        "* 0 l_35pp80sqj9",
+        "!> start_combat with=dov",
+        "= END settled",
+        "errors=0",
+        "var bryn.met=false",
+        "var bryn.rep=neutral",
+        "var dov.met=false",
+        "var dov.rep=wary",
+        "var inn.last_server=oskar",
+        "var inn.room_paid=false",
+        "var inn.rounds=0",
+        "var inn.tab=0",
+        "var last.tone=warm",
+        "var marta.met=false",
+        "var marta.rep=neutral",
+        "var oskar.met=false",
+        "var oskar.rep=neutral",
+        "var quest.ledger=active",
+        "var talk.asked=0",
+        "var traveller.met=false",
+        "var traveller.rep=neutral",
+        "seen l_1qvcg0mk5r=1",
+        "seen l_35pp80sqj9=1",
+        "seen l_4vm5pjcanp=1",
+        "seen l_cz1c5samj6=1",
+        "seen l_w639e1n0p7=1",
+        "seen n_4kx8sfbt9x=1",
+        "seen n_58zxr8bbsn=1",
+        "seen n_9amz1agn7g=1",
+        "seen n_c8m7kjy083=1",
+        "seen n_ht75qa792k=1",
+        "seen n_v1a19169ve=1",
+        "seen n_vr0sdkrqk0=1",
+        "seen n_w98mj44vq2=1",
+        "check n_9amz1agn7g=failure"
+      ]
+    },
+    {
+      "name": "inn/cellar_dispute [0,roll,1]",
+      "runs": [
+        {
+          "start": {
+            "conversation": "inn/cellar_dispute",
+            "roles": {
+              "brawler": "dov"
+            }
+          },
+          "inputs": [
+            0,
+            "roll",
+            1
+          ]
+        }
+      ],
+      "transcript": [
+        "@ start inn/cellar_dispute role.brawler=dov",
+        "! camera shot=cellar_wide",
+        "> oskar l_cz1c5samj6: Someone's been at the barrels. Old Dov swears it wasn't him.",
+        "? 0 l_w639e1n0p7 Everyone calm down.",
+        "? 1 l_w0qexe6t2j Old Dov did it. Look at him.",
+        "* 0 l_w639e1n0p7",
+        "% check n_9amz1agn7g d20_crit input=2 difficulty=15 roll=5 dice=5 -> failure",
+        "% failure",
+        "> dov l_4vm5pjcanp: Calm? You weren't here.",
+        "> dov l_1qvcg0mk5r: You'll regret that.",
+        "? 0 l_35pp80sqj9 Fine. Outside, then.",
+        "? 1 l_p1f7ej8zpr I'm not scared of you.",
+        "* 1 l_p1f7ej8zpr",
         "!> start_combat with=dov",
         "= END settled",
         "errors=0",
@@ -374,19 +588,21 @@
         "seen l_1qvcg0mk5r=1",
         "seen l_4vm5pjcanp=1",
         "seen l_cz1c5samj6=1",
+        "seen l_p1f7ej8zpr=1",
         "seen l_w639e1n0p7=1",
         "seen n_4kx8sfbt9x=1",
         "seen n_58zxr8bbsn=1",
         "seen n_9amz1agn7g=1",
         "seen n_c8m7kjy083=1",
         "seen n_ht75qa792k=1",
+        "seen n_v1a19169ve=1",
         "seen n_vr0sdkrqk0=1",
         "seen n_w98mj44vq2=1",
         "check n_9amz1agn7g=failure"
       ]
     },
     {
-      "name": "inn/cellar_dispute [1]",
+      "name": "inn/cellar_dispute [1,0]",
       "runs": [
         {
           "start": {
@@ -396,6 +612,70 @@
             }
           },
           "inputs": [
+            1,
+            0
+          ]
+        }
+      ],
+      "transcript": [
+        "@ start inn/cellar_dispute role.brawler=dov",
+        "! camera shot=cellar_wide",
+        "> oskar l_cz1c5samj6: Someone's been at the barrels. Old Dov swears it wasn't him.",
+        "? 0 l_w639e1n0p7 Everyone calm down.",
+        "? 1 l_w0qexe6t2j Old Dov did it. Look at him.",
+        "* 1 l_w0qexe6t2j",
+        "> dov l_ks50zc93b7: Say that again.",
+        "> dov l_1qvcg0mk5r: You'll regret that.",
+        "? 0 l_35pp80sqj9 Fine. Outside, then.",
+        "? 1 l_p1f7ej8zpr I'm not scared of you.",
+        "* 0 l_35pp80sqj9",
+        "!> start_combat with=dov",
+        "= END settled",
+        "errors=0",
+        "var bryn.met=false",
+        "var bryn.rep=neutral",
+        "var dov.met=false",
+        "var dov.rep=hostile",
+        "var inn.last_server=oskar",
+        "var inn.room_paid=false",
+        "var inn.rounds=0",
+        "var inn.tab=0",
+        "var last.tone=sharp",
+        "var marta.met=false",
+        "var marta.rep=neutral",
+        "var oskar.met=false",
+        "var oskar.rep=neutral",
+        "var quest.ledger=active",
+        "var talk.asked=0",
+        "var traveller.met=false",
+        "var traveller.rep=neutral",
+        "seen l_1qvcg0mk5r=1",
+        "seen l_35pp80sqj9=1",
+        "seen l_cz1c5samj6=1",
+        "seen l_ks50zc93b7=1",
+        "seen l_w0qexe6t2j=1",
+        "seen n_2nphhgkae7=1",
+        "seen n_4kx8sfbt9x=1",
+        "seen n_58zxr8bbsn=1",
+        "seen n_c8m7kjy083=1",
+        "seen n_ht75qa792k=1",
+        "seen n_v1a19169ve=1",
+        "seen n_w98mj44vq2=1",
+        "seen n_xsj7sde0dy=1"
+      ]
+    },
+    {
+      "name": "inn/cellar_dispute [1,1]",
+      "runs": [
+        {
+          "start": {
+            "conversation": "inn/cellar_dispute",
+            "roles": {
+              "brawler": "dov"
+            }
+          },
+          "inputs": [
+            1,
             1
           ]
         }
@@ -409,6 +689,9 @@
         "* 1 l_w0qexe6t2j",
         "> dov l_ks50zc93b7: Say that again.",
         "> dov l_1qvcg0mk5r: You'll regret that.",
+        "? 0 l_35pp80sqj9 Fine. Outside, then.",
+        "? 1 l_p1f7ej8zpr I'm not scared of you.",
+        "* 1 l_p1f7ej8zpr",
         "!> start_combat with=dov",
         "= END settled",
         "errors=0",
@@ -432,12 +715,14 @@
         "seen l_1qvcg0mk5r=1",
         "seen l_cz1c5samj6=1",
         "seen l_ks50zc93b7=1",
+        "seen l_p1f7ej8zpr=1",
         "seen l_w0qexe6t2j=1",
         "seen n_2nphhgkae7=1",
         "seen n_4kx8sfbt9x=1",
         "seen n_58zxr8bbsn=1",
         "seen n_c8m7kjy083=1",
         "seen n_ht75qa792k=1",
+        "seen n_v1a19169ve=1",
         "seen n_w98mj44vq2=1",
         "seen n_xsj7sde0dy=1"
       ]
@@ -5995,7 +6280,7 @@
       ]
     },
     {
-      "name": "inn/cellar_dispute (Old Dov is the brawler, and he can't stand you) [0,failure]",
+      "name": "inn/cellar_dispute (Old Dov is the brawler, and he can't stand you) [0,failure,0]",
       "setup": {
         "seed": 3,
         "variables": {
@@ -6013,7 +6298,8 @@
           },
           "inputs": [
             0,
-            "failure"
+            "failure",
+            0
           ]
         }
       ],
@@ -6028,6 +6314,83 @@
         "% failure",
         "> dov l_4vm5pjcanp: Calm? You weren't here.",
         "> dov l_1qvcg0mk5r: You'll regret that.",
+        "? 0 l_35pp80sqj9 Fine. Outside, then.",
+        "? 1 l_p1f7ej8zpr I'm not scared of you.",
+        "* 0 l_35pp80sqj9",
+        "!> start_combat with=dov",
+        "= END settled",
+        "errors=0",
+        "var bryn.met=false",
+        "var bryn.rep=neutral",
+        "var dov.met=false",
+        "var dov.rep=hostile",
+        "var inn.last_server=oskar",
+        "var inn.room_paid=false",
+        "var inn.rounds=0",
+        "var inn.tab=0",
+        "var last.tone=warm",
+        "var marta.met=false",
+        "var marta.rep=neutral",
+        "var oskar.met=false",
+        "var oskar.rep=neutral",
+        "var quest.ledger=active",
+        "var talk.asked=0",
+        "var traveller.met=false",
+        "var traveller.rep=neutral",
+        "seen l_1qvcg0mk5r=1",
+        "seen l_35pp80sqj9=1",
+        "seen l_4vm5pjcanp=1",
+        "seen l_cz1c5samj6=1",
+        "seen l_w639e1n0p7=1",
+        "seen n_4kx8sfbt9x=1",
+        "seen n_58zxr8bbsn=1",
+        "seen n_9amz1agn7g=1",
+        "seen n_c8m7kjy083=1",
+        "seen n_ht75qa792k=1",
+        "seen n_v1a19169ve=1",
+        "seen n_vr0sdkrqk0=1",
+        "seen n_w98mj44vq2=1",
+        "check n_9amz1agn7g=failure"
+      ]
+    },
+    {
+      "name": "inn/cellar_dispute (Old Dov is the brawler, and he can't stand you) [0,failure,1]",
+      "setup": {
+        "seed": 3,
+        "variables": {
+          "dov.rep": "hostile",
+          "stats.grit": 1
+        }
+      },
+      "runs": [
+        {
+          "start": {
+            "conversation": "inn/cellar_dispute",
+            "roles": {
+              "brawler": "dov"
+            }
+          },
+          "inputs": [
+            0,
+            "failure",
+            1
+          ]
+        }
+      ],
+      "transcript": [
+        "@ start inn/cellar_dispute role.brawler=dov",
+        "! camera shot=cellar_wide",
+        "> oskar l_cz1c5samj6: Someone's been at the barrels. Old Dov swears it wasn't him.",
+        "? 0 l_w639e1n0p7 Everyone calm down.",
+        "? 1 l_w0qexe6t2j Old Dov did it. Look at him.",
+        "* 0 l_w639e1n0p7",
+        "% check n_9amz1agn7g d20_crit input=1 difficulty=15 roll=5 dice=5 -> failure",
+        "% failure",
+        "> dov l_4vm5pjcanp: Calm? You weren't here.",
+        "> dov l_1qvcg0mk5r: You'll regret that.",
+        "? 0 l_35pp80sqj9 Fine. Outside, then.",
+        "? 1 l_p1f7ej8zpr I'm not scared of you.",
+        "* 1 l_p1f7ej8zpr",
         "!> start_combat with=dov",
         "= END settled",
         "errors=0",
@@ -6051,19 +6414,21 @@
         "seen l_1qvcg0mk5r=1",
         "seen l_4vm5pjcanp=1",
         "seen l_cz1c5samj6=1",
+        "seen l_p1f7ej8zpr=1",
         "seen l_w639e1n0p7=1",
         "seen n_4kx8sfbt9x=1",
         "seen n_58zxr8bbsn=1",
         "seen n_9amz1agn7g=1",
         "seen n_c8m7kjy083=1",
         "seen n_ht75qa792k=1",
+        "seen n_v1a19169ve=1",
         "seen n_vr0sdkrqk0=1",
         "seen n_w98mj44vq2=1",
         "check n_9amz1agn7g=failure"
       ]
     },
     {
-      "name": "inn/cellar_dispute (Old Dov is the brawler, and he can't stand you) [0,fumble]",
+      "name": "inn/cellar_dispute (Old Dov is the brawler, and he can't stand you) [0,fumble,0]",
       "setup": {
         "seed": 3,
         "variables": {
@@ -6081,7 +6446,8 @@
           },
           "inputs": [
             0,
-            "fumble"
+            "fumble",
+            0
           ]
         }
       ],
@@ -6095,6 +6461,80 @@
         "% check n_9amz1agn7g d20_crit input=1 difficulty=15 roll=5 dice=5 -> failure",
         "% fumble",
         "> dov l_1qvcg0mk5r: You'll regret that.",
+        "? 0 l_35pp80sqj9 Fine. Outside, then.",
+        "? 1 l_p1f7ej8zpr I'm not scared of you.",
+        "* 0 l_35pp80sqj9",
+        "!> start_combat with=dov",
+        "= END settled",
+        "errors=0",
+        "var bryn.met=false",
+        "var bryn.rep=neutral",
+        "var dov.met=false",
+        "var dov.rep=hostile",
+        "var inn.last_server=oskar",
+        "var inn.room_paid=false",
+        "var inn.rounds=0",
+        "var inn.tab=0",
+        "var last.tone=warm",
+        "var marta.met=false",
+        "var marta.rep=neutral",
+        "var oskar.met=false",
+        "var oskar.rep=neutral",
+        "var quest.ledger=active",
+        "var talk.asked=0",
+        "var traveller.met=false",
+        "var traveller.rep=neutral",
+        "seen l_1qvcg0mk5r=1",
+        "seen l_35pp80sqj9=1",
+        "seen l_cz1c5samj6=1",
+        "seen l_w639e1n0p7=1",
+        "seen n_4kx8sfbt9x=1",
+        "seen n_58zxr8bbsn=1",
+        "seen n_9amz1agn7g=1",
+        "seen n_c8m7kjy083=1",
+        "seen n_ht75qa792k=1",
+        "seen n_v1a19169ve=1",
+        "seen n_w98mj44vq2=1",
+        "check n_9amz1agn7g=fumble"
+      ]
+    },
+    {
+      "name": "inn/cellar_dispute (Old Dov is the brawler, and he can't stand you) [0,fumble,1]",
+      "setup": {
+        "seed": 3,
+        "variables": {
+          "dov.rep": "hostile",
+          "stats.grit": 1
+        }
+      },
+      "runs": [
+        {
+          "start": {
+            "conversation": "inn/cellar_dispute",
+            "roles": {
+              "brawler": "dov"
+            }
+          },
+          "inputs": [
+            0,
+            "fumble",
+            1
+          ]
+        }
+      ],
+      "transcript": [
+        "@ start inn/cellar_dispute role.brawler=dov",
+        "! camera shot=cellar_wide",
+        "> oskar l_cz1c5samj6: Someone's been at the barrels. Old Dov swears it wasn't him.",
+        "? 0 l_w639e1n0p7 Everyone calm down.",
+        "? 1 l_w0qexe6t2j Old Dov did it. Look at him.",
+        "* 0 l_w639e1n0p7",
+        "% check n_9amz1agn7g d20_crit input=1 difficulty=15 roll=5 dice=5 -> failure",
+        "% fumble",
+        "> dov l_1qvcg0mk5r: You'll regret that.",
+        "? 0 l_35pp80sqj9 Fine. Outside, then.",
+        "? 1 l_p1f7ej8zpr I'm not scared of you.",
+        "* 1 l_p1f7ej8zpr",
         "!> start_combat with=dov",
         "= END settled",
         "errors=0",
@@ -6117,18 +6557,20 @@
         "var traveller.rep=neutral",
         "seen l_1qvcg0mk5r=1",
         "seen l_cz1c5samj6=1",
+        "seen l_p1f7ej8zpr=1",
         "seen l_w639e1n0p7=1",
         "seen n_4kx8sfbt9x=1",
         "seen n_58zxr8bbsn=1",
         "seen n_9amz1agn7g=1",
         "seen n_c8m7kjy083=1",
         "seen n_ht75qa792k=1",
+        "seen n_v1a19169ve=1",
         "seen n_w98mj44vq2=1",
         "check n_9amz1agn7g=fumble"
       ]
     },
     {
-      "name": "inn/cellar_dispute (Old Dov is the brawler, and he can't stand you) [0,roll]",
+      "name": "inn/cellar_dispute (Old Dov is the brawler, and he can't stand you) [0,roll,0]",
       "setup": {
         "seed": 3,
         "variables": {
@@ -6146,7 +6588,8 @@
           },
           "inputs": [
             0,
-            "roll"
+            "roll",
+            0
           ]
         }
       ],
@@ -6161,6 +6604,83 @@
         "% failure",
         "> dov l_4vm5pjcanp: Calm? You weren't here.",
         "> dov l_1qvcg0mk5r: You'll regret that.",
+        "? 0 l_35pp80sqj9 Fine. Outside, then.",
+        "? 1 l_p1f7ej8zpr I'm not scared of you.",
+        "* 0 l_35pp80sqj9",
+        "!> start_combat with=dov",
+        "= END settled",
+        "errors=0",
+        "var bryn.met=false",
+        "var bryn.rep=neutral",
+        "var dov.met=false",
+        "var dov.rep=hostile",
+        "var inn.last_server=oskar",
+        "var inn.room_paid=false",
+        "var inn.rounds=0",
+        "var inn.tab=0",
+        "var last.tone=warm",
+        "var marta.met=false",
+        "var marta.rep=neutral",
+        "var oskar.met=false",
+        "var oskar.rep=neutral",
+        "var quest.ledger=active",
+        "var talk.asked=0",
+        "var traveller.met=false",
+        "var traveller.rep=neutral",
+        "seen l_1qvcg0mk5r=1",
+        "seen l_35pp80sqj9=1",
+        "seen l_4vm5pjcanp=1",
+        "seen l_cz1c5samj6=1",
+        "seen l_w639e1n0p7=1",
+        "seen n_4kx8sfbt9x=1",
+        "seen n_58zxr8bbsn=1",
+        "seen n_9amz1agn7g=1",
+        "seen n_c8m7kjy083=1",
+        "seen n_ht75qa792k=1",
+        "seen n_v1a19169ve=1",
+        "seen n_vr0sdkrqk0=1",
+        "seen n_w98mj44vq2=1",
+        "check n_9amz1agn7g=failure"
+      ]
+    },
+    {
+      "name": "inn/cellar_dispute (Old Dov is the brawler, and he can't stand you) [0,roll,1]",
+      "setup": {
+        "seed": 3,
+        "variables": {
+          "dov.rep": "hostile",
+          "stats.grit": 1
+        }
+      },
+      "runs": [
+        {
+          "start": {
+            "conversation": "inn/cellar_dispute",
+            "roles": {
+              "brawler": "dov"
+            }
+          },
+          "inputs": [
+            0,
+            "roll",
+            1
+          ]
+        }
+      ],
+      "transcript": [
+        "@ start inn/cellar_dispute role.brawler=dov",
+        "! camera shot=cellar_wide",
+        "> oskar l_cz1c5samj6: Someone's been at the barrels. Old Dov swears it wasn't him.",
+        "? 0 l_w639e1n0p7 Everyone calm down.",
+        "? 1 l_w0qexe6t2j Old Dov did it. Look at him.",
+        "* 0 l_w639e1n0p7",
+        "% check n_9amz1agn7g d20_crit input=1 difficulty=15 roll=5 dice=5 -> failure",
+        "% failure",
+        "> dov l_4vm5pjcanp: Calm? You weren't here.",
+        "> dov l_1qvcg0mk5r: You'll regret that.",
+        "? 0 l_35pp80sqj9 Fine. Outside, then.",
+        "? 1 l_p1f7ej8zpr I'm not scared of you.",
+        "* 1 l_p1f7ej8zpr",
         "!> start_combat with=dov",
         "= END settled",
         "errors=0",
@@ -6184,19 +6704,21 @@
         "seen l_1qvcg0mk5r=1",
         "seen l_4vm5pjcanp=1",
         "seen l_cz1c5samj6=1",
+        "seen l_p1f7ej8zpr=1",
         "seen l_w639e1n0p7=1",
         "seen n_4kx8sfbt9x=1",
         "seen n_58zxr8bbsn=1",
         "seen n_9amz1agn7g=1",
         "seen n_c8m7kjy083=1",
         "seen n_ht75qa792k=1",
+        "seen n_v1a19169ve=1",
         "seen n_vr0sdkrqk0=1",
         "seen n_w98mj44vq2=1",
         "check n_9amz1agn7g=failure"
       ]
     },
     {
-      "name": "inn/cellar_dispute (Old Dov is the brawler, and he can't stand you) [1]",
+      "name": "inn/cellar_dispute (Old Dov is the brawler, and he can't stand you) [1,0]",
       "setup": {
         "seed": 3,
         "variables": {
@@ -6213,6 +6735,77 @@
             }
           },
           "inputs": [
+            1,
+            0
+          ]
+        }
+      ],
+      "transcript": [
+        "@ start inn/cellar_dispute role.brawler=dov",
+        "! camera shot=cellar_wide",
+        "> oskar l_cz1c5samj6: Someone's been at the barrels. Old Dov swears it wasn't him.",
+        "? 0 l_w639e1n0p7 Everyone calm down.",
+        "? 1 l_w0qexe6t2j Old Dov did it. Look at him.",
+        "* 1 l_w0qexe6t2j",
+        "> dov l_ks50zc93b7: Say that again.",
+        "> dov l_1qvcg0mk5r: You'll regret that.",
+        "? 0 l_35pp80sqj9 Fine. Outside, then.",
+        "? 1 l_p1f7ej8zpr I'm not scared of you.",
+        "* 0 l_35pp80sqj9",
+        "!> start_combat with=dov",
+        "= END settled",
+        "errors=0",
+        "var bryn.met=false",
+        "var bryn.rep=neutral",
+        "var dov.met=false",
+        "var dov.rep=hostile",
+        "var inn.last_server=oskar",
+        "var inn.room_paid=false",
+        "var inn.rounds=0",
+        "var inn.tab=0",
+        "var last.tone=sharp",
+        "var marta.met=false",
+        "var marta.rep=neutral",
+        "var oskar.met=false",
+        "var oskar.rep=neutral",
+        "var quest.ledger=active",
+        "var talk.asked=0",
+        "var traveller.met=false",
+        "var traveller.rep=neutral",
+        "seen l_1qvcg0mk5r=1",
+        "seen l_35pp80sqj9=1",
+        "seen l_cz1c5samj6=1",
+        "seen l_ks50zc93b7=1",
+        "seen l_w0qexe6t2j=1",
+        "seen n_2nphhgkae7=1",
+        "seen n_4kx8sfbt9x=1",
+        "seen n_58zxr8bbsn=1",
+        "seen n_c8m7kjy083=1",
+        "seen n_ht75qa792k=1",
+        "seen n_v1a19169ve=1",
+        "seen n_w98mj44vq2=1",
+        "seen n_xsj7sde0dy=1"
+      ]
+    },
+    {
+      "name": "inn/cellar_dispute (Old Dov is the brawler, and he can't stand you) [1,1]",
+      "setup": {
+        "seed": 3,
+        "variables": {
+          "dov.rep": "hostile",
+          "stats.grit": 1
+        }
+      },
+      "runs": [
+        {
+          "start": {
+            "conversation": "inn/cellar_dispute",
+            "roles": {
+              "brawler": "dov"
+            }
+          },
+          "inputs": [
+            1,
             1
           ]
         }
@@ -6226,6 +6819,9 @@
         "* 1 l_w0qexe6t2j",
         "> dov l_ks50zc93b7: Say that again.",
         "> dov l_1qvcg0mk5r: You'll regret that.",
+        "? 0 l_35pp80sqj9 Fine. Outside, then.",
+        "? 1 l_p1f7ej8zpr I'm not scared of you.",
+        "* 1 l_p1f7ej8zpr",
         "!> start_combat with=dov",
         "= END settled",
         "errors=0",
@@ -6249,12 +6845,14 @@
         "seen l_1qvcg0mk5r=1",
         "seen l_cz1c5samj6=1",
         "seen l_ks50zc93b7=1",
+        "seen l_p1f7ej8zpr=1",
         "seen l_w0qexe6t2j=1",
         "seen n_2nphhgkae7=1",
         "seen n_4kx8sfbt9x=1",
         "seen n_58zxr8bbsn=1",
         "seen n_c8m7kjy083=1",
         "seen n_ht75qa792k=1",
+        "seen n_v1a19169ve=1",
         "seen n_w98mj44vq2=1",
         "seen n_xsj7sde0dy=1"
       ]
@@ -14124,21 +14722,9 @@
         "* 1 l_w0qexe6t2j",
         "> dov l_ks50zc93b7: Say that again.",
         "> dov l_1qvcg0mk5r: You'll regret that.",
-        "!> start_combat with=dov",
-        "= END settled",
-        "@ start inn/marta_greeting entry=after_cellar partner=marta",
-        "> marta l_febcvbmqsr: Heard the racket downstairs. Everything settled?",
-        "? 0 l_z4cvah2c2e I need a room for the night.",
-        "? 1 l_mg0zkf7g2m Pour me an ale.",
-        "? 2 l_5kekc5cggj Heard anything about a lost ledger?",
-        "? 3 l_v6xqsz78vm (locked) [Wits] You keep the best bottle under the counter, don't you?",
-        "? 4 l_v3kanz2zg7 Show me what you're selling.",
-        "? 5 l_nt6bg6e2q8 Any news on the road?",
-        "? 6 l_pqx4p1w7cg Where exactly am I?",
-        "? 7 l_8vskpqq48q I'll be on my way.",
-        "* 7 l_8vskpqq48q",
-        "> marta l_bk6zr5vhfc: Mind the road.",
-        "= END left",
+        "? 0 l_35pp80sqj9 Fine. Outside, then.",
+        "? 1 l_p1f7ej8zpr I'm not scared of you.",
+        "= END cut",
         "errors=0",
         "var bryn.met=false",
         "var bryn.rep=neutral",
@@ -14158,21 +14744,14 @@
         "var traveller.met=false",
         "var traveller.rep=neutral",
         "seen l_1qvcg0mk5r=1",
-        "seen l_8vskpqq48q=1",
-        "seen l_bk6zr5vhfc=1",
         "seen l_cz1c5samj6=1",
-        "seen l_febcvbmqsr=1",
         "seen l_ks50zc93b7=1",
         "seen l_w0qexe6t2j=1",
         "seen n_2nphhgkae7=1",
-        "seen n_3as0zg1p4c=1",
         "seen n_4kx8sfbt9x=1",
-        "seen n_4mytctzv0j=1",
         "seen n_58zxr8bbsn=1",
         "seen n_c8m7kjy083=1",
-        "seen n_ht75qa792k=1",
-        "seen n_j5scyvzeqb=1",
-        "seen n_qm4aps4cev=1",
+        "seen n_v1a19169ve=1",
         "seen n_w98mj44vq2=1",
         "seen n_xsj7sde0dy=1"
       ]
@@ -15012,20 +15591,9 @@
         "% failure",
         "> dov l_4vm5pjcanp: Calm? You weren't here.",
         "> dov l_1qvcg0mk5r: You'll regret that.",
-        "!> start_combat with=dov",
-        "= END settled",
-        "@ start inn/cellar_dispute role.brawler=dov",
-        "! camera shot=cellar_wide",
-        "> oskar l_cz1c5samj6: Someone's been at the barrels. Old Dov swears it wasn't him.",
-        "? 0 l_w639e1n0p7 Everyone calm down.",
-        "? 1 l_w0qexe6t2j Old Dov did it. Look at him.",
-        "* 0 l_w639e1n0p7",
-        "% check n_9amz1agn7g d20_crit input=2 difficulty=15 remembered -> failure",
-        "% failure",
-        "> dov l_4vm5pjcanp: Calm? You weren't here.",
-        "> dov l_1qvcg0mk5r: You'll regret that.",
-        "!> start_combat with=dov",
-        "= END settled",
+        "? 0 l_35pp80sqj9 Fine. Outside, then.",
+        "? 1 l_p1f7ej8zpr I'm not scared of you.",
+        "= END cut",
         "errors=0",
         "var bryn.met=false",
         "var bryn.rep=neutral",
@@ -15044,17 +15612,17 @@
         "var talk.asked=0",
         "var traveller.met=false",
         "var traveller.rep=neutral",
-        "seen l_1qvcg0mk5r=2",
-        "seen l_4vm5pjcanp=2",
-        "seen l_cz1c5samj6=2",
-        "seen l_w639e1n0p7=2",
-        "seen n_4kx8sfbt9x=2",
-        "seen n_58zxr8bbsn=2",
-        "seen n_9amz1agn7g=2",
-        "seen n_c8m7kjy083=2",
-        "seen n_ht75qa792k=2",
-        "seen n_vr0sdkrqk0=2",
-        "seen n_w98mj44vq2=2",
+        "seen l_1qvcg0mk5r=1",
+        "seen l_4vm5pjcanp=1",
+        "seen l_cz1c5samj6=1",
+        "seen l_w639e1n0p7=1",
+        "seen n_4kx8sfbt9x=1",
+        "seen n_58zxr8bbsn=1",
+        "seen n_9amz1agn7g=1",
+        "seen n_c8m7kjy083=1",
+        "seen n_v1a19169ve=1",
+        "seen n_vr0sdkrqk0=1",
+        "seen n_w98mj44vq2=1",
         "check n_9amz1agn7g=failure"
       ]
     },
@@ -15395,6 +15963,212 @@
         "seen n_xzm9sksdda@marta=2",
         "check n_xzm9sksdda@bryn=success",
         "check n_xzm9sksdda@marta=failure"
+      ]
+    },
+    {
+      "name": "abandoned by a new start(): the fight queued in the cellar is delivered before Marta speaks",
+      "runs": [
+        {
+          "start": {
+            "conversation": "inn/cellar_dispute",
+            "roles": {
+              "brawler": "dov"
+            }
+          },
+          "inputs": [
+            1,
+            "leave"
+          ]
+        },
+        {
+          "start": {
+            "conversation": "inn/marta_greeting",
+            "partner": "marta"
+          },
+          "inputs": [
+            7
+          ]
+        }
+      ],
+      "transcript": [
+        "@ start inn/cellar_dispute role.brawler=dov",
+        "! camera shot=cellar_wide",
+        "> oskar l_cz1c5samj6: Someone's been at the barrels. Old Dov swears it wasn't him.",
+        "? 0 l_w639e1n0p7 Everyone calm down.",
+        "? 1 l_w0qexe6t2j Old Dov did it. Look at him.",
+        "* 1 l_w0qexe6t2j",
+        "> dov l_ks50zc93b7: Say that again.",
+        "> dov l_1qvcg0mk5r: You'll regret that.",
+        "? 0 l_35pp80sqj9 Fine. Outside, then.",
+        "? 1 l_p1f7ej8zpr I'm not scared of you.",
+        "@ leave",
+        "@ start inn/marta_greeting partner=marta",
+        "!> start_combat with=dov",
+        "= ABANDONED",
+        "> marta l_pcg5trpnv1: Rain's coming off you in sheets. Sit before you flood my floor.",
+        "? 0 l_z4cvah2c2e I need a room for the night.",
+        "? 1 l_mg0zkf7g2m Pour me an ale.",
+        "? 2 l_5kekc5cggj Heard anything about a lost ledger?",
+        "? 3 l_v6xqsz78vm (locked) [Wits] You keep the best bottle under the counter, don't you?",
+        "? 4 l_v3kanz2zg7 Show me what you're selling.",
+        "? 5 l_nt6bg6e2q8 Any news on the road?",
+        "? 6 l_pqx4p1w7cg Where exactly am I?",
+        "? 7 l_8vskpqq48q I'll be on my way.",
+        "* 7 l_8vskpqq48q",
+        "> marta l_bk6zr5vhfc: Mind the road.",
+        "= END left",
+        "errors=0",
+        "var bryn.met=false",
+        "var bryn.rep=neutral",
+        "var dov.met=false",
+        "var dov.rep=hostile",
+        "var inn.last_server=oskar",
+        "var inn.room_paid=false",
+        "var inn.rounds=0",
+        "var inn.tab=0",
+        "var last.tone=sharp",
+        "var marta.met=true",
+        "var marta.rep=neutral",
+        "var oskar.met=false",
+        "var oskar.rep=neutral",
+        "var quest.ledger=active",
+        "var talk.asked=0",
+        "var traveller.met=false",
+        "var traveller.rep=neutral",
+        "seen l_1qvcg0mk5r=1",
+        "seen l_8vskpqq48q=1",
+        "seen l_bk6zr5vhfc=1",
+        "seen l_cz1c5samj6=1",
+        "seen l_ks50zc93b7=1",
+        "seen l_pcg5trpnv1=1",
+        "seen l_w0qexe6t2j=1",
+        "seen n_2nphhgkae7=1",
+        "seen n_3as0zg1p4c=1",
+        "seen n_4kx8sfbt9x=1",
+        "seen n_4mytctzv0j=1",
+        "seen n_58zxr8bbsn=1",
+        "seen n_c8m7kjy083=1",
+        "seen n_g096tvs85b=1",
+        "seen n_j5scyvzeqb=1",
+        "seen n_v1a19169ve=1",
+        "seen n_w98mj44vq2=1",
+        "seen n_xsj7sde0dy=1"
+      ]
+    },
+    {
+      "name": "a bark mid-dialogue sees the dialogue's run scope in its dispatch when only; stop() abandons with the fight delivered and run scope reset",
+      "runs": [
+        {
+          "start": {
+            "conversation": "inn/marta_greeting",
+            "partner": "marta"
+          },
+          "inputs": [
+            1,
+            "leave"
+          ]
+        },
+        {
+          "bark": {
+            "actor": "marta",
+            "tag": "bark"
+          }
+        },
+        {
+          "start": {
+            "conversation": "inn/cellar_dispute",
+            "roles": {
+              "brawler": "dov"
+            }
+          },
+          "inputs": [
+            1,
+            "stop"
+          ]
+        }
+      ],
+      "transcript": [
+        "@ start inn/marta_greeting partner=marta",
+        "> marta l_pcg5trpnv1: Rain's coming off you in sheets. Sit before you flood my floor.",
+        "? 0 l_z4cvah2c2e I need a room for the night.",
+        "? 1 l_mg0zkf7g2m Pour me an ale.",
+        "? 2 l_5kekc5cggj Heard anything about a lost ledger?",
+        "? 3 l_v6xqsz78vm (locked) [Wits] You keep the best bottle under the counter, don't you?",
+        "? 4 l_v3kanz2zg7 Show me what you're selling.",
+        "? 5 l_nt6bg6e2q8 Any news on the road?",
+        "? 6 l_pqx4p1w7cg Where exactly am I?",
+        "? 7 l_8vskpqq48q I'll be on my way.",
+        "* 1 l_mg0zkf7g2m",
+        "!! play_anim actor=marta clip=pour_ale",
+        "! give_item item=ale count=1",
+        "! play_sound cue=mug_slide",
+        "> marta l_9wtermgb7e: There you go.",
+        "? 0 l_z4cvah2c2e I need a room for the night.",
+        "? 1 l_mg0zkf7g2m Pour me an ale.",
+        "? 2 l_5kekc5cggj Heard anything about a lost ledger?",
+        "? 3 l_v6xqsz78vm (locked) [Wits] You keep the best bottle under the counter, don't you?",
+        "? 4 l_v3kanz2zg7 Show me what you're selling.",
+        "? 5 l_nt6bg6e2q8 Any news on the road?",
+        "? 6 l_pqx4p1w7cg Where exactly am I?",
+        "? 7 l_8vskpqq48q I'll be on my way.",
+        "@ leave",
+        "@ bark marta bark -> barks/marta_barks",
+        "> marta l_gd8g5y16e6: Coming!",
+        "= END",
+        "@ start inn/cellar_dispute role.brawler=dov",
+        "= ABANDONED",
+        "! camera shot=cellar_wide",
+        "> oskar l_cz1c5samj6: Someone's been at the barrels. Old Dov swears it wasn't him.",
+        "? 0 l_w639e1n0p7 Everyone calm down.",
+        "? 1 l_w0qexe6t2j Old Dov did it. Look at him.",
+        "* 1 l_w0qexe6t2j",
+        "> dov l_ks50zc93b7: Say that again.",
+        "> dov l_1qvcg0mk5r: You'll regret that.",
+        "? 0 l_35pp80sqj9 Fine. Outside, then.",
+        "? 1 l_p1f7ej8zpr I'm not scared of you.",
+        "@ stop",
+        "!> start_combat with=dov",
+        "= ABANDONED",
+        "errors=0",
+        "var bryn.met=false",
+        "var bryn.rep=neutral",
+        "var dov.met=false",
+        "var dov.rep=hostile",
+        "var inn.last_server=oskar",
+        "var inn.room_paid=false",
+        "var inn.rounds=0",
+        "var inn.tab=0.5",
+        "var last.tone=sharp",
+        "var marta.met=true",
+        "var marta.rep=neutral",
+        "var oskar.met=false",
+        "var oskar.rep=neutral",
+        "var quest.ledger=active",
+        "var talk.asked=0",
+        "var traveller.met=false",
+        "var traveller.rep=neutral",
+        "seen l_1qvcg0mk5r=1",
+        "seen l_9wtermgb7e=1",
+        "seen l_cz1c5samj6=1",
+        "seen l_gd8g5y16e6=1",
+        "seen l_ks50zc93b7=1",
+        "seen l_mg0zkf7g2m=1",
+        "seen l_pcg5trpnv1=1",
+        "seen l_w0qexe6t2j=1",
+        "seen n_2nphhgkae7=1",
+        "seen n_4kx8sfbt9x=1",
+        "seen n_58zxr8bbsn=1",
+        "seen n_c8m7kjy083=1",
+        "seen n_emm36bmgk7=1",
+        "seen n_ftmgxk5mny=1",
+        "seen n_g096tvs85b=1",
+        "seen n_j5scyvzeqb=2",
+        "seen n_qrky7vqe63=1",
+        "seen n_v1a19169ve=1",
+        "seen n_w98mj44vq2=1",
+        "seen n_xsj7sde0dy=1",
+        "seen n_zwefpqmzgc=1",
+        "game coins=8"
       ]
     },
     {

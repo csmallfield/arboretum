@@ -30,7 +30,7 @@
 
 import { EvalFailure, evaluate, type EvalEnv } from './eval'
 import { parseExpr, type Expr } from './expr'
-import type { CheckRequest, CommandCall, HostProvider } from './host'
+import type { CheckRequest, CommandCall, EndStep, HostProvider } from './host'
 import type { Program } from './program'
 import { Runtime, type RuntimeOptions, type StartOptions } from './runtime'
 import type { JsonScalar, Scenario, Uid } from './types'
@@ -59,6 +59,10 @@ export class MockHost implements HostProvider {
   readonly checks = new Map<Uid, string>()
   /** called for every command after it is recorded */
   onCommand?: (c: CommandCall) => void
+  /** every dialogue close the runtime reported, in order */
+  readonly closes: EndStep[] = []
+  /** called for every close after it is recorded */
+  onEnded?: (e: EndStep) => void
 
   constructor(program: Program) {
     this.program = program
@@ -104,6 +108,11 @@ export class MockHost implements HostProvider {
     return this.checks.get(req.node)
   }
 
+  ended(e: EndStep): void {
+    this.closes.push(e)
+    this.onEnded?.(e)
+  }
+
   /** Mock a function result for a call written as source; false if the key is not a call of a declared function with literal arguments. */
   mockFunction(source: string, value: JsonScalar): boolean {
     const key = canonicalCall(this, source)
@@ -133,6 +142,7 @@ export class MockHost implements HostProvider {
     for (const [k, v] of this.writes) m.writes.set(k, v)
     for (const [k, v] of this.checks) m.checks.set(k, v)
     m.commands.push(...this.commands)
+    m.closes.push(...this.closes)
     return m
   }
 }

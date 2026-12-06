@@ -103,6 +103,15 @@ export const CASES: Omit<ConformanceCase, 'transcript'>[] = [
     { find: { actor: 'bryn', tag: 'talk' }, inputs: [0, 2, 'roll', 3, 4] },
     start('inn/marta_greeting', [4, 2, 'roll', 3, 7]),
   ] },
+  { name: 'abandoned by a new start(): the fight queued in the cellar is delivered before Marta speaks', runs: [
+    start('inn/cellar_dispute', [1, 'leave']),
+    start('inn/marta_greeting', [7]),
+  ] },
+  { name: 'a bark mid-dialogue sees the dialogue\'s run scope in its dispatch when only; stop() abandons with the fight delivered and run scope reset', runs: [
+    start('inn/marta_greeting', [1, 'leave']),
+    { bark: { actor: 'marta', tag: 'bark' } },
+    start('inn/cellar_dispute', [1, 'stop']),
+  ] },
   { name: 'ERROR PATH: start() refuses a topic, a missing partner and a partner of the wrong type', runs: [
     start('shared/common_topics', [], { partner: 'marta' }),
     start('inn/marta_greeting', [], { partner: undefined }),

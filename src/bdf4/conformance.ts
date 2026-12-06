@@ -13,21 +13,24 @@
  * Inputs answer decisions only; lines advance and blocking commands finish
  * by themselves. An input is an option index (options), an outcome name
  * (check: impose it), "roll" (check: accept the runtime's outcome — rolled,
- * computed or remembered), or "reload" (at any decision: save, restore into
- * a fresh runtime over the same game state, continue).
+ * computed or remembered), "reload" (at any decision: save, restore into
+ * a fresh runtime over the same game state, continue), "stop" (at any
+ * decision: stop() abandons the dialogue; the run ends) or "leave" (at any
+ * decision: the run ends with the dialogue still running, so the next
+ * run's start() abandons it).
  *
  * Transcript lines, in the order things happen:
  *
  *   @ start <address>[ entry=<e>][ node=<uid>][ partner=<id>][ role.<r>=<id>…][ arg.<p>=<v>…]
  *   @ find <actor> <tag> -> <address>|none
  *   @ bark <actor> <tag> -> <address>|none
- *   @ reload
+ *   @ reload | @ stop | @ leave                       those inputs
  *   > <speaker id or ?> <line uid>: <text>
  *   ? <index> <option uid>[ (locked)] <text>          one line per option shown
  *   * <index> <option uid>                            the pick
  *   ! <command>[ <arg>=<value>…]                      a non-blocking command
  *   !! <command>[ <arg>=<value>…]                     a blocking command (waited for)
- *   !> <command>[ <arg>=<value>…]                     a deferred command, delivered at the end
+ *   !> <command>[ <arg>=<value>…]                     a deferred command, delivered at the close
  *   % check <node uid> <model> input=<n> difficulty=<n>[ roll=<n> dice=<d>,<d>…][ remembered] -> <outcome>
  *   % <outcome>                                       the outcome taken
  *   + call <address> <entry>
@@ -36,6 +39,7 @@
  *   - return[ <result>]
  *   # <runtime error code>[ <uid>]
  *   = END[ <result>]                                  a run ended
+ *   = ABANDONED                                       the host was told a dialogue was abandoned
  *   = END cut                                         inputs ran out at a decision (or 400 steps)
  *
  * then, after the last run:
@@ -135,6 +139,7 @@ export class Runner {
     this.host = snapshot ? snapshot.host : new MockHost(program)
     this.rt = this.runtime()
     this.host.onCommand = cmd => this.out.push(command(cmd))
+    this.host.onEnded = e => { if (e.abandoned) this.out.push('= ABANDONED') }
     if (snapshot) {
       Object.assign(this, { out: [...snapshot.out], run: snapshot.run, input: snapshot.input, started: snapshot.started })
       this.step = this.rt.restore(snapshot.blob).step
@@ -174,14 +179,15 @@ export class Runner {
         this.step = this.rt.commandDone()
         return true
       case 'end':
-        this.out.push(`= END${s.result !== undefined ? ` ${s.result}` : ''}`)
+        // an abandonment was printed when the host was told (= ABANDONED)
+        if (!s.abandoned) this.out.push(`= END${s.result !== undefined ? ` ${s.result}` : ''}`)
         this.nextRun()
         return true
       case 'options': {
         s.options.forEach((o, i) => this.out.push(`? ${i} ${o.uid}${o.locked ? ' (locked)' : ''} ${o.text}`))
         const pick = this.decision(inputs, s.options.flatMap((o, i) => (o.locked ? [] : [i])))
         if (pick === undefined) return false
-        if (pick === 'reload') return true
+        if (pick === 'reload' || pick === 'stop' || pick === 'leave') return true
         this.out.push(`* ${pick} ${s.options[Number(pick)]?.uid ?? '?'}`)
         this.step = this.rt.choose(Number(pick))
         return true
@@ -191,7 +197,7 @@ export class Runner {
           + `${s.roll !== undefined ? ` roll=${s.roll} dice=${(s.dice ?? []).join(',')}` : ''}${s.remembered ? ' remembered' : ''} -> ${s.outcome}`)
         const how = this.decision(inputs, s.remembered ? ['roll'] : [...s.outcomes, 'roll'])
         if (how === undefined) return false
-        if (how === 'reload') return true
+        if (how === 'reload' || how === 'stop' || how === 'leave') return true
         const before = this.rt.step
         this.step = how === 'roll' ? this.rt.checkDone() : this.rt.checkDone(String(how))
         if (this.step !== before) this.out.push(`% ${how === 'roll' ? s.outcome : how}`)
@@ -210,6 +216,14 @@ export class Runner {
       const blob = JSON.parse(JSON.stringify(this.rt.save()))
       this.rt = this.runtime()
       this.step = this.rt.restore(blob).step
+    }
+    if (i === 'stop') {
+      this.out.push('@ stop')
+      this.step = this.rt.stop()
+    }
+    if (i === 'leave') {
+      this.out.push('@ leave')
+      this.nextRun()
     }
     return i
   }

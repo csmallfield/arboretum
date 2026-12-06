@@ -298,11 +298,12 @@ in one menu.
 - Actions run in order. A command the schema marks as blocking is awaited
   before the next action unless `wait: false`.
 - **Deferred commands.** `"at": "end"` queues a command to run when the
-  dialogue closes, whichever path gets there:
+  dialogue closes, whichever way it closes (§10.1 — its final End, or
+  abandonment by a new `start()` or by `stop()`):
   `{ "cmd": "start_combat", "args": { "with": "partner" }, "at": "end" }`.
-  Insult an NPC mid-conversation and they attack when it is over. Deferred
-  commands run in the order they were queued, after the final End, and are
-  part of save state. Assignments are never deferred: state changes apply as
+  Insult an NPC mid-conversation and they attack when it is over, even if
+  the game cuts the conversation short. Deferred commands run in the order
+  they were queued and are part of save state. Assignments are never deferred: state changes apply as
   nodes run and stick even if the player walks away.
 - Every node type accepts a `do` list, run on entry. The Do node exists for
   actions that stand alone.
@@ -713,7 +714,7 @@ options  → choose(index)                (a locked option cannot be chosen)
 command  → command_done()               (only blocking commands become steps)
 check    → check_done()                 accept the proposed outcome
            check_done(outcome)          impose one of the model's outcomes
-end      → finished (result)
+end      → closed (result, or abandoned)
 ```
 
 A pull machine suits every engine: Godot awaits a signal between steps, Unity
@@ -729,13 +730,39 @@ runs it from a coroutine, a test harness loops over it.
   locked or missing index, an outcome the model lacks) is refused with a
   runtime error and the runtime stays on the same step.
 - `start(conversation, entry | node, partner, roles, args)` begins a dialogue
-  at top level. It refuses (runtime error `start.refused`, resting on `end`)
-  a topic, and a conversation that declares a partner type when no partner
-  of that type is given. `find(actor, tag)` answers dispatch (§8). `bark(actor,
-  tag)` plays a bark conversation to its end without entering dialogue mode
-  and returns its lines: it leaves a running dialogue untouched, resets no
-  scope, does not wait for blocking commands, accepts proposed check
-  outcomes, and ends if it meets a Choice.
+  at top level. A dialogue already running is **closed first, as
+  abandoned** (below), then the new one starts. `start()` refuses (runtime
+  error `start.refused`, resting on `end`) a topic, and a conversation that
+  declares a partner type when no partner of that type is given.
+  `find(actor, tag)` answers dispatch (§8).
+- **Closing.** A dialogue *closes* when it reaches its final End (or a dead
+  end with no caller, §10.5) — a normal close — or when it is
+  **abandoned**: by `start()` while it runs, or by `stop()`, which abandons
+  the running dialogue and rests on an `end` step marked `abandoned` (with
+  nothing running, `stop()` does nothing). On every close, by any route and
+  in this order: the deferred queue is delivered in queue order (§10.2); the
+  run scope is reset (§6.2); the host is told the dialogue ended
+  (`ended`, optional in the host contract: the End's `result` on a normal
+  close, `abandoned` otherwise); the runtime rests on `end`. Deferred
+  commands are never waited for, at any close: a blocking one delivered by
+  an abandonment is handed over with `wait` false and the runtime does not
+  wait — the host may still run it to completion on its own. `restore()`
+  does not close the dialogue it replaces (loading a save is not playing
+  one: nothing is delivered).
+- `bark(actor, tag)` plays a bark conversation without entering dialogue
+  mode and returns its lines. It leaves a running dialogue untouched,
+  including its run-scope variables: the bark runs in a fresh, private run
+  scope, discarded when it ends (`find()`, and so the bark's dispatch
+  `when`, sees the current state before that). A bark plays Lines and
+  non-blocking commands. A Check in a bark is resolved by the runtime
+  without yielding a step (remembered result, the host's `resolve_check`, or
+  a roll — the proposal is taken). The first Choice or blocking command
+  (blocking in the schema, not `wait: false`, not deferred) ends the bark
+  there with runtime error `bark.stopped`; the blocking command is not
+  delivered. The validator warns about both (`flow.choice_in_bark`,
+  `flow.blocking_in_bark`); a Check in a bark is not warned about, since it
+  is well defined. Deferred commands a bark queues are delivered when it
+  ends; the host is not told a bark ended (it is not a dialogue).
 
 ### 10.2 Commands
 
@@ -749,7 +776,8 @@ runs it from a coroutine, a test harness loops over it.
   that needs to sequence them drains its own queue.
 - Deferred commands (`at: "end"`) are evaluated when queued (so a role still
   names its actor) and handed to `command` with `deferred` set, in queue
-  order, when the dialogue ends; they never wait.
+  order, when the dialogue closes — at its End or when it is abandoned
+  (§10.1); they never wait.
 - The runtime checks the name and argument types against the schema before
   delivering; an unknown command or an argument that fails is skipped with a
   runtime error (it can only come from a stale build).
@@ -1212,9 +1240,14 @@ Decided — proceeding on recommendation, 2026-12-06:
 
 Open questions with no recommendation yet:
 
-- **Interruptions.** Can a game event (combat starts, a companion interjects)
-  interrupt a running conversation and resume it? The save `stack` makes it
-  possible; the rules are not designed.
+- **Interruptions.** *Partly decided 2026-12-06:* **abandoning** a running
+  dialogue is defined (§10.1): `start()` over it or `stop()` closes it — its
+  deferred commands are delivered, run scope resets, the host is told it was
+  abandoned. Still open: **suspend and resume** — a game event (combat
+  starts, a companion interjects) pausing a conversation and picking it up
+  where it left off. The save `stack` makes it possible; the rules (what
+  counts as a close, whether deferred commands wait for the resume, how
+  barks and nested dialogues interact) are not designed.
 - **Simultaneous speech and timed choices.** Both can be expressed as tags
   the engine interprets; whether either deserves a first-class field is
   unclear until a real scene needs it.
@@ -1487,8 +1520,11 @@ mark places where the text above was wrong and has been fixed in place.
 
 A conformance case is a starting state, one or more runs on that state, and
 the transcript the reference runtime prints. Reference: `src/bdf4/conformance.ts`;
-cases: `examples/wayside.expected.json` (`format: "bdf-conformance", version: 2`,
-with the SHA-256 of the pack index it was made with).
+cases: `examples/wayside.expected.json` (`format: "bdf-conformance", version: 3`,
+with the SHA-256 of the pack index it was made with). Version 3 (2026-12-06)
+adds the `stop` and `leave` inputs, the `@ stop`, `@ leave` and
+`= ABANDONED` lines, and memory keys (`uid@<cast id>`) in `seen` and the
+final dump.
 
 ```jsonc
 {
@@ -1514,6 +1550,9 @@ declaration's `mock`, then the type's zero value; function results from the
 setup, then the declaration's `mock` expression, then the return type's zero
 value. Calls are matched by a canonical key: `name(arg, …)`, each argument
 as a literal of its declared type (`'text'`, `Enum.member`, cast id, number).
+Every key in the reference cases is already canonical, so a port stores
+the keys as written and formats its own calls the same way — it never
+parses them.
 
 **Runs.** `start` calls `start()` with the given entry or node, partner,
 roles and args. `find` calls `find(actor, tag)` and, if it matches, starts
@@ -1522,8 +1561,11 @@ Lines advance and blocking commands finish by themselves. **Inputs** answer
 decisions in order: at options, an index (into the list as shown, locked
 ones included); at a check, an outcome name (imposed) or `roll` (accept the
 proposal); at either, `reload` saves, restores into a fresh runtime over the
-same game state, and the decision is presented again. A refused input is
-printed, reported, and the next input answers the same decision.
+same game state, and the decision is presented again; `stop` calls `stop()`
+(the dialogue is abandoned and the run ends); `leave` ends the run with the
+dialogue still running, so the next run's `start()` abandons it (or a
+`bark` run plays beside it). A refused input is printed, reported, and the
+next input answers the same decision.
 
 **Lines**, one per event, in the order they happen:
 
@@ -1532,13 +1574,13 @@ printed, reported, and the next input answers the same decision.
 | `@ start <address>[ entry=<e>][ node=<uid>][ partner=<id>][ role.<r>=<id>…][ arg.<p>=<v>…]` | a start run begins |
 | `@ find <actor> <tag> -> <address>` or `-> none` | a find run begins (no match ends the run) |
 | `@ bark <actor> <tag> -> <address>` or `-> none` | a bark run begins |
-| `@ reload` | the `reload` input |
+| `@ reload`, `@ stop`, `@ leave` | those inputs |
 | `> <speaker id or ?> <line uid>: <text>` | a line step |
 | `? <index> <option uid>[ (locked)] <text>` | each option of an options step |
 | `* <index> <option uid>` (`?` if there is no such option) | the input given |
 | `! <cmd>[ <arg>=<value>…]` | a non-blocking command is delivered |
 | `!! <cmd>[ <arg>=<value>…]` | a blocking command is delivered (then waited for) |
-| `!> <cmd>[ <arg>=<value>…]` | a deferred command is delivered at the end |
+| `!> <cmd>[ <arg>=<value>…]` | a deferred command is delivered when the dialogue closes |
 | `% check <node uid> <model> input=<n> difficulty=<n>[ roll=<n> dice=<d>,…][ remembered] -> <outcome>` | a check step (the proposal) |
 | `% <outcome>` | the outcome taken (not printed when refused) |
 | `+ call <address> <entry>` / `+ include <address>` | a frame is pushed |
@@ -1546,6 +1588,7 @@ printed, reported, and the next input answers the same decision.
 | `- return[ <result>]` | a callee ended and its caller continues |
 | `# <code>[ <uid>]` | a runtime error (the message is not part of the format) |
 | `= END[ <result>]` | a run ended |
+| `= ABANDONED` | the host was told a dialogue was abandoned (after its deferred `!>` lines) |
 | `= END cut` | the inputs ran out at a decision, or 400 steps passed; the case stops |
 
 After the last run (or a cut):

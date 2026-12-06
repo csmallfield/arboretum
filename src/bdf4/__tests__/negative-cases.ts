@@ -285,6 +285,8 @@ export const NEGATIVE_CASES: NegativeCase[] = [
     build: b => { b.insertAfterLine({ uid: b.uid('n'), type: 'select', cases: [{ weight: 2, next: b.end.uid }] }) } },
   { folder: 'flow-choice-in-bark', codes: ['flow.choice_in_bark'], description: 'A bark conversation contains a Choice.',
     build: b => { b.conv.kind = 'bark'; b.insertAfterLine(choice(b, [option(b)])) } },
+  { folder: 'flow-blocking-in-bark', codes: ['flow.blocking_in_bark'], description: 'A bark conversation runs wave, a blocking command, without wait: false.',
+    build: b => { b.conv.kind = 'bark'; b.line.do = [{ cmd: 'wave', args: { who: 'ann' } }] } },
   { folder: 'option-redundant-once', codes: ['option.redundant_once'], description: 'A once option also gates on not seen() of itself.',
     build: b => {
       const o = option(b, { once: true })

@@ -61,8 +61,8 @@ const blob = rt.save()                                    // JSON; rt.restore(bl
 | `project.index` | Conversations by address/uid, nodes and lines by uid, callers, uses of variables/functions/commands/speakers, dispatch candidates. |
 | `buildPack(project, { debug? })`, `writePack(pack)` | Compile to the JSON pack (refused with diagnostics on errors), every expression and text compiled (spec §10.3.1); `debug: true` keeps each one's source as `src` for Playtest. The pack as path → text. |
 | `Program(source)`, `memorySource`, `filesSource` | A loaded pack, shared by runtimes; chunks load on first use. Nothing is parsed at run time. |
-| `Runtime(program, { host, seed, locale, plural, trace })` | `start`, `advance`, `choose`, `commandDone`, `checkDone`, `find`, `bark`, `save`, `restore`; `errors` collects runtime errors. |
-| `HostProvider`, `Step` (`host.ts`) | The engine contract. `MockHost`, `playtest(program, setup)` stand in for a game. |
+| `Runtime(program, { host, seed, locale, plural, trace })` | `start` (closes a running dialogue first, as abandoned), `stop` (abandons it), `advance`, `choose`, `commandDone`, `checkDone`, `find`, `bark`, `save`, `restore`; `errors` collects runtime errors. |
+| `HostProvider`, `Step` (`host.ts`) | The engine contract, including the optional `ended(end)` told of every close (result, or `abandoned`). `MockHost`, `playtest(program, setup)` stand in for a game. |
 | `runScript`, `explore`, `Runner` | Conformance transcripts (spec §17). |
 
 ## Where things are

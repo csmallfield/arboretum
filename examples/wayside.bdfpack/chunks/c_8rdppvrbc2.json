@@ -251,7 +251,24 @@
           "uid": "l_1qvcg0mk5r"
         }
       ],
-      "next": "n_ht75qa792k"
+      "next": "n_v1a19169ve"
+    },
+    {
+      "uid": "n_v1a19169ve",
+      "type": "choice",
+      "options": [
+        {
+          "uid": "l_35pp80sqj9",
+          "next": "n_ht75qa792k"
+        },
+        {
+          "uid": "l_p1f7ej8zpr",
+          "next": "n_ht75qa792k",
+          "tags": [
+            "tone:sharp"
+          ]
+        }
+      ]
     },
     {
       "uid": "n_xsj7sde0dy",

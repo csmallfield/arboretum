@@ -489,6 +489,13 @@
     "description": "A bark conversation contains a Choice."
   },
   {
+    "folder": "flow-blocking-in-bark",
+    "codes": [
+      "flow.blocking_in_bark"
+    ],
+    "description": "A bark conversation runs wave, a blocking command, without wait: false."
+  },
+  {
     "folder": "option-redundant-once",
     "codes": [
       "option.redundant_once"

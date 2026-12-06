@@ -32,7 +32,7 @@ const program = new Program(filesSource(packFiles) as PackSource)
 const cases = waysideCases(project, program)
 const expectedText = JSON.stringify({
   format: 'bdf-conformance',
-  version: 2,
+  version: 3,
   bdf: '0.4',
   pack: 'wayside.bdfpack',
   content: program.contentHash,
@@ -118,6 +118,9 @@ describe('Wayside pack and conformance transcripts', () => {
       ['blocking command in an included option', /^!! play_anim actor=marta clip=point_east$/],
       ['blocking command in a called option', /^!! play_anim actor=\w+ clip=measure_rope$/],
       ['an expression placeholder', /The lantern, \d+ coins?\./],
+      ['abandoned by start()', /^= ABANDONED$/],
+      ['stop()', /^@ stop$/],
+      ['leave', /^@ leave$/],
     ]
     for (const [name, re] of features) expect(has(re), name).toBe(true)
   })

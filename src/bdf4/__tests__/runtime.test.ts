@@ -468,6 +468,101 @@ describe('scopes', () => {
   })
 })
 
+describe('closing a dialogue', () => {
+  const p = testProgram({
+    schema: { variables: { rv: { type: 'int', scope: 'run', default: 0 } } },
+    convs: {
+      main: { nodes: [
+        { uid: n('d'), type: 'do', do: [{ cmd: 'ping', args: { n: '1' }, at: 'end' }, { cmd: 'wave', args: { who: 'ann' }, at: 'end' }, { set: 'rv', to: '5' }], next: n('hub') },
+        { uid: n('hub'), type: 'choice', options: [opt('end', 'End.', 'e')] },
+        end('e', { result: 'done' }),
+      ] },
+      other: { nodes: [line('o', 'Other, rv={rv}.', { next: n('o.e') }), end('o.e')] },
+    },
+  })
+  const run = () => {
+    const { rt, host } = playtest(p)
+    rt.start('main')
+    return { rt, host }
+  }
+
+  it('on its End: deferred commands in order (never waited for), run scope reset, the host told the result', () => {
+    const { rt, host } = run()
+    expect(rt.choose(0)).toEqual({ kind: 'end', result: 'done' })
+    expect(host.commands.map(c => `${c.cmd} deferred=${c.deferred} wait=${c.wait}`)).toEqual(['ping deferred=true wait=false', 'wave deferred=true wait=false'])
+    expect(host.closes).toEqual([{ kind: 'end', result: 'done' }])
+    expect(rt.vars.values.has('rv')).toBe(false)
+  })
+
+  it('stop() abandons it the same way, with the abandoned marker; stop() with nothing running does nothing', () => {
+    const { rt, host } = run()
+    expect(rt.stop()).toEqual({ kind: 'end', abandoned: true })
+    expect(host.commands.map(c => c.cmd)).toEqual(['ping', 'wave'])
+    expect(host.closes).toEqual([{ kind: 'end', abandoned: true }])
+    expect(rt.vars.values.has('rv')).toBe(false)
+    expect(rt.stop()).toEqual({ kind: 'end', abandoned: true })
+    expect(host.closes.length).toBe(1)
+  })
+
+  it('start() over a running dialogue closes it first (its deferred commands delivered), then starts the new one', () => {
+    const { rt, host } = run()
+    const s = rt.start('other')
+    expect(s.kind === 'line' && s.text).toBe('Other, rv=0.')
+    expect(host.commands.map(c => c.cmd)).toEqual(['ping', 'wave'])
+    expect(host.closes).toEqual([{ kind: 'end', abandoned: true }])
+    expect(rt.advance()).toEqual({ kind: 'end' })
+    expect(host.closes).toEqual([{ kind: 'end', abandoned: true }, { kind: 'end' }])
+  })
+
+  it('transcripts show the abandonment and its deferred commands (stop and leave inputs)', () => {
+    expect(playRuns(p, [{ start: { conversation: 'main' }, inputs: ['stop'] }])).toEqual([
+      '@ start main', `? 0 ${l('end')} End.`, '@ stop', '!> ping n=1', '!> wave who=ann', '= ABANDONED',
+    ])
+    expect(playRuns(p, [{ start: { conversation: 'main' }, inputs: ['leave'] }, { start: { conversation: 'other' } }])).toEqual([
+      '@ start main', `? 0 ${l('end')} End.`, '@ leave', '@ start other', '!> ping n=1', '!> wave who=ann', '= ABANDONED',
+      `> ann ${l('o.0')}: Other, rv=0.`, '= END',
+    ])
+  })
+})
+
+describe('barks', () => {
+  const bark = (nodes: object[]) => testProgram({ convs: { b: { kind: 'bark', dispatch: { actor: 'ann', tags: ['bark'] }, nodes } } })
+  const lines = (p: Program) => { const { rt, host } = playtest(p); const r = rt.bark('ann', 'bark'); return { r, rt, host } }
+
+  it('plays lines and non-blocking commands; a Check is resolved without a step; deferred commands are delivered at its end', () => {
+    const { r, rt, host } = lines(bark([
+      line('a', 'Hm.', { do: [{ cmd: 'ping', args: { n: '1' } }, { cmd: 'ping', args: { n: '2' }, at: 'end' }], next: n('c') }),
+      { uid: n('c'), type: 'check', model: 'flip', input: '2', difficulty: '1', outcomes: { heads: n('h'), tails: n('t') } },
+      line('h', 'Heads.', { next: n('e') }), line('t', 'Tails.', { next: n('e') }), end('e'),
+    ]))
+    expect(r?.lines.map(x => x.text)).toEqual(['Hm.', 'Heads.'])
+    expect(host.commands.map(c => `${c.cmd} ${c.args.n}`)).toEqual(['ping 1', 'ping 2'])
+    expect(rt.checks.get(n('c'))?.outcome).toBe('heads')
+    expect(rt.errors).toEqual([])
+    expect(host.closes).toEqual([])
+  })
+
+  it('ends at the first blocking command (not delivered) or Choice, with bark.stopped', () => {
+    const blocked = lines(bark([
+      line('a', 'One.', { next: n('d') }),
+      { uid: n('d'), type: 'do', do: [{ cmd: 'ping', args: { n: '1' } }, { cmd: 'wave', args: { who: 'ann' } }, { cmd: 'ping', args: { n: '2' } }], next: n('b') },
+      line('b', 'Never.', { next: n('e') }), end('e'),
+    ]))
+    expect(blocked.r?.lines.map(x => x.text)).toEqual(['One.'])
+    expect(blocked.host.commands.map(c => c.cmd)).toEqual(['ping'])
+    expect(blocked.rt.errors.map(e => e.code)).toEqual(['bark.stopped'])
+    const waitFalse = lines(bark([
+      { uid: n('d'), type: 'do', do: [{ cmd: 'wave', args: { who: 'ann' }, wait: false }], next: n('b') }, line('b', 'Fine.', { next: n('e') }), end('e'),
+    ]))
+    expect(waitFalse.r?.lines.map(x => x.text)).toEqual(['Fine.'])
+    const choice = lines(bark([
+      line('a', 'One.', { next: n('ch') }), { uid: n('ch'), type: 'choice', options: [opt('o', 'Never.', 'e')] }, end('e'),
+    ]))
+    expect(choice.r?.lines.map(x => x.text)).toEqual(['One.'])
+    expect(choice.rt.errors.map(e => e.code)).toEqual(['bark.stopped'])
+  })
+})
+
 describe('dispatch', () => {
   const conv = (actor: string | undefined, priority: number, when?: string) => ({
     partner: 'ref:Person',

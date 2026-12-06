@@ -230,6 +230,9 @@ function checkSite(project: Project, conv: LoadedConversation, site: Site, scope
       if (site.action.wait !== undefined && cmd.blocking !== true) {
         out.push(diag('action.wait_ignored', `${site.name} is not blocking, so "wait" has no effect`, { file, uid, path: at(site.actionPath, 'wait') }))
       }
+      if (conv.file.kind === 'bark' && cmd.blocking === true && site.action.wait !== false && site.action.at !== 'end') {
+        out.push(diag('flow.blocking_in_bark', `${site.name} blocks, and a bark cannot wait: the bark would end here (add "wait": false)`, { file, uid, path: site.actionPath }))
+      }
       return
     }
     case 'expr': {

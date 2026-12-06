@@ -34,8 +34,11 @@
  * Picking an option counts its line, then runs its `do` (in the included
  * conversation's frame for an included option) and goes to its `next`.
  *
- * When the dialogue ends: deferred commands are handed to the host in the
- * order queued, run-scope variables reset, and the runtime rests on `end`.
+ * When the dialogue closes — its final End, or abandonment (start() over a
+ * running dialogue, or stop()) — deferred commands are handed to the host
+ * in the order queued, run-scope variables reset, the host is told
+ * (provider.ended: the result, or `abandoned`), and the runtime rests on
+ * `end`. A bark is not a dialogue: it ends without telling the host.
  *
  * Safety: a bounded number of nodes may be entered without presenting
  * anything (loop guard) and calls nest to a bounded depth; nothing throws —
@@ -45,7 +48,7 @@
 import { failOutcome, modelOutcome, rollDice } from './check'
 import type { CActor, CRoot, CTarget, Memory } from './compiled'
 import { evalGate, evalValue, EvalFailure, type EvalEnv, type Report } from './eval'
-import type { CheckStep, CommandCall, HostProvider, LineStep, OptionsStep, Step, TraceEvent } from './host'
+import type { CheckStep, CommandCall, EndStep, HostProvider, LineStep, OptionsStep, Step, TraceEvent } from './host'
 import type { PackChunk, PackNode, PackOption } from './pack'
 import { pickIndex, type PickState } from './pick'
 import type { LoadedChunk, Program } from './program'
@@ -134,7 +137,7 @@ interface Ctx {
   locals?: ReadonlyMap<string, Value>
 }
 
-const END: Step = { kind: 'end' }
+const END: EndStep = { kind: 'end' }
 
 export class Runtime {
   readonly program: Program
@@ -170,10 +173,13 @@ export class Runtime {
 
   // ───────────────────────── the host's API ─────────────────────────
 
-  /** Start a conversation (address or uid) at top level. A dialogue already running is abandoned (no End, no deferred commands). */
+  /**
+   * Start a conversation (address or uid) at top level. A dialogue already running is closed
+   * first, as abandoned: its deferred commands are delivered and the host is told, then the new
+   * one starts (or is refused).
+   */
   start(conversation: string, opts: StartOptions = {}): Step {
-    this.stack = []
-    this.deferred = []
+    if (this.running) this.close({ abandoned: true })
     const uid = this.program.conversationUid(conversation)
     const conv = uid === undefined ? undefined : this.program.conversation(uid)
     if (!conv) {
@@ -218,6 +224,12 @@ export class Runtime {
     const type = this.program.cast.entries.get(partner)?.decl.type
     if (type !== c.partner) return `${c.address} needs a ${c.partner} partner; "${partner}" is ${type === undefined ? 'not in the cast' : `a ${type}`}`
     return undefined
+  }
+
+  /** Abandon the running dialogue: it closes (deferred commands, run-scope reset, the host told) and rests on an `abandoned` end. */
+  stop(): Step {
+    if (!this.running) return this.step
+    return this.close({ abandoned: true })
   }
 
   advance(): Step {
@@ -296,8 +308,12 @@ export class Runtime {
    * Run a bark (§7): find(actor, tag), then play the conversation to its end
    * without entering dialogue mode, collecting its lines. A running dialogue
    * is left untouched, its run-scope variables included: the bark runs with
-   * a fresh, private run scope that is discarded when it ends. Blocking commands do not wait, checks take their proposed
-   * outcome, and options (a bark cannot present them) end the bark.
+   * a fresh, private run scope that is discarded when it ends. A bark plays
+   * Lines and non-blocking commands; a Check is resolved without yielding
+   * (remembered, the host's, or rolled — the proposal is taken); the first
+   * Choice or blocking command ends the bark there, with `bark.stopped`
+   * (the blocking command is not delivered). Deferred commands queued by
+   * the bark are delivered when it ends; the host is not told it ended.
    */
   bark(actor: string, tag: string, onLine?: (line: LineStep) => void): BarkResult | null {
     const found = this.find(actor, tag)
@@ -314,10 +330,8 @@ export class Runtime {
     while (s.kind !== 'end') {
       if (s.kind === 'line') { lines.push(s); onLine?.(s); s = this.advance() }
       else if (s.kind === 'check') s = this.checkDone()
-      else if (s.kind === 'command') s = this.commandDone()
       else {
-        this.error('input.invalid', 'a bark cannot present options; the bark ends', this.top()?.node)
-        this.stack = []
+        this.error('bark.stopped', s.kind === 'options' ? 'a bark cannot present options; the bark ends' : 'a bark cannot wait; the bark ends', this.top()?.node)
         s = this.finish(undefined)
       }
     }
@@ -413,6 +427,8 @@ export class Runtime {
       const a = list[i]
       if ('set' in a) { this.doSet({ frame: f, conv }, a.set, a.to, node.uid); continue }
       if (!('cmd' in a)) continue
+      // a bark ends at a blocking command, which is not delivered (§10.1)
+      if (this.barking && a.wait === true && a.at !== 'end') return this.setStep({ kind: 'command', command: { cmd: a.cmd, args: {}, wait: true, deferred: false, node: node.uid } })
       const call = this.command({ frame: f, conv }, a.cmd, a.args ?? {}, a.wait === true, a.at === 'end', node.uid)
       if (!call) continue
       if (call.deferred) { this.deferred.push(call); continue }
@@ -586,14 +602,26 @@ export class Runtime {
     return this.endConversation(undefined)
   }
 
-  /** The dialogue is over: deferred commands, run-scope reset, the end step. A bark keeps its scopes. */
+  /** The dialogue reached its final End (or a dead end with no caller): it closes normally. */
   private finish(result: string | undefined): Step {
+    return this.close(result !== undefined ? { result } : {})
+  }
+
+  /**
+   * Close the dialogue, by any route (§10.1): deliver the deferred queue in order (never waited
+   * for — after an abandonment the host may still run a blocking one to completion on its own),
+   * reset run scope, tell the host, rest on `end`. A bark keeps its (private) scope and tells no one.
+   */
+  private close(how: { result?: string; abandoned?: true }): Step {
     this.stack = []
     const deferred = this.deferred
     this.deferred = []
     for (const d of deferred) this.host.command({ ...d, wait: false, deferred: true })
-    if (!this.barking) this.vars.reset('run')
-    return this.setStep(result !== undefined ? { kind: 'end', result } : END)
+    if (this.barking) return this.setStep(END)
+    this.vars.reset('run')
+    const step: EndStep = how.abandoned ? { kind: 'end', abandoned: true } : how.result !== undefined ? { kind: 'end', result: how.result } : END
+    this.host.ended?.(step)
+    return this.setStep(step)
   }
 
   private goTo(f: Frame, uid: Uid | undefined): void {

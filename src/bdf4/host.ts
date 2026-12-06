@@ -9,7 +9,8 @@
  *   command   wait for a blocking one   → commandDone()
  *   check     show it (optional)        → checkDone()         accept the proposed outcome
  *                                          checkDone(outcome)  impose another
- *   end       the dialogue is over        (result, if the final End had one)
+ *   end       the dialogue closed         (result, if the final End had one; abandoned,
+ *                                          if start() or stop() abandoned it)
  *
  * Game-owned state and effects go through a HostProvider the runtime calls
  * synchronously: read and write game-owned variables, call game functions,
@@ -95,7 +96,10 @@ export interface CheckStep {
 
 export interface EndStep {
   kind: 'end'
+  /** the final End's result, on a normal close */
   result?: string
+  /** set when the dialogue was abandoned (start() over it, or stop()) rather than reaching its End */
+  abandoned?: true
 }
 
 export type Step = LineStep | OptionsStep | CommandStep | CheckStep | EndStep
@@ -119,6 +123,11 @@ export interface HostProvider {
   command(call: CommandCall): void
   /** optional: decide a check (an outcome name); undefined lets the runtime roll */
   resolveCheck?(req: CheckRequest): string | undefined
+  /**
+   * optional: the dialogue closed, by any route — its End (with `result`, if any) or abandonment
+   * (`abandoned`). Called after its deferred commands were delivered. Barks do not call it.
+   */
+  ended?(end: EndStep): void
 }
 
 /** Optional insight for tools and conformance transcripts: call-stack movement and errors as they happen. */
