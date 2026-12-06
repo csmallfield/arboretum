@@ -14,6 +14,10 @@
  *                           refreshes derived data. Values are never mutated
  *                           in place: an edit builds new objects (ops.ts), so
  *                           undo can put the very previous objects back.
+ *                           `{ coalesce: key }` folds rapid edits of one field
+ *                           (typing) into the previous step when it carries
+ *                           the same key and is recent: one undo step per
+ *                           burst of typing, not per keystroke.
  *   undo() / redo()         replay a step's before / after values
  *   isDirty(path)           the file differs from what was last loaded or
  *                           saved — by identity, so undoing back to the saved
@@ -39,7 +43,18 @@ interface StepChange { path: string; before: unknown | null; after: unknown | nu
 export interface HistoryStep {
   label: string
   changes: StepChange[]
+  /** the coalescing key of the field the step edited, and when it was last extended */
+  coalesce?: string
+  at?: number
 }
+
+export interface ApplyOptions {
+  /** fold into the previous step when it has this key and is younger than COALESCE_MS */
+  coalesce?: string
+}
+
+/** How long after the last keystroke a step can still absorb the next one. */
+export const COALESCE_MS = 1200
 
 export interface ApplyResult {
   reports: RefreshReport[]
@@ -132,7 +147,7 @@ export class ProjectDoc {
   // ───────────────────────── changing ─────────────────────────
 
   /** The one way to change the project (see the header). Changes equal to the current value are ignored. */
-  apply(changes: readonly FileChange[], label: string): ApplyResult | null {
+  apply(changes: readonly FileChange[], label: string, opts: ApplyOptions = {}): ApplyResult | null {
     const step: StepChange[] = []
     for (const c of changes) {
       const before = this.current.has(c.path) ? this.current.get(c.path) : NONE
@@ -141,9 +156,26 @@ export class ProjectDoc {
     }
     if (step.length === 0) return null
     const r = this.write(step.map(s => ({ path: s.path, value: s.after })))
-    this.undoStack.push({ label, changes: step })
+    const last = this.undoStack[this.undoStack.length - 1]
+    const t = Date.now()
+    if (opts.coalesce !== undefined && last?.coalesce === opts.coalesce && this.redoStack.length === 0 && t - (last.at ?? 0) < COALESCE_MS) {
+      for (const s of step) {
+        const prev = last.changes.find(x => x.path === s.path)
+        if (prev) prev.after = s.after
+        else last.changes.push(s)
+      }
+      last.at = t
+    } else {
+      this.undoStack.push({ label, changes: step, ...(opts.coalesce !== undefined ? { coalesce: opts.coalesce, at: t } : {}) })
+    }
     this.redoStack.length = 0
     return r
+  }
+
+  /** Close the current coalescing burst: the next edit starts a new undo step (a field lost focus). */
+  breakCoalescing(): void {
+    const last = this.undoStack[this.undoStack.length - 1]
+    if (last) delete last.coalesce
   }
 
   get canUndo(): boolean { return this.undoStack.length > 0 }
