@@ -1,0 +1,314 @@
+{
+  "l_pcg5trpnv1": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Rain's coming off you in sheets. Sit before you flood my floor."
+      }
+    ]
+  },
+  "l_5dcww252jj": {
+    "parts": [
+      {
+        "k": "value",
+        "e": {
+          "k": "field",
+          "of": {
+            "k": "pc"
+          },
+          "name": "name"
+        }
+      },
+      {
+        "k": "lit",
+        "v": "! Your stool's still warm."
+      }
+    ]
+  },
+  "l_4p0tjbe5ct": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Back already? Same as before, then."
+      }
+    ]
+  },
+  "l_5ac6ezvwew": {
+    "parts": [
+      {
+        "k": "select",
+        "e": {
+          "k": "game",
+          "name": "world.weather"
+        },
+        "cases": {
+          "rain": [
+            {
+              "k": "lit",
+              "v": "Wet out there."
+            }
+          ],
+          "storm": [
+            {
+              "k": "lit",
+              "v": "Shut that door, the wind's got teeth."
+            }
+          ],
+          "other": [
+            {
+              "k": "lit",
+              "v": "Evening."
+            }
+          ]
+        }
+      },
+      {
+        "k": "lit",
+        "v": " What'll it be?"
+      }
+    ]
+  },
+  "l_z4cvah2c2e": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "I need a room for the night."
+      }
+    ]
+  },
+  "l_mg0zkf7g2m": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Pour me an ale."
+      }
+    ]
+  },
+  "l_5kekc5cggj": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Heard anything about a lost ledger?"
+      }
+    ]
+  },
+  "l_v6xqsz78vm": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "[Wits] You keep the best bottle under the counter, don't you?"
+      }
+    ]
+  },
+  "l_v3kanz2zg7": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Show me what you're selling."
+      }
+    ]
+  },
+  "l_jpbvgfgd1e": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "They say raiders are on the east road."
+      }
+    ]
+  },
+  "l_8vskpqq48q": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "I'll be on my way."
+      }
+    ]
+  },
+  "l_ywcgcf835t": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Top of the stairs, second door. Mind the step."
+      }
+    ]
+  },
+  "l_78gf8jkpyk": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Suit yourself. The stable's dry, mostly."
+      }
+    ]
+  },
+  "l_9wtermgb7e": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "There you go."
+      }
+    ]
+  },
+  "l_2k1xrxnh2a": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Another? You're keeping me in business."
+      }
+    ]
+  },
+  "l_tzzrw47fgz": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "That's "
+      },
+      {
+        "k": "plural",
+        "e": {
+          "k": "var",
+          "name": "inn.rounds"
+        },
+        "cases": {
+          "=0": [
+            {
+              "k": "lit",
+              "v": "none"
+            }
+          ],
+          "one": [
+            {
+              "k": "hash"
+            },
+            {
+              "k": "lit",
+              "v": " round"
+            }
+          ],
+          "other": [
+            {
+              "k": "hash"
+            },
+            {
+              "k": "lit",
+              "v": " rounds"
+            }
+          ]
+        }
+      },
+      {
+        "k": "lit",
+        "v": " tonight. I'm counting, mind."
+      }
+    ]
+  },
+  "l_zj5a4p0bzp": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Hmph. Clever. One glass, and you didn't see where it came from."
+      }
+    ]
+  },
+  "l_wjjmg2n2c5": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Best bottle's the one you can pay for."
+      }
+    ]
+  },
+  "l_60nysnyydw": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Pleasure doing business."
+      }
+    ]
+  },
+  "l_2z55kzpepm": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Browsing's free. Mostly."
+      }
+    ]
+  },
+  "l_febcvbmqsr": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Heard the racket downstairs. Everything settled?"
+      }
+    ]
+  },
+  "l_bk6zr5vhfc": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Mind the road."
+      }
+    ]
+  },
+  "l_8bv6baa6fa": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Don't let the pedlar fleece you."
+      }
+    ]
+  },
+  "l_cpd2awd834": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Come back dry next time."
+      }
+    ]
+  },
+  "l_5vshyehbbz": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "At the gates? Then stop talking and help me with the shutters!"
+      }
+    ]
+  },
+  "l_d3wdr0z6gw": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Raiders have come before. The Wayside is still standing."
+      }
+    ]
+  },
+  "l_h7sv05932p": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Raiders. I'll keep the cellar door unbarred, then."
+      }
+    ]
+  },
+  "l_1vd0wsfx51": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Where was I? Right. What'll it be, "
+      },
+      {
+        "k": "value",
+        "e": {
+          "k": "field",
+          "of": {
+            "k": "pc"
+          },
+          "name": "name"
+        }
+      },
+      {
+        "k": "lit",
+        "v": "?"
+      }
+    ]
+  }
+}

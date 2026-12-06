@@ -1,0 +1,183 @@
+{
+  "l_524nxz33dn": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "For you, "
+      },
+      {
+        "k": "value",
+        "e": {
+          "k": "field",
+          "of": {
+            "k": "pc"
+          },
+          "name": "name"
+        }
+      },
+      {
+        "k": "lit",
+        "v": ", I'll knock off "
+      },
+      {
+        "k": "plural",
+        "e": {
+          "k": "param",
+          "name": "discount"
+        },
+        "cases": {
+          "=0": [
+            {
+              "k": "lit",
+              "v": "nothing, sorry"
+            }
+          ],
+          "one": [
+            {
+              "k": "lit",
+              "v": "a coin"
+            }
+          ],
+          "other": [
+            {
+              "k": "hash"
+            },
+            {
+              "k": "lit",
+              "v": " coins"
+            }
+          ]
+        }
+      },
+      {
+        "k": "lit",
+        "v": "."
+      }
+    ]
+  },
+  "l_nzbdktyq5a": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Coin first, questions after."
+      }
+    ]
+  },
+  "l_8hvap5zp87": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "The lantern, "
+      },
+      {
+        "k": "plural",
+        "e": {
+          "k": "sub",
+          "type": "int",
+          "a": {
+            "k": "call",
+            "fn": "price_of",
+            "args": [
+              {
+                "k": "entity",
+                "id": "lantern"
+              }
+            ]
+          },
+          "b": {
+            "k": "param",
+            "name": "discount"
+          }
+        },
+        "cases": {
+          "one": [
+            {
+              "k": "hash"
+            },
+            {
+              "k": "lit",
+              "v": " coin"
+            }
+          ],
+          "other": [
+            {
+              "k": "hash"
+            },
+            {
+              "k": "lit",
+              "v": " coins"
+            }
+          ]
+        }
+      },
+      {
+        "k": "lit",
+        "v": "."
+      }
+    ]
+  },
+  "l_6nqfzexz51": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "A coil of rope."
+      }
+    ]
+  },
+  "l_4hmprf1xk3": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Can you do better on the price?"
+      }
+    ]
+  },
+  "l_npeey98j60": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Nothing today."
+      }
+    ]
+  },
+  "l_6kyswrb119": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Silver tongue on you. Fine, I'll remember that."
+      }
+    ]
+  },
+  "l_13hc7ymx6p": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "That's the price, and it stays the price."
+      }
+    ]
+  },
+  "l_99egpw2fcb": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Good choice."
+      }
+    ]
+  },
+  "l_8dzrdmqphp": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Treat it kindly."
+      }
+    ]
+  },
+  "l_yth5xrn680": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Sold."
+      }
+    ]
+  }
+}

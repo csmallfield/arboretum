@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "test": "vitest run",
-    "examples": "UPDATE_EXAMPLES=1 vitest run src/lib/__tests__/examples.test.ts && cp examples/branching_sampler.bundle.bdf.json examples/branching_sampler.expected.json godot/data/",
+    "examples": "UPDATE_EXAMPLES=1 vitest run src/lib/__tests__/examples.test.ts",
     "examples:bdf4": "BDF4_UPDATE_EXAMPLES=1 vitest run src/bdf4/__tests__/examples.test.ts",
     "check": "npm run lint && npm run test && npm run build",
     "preview": "vite preview"

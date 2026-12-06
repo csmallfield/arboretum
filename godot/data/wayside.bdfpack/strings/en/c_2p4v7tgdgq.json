@@ -1,0 +1,57 @@
+{
+  "l_yt9sdn6365": {
+    "parts": [
+      {
+        "k": "select",
+        "e": {
+          "k": "game",
+          "name": "world.weather"
+        },
+        "cases": {
+          "rain": [
+            {
+              "k": "lit",
+              "v": "Roof's leaking again."
+            }
+          ],
+          "storm": [
+            {
+              "k": "lit",
+              "v": "Hear that wind?"
+            }
+          ],
+          "other": [
+            {
+              "k": "lit",
+              "v": "Quiet night."
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "l_hjt2pgepha": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Keep walking, stranger."
+      }
+    ]
+  },
+  "l_va4hcj3wgy": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Shouldn't you be abed?"
+      }
+    ]
+  },
+  "l_dqd5jex7z8": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "This ale's mostly water."
+      }
+    ]
+  }
+}

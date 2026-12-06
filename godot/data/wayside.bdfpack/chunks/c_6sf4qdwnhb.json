@@ -1,0 +1,339 @@
+{
+  "uid": "c_6sf4qdwnhb",
+  "address": "shared/barter",
+  "kind": "topic",
+  "partner": "Character",
+  "memory": "per_partner",
+  "roles": {
+    "merchant": "ref:Character"
+  },
+  "params": {
+    "discount": {
+      "type": "int",
+      "default": 0
+    }
+  },
+  "entries": {
+    "start": "n_k67ht58j06",
+    "open": "n_3zwwzhzay2"
+  },
+  "nodes": [
+    {
+      "uid": "n_k67ht58j06",
+      "type": "line",
+      "speaker": {
+        "k": "role",
+        "name": "merchant"
+      },
+      "variants": [
+        {
+          "uid": "l_524nxz33dn",
+          "when": {
+            "k": "ge",
+            "type": "enum",
+            "a": {
+              "k": "entity_var",
+              "of": {
+                "k": "role",
+                "name": "merchant"
+              },
+              "name": "rep"
+            },
+            "b": {
+              "k": "enum",
+              "enum": "Rep",
+              "member": "friend",
+              "index": 3
+            }
+          }
+        },
+        {
+          "uid": "l_nzbdktyq5a"
+        }
+      ],
+      "next": "n_3zwwzhzay2"
+    },
+    {
+      "uid": "n_3zwwzhzay2",
+      "type": "choice",
+      "options": [
+        {
+          "uid": "l_8hvap5zp87",
+          "when": {
+            "k": "ge",
+            "type": "number",
+            "a": {
+              "k": "game",
+              "name": "coins"
+            },
+            "b": {
+              "k": "sub",
+              "type": "int",
+              "a": {
+                "k": "call",
+                "fn": "price_of",
+                "args": [
+                  {
+                    "k": "entity",
+                    "id": "lantern"
+                  }
+                ]
+              },
+              "b": {
+                "k": "param",
+                "name": "discount"
+              }
+            }
+          },
+          "if_unavailable": "lock",
+          "next": "n_f0gy56dtbs"
+        },
+        {
+          "uid": "l_6nqfzexz51",
+          "when": {
+            "k": "not",
+            "a": {
+              "k": "call",
+              "fn": "has_item",
+              "args": [
+                {
+                  "k": "entity",
+                  "id": "rope"
+                }
+              ]
+            }
+          },
+          "do": [
+            {
+              "cmd": "play_anim",
+              "args": {
+                "actor": {
+                  "k": "role",
+                  "name": "merchant"
+                },
+                "clip": {
+                  "k": "str",
+                  "v": "measure_rope"
+                }
+              },
+              "wait": true
+            }
+          ],
+          "next": "n_69646p0q06"
+        },
+        {
+          "uid": "l_4hmprf1xk3",
+          "next": "n_xzm9sksdda"
+        },
+        {
+          "uid": "l_npeey98j60",
+          "next": "n_ed5yj1fs20"
+        }
+      ]
+    },
+    {
+      "uid": "n_xzm9sksdda",
+      "type": "check",
+      "model": "d20",
+      "input": {
+        "k": "game",
+        "name": "stats.wits"
+      },
+      "difficulty": {
+        "k": "int",
+        "v": 12
+      },
+      "retry": "never",
+      "outcomes": {
+        "success": "n_4h8rp0y1eb",
+        "failure": "n_hcj4cy457v"
+      }
+    },
+    {
+      "uid": "n_4h8rp0y1eb",
+      "type": "line",
+      "speaker": {
+        "k": "role",
+        "name": "merchant"
+      },
+      "variants": [
+        {
+          "uid": "l_6kyswrb119"
+        }
+      ],
+      "do": [
+        {
+          "set": {
+            "k": "entity_var",
+            "of": {
+              "k": "role",
+              "name": "merchant"
+            },
+            "name": "rep"
+          },
+          "to": {
+            "k": "enum",
+            "enum": "Rep",
+            "member": "friend",
+            "index": 3
+          }
+        }
+      ],
+      "next": "n_3zwwzhzay2"
+    },
+    {
+      "uid": "n_hcj4cy457v",
+      "type": "line",
+      "speaker": {
+        "k": "role",
+        "name": "merchant"
+      },
+      "variants": [
+        {
+          "uid": "l_13hc7ymx6p"
+        }
+      ],
+      "next": "n_3zwwzhzay2"
+    },
+    {
+      "uid": "n_f0gy56dtbs",
+      "type": "do",
+      "do": [
+        {
+          "set": {
+            "k": "game",
+            "name": "coins"
+          },
+          "to": {
+            "k": "sub",
+            "type": "int",
+            "a": {
+              "k": "game",
+              "name": "coins"
+            },
+            "b": {
+              "k": "sub",
+              "type": "int",
+              "a": {
+                "k": "call",
+                "fn": "price_of",
+                "args": [
+                  {
+                    "k": "entity",
+                    "id": "lantern"
+                  }
+                ]
+              },
+              "b": {
+                "k": "param",
+                "name": "discount"
+              }
+            }
+          }
+        },
+        {
+          "cmd": "give_item",
+          "args": {
+            "item": {
+              "k": "entity",
+              "id": "lantern"
+            },
+            "count": {
+              "k": "int",
+              "v": 1
+            }
+          }
+        },
+        {
+          "cmd": "play_anim",
+          "args": {
+            "actor": {
+              "k": "role",
+              "name": "merchant"
+            },
+            "clip": {
+              "k": "str",
+              "v": "hand_over"
+            }
+          }
+        }
+      ],
+      "next": "n_2c1m53bj3z"
+    },
+    {
+      "uid": "n_69646p0q06",
+      "type": "do",
+      "do": [
+        {
+          "set": {
+            "k": "game",
+            "name": "coins"
+          },
+          "to": {
+            "k": "sub",
+            "type": "int",
+            "a": {
+              "k": "game",
+              "name": "coins"
+            },
+            "b": {
+              "k": "call",
+              "fn": "price_of",
+              "args": [
+                {
+                  "k": "entity",
+                  "id": "rope"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "cmd": "give_item",
+          "args": {
+            "item": {
+              "k": "entity",
+              "id": "rope"
+            },
+            "count": {
+              "k": "int",
+              "v": 1
+            }
+          }
+        }
+      ],
+      "next": "n_2c1m53bj3z"
+    },
+    {
+      "uid": "n_2c1m53bj3z",
+      "type": "line",
+      "speaker": {
+        "k": "role",
+        "name": "merchant"
+      },
+      "pick": "cycle",
+      "variants": [
+        {
+          "uid": "l_99egpw2fcb"
+        },
+        {
+          "uid": "l_8dzrdmqphp"
+        },
+        {
+          "uid": "l_yth5xrn680"
+        }
+      ],
+      "next": "n_8s9rax1q50"
+    },
+    {
+      "uid": "n_8s9rax1q50",
+      "type": "end",
+      "result": "bought"
+    },
+    {
+      "uid": "n_ed5yj1fs20",
+      "type": "end",
+      "result": "declined"
+    }
+  ]
+}

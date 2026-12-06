@@ -1,0 +1,82 @@
+{
+  "uid": "c_5m9pezretd",
+  "address": "inn/patron_greeting",
+  "kind": "scene",
+  "partner": "Character",
+  "memory": "per_partner",
+  "entries": {
+    "start": "n_8xv02g82wn"
+  },
+  "nodes": [
+    {
+      "uid": "n_8xv02g82wn",
+      "type": "line",
+      "speaker": {
+        "k": "partner"
+      },
+      "pick": "random",
+      "variants": [
+        {
+          "uid": "l_yzdzcgkfq5"
+        },
+        {
+          "uid": "l_gr8mrtxxnk"
+        },
+        {
+          "uid": "l_d3sd15njx7",
+          "when": {
+            "k": "ge",
+            "type": "enum",
+            "a": {
+              "k": "entity_var",
+              "of": {
+                "k": "partner"
+              },
+              "name": "rep"
+            },
+            "b": {
+              "k": "enum",
+              "enum": "Rep",
+              "member": "friend",
+              "index": 3
+            }
+          }
+        }
+      ],
+      "next": "n_2pgnghbvdq"
+    },
+    {
+      "uid": "n_2pgnghbvdq",
+      "type": "select",
+      "pick": "cycle",
+      "cases": [
+        {
+          "next": "n_gfy4nv6qdj"
+        },
+        {
+          "next": "n_s8kqz7ksey"
+        }
+      ]
+    },
+    {
+      "uid": "n_gfy4nv6qdj",
+      "type": "line",
+      "speaker": {
+        "k": "partner"
+      },
+      "variants": [
+        {
+          "uid": "l_5q2xmar5kr"
+        }
+      ],
+      "next": "n_s8kqz7ksey",
+      "tags": [
+        "gesture:shrug"
+      ]
+    },
+    {
+      "uid": "n_s8kqz7ksey",
+      "type": "end"
+    }
+  ]
+}

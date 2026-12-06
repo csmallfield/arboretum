@@ -1,0 +1,36 @@
+{
+  "l_h531pgbf0c": {
+    "parts": [
+      {
+        "k": "value",
+        "e": {
+          "k": "field",
+          "of": {
+            "k": "partner"
+          },
+          "name": "name"
+        }
+      },
+      {
+        "k": "lit",
+        "v": ", at your service. Wares from three valleys."
+      }
+    ]
+  },
+  "l_0zzphn0vff": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Let's see them."
+      }
+    ]
+  },
+  "l_t547658snm": {
+    "parts": [
+      {
+        "k": "lit",
+        "v": "Not today."
+      }
+    ]
+  }
+}

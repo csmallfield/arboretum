@@ -1,0 +1,412 @@
+{
+  "uid": "c_8rdppvrbc2",
+  "address": "inn/cellar_dispute",
+  "kind": "scene",
+  "roles": {
+    "brawler": "ref:Character"
+  },
+  "entries": {
+    "start": "n_58zxr8bbsn"
+  },
+  "nodes": [
+    {
+      "uid": "n_58zxr8bbsn",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "oskar"
+      },
+      "variants": [
+        {
+          "uid": "l_cz1c5samj6"
+        }
+      ],
+      "do": [
+        {
+          "set": {
+            "k": "var",
+            "name": "inn.last_server"
+          },
+          "to": {
+            "k": "entity",
+            "id": "oskar"
+          }
+        },
+        {
+          "cmd": "camera",
+          "args": {
+            "shot": {
+              "k": "concat",
+              "a": {
+                "k": "str",
+                "v": "cellar_"
+              },
+              "b": {
+                "k": "str",
+                "v": "wide"
+              }
+            }
+          }
+        }
+      ],
+      "next": "n_c8m7kjy083"
+    },
+    {
+      "uid": "n_c8m7kjy083",
+      "type": "choice",
+      "options": [
+        {
+          "uid": "l_w639e1n0p7",
+          "do": [
+            {
+              "set": {
+                "k": "var",
+                "name": "last.tone"
+              },
+              "to": {
+                "k": "enum",
+                "enum": "Tone",
+                "member": "warm",
+                "index": 0
+              }
+            }
+          ],
+          "next": "n_9amz1agn7g",
+          "tags": [
+            "tone:warm"
+          ]
+        },
+        {
+          "uid": "l_w0qexe6t2j",
+          "do": [
+            {
+              "set": {
+                "k": "var",
+                "name": "last.tone"
+              },
+              "to": {
+                "k": "enum",
+                "enum": "Tone",
+                "member": "sharp",
+                "index": 2
+              }
+            },
+            {
+              "set": {
+                "k": "entity_var",
+                "of": {
+                  "k": "role",
+                  "name": "brawler"
+                },
+                "name": "rep"
+              },
+              "to": {
+                "k": "enum",
+                "enum": "Rep",
+                "member": "hostile",
+                "index": 0
+              }
+            }
+          ],
+          "next": "n_xsj7sde0dy",
+          "tags": [
+            "tone:sharp"
+          ]
+        }
+      ]
+    },
+    {
+      "uid": "n_9amz1agn7g",
+      "type": "check",
+      "model": "d20_crit",
+      "input": {
+        "k": "game",
+        "name": "stats.grit"
+      },
+      "difficulty": {
+        "k": "add",
+        "type": "int",
+        "a": {
+          "k": "int",
+          "v": 12
+        },
+        "b": {
+          "k": "cond",
+          "test": {
+            "k": "lt",
+            "type": "enum",
+            "a": {
+              "k": "entity_var",
+              "of": {
+                "k": "role",
+                "name": "brawler"
+              },
+              "name": "rep"
+            },
+            "b": {
+              "k": "enum",
+              "enum": "Rep",
+              "member": "neutral",
+              "index": 2
+            }
+          },
+          "then": {
+            "k": "int",
+            "v": 3
+          },
+          "else": {
+            "k": "int",
+            "v": 0
+          }
+        }
+      },
+      "retry": "never",
+      "outcomes": {
+        "critical": "n_2yb38hf1d3",
+        "success": "n_30cs87nr1s",
+        "failure": "n_vr0sdkrqk0",
+        "fumble": "n_4kx8sfbt9x"
+      }
+    },
+    {
+      "uid": "n_2yb38hf1d3",
+      "type": "line",
+      "speaker": {
+        "k": "role",
+        "name": "brawler"
+      },
+      "variants": [
+        {
+          "uid": "l_mc3fg3cjyz"
+        }
+      ],
+      "next": "n_1mfppw5d4p"
+    },
+    {
+      "uid": "n_30cs87nr1s",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "oskar"
+      },
+      "variants": [
+        {
+          "uid": "l_4f5vp9d7ae"
+        }
+      ],
+      "next": "n_1mfppw5d4p"
+    },
+    {
+      "uid": "n_vr0sdkrqk0",
+      "type": "line",
+      "speaker": {
+        "k": "role",
+        "name": "brawler"
+      },
+      "variants": [
+        {
+          "uid": "l_4vm5pjcanp"
+        }
+      ],
+      "next": "n_4kx8sfbt9x"
+    },
+    {
+      "uid": "n_4kx8sfbt9x",
+      "type": "do",
+      "do": [
+        {
+          "cmd": "start_combat",
+          "args": {
+            "with": {
+              "k": "role",
+              "name": "brawler"
+            }
+          },
+          "at": "end"
+        },
+        {
+          "set": {
+            "k": "var",
+            "name": "quest.ledger"
+          },
+          "to": {
+            "k": "enum",
+            "enum": "Stage",
+            "member": "active",
+            "index": 2
+          }
+        }
+      ],
+      "next": "n_w98mj44vq2"
+    },
+    {
+      "uid": "n_w98mj44vq2",
+      "type": "line",
+      "speaker": {
+        "k": "role",
+        "name": "brawler"
+      },
+      "variants": [
+        {
+          "uid": "l_1qvcg0mk5r"
+        }
+      ],
+      "next": "n_v1a19169ve"
+    },
+    {
+      "uid": "n_v1a19169ve",
+      "type": "choice",
+      "options": [
+        {
+          "uid": "l_35pp80sqj9",
+          "next": "n_ht75qa792k"
+        },
+        {
+          "uid": "l_p1f7ej8zpr",
+          "next": "n_ht75qa792k",
+          "tags": [
+            "tone:sharp"
+          ]
+        }
+      ]
+    },
+    {
+      "uid": "n_xsj7sde0dy",
+      "type": "line",
+      "speaker": {
+        "k": "role",
+        "name": "brawler"
+      },
+      "variants": [
+        {
+          "uid": "l_ks50zc93b7",
+          "when": {
+            "k": "eq",
+            "a": {
+              "k": "entity_var",
+              "of": {
+                "k": "role",
+                "name": "brawler"
+              },
+              "name": "rep"
+            },
+            "b": {
+              "k": "enum",
+              "enum": "Rep",
+              "member": "hostile",
+              "index": 0
+            }
+          }
+        }
+      ],
+      "next": "n_2nphhgkae7"
+    },
+    {
+      "uid": "n_2nphhgkae7",
+      "type": "jump",
+      "target": "#n_4kx8sfbt9x"
+    },
+    {
+      "uid": "n_1mfppw5d4p",
+      "type": "select",
+      "pick": "random",
+      "cases": [
+        {
+          "weight": 3,
+          "next": "n_s0z4ffj7dy"
+        },
+        {
+          "weight": 1,
+          "next": "n_w75tg2ccxc"
+        }
+      ]
+    },
+    {
+      "uid": "n_s0z4ffj7dy",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "oskar"
+      },
+      "variants": [
+        {
+          "uid": "l_37dfxxdmw0"
+        }
+      ],
+      "do": [
+        {
+          "set": {
+            "k": "game",
+            "name": "coins"
+          },
+          "to": {
+            "k": "add",
+            "type": "int",
+            "a": {
+              "k": "game",
+              "name": "coins"
+            },
+            "b": {
+              "k": "random_int",
+              "min": {
+                "k": "int",
+                "v": 1
+              },
+              "max": {
+                "k": "int",
+                "v": 3
+              }
+            }
+          }
+        }
+      ],
+      "next": "n_ht75qa792k"
+    },
+    {
+      "uid": "n_w75tg2ccxc",
+      "type": "line",
+      "speaker": {
+        "k": "entity",
+        "id": "oskar"
+      },
+      "variants": [
+        {
+          "uid": "l_tprzxh62qj"
+        }
+      ],
+      "do": [
+        {
+          "cmd": "give_item",
+          "args": {
+            "item": {
+              "k": "entity",
+              "id": "ledger"
+            },
+            "count": {
+              "k": "int",
+              "v": 1
+            }
+          }
+        },
+        {
+          "set": {
+            "k": "var",
+            "name": "quest.ledger"
+          },
+          "to": {
+            "k": "enum",
+            "enum": "Stage",
+            "member": "offered",
+            "index": 1
+          }
+        }
+      ],
+      "next": "n_ht75qa792k"
+    },
+    {
+      "uid": "n_ht75qa792k",
+      "type": "end",
+      "result": "settled"
+    }
+  ]
+}

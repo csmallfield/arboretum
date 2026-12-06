@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { buildBranchingSampler, SAMPLER_SETUPS } from '@/examples/branchingSampler'
 import { compose } from '@/lib/compose'
@@ -11,17 +10,12 @@ import { explore, runScript, type ConformanceCase } from '@/lib/conformance'
 /*
  * The example project and its expected transcripts are generated files.
  * `npm run examples` rewrites them; a normal test run fails if they are stale,
- * so the Godot port is always checked against what the reference runtime does.
+ * (This is the 0.3 sampler; the Godot port now plays the 0.4 Wayside pack, kept
+ * in sync by src/bdf4/__tests__/examples.test.ts.)
  */
 const path = (name: string) => fileURLToPath(new URL(`../../../examples/${name}`, import.meta.url))
 const BUNDLE = path('branching_sampler.bundle.bdf.json')
 const EXPECTED = path('branching_sampler.expected.json')
-/* the Godot port plays copies that live inside its project (res://data/) */
-const godotPath = (name: string) => fileURLToPath(new URL(`../../../godot/data/${name}`, import.meta.url))
-const GODOT_COPIES: [string, string][] = [
-  [BUNDLE, godotPath('branching_sampler.bundle.bdf.json')],
-  [EXPECTED, godotPath('branching_sampler.expected.json')],
-]
 
 const files = buildBranchingSampler()
 const model = compose(files).model
@@ -49,9 +43,6 @@ const expectedText = JSON.stringify({
 if (process.env.UPDATE_EXAMPLES) {
   writeFileSync(BUNDLE, bundleText)
   writeFileSync(EXPECTED, expectedText)
-  for (const [, copy] of GODOT_COPIES) mkdirSync(dirname(copy), { recursive: true })
-  writeFileSync(GODOT_COPIES[0][1], bundleText)
-  writeFileSync(GODOT_COPIES[1][1], expectedText)
 }
 
 describe('branching sampler', () => {
@@ -67,12 +58,6 @@ describe('branching sampler', () => {
     expect(existsSync(EXPECTED) && readFileSync(EXPECTED, 'utf8')).toBe(expectedText)
   })
 
-  it('the Godot project carries byte-identical copies (run `npm run examples`)', () => {
-    for (const [original, copy] of GODOT_COPIES) {
-      expect(existsSync(copy), copy).toBe(true)
-      expect(readFileSync(copy).equals(readFileSync(original)), `${copy} differs from ${original}`).toBe(true)
-    }
-  })
 
   it('every conversation is covered, and every path ends cleanly or at the depth cap', () => {
     const cases = allCases()

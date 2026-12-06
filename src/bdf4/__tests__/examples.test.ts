@@ -3,9 +3,10 @@
  * generated files: examples/wayside.bdfpack/ (what a game loads) and
  * examples/wayside.expected.json (what any runtime must print playing it).
  *
- * `npm run examples:bdf4` rewrites them; a normal test run fails when they
- * are stale. The cases are run from the written pack files, not from the
- * source project, so what is tested is what ships.
+ * `npm run examples:bdf4` rewrites them (and the Godot project's copies in
+ * godot/data/); a normal test run fails when they are stale. The cases are
+ * run from the written pack files, not from the source project, so what is
+ * tested is what ships.
  */
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -23,6 +24,10 @@ import { isErrorPath, waysideCases } from './wayside-cases'
 const EXAMPLES = join(__dirname, '../../../examples')
 const PACK_DIR = join(EXAMPLES, 'wayside.bdfpack')
 const EXPECTED = join(EXAMPLES, 'wayside.expected.json')
+/** the Godot port plays byte-identical copies inside its project (res://data/) */
+const GODOT_DATA = join(__dirname, '../../../godot/data')
+const GODOT_PACK_DIR = join(GODOT_DATA, 'wayside.bdfpack')
+const GODOT_EXPECTED = join(GODOT_DATA, 'wayside.expected.json')
 
 const project = loadProject(nodeFs(join(EXAMPLES, 'wayside.bdf')))
 const built = buildPack(project)
@@ -55,18 +60,25 @@ function filesOnDisk(dir: string): Record<string, string> {
 }
 
 if (process.env.BDF4_UPDATE_EXAMPLES) {
-  rmSync(PACK_DIR, { recursive: true, force: true })
-  for (const [path, text] of Object.entries(packFiles)) {
-    mkdirSync(dirname(join(PACK_DIR, path)), { recursive: true })
-    writeFileSync(join(PACK_DIR, path), text)
+  for (const [dir, expected] of [[PACK_DIR, EXPECTED], [GODOT_PACK_DIR, GODOT_EXPECTED]]) {
+    rmSync(dir, { recursive: true, force: true })
+    for (const [path, text] of Object.entries(packFiles)) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true })
+      writeFileSync(join(dir, path), text)
+    }
+    writeFileSync(expected, expectedText)
   }
-  writeFileSync(EXPECTED, expectedText)
 }
 
 describe('Wayside pack and conformance transcripts', () => {
   it('generated files are up to date (run `npm run examples:bdf4`)', () => {
     expect(filesOnDisk(PACK_DIR)).toEqual(packFiles)
     expect(existsSync(EXPECTED) && readFileSync(EXPECTED, 'utf8')).toBe(expectedText)
+  })
+
+  it('the Godot project carries byte-identical copies of the pack and the expected file (run `npm run examples:bdf4`)', () => {
+    expect(filesOnDisk(GODOT_PACK_DIR)).toEqual(packFiles)
+    expect(existsSync(GODOT_EXPECTED) && readFileSync(GODOT_EXPECTED, 'utf8')).toBe(expectedText)
   })
 
   it('every scene and bark is started at top level, every topic is called or included, every logic graph is called and run()', () => {
