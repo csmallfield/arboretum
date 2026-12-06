@@ -7,6 +7,7 @@
  * printed so the run log records them.
  */
 
+import { lineRows, renameVariable, TextIndex } from '@/bdf4'
 import { withoutExampleLocaleInfo } from '@/bdf4/__tests__/helpers'
 import { describe, expect, it } from 'vitest'
 import { loadProject, memoryFs, validateProject, type ConversationFile } from '@/bdf4'
@@ -89,6 +90,46 @@ describe('scale', () => {
       `  typing, 20 keystrokes: median ${typing.map(([, t]) => t).sort((x, y) => x - y)[10]} ms, worst ${worstTyping} ms`,
       ...timed.filter(([n]) => !n.startsWith('type')).map(([n, t]) => `  ${n}: ${t} ms`)].join('\n'))
     for (const [n, t] of timed) expect(t, n).toBeLessThan(50)
+
+    // declarations: typing a doc string is a docs-only refresh; a type change re-checks everything
+    const schemaPath = 'schema/core.schema.json'
+    const sv = doc.value<Record<string, Record<string, Record<string, unknown>>>>(schemaPath)!
+    const docTimes: number[] = []
+    for (let i = 0; i < 10; i++) {
+      const t = performance.now()
+      doc.apply([{ path: schemaPath, value: { ...sv, variables: { ...sv.variables, 'inn.tab': { ...sv.variables['inn.tab'], doc: `What is owed ${'.'.repeat(i)}` } } } }], 'Edit doc', { coalesce: 'doc' })
+      docTimes.push(ms(t))
+    }
+    const docReport = doc.lastRefresh!.reports[0]
+    let t1 = performance.now()
+    doc.apply([{ path: schemaPath, value: { ...sv, variables: { ...sv.variables, 'inn.tab': { ...sv.variables['inn.tab'], default: 1 } } } }], 'Change default')
+    const declEdit = ms(t1)
+    // a rename touching many files, the text index, the line rows
+    t1 = performance.now()
+    const rr = renameVariable(doc.project, Object.fromEntries(doc.paths().map(p => [p, doc.value(p)])), 'inn.rounds', 'inn.drinks')
+    const renameMs = ms(t1)
+    if (!rr.ok) throw new Error(rr.error)
+    t1 = performance.now()
+    doc.apply(Object.entries(rr.changes).map(([path, value]) => ({ path, value })), 'Rename')
+    const renameApply = ms(t1)
+    t1 = performance.now()
+    const ix = new TextIndex(doc.project)
+    const indexBuild = ms(t1)
+    const queries: number[] = []
+    for (const q of ['marta', 'Rain', 'inn.drinks', 'l_', 'zzzz-not-there']) { const t = performance.now(); ix.search({ text: q }); queries.push(ms(t)) }
+    const tr = performance.now(); ix.search({ text: 'r[a-z]+n', regex: true }); queries.push(ms(tr))
+    t1 = performance.now()
+    const rowsN = lineRows(doc.project).length
+    const rowsMs = ms(t1)
+    console.log(['declarations, search and lines on the 2,000-conversation project:',
+      `  typing a variable's doc string: worst ${Math.max(...docTimes)} ms over 10 keystrokes (refresh scope ${docReport.scope})`,
+      `  changing a variable's default (full re-check): ${declEdit} ms`,
+      `  rename a variable: refactoring ${renameMs} ms, ${Object.keys(rr.changes).length} files changed, applying ${renameApply} ms`,
+      `  text index: built in ${indexBuild} ms (${ix.size} entries); queries ${queries.join(' / ')} ms (last one a regex)`,
+      `  line rows: ${rowsN} lines in ${rowsMs} ms`].join('\n'))
+    expect(Math.max(...docTimes)).toBeLessThan(50)
+    expect(docReport.scope).toBe('none')
+    expect(Math.max(...queries)).toBeLessThan(100)
     expect(doc.diagnostics).toEqual(validateProject(loadProject(memoryFs(Object.fromEntries(doc.paths().map(p => [p, doc.textOf(p)!]))))))
   }, 120000)
 })

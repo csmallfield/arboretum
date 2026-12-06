@@ -221,16 +221,14 @@ export class ProjectDoc {
   }
 
   private write(changes: readonly FileChange[]): ApplyResult {
-    const reports: RefreshReport[] = []
-    let ms = 0
     for (const c of changes) {
       this.unreadable.delete(c.path)
       if (c.value === null) this.current.delete(c.path)
       else this.current.set(c.path, c.value)
-      const r = this.workspace.set(c.path, c.value === null ? null : { value: c.value })
-      reports.push(r)
-      ms += r.ms
     }
+    const r = this.workspace.setMany(changes.map(c => ({ path: c.path, input: c.value === null ? null : { value: c.value } })))
+    const reports: RefreshReport[] = [r]
+    const ms = r.ms
     this.lastRefresh = { reports, ms }
     this.changed()
     return this.lastRefresh

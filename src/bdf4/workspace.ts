@@ -23,6 +23,9 @@
  *                           (all of its uids, when its memory or partner changed)
  *   strings file        (a conversation's translations) re-read it, re-run
  *                       that conversation's locale checks only
+ *   docs only           a schema, entities or rules file whose change is only
+ *                       docs / notes: the declarations are swapped in place and
+ *                       only the project-wide declaration checks run again
  *   anything else       schema, entities, rules, project.json, a new or
  *                       deleted conversation, a uid collision: merge and
  *                       index again and re-check everything — but still
@@ -128,6 +131,9 @@ export class Workspace {
       this.cache = null
       return { scope, revalidated, ms: now() - t0 }
     }
+    if (!cls.misplaced && (cls.kind === 'schema' || cls.kind === 'entities' || cls.kind === 'rules') && input !== null && typeof input !== 'string' && this.docsOnly(path, cls.kind, input.value)) {
+      return done('none', this.docEdit(path, input))
+    }
     if (!cls.misplaced && cls.kind === 'strings') {
       const t = stringsTarget(path)
       const conv = t && this.project.index.conversationByAddress.get(t.address)
@@ -145,6 +151,24 @@ export class Workspace {
     if (!conv || input === null) return done('project', this.full(path, input))
     const r = this.conversationEdit(conv, path, input)
     return r ? done('conversation', r) : done('project', this.full(null, null))
+  }
+
+  /**
+   * Several files at once (a refactoring, undo of one): file by file when they are few, else every file
+   * re-read and ONE full refresh — cheaper than hundreds of incremental ones (a rename touching 300 files).
+   */
+  setMany(changes: readonly { path: string; input: FileInput | null }[]): RefreshReport {
+    const t0 = now()
+    if (changes.length <= 12) {
+      const reports = changes.map(c => this.set(c.path, c.input))
+      const scopes: RefreshReport['scope'][] = ['none', 'layout', 'conversation', 'project']
+      const scope = reports.reduce<RefreshReport['scope']>((s, r) => (scopes.indexOf(r.scope) > scopes.indexOf(s) ? r.scope : s), 'none')
+      return { scope, revalidated: [...new Set(reports.flatMap(r => r.revalidated))].sort(), ms: now() - t0 }
+    }
+    for (const c of changes) this.read(c.path, c.input)
+    this.rebuild()
+    this.cache = null
+    return { scope: 'project', revalidated: this.project.conversations.map(c => c.address), ms: now() - t0 }
   }
 
   // ───────────────────────── reading ─────────────────────────
@@ -244,6 +268,48 @@ export class Workspace {
     return [conv.address]
   }
 
+  /** Whether a declarations file changed only in its docs and notes (nothing any check, index or build reads). */
+  private docsOnly(path: string, kind: FileKind, next: unknown): boolean {
+    const p = this.parsed.get(path)
+    if (!p || p.value === undefined || p.diagnostics.length || p.file.raw === undefined) return false
+    return withoutDocs(kind, p.file.raw) === withoutDocs(kind, next)
+  }
+
+  /**
+   * A docs-only edit of a schema, entities or rules file (typing a doc string): re-read the file and
+   * put its declarations in place in the merged project — no conversation is re-checked, the index is
+   * untouched; only the project-wide declaration checks run again (cheap).
+   */
+  private docEdit(path: string, input: { value: unknown }): string[] {
+    this.read(path, input)
+    const p = this.parsed.get(path)!
+    ;(this.project.files as Map<string, ParsedFile['file']>).set(path, p.file)
+    const merged = (section: string): Map<string, { decl: unknown; file: string; path: string }> | undefined => {
+      const key = section === 'check_models' ? 'checkModels' : section
+      return (this.project.schema as unknown as Record<string, Map<string, { decl: unknown; file: string; path: string }>>)[key]
+    }
+    const v = p.value as Record<string, unknown>
+    if (p.file.kind === 'entities') {
+      for (const [id, decl] of Object.entries((v.entities ?? {}) as Record<string, unknown>)) {
+        const d = this.project.entities.entries.get(id)
+        if (d && d.file === path) (this.project.entities.entries as Map<string, typeof d>).set(id, { ...d, decl: decl as typeof d.decl })
+      }
+    } else {
+      for (const [section, map] of Object.entries(v)) {
+        if (!map || typeof map !== 'object' || Array.isArray(map)) continue
+        const m = merged(section)
+        if (!m) continue
+        for (const [name, decl] of Object.entries(map as Record<string, unknown>)) {
+          const d = m.get(name)
+          if (d && d.file === path) m.set(name, { ...d, decl })
+        }
+      }
+    }
+    this.replaceLoadDiagnostics()
+    this.validateGlobal()
+    return []
+  }
+
   /** A strings file of an existing conversation changed: re-read it and re-run that conversation's locale checks only. */
   private stringsEdit(conv: LoadedConversation, path: string, input: FileInput | null): string[] {
     this.read(path, input)
@@ -324,4 +390,35 @@ function ownUids(f: ConversationFile): Set<string> {
   const out = new Set(f.nodes.map(n => n.uid))
   for (const { line } of linesOf(f)) out.add(line.uid)
   return out
+}
+
+/**
+ * A declarations file without its docs and notes, as one comparable string: what a docs-only edit leaves
+ * unchanged. Only the members that are documentation by their position are dropped (a declaration's
+ * `doc`, an argument's or param's `doc`, an entity's `note`), never a user-named key or a value.
+ */
+function withoutDocs(kind: FileKind, value: unknown): string {
+  const strip = (o: unknown, member: string): unknown => {
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return o
+    const { [member]: _drop, ...rest } = o as Record<string, unknown>
+    return rest
+  }
+  const mapValues = (m: unknown, f: (v: unknown) => unknown) => (m && typeof m === 'object' && !Array.isArray(m) ? Object.fromEntries(Object.entries(m).map(([k, v]) => [k, f(v)])) : m)
+  const args = (d: unknown, member: string) => {
+    const o = strip(d, 'doc') as Record<string, unknown>
+    return o && Array.isArray(o[member]) ? { ...o, [member]: (o[member] as unknown[]).map(a => strip(a, 'doc')) } : o
+  }
+  const v = value as Record<string, unknown>
+  if (!v || typeof v !== 'object') return JSON.stringify(v)
+  if (kind === 'entities') return JSON.stringify({ ...v, entities: mapValues(v.entities, e => strip(e, 'note')) })
+  if (kind === 'rules') return JSON.stringify({ ...v, rules: mapValues(v.rules, r => args(r, 'params')) })
+  return JSON.stringify({
+    ...v,
+    enums: mapValues(v.enums, d => strip(d, 'doc')),
+    variables: mapValues(v.variables, d => strip(d, 'doc')),
+    functions: mapValues(v.functions, d => args(d, 'args')),
+    commands: mapValues(v.commands, d => args(d, 'args')),
+    check_models: mapValues(v.check_models, d => strip(d, 'doc')),
+    types: mapValues(v.types, d => { const t = strip(d, 'doc') as Record<string, unknown>; return t && { ...t, variables: mapValues(t.variables, x => strip(x, 'doc')) } }),
+  })
 }
