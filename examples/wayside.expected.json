@@ -80,7 +80,9 @@
         "var traveller.rep=neutral",
         "seen l_hjt2pgepha@dov=1",
         "seen n_7bwmdhmyz9@dov=1",
-        "seen n_r5yc1y2he1@dov=1"
+        "seen n_r5yc1y2he1@dov=1",
+        "read world.hour=1",
+        "call item_count(ale)=1"
       ]
     },
     {
@@ -141,7 +143,9 @@
         "seen n_ht75qa792k=1",
         "seen n_s0z4ffj7dy=1",
         "check n_9amz1agn7g=critical",
-        "game coins=14"
+        "read coins=1",
+        "read stats.grit=1",
+        "write coins=14"
       ]
     },
     {
@@ -202,7 +206,9 @@
         "seen n_ht75qa792k=1",
         "seen n_s0z4ffj7dy=1",
         "check n_9amz1agn7g=success",
-        "game coins=14"
+        "read coins=1",
+        "read stats.grit=1",
+        "write coins=14"
       ]
     },
     {
@@ -269,7 +275,8 @@
         "seen n_v1a19169ve=1",
         "seen n_vr0sdkrqk0=1",
         "seen n_w98mj44vq2=1",
-        "check n_9amz1agn7g=failure"
+        "check n_9amz1agn7g=failure",
+        "read stats.grit=1"
       ]
     },
     {
@@ -336,7 +343,8 @@
         "seen n_v1a19169ve=1",
         "seen n_vr0sdkrqk0=1",
         "seen n_w98mj44vq2=1",
-        "check n_9amz1agn7g=failure"
+        "check n_9amz1agn7g=failure",
+        "read stats.grit=1"
       ]
     },
     {
@@ -400,7 +408,8 @@
         "seen n_ht75qa792k=1",
         "seen n_v1a19169ve=1",
         "seen n_w98mj44vq2=1",
-        "check n_9amz1agn7g=fumble"
+        "check n_9amz1agn7g=fumble",
+        "read stats.grit=1"
       ]
     },
     {
@@ -464,7 +473,8 @@
         "seen n_ht75qa792k=1",
         "seen n_v1a19169ve=1",
         "seen n_w98mj44vq2=1",
-        "check n_9amz1agn7g=fumble"
+        "check n_9amz1agn7g=fumble",
+        "read stats.grit=1"
       ]
     },
     {
@@ -531,7 +541,8 @@
         "seen n_v1a19169ve=1",
         "seen n_vr0sdkrqk0=1",
         "seen n_w98mj44vq2=1",
-        "check n_9amz1agn7g=failure"
+        "check n_9amz1agn7g=failure",
+        "read stats.grit=1"
       ]
     },
     {
@@ -598,7 +609,8 @@
         "seen n_v1a19169ve=1",
         "seen n_vr0sdkrqk0=1",
         "seen n_w98mj44vq2=1",
-        "check n_9amz1agn7g=failure"
+        "check n_9amz1agn7g=failure",
+        "read stats.grit=1"
       ]
     },
     {
@@ -847,7 +859,15 @@
         "seen n_r50vgx9yv0=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-12"
+        "read coins=5",
+        "read stats.wits=5",
+        "read world.hour=1",
+        "read world.weather=5",
+        "call price_of(ale)=3",
+        "write coins=0",
+        "write coins=-4",
+        "write coins=-8",
+        "write coins=-12"
       ]
     },
     {
@@ -973,7 +993,14 @@
         "seen n_r50vgx9yv0=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-8"
+        "read coins=4",
+        "read stats.wits=5",
+        "read world.hour=1",
+        "read world.weather=5",
+        "call price_of(ale)=2",
+        "write coins=0",
+        "write coins=-4",
+        "write coins=-8"
       ]
     },
     {
@@ -1095,7 +1122,16 @@
         "seen n_r50vgx9yv0=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-8"
+        "read coins=5",
+        "read stats.wits=4",
+        "read world.hour=1",
+        "read world.weather=4",
+        "call has_item(rope)=1",
+        "call price_of(ale)=2",
+        "call price_of(lantern)=2",
+        "write coins=0",
+        "write coins=-4",
+        "write coins=-8"
       ]
     },
     {
@@ -1220,7 +1256,14 @@
         "seen n_r50vgx9yv0=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-8"
+        "read coins=4",
+        "read stats.wits=5",
+        "read world.hour=1",
+        "read world.weather=6",
+        "call price_of(ale)=2",
+        "write coins=0",
+        "write coins=-4",
+        "write coins=-8"
       ]
     },
     {
@@ -1345,7 +1388,14 @@
         "seen n_vt5vjhhtgf@marta=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-8"
+        "read coins=4",
+        "read stats.wits=5",
+        "read world.hour=1",
+        "read world.weather=5",
+        "call price_of(ale)=2",
+        "write coins=0",
+        "write coins=-4",
+        "write coins=-8"
       ]
     },
     {
@@ -1461,7 +1511,14 @@
         "seen n_r50vgx9yv0=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-8"
+        "read coins=4",
+        "read stats.wits=4",
+        "read world.hour=1",
+        "read world.weather=4",
+        "call price_of(ale)=2",
+        "write coins=0",
+        "write coins=-4",
+        "write coins=-8"
       ]
     },
     {
@@ -1586,7 +1643,14 @@
         "seen n_r50vgx9yv0=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-8"
+        "read coins=4",
+        "read stats.wits=5",
+        "read world.hour=1",
+        "read world.weather=5",
+        "call price_of(ale)=2",
+        "write coins=0",
+        "write coins=-4",
+        "write coins=-8"
       ]
     },
     {
@@ -1711,7 +1775,15 @@
         "seen n_r50vgx9yv0=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-4"
+        "read coins=4",
+        "read stats.wits=4",
+        "read world.hour=1",
+        "read world.weather=4",
+        "call has_item(rope)=1",
+        "call price_of(ale)=1",
+        "call price_of(lantern)=2",
+        "write coins=0",
+        "write coins=-4"
       ]
     },
     {
@@ -1838,7 +1910,13 @@
         "seen n_r50vgx9yv0=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-4"
+        "read coins=3",
+        "read stats.wits=5",
+        "read world.hour=1",
+        "read world.weather=6",
+        "call price_of(ale)=1",
+        "write coins=0",
+        "write coins=-4"
       ]
     },
     {
@@ -1965,7 +2043,13 @@
         "seen n_vt5vjhhtgf@marta=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-4"
+        "read coins=3",
+        "read stats.wits=5",
+        "read world.hour=1",
+        "read world.weather=5",
+        "call price_of(ale)=1",
+        "write coins=0",
+        "write coins=-4"
       ]
     },
     {
@@ -2084,7 +2168,13 @@
         "seen n_r50vgx9yv0=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-4"
+        "read coins=3",
+        "read stats.wits=4",
+        "read world.hour=1",
+        "read world.weather=4",
+        "call price_of(ale)=1",
+        "write coins=0",
+        "write coins=-4"
       ]
     },
     {
@@ -2213,7 +2303,17 @@
         "seen n_r50vgx9yv0=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-8"
+        "read coins=5",
+        "read stats.wits=4",
+        "read world.hour=1",
+        "read world.weather=4",
+        "call has_item(rope)=1",
+        "call price_of(ale)=1",
+        "call price_of(lantern)=2",
+        "call price_of(rope)=1",
+        "write coins=0",
+        "write coins=-4",
+        "write coins=-8"
       ]
     },
     {
@@ -2326,7 +2426,15 @@
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
         "seen n_xzm9sksdda@marta=1",
-        "game coins=-4"
+        "read coins=4",
+        "read stats.wits=4",
+        "read world.hour=1",
+        "read world.weather=3",
+        "call has_item(rope)=1",
+        "call price_of(ale)=1",
+        "call price_of(lantern)=2",
+        "write coins=0",
+        "write coins=-4"
       ]
     },
     {
@@ -2449,7 +2557,15 @@
         "seen n_r50vgx9yv0=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-4"
+        "read coins=4",
+        "read stats.wits=4",
+        "read world.hour=1",
+        "read world.weather=4",
+        "call has_item(rope)=1",
+        "call price_of(ale)=1",
+        "call price_of(lantern)=2",
+        "write coins=0",
+        "write coins=-4"
       ]
     },
     {
@@ -2574,7 +2690,14 @@
         "seen n_r50vgx9yv0=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-8"
+        "read coins=4",
+        "read stats.wits=5",
+        "read world.hour=1",
+        "read world.weather=6",
+        "call price_of(ale)=2",
+        "write coins=0",
+        "write coins=-4",
+        "write coins=-8"
       ]
     },
     {
@@ -2702,7 +2825,13 @@
         "seen n_r50vgx9yv0=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-4"
+        "read coins=3",
+        "read stats.wits=5",
+        "read world.hour=1",
+        "read world.weather=6",
+        "call price_of(ale)=1",
+        "write coins=0",
+        "write coins=-4"
       ]
     },
     {
@@ -2826,7 +2955,15 @@
         "seen n_r50vgx9yv0=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-4"
+        "read coins=4",
+        "read stats.wits=4",
+        "read world.hour=1",
+        "read world.weather=5",
+        "call has_item(rope)=1",
+        "call price_of(ale)=1",
+        "call price_of(lantern)=2",
+        "write coins=0",
+        "write coins=-4"
       ]
     },
     {
@@ -2949,7 +3086,13 @@
         "seen n_r50vgx9yv0=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-4"
+        "read coins=3",
+        "read stats.wits=5",
+        "read world.hour=1",
+        "read world.weather=7",
+        "call price_of(ale)=1",
+        "write coins=0",
+        "write coins=-4"
       ]
     },
     {
@@ -3075,7 +3218,13 @@
         "seen n_vt5vjhhtgf@marta=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-4"
+        "read coins=3",
+        "read stats.wits=5",
+        "read world.hour=1",
+        "read world.weather=6",
+        "call price_of(ale)=1",
+        "write coins=0",
+        "write coins=-4"
       ]
     },
     {
@@ -3193,7 +3342,13 @@
         "seen n_r50vgx9yv0=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-4"
+        "read coins=3",
+        "read stats.wits=4",
+        "read world.hour=1",
+        "read world.weather=5",
+        "call price_of(ale)=1",
+        "write coins=0",
+        "write coins=-4"
       ]
     },
     {
@@ -3317,7 +3472,14 @@
         "seen n_vt5vjhhtgf@marta=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-8"
+        "read coins=4",
+        "read stats.wits=5",
+        "read world.hour=1",
+        "read world.weather=5",
+        "call price_of(ale)=2",
+        "write coins=0",
+        "write coins=-4",
+        "write coins=-8"
       ]
     },
     {
@@ -3444,7 +3606,13 @@
         "seen n_vt5vjhhtgf@marta=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-4"
+        "read coins=3",
+        "read stats.wits=5",
+        "read world.hour=1",
+        "read world.weather=5",
+        "call price_of(ale)=1",
+        "write coins=0",
+        "write coins=-4"
       ]
     },
     {
@@ -3568,7 +3736,15 @@
         "seen n_vt5vjhhtgf@marta=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-4"
+        "read coins=4",
+        "read stats.wits=4",
+        "read world.hour=1",
+        "read world.weather=4",
+        "call has_item(rope)=1",
+        "call price_of(ale)=1",
+        "call price_of(lantern)=2",
+        "write coins=0",
+        "write coins=-4"
       ]
     },
     {
@@ -3693,7 +3869,13 @@
         "seen n_vt5vjhhtgf@marta=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=-4"
+        "read coins=3",
+        "read stats.wits=5",
+        "read world.hour=1",
+        "read world.weather=6",
+        "call price_of(ale)=1",
+        "write coins=0",
+        "write coins=-4"
       ]
     },
     {
@@ -3870,7 +4052,12 @@
         "seen n_945za6t7na=3",
         "seen n_f0gy56dtbs@bryn=2",
         "seen n_k96vqxbrm1=3",
-        "game coins=4"
+        "read coins=5",
+        "read world.weather=3",
+        "call has_item(rope)=3",
+        "call price_of(lantern)=8",
+        "write coins=8",
+        "write coins=4"
       ]
     },
     {
@@ -3965,7 +4152,13 @@
         "seen n_a5nd9afge6=1",
         "seen n_f0gy56dtbs@bryn=2",
         "seen n_k96vqxbrm1=3",
-        "game coins=4"
+        "read coins=4",
+        "read stats.wits=1",
+        "read world.weather=3",
+        "call has_item(rope)=2",
+        "call price_of(lantern)=6",
+        "write coins=8",
+        "write coins=4"
       ]
     },
     {
@@ -4069,7 +4262,12 @@
         "seen n_f0gy56dtbs@bryn=2",
         "seen n_k96vqxbrm1=4",
         "seen n_ngqrq44hb4@bryn=1",
-        "game coins=4"
+        "read coins=4",
+        "read world.weather=5",
+        "call has_item(rope)=2",
+        "call price_of(lantern)=6",
+        "write coins=8",
+        "write coins=4"
       ]
     },
     {
@@ -4173,7 +4371,12 @@
         "seen n_f0gy56dtbs@bryn=2",
         "seen n_k96vqxbrm1=4",
         "seen n_vt5vjhhtgf@bryn=1",
-        "game coins=4"
+        "read coins=4",
+        "read world.weather=4",
+        "call has_item(rope)=2",
+        "call price_of(lantern)=6",
+        "write coins=8",
+        "write coins=4"
       ]
     },
     {
@@ -4276,7 +4479,12 @@
         "seen n_f0gy56dtbs@bryn=2",
         "seen n_jy67x4h1m8=1",
         "seen n_k96vqxbrm1=3",
-        "game coins=4"
+        "read coins=4",
+        "read world.weather=3",
+        "call has_item(rope)=2",
+        "call price_of(lantern)=6",
+        "write coins=8",
+        "write coins=4"
       ]
     },
     {
@@ -4375,7 +4583,13 @@
         "seen n_945za6t7na=3",
         "seen n_f0gy56dtbs@bryn=1",
         "seen n_k96vqxbrm1=3",
-        "game coins=4"
+        "read coins=5",
+        "read world.weather=3",
+        "call has_item(rope)=3",
+        "call price_of(lantern)=7",
+        "call price_of(rope)=1",
+        "write coins=8",
+        "write coins=4"
       ]
     },
     {
@@ -4472,7 +4686,14 @@
         "seen n_a5nd9afge6=1",
         "seen n_f0gy56dtbs@bryn=1",
         "seen n_k96vqxbrm1=3",
-        "game coins=4"
+        "read coins=4",
+        "read stats.wits=1",
+        "read world.weather=3",
+        "call has_item(rope)=2",
+        "call price_of(lantern)=5",
+        "call price_of(rope)=1",
+        "write coins=8",
+        "write coins=4"
       ]
     },
     {
@@ -4578,7 +4799,13 @@
         "seen n_f0gy56dtbs@bryn=1",
         "seen n_k96vqxbrm1=4",
         "seen n_ngqrq44hb4@bryn=1",
-        "game coins=4"
+        "read coins=4",
+        "read world.weather=5",
+        "call has_item(rope)=2",
+        "call price_of(lantern)=5",
+        "call price_of(rope)=1",
+        "write coins=8",
+        "write coins=4"
       ]
     },
     {
@@ -4684,7 +4911,13 @@
         "seen n_f0gy56dtbs@bryn=1",
         "seen n_k96vqxbrm1=4",
         "seen n_vt5vjhhtgf@bryn=1",
-        "game coins=4"
+        "read coins=4",
+        "read world.weather=4",
+        "call has_item(rope)=2",
+        "call price_of(lantern)=5",
+        "call price_of(rope)=1",
+        "write coins=8",
+        "write coins=4"
       ]
     },
     {
@@ -4789,7 +5022,13 @@
         "seen n_f0gy56dtbs@bryn=1",
         "seen n_jy67x4h1m8=1",
         "seen n_k96vqxbrm1=3",
-        "game coins=4"
+        "read coins=4",
+        "read world.weather=3",
+        "call has_item(rope)=2",
+        "call price_of(lantern)=5",
+        "call price_of(rope)=1",
+        "write coins=8",
+        "write coins=4"
       ]
     },
     {
@@ -4882,7 +5121,12 @@
         "seen n_k96vqxbrm1=2",
         "seen n_xzm9sksdda@bryn=1",
         "check n_xzm9sksdda@bryn=success",
-        "game coins=8"
+        "read coins=4",
+        "read stats.wits=1",
+        "read world.weather=2",
+        "call has_item(rope)=3",
+        "call price_of(lantern)=7",
+        "write coins=8"
       ]
     },
     {
@@ -4975,7 +5219,12 @@
         "seen n_k96vqxbrm1=2",
         "seen n_xzm9sksdda@bryn=1",
         "check n_xzm9sksdda@bryn=failure",
-        "game coins=8"
+        "read coins=4",
+        "read stats.wits=1",
+        "read world.weather=2",
+        "call has_item(rope)=3",
+        "call price_of(lantern)=7",
+        "write coins=8"
       ]
     },
     {
@@ -5068,7 +5317,12 @@
         "seen n_k96vqxbrm1=2",
         "seen n_xzm9sksdda@bryn=1",
         "check n_xzm9sksdda@bryn=success",
-        "game coins=8"
+        "read coins=4",
+        "read stats.wits=1",
+        "read world.weather=2",
+        "call has_item(rope)=3",
+        "call price_of(lantern)=7",
+        "write coins=8"
       ]
     },
     {
@@ -5163,7 +5417,11 @@
         "seen n_ed5yj1fs20@bryn=1",
         "seen n_f0gy56dtbs@bryn=1",
         "seen n_k96vqxbrm1=3",
-        "game coins=8"
+        "read coins=4",
+        "read world.weather=3",
+        "call has_item(rope)=3",
+        "call price_of(lantern)=7",
+        "write coins=8"
       ]
     },
     {
@@ -5256,7 +5514,12 @@
         "seen n_ed5yj1fs20@bryn=1",
         "seen n_f0gy56dtbs@bryn=1",
         "seen n_k96vqxbrm1=3",
-        "game coins=8"
+        "read coins=3",
+        "read stats.wits=1",
+        "read world.weather=3",
+        "call has_item(rope)=2",
+        "call price_of(lantern)=5",
+        "write coins=8"
       ]
     },
     {
@@ -5358,7 +5621,11 @@
         "seen n_f0gy56dtbs@bryn=1",
         "seen n_k96vqxbrm1=4",
         "seen n_ngqrq44hb4@bryn=1",
-        "game coins=8"
+        "read coins=3",
+        "read world.weather=5",
+        "call has_item(rope)=2",
+        "call price_of(lantern)=5",
+        "write coins=8"
       ]
     },
     {
@@ -5460,7 +5727,11 @@
         "seen n_f0gy56dtbs@bryn=1",
         "seen n_k96vqxbrm1=4",
         "seen n_vt5vjhhtgf@bryn=1",
-        "game coins=8"
+        "read coins=3",
+        "read world.weather=4",
+        "call has_item(rope)=2",
+        "call price_of(lantern)=5",
+        "write coins=8"
       ]
     },
     {
@@ -5561,7 +5832,11 @@
         "seen n_f0gy56dtbs@bryn=1",
         "seen n_jy67x4h1m8=1",
         "seen n_k96vqxbrm1=3",
-        "game coins=8"
+        "read coins=3",
+        "read world.weather=3",
+        "call has_item(rope)=2",
+        "call price_of(lantern)=5",
+        "write coins=8"
       ]
     },
     {
@@ -5655,7 +5930,12 @@
         "seen n_f0gy56dtbs@bryn=1",
         "seen n_k96vqxbrm1=3",
         "check n_a5nd9afge6=critical",
-        "game coins=8"
+        "read coins=3",
+        "read stats.wits=1",
+        "read world.weather=3",
+        "call has_item(rope)=2",
+        "call price_of(lantern)=5",
+        "write coins=8"
       ]
     },
     {
@@ -5745,7 +6025,12 @@
         "seen n_f0gy56dtbs@bryn=1",
         "seen n_k96vqxbrm1=3",
         "check n_a5nd9afge6=critical",
-        "game coins=8"
+        "read coins=2",
+        "read stats.wits=2",
+        "read world.weather=3",
+        "call has_item(rope)=1",
+        "call price_of(lantern)=3",
+        "write coins=8"
       ]
     },
     {
@@ -5846,7 +6131,12 @@
         "seen n_k96vqxbrm1=4",
         "seen n_ngqrq44hb4@bryn=1",
         "check n_a5nd9afge6=critical",
-        "game coins=8"
+        "read coins=2",
+        "read stats.wits=1",
+        "read world.weather=5",
+        "call has_item(rope)=1",
+        "call price_of(lantern)=3",
+        "write coins=8"
       ]
     },
     {
@@ -5947,7 +6237,12 @@
         "seen n_k96vqxbrm1=4",
         "seen n_vt5vjhhtgf@bryn=1",
         "check n_a5nd9afge6=critical",
-        "game coins=8"
+        "read coins=2",
+        "read stats.wits=1",
+        "read world.weather=4",
+        "call has_item(rope)=1",
+        "call price_of(lantern)=3",
+        "write coins=8"
       ]
     },
     {
@@ -6047,7 +6342,12 @@
         "seen n_jy67x4h1m8=1",
         "seen n_k96vqxbrm1=3",
         "check n_a5nd9afge6=critical",
-        "game coins=8"
+        "read coins=2",
+        "read stats.wits=1",
+        "read world.weather=3",
+        "call has_item(rope)=1",
+        "call price_of(lantern)=3",
+        "write coins=8"
       ]
     },
     {
@@ -6140,7 +6440,12 @@
         "seen n_f0gy56dtbs@bryn=1",
         "seen n_k96vqxbrm1=3",
         "check n_a5nd9afge6=success",
-        "game coins=8"
+        "read coins=3",
+        "read stats.wits=1",
+        "read world.weather=3",
+        "call has_item(rope)=2",
+        "call price_of(lantern)=5",
+        "write coins=8"
       ]
     },
     {
@@ -6208,7 +6513,9 @@
         "seen n_ht75qa792k=1",
         "seen n_s0z4ffj7dy=1",
         "check n_9amz1agn7g=critical",
-        "game coins=15"
+        "read coins=1",
+        "read stats.grit=1",
+        "write coins=15"
       ]
     },
     {
@@ -6276,7 +6583,9 @@
         "seen n_ht75qa792k=1",
         "seen n_s0z4ffj7dy=1",
         "check n_9amz1agn7g=success",
-        "game coins=15"
+        "read coins=1",
+        "read stats.grit=1",
+        "write coins=15"
       ]
     },
     {
@@ -6350,7 +6659,8 @@
         "seen n_v1a19169ve=1",
         "seen n_vr0sdkrqk0=1",
         "seen n_w98mj44vq2=1",
-        "check n_9amz1agn7g=failure"
+        "check n_9amz1agn7g=failure",
+        "read stats.grit=1"
       ]
     },
     {
@@ -6424,7 +6734,8 @@
         "seen n_v1a19169ve=1",
         "seen n_vr0sdkrqk0=1",
         "seen n_w98mj44vq2=1",
-        "check n_9amz1agn7g=failure"
+        "check n_9amz1agn7g=failure",
+        "read stats.grit=1"
       ]
     },
     {
@@ -6495,7 +6806,8 @@
         "seen n_ht75qa792k=1",
         "seen n_v1a19169ve=1",
         "seen n_w98mj44vq2=1",
-        "check n_9amz1agn7g=fumble"
+        "check n_9amz1agn7g=fumble",
+        "read stats.grit=1"
       ]
     },
     {
@@ -6566,7 +6878,8 @@
         "seen n_ht75qa792k=1",
         "seen n_v1a19169ve=1",
         "seen n_w98mj44vq2=1",
-        "check n_9amz1agn7g=fumble"
+        "check n_9amz1agn7g=fumble",
+        "read stats.grit=1"
       ]
     },
     {
@@ -6640,7 +6953,8 @@
         "seen n_v1a19169ve=1",
         "seen n_vr0sdkrqk0=1",
         "seen n_w98mj44vq2=1",
-        "check n_9amz1agn7g=failure"
+        "check n_9amz1agn7g=failure",
+        "read stats.grit=1"
       ]
     },
     {
@@ -6714,7 +7028,8 @@
         "seen n_v1a19169ve=1",
         "seen n_vr0sdkrqk0=1",
         "seen n_w98mj44vq2=1",
-        "check n_9amz1agn7g=failure"
+        "check n_9amz1agn7g=failure",
+        "read stats.grit=1"
       ]
     },
     {
@@ -6974,7 +7289,14 @@
         "seen n_emm36bmgk7=4",
         "seen n_ftmgxk5mny=4",
         "seen n_j5scyvzeqb=5",
-        "game coins=0"
+        "read coins=4",
+        "read stats.wits=5",
+        "read world.weather=5",
+        "call price_of(ale)=4",
+        "write coins=9",
+        "write coins=6",
+        "write coins=3",
+        "write coins=0"
       ]
     },
     {
@@ -7098,7 +7420,13 @@
         "seen n_j5scyvzeqb=5",
         "seen n_k2pky48cx2=1",
         "seen n_nqwpyhd6q2=1",
-        "game coins=3"
+        "read coins=3",
+        "read stats.wits=5",
+        "read world.weather=5",
+        "call price_of(ale)=3",
+        "write coins=9",
+        "write coins=6",
+        "write coins=3"
       ]
     },
     {
@@ -7210,7 +7538,13 @@
         "seen n_emm36bmgk7=3",
         "seen n_ftmgxk5mny=3",
         "seen n_j5scyvzeqb=4",
-        "game coins=3"
+        "read coins=3",
+        "read stats.wits=5",
+        "read world.weather=4",
+        "call price_of(ale)=3",
+        "write coins=9",
+        "write coins=6",
+        "write coins=3"
       ]
     },
     {
@@ -7330,7 +7664,15 @@
         "seen n_ftmgxk5mny=3",
         "seen n_j5scyvzeqb=4",
         "seen n_k67ht58j06@marta=1",
-        "game coins=3"
+        "read coins=4",
+        "read stats.wits=4",
+        "read world.weather=4",
+        "call has_item(rope)=1",
+        "call price_of(ale)=3",
+        "call price_of(lantern)=2",
+        "write coins=9",
+        "write coins=6",
+        "write coins=3"
       ]
     },
     {
@@ -7453,7 +7795,13 @@
         "seen n_ftmgxk5mny=3",
         "seen n_j5scyvzeqb=5",
         "seen n_ngqrq44hb4@marta=1",
-        "game coins=3"
+        "read coins=3",
+        "read stats.wits=5",
+        "read world.weather=6",
+        "call price_of(ale)=3",
+        "write coins=9",
+        "write coins=6",
+        "write coins=3"
       ]
     },
     {
@@ -7576,7 +7924,13 @@
         "seen n_ftmgxk5mny=3",
         "seen n_j5scyvzeqb=5",
         "seen n_vt5vjhhtgf@marta=1",
-        "game coins=3"
+        "read coins=3",
+        "read stats.wits=5",
+        "read world.weather=5",
+        "call price_of(ale)=3",
+        "write coins=9",
+        "write coins=6",
+        "write coins=3"
       ]
     },
     {
@@ -7690,7 +8044,13 @@
         "seen n_emm36bmgk7=3",
         "seen n_ftmgxk5mny=3",
         "seen n_j5scyvzeqb=4",
-        "game coins=3"
+        "read coins=3",
+        "read stats.wits=4",
+        "read world.weather=4",
+        "call price_of(ale)=3",
+        "write coins=9",
+        "write coins=6",
+        "write coins=3"
       ]
     },
     {
@@ -7813,7 +8173,13 @@
         "seen n_j5scyvzeqb=5",
         "seen n_k2pky48cx2=1",
         "seen n_nqwpyhd6q2=1",
-        "game coins=3"
+        "read coins=3",
+        "read stats.wits=5",
+        "read world.weather=5",
+        "call price_of(ale)=3",
+        "write coins=9",
+        "write coins=6",
+        "write coins=3"
       ]
     },
     {
@@ -7928,7 +8294,12 @@
         "seen n_j5scyvzeqb=4",
         "seen n_k2pky48cx2=1",
         "seen n_nqwpyhd6q2=1",
-        "game coins=6"
+        "read coins=2",
+        "read stats.wits=5",
+        "read world.weather=4",
+        "call price_of(ale)=2",
+        "write coins=9",
+        "write coins=6"
       ]
     },
     {
@@ -8051,7 +8422,14 @@
         "seen n_k2pky48cx2=1",
         "seen n_k67ht58j06@marta=1",
         "seen n_nqwpyhd6q2=1",
-        "game coins=6"
+        "read coins=3",
+        "read stats.wits=4",
+        "read world.weather=4",
+        "call has_item(rope)=1",
+        "call price_of(ale)=2",
+        "call price_of(lantern)=2",
+        "write coins=9",
+        "write coins=6"
       ]
     },
     {
@@ -8176,7 +8554,12 @@
         "seen n_k2pky48cx2=1",
         "seen n_ngqrq44hb4@marta=1",
         "seen n_nqwpyhd6q2=1",
-        "game coins=6"
+        "read coins=2",
+        "read stats.wits=5",
+        "read world.weather=6",
+        "call price_of(ale)=2",
+        "write coins=9",
+        "write coins=6"
       ]
     },
     {
@@ -8301,7 +8684,12 @@
         "seen n_k2pky48cx2=1",
         "seen n_nqwpyhd6q2=1",
         "seen n_vt5vjhhtgf@marta=1",
-        "game coins=6"
+        "read coins=2",
+        "read stats.wits=5",
+        "read world.weather=5",
+        "call price_of(ale)=2",
+        "write coins=9",
+        "write coins=6"
       ]
     },
     {
@@ -8418,7 +8806,12 @@
         "seen n_j5scyvzeqb=4",
         "seen n_k2pky48cx2=1",
         "seen n_nqwpyhd6q2=1",
-        "game coins=6"
+        "read coins=2",
+        "read stats.wits=4",
+        "read world.weather=4",
+        "call price_of(ale)=2",
+        "write coins=9",
+        "write coins=6"
       ]
     },
     {
@@ -8529,7 +8922,12 @@
         "seen n_ftmgxk5mny=2",
         "seen n_j5scyvzeqb=4",
         "check n_4dxwr3nb64=success",
-        "game coins=6"
+        "read coins=2",
+        "read stats.wits=5",
+        "read world.weather=4",
+        "call price_of(ale)=2",
+        "write coins=9",
+        "write coins=6"
       ]
     },
     {
@@ -8640,7 +9038,12 @@
         "seen n_ftmgxk5mny=2",
         "seen n_j5scyvzeqb=4",
         "check n_4dxwr3nb64=failure",
-        "game coins=6"
+        "read coins=2",
+        "read stats.wits=5",
+        "read world.weather=4",
+        "call price_of(ale)=2",
+        "write coins=9",
+        "write coins=6"
       ]
     },
     {
@@ -8751,7 +9154,12 @@
         "seen n_ftmgxk5mny=2",
         "seen n_j5scyvzeqb=4",
         "check n_4dxwr3nb64=success",
-        "game coins=6"
+        "read coins=2",
+        "read stats.wits=5",
+        "read world.weather=4",
+        "call price_of(ale)=2",
+        "write coins=9",
+        "write coins=6"
       ]
     },
     {
@@ -8822,7 +9230,11 @@
         "seen n_945za6t7na=1",
         "seen n_f0gy56dtbs@bryn=1",
         "seen n_k96vqxbrm1=2",
-        "game coins=8"
+        "read coins=2",
+        "read world.weather=2",
+        "call has_item(rope)=1",
+        "call price_of(lantern)=3",
+        "write coins=8"
       ]
     },
     {
@@ -8893,7 +9305,12 @@
         "seen n_8s9rax1q50@bryn=1",
         "seen n_945za6t7na=1",
         "seen n_k96vqxbrm1=2",
-        "game coins=8"
+        "read coins=2",
+        "read world.weather=2",
+        "call has_item(rope)=1",
+        "call price_of(lantern)=2",
+        "call price_of(rope)=1",
+        "write coins=8"
       ]
     },
     {
@@ -8952,7 +9369,12 @@
         "seen n_50zywb4wjc=1",
         "seen n_945za6t7na=1",
         "seen n_k96vqxbrm1=1",
-        "seen n_xzm9sksdda@bryn=1"
+        "seen n_xzm9sksdda@bryn=1",
+        "read coins=1",
+        "read stats.wits=1",
+        "read world.weather=1",
+        "call has_item(rope)=1",
+        "call price_of(lantern)=2"
       ]
     },
     {
@@ -9016,7 +9438,11 @@
         "seen n_50zywb4wjc=1",
         "seen n_945za6t7na=1",
         "seen n_ed5yj1fs20@bryn=1",
-        "seen n_k96vqxbrm1=2"
+        "seen n_k96vqxbrm1=2",
+        "read coins=1",
+        "read world.weather=2",
+        "call has_item(rope)=1",
+        "call price_of(lantern)=2"
       ]
     },
     {
@@ -9053,7 +9479,11 @@
         "var traveller.rep=neutral",
         "seen l_yt9sdn6365@bryn=1",
         "seen n_7bwmdhmyz9@bryn=1",
-        "seen n_r5yc1y2he1@bryn=1"
+        "seen n_r5yc1y2he1@bryn=1",
+        "read world.hour=1",
+        "read world.weather=1",
+        "call distance(traveller)=2",
+        "call item_count(ale)=1"
       ]
     },
     {
@@ -9132,7 +9562,10 @@
         "var traveller.rep=neutral",
         "seen l_hjt2pgepha@dov=1",
         "seen n_7bwmdhmyz9@dov=1",
-        "seen n_r5yc1y2he1@dov=1"
+        "seen n_r5yc1y2he1@dov=1",
+        "read world.hour=1",
+        "call distance(traveller)=2",
+        "call item_count(ale)=1"
       ]
     },
     {
@@ -9210,7 +9643,11 @@
         "seen n_r50vgx9yv0=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=0"
+        "read coins=2",
+        "read stats.wits=2",
+        "read world.hour=1",
+        "read world.weather=2",
+        "write coins=0"
       ]
     },
     {
@@ -9274,7 +9711,12 @@
         "seen n_j5scyvzeqb=1",
         "seen n_r50vgx9yv0=1",
         "seen n_x57jc0nfg1=1",
-        "seen n_zx5v2ks7za=1"
+        "seen n_zx5v2ks7za=1",
+        "read coins=1",
+        "read stats.grit=1",
+        "read stats.wits=1",
+        "read world.hour=1",
+        "read world.weather=1"
       ]
     },
     {
@@ -9350,7 +9792,11 @@
         "seen n_ht8pqkq8vt=1",
         "seen n_j5scyvzeqb=2",
         "seen n_r50vgx9yv0=1",
-        "seen n_x57jc0nfg1=1"
+        "seen n_x57jc0nfg1=1",
+        "read coins=1",
+        "read stats.wits=2",
+        "read world.hour=1",
+        "read world.weather=2"
       ]
     },
     {
@@ -9428,7 +9874,12 @@
         "seen n_j5scyvzeqb=2",
         "seen n_r50vgx9yv0=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=8"
+        "read coins=2",
+        "read stats.wits=2",
+        "read world.hour=1",
+        "read world.weather=2",
+        "call price_of(ale)=1",
+        "write coins=8"
       ]
     },
     {
@@ -9465,7 +9916,11 @@
         "var traveller.rep=neutral",
         "seen l_yt9sdn6365@marta=1",
         "seen n_7bwmdhmyz9@marta=1",
-        "seen n_r5yc1y2he1@marta=1"
+        "seen n_r5yc1y2he1@marta=1",
+        "read world.hour=1",
+        "read world.weather=1",
+        "call distance(traveller)=2",
+        "call item_count(ale)=1"
       ]
     },
     {
@@ -9544,7 +9999,11 @@
         "var traveller.rep=neutral",
         "seen l_yt9sdn6365@oskar=1",
         "seen n_7bwmdhmyz9@oskar=1",
-        "seen n_r5yc1y2he1@oskar=1"
+        "seen n_r5yc1y2he1@oskar=1",
+        "read world.hour=1",
+        "read world.weather=1",
+        "call distance(traveller)=2",
+        "call item_count(ale)=1"
       ]
     },
     {
@@ -9630,7 +10089,11 @@
         "seen n_r50vgx9yv0=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=0"
+        "read coins=2",
+        "read stats.wits=2",
+        "read world.hour=1",
+        "read world.weather=2",
+        "write coins=0"
       ]
     },
     {
@@ -9702,7 +10165,12 @@
         "seen n_j5scyvzeqb=1",
         "seen n_r50vgx9yv0=1",
         "seen n_x57jc0nfg1=1",
-        "seen n_zx5v2ks7za=1"
+        "seen n_zx5v2ks7za=1",
+        "read coins=1",
+        "read stats.grit=1",
+        "read stats.wits=1",
+        "read world.hour=1",
+        "read world.weather=1"
       ]
     },
     {
@@ -9786,7 +10254,11 @@
         "seen n_ht8pqkq8vt=1",
         "seen n_j5scyvzeqb=2",
         "seen n_r50vgx9yv0=1",
-        "seen n_x57jc0nfg1=1"
+        "seen n_x57jc0nfg1=1",
+        "read coins=1",
+        "read stats.wits=2",
+        "read world.hour=1",
+        "read world.weather=2"
       ]
     },
     {
@@ -9872,7 +10344,12 @@
         "seen n_j5scyvzeqb=2",
         "seen n_r50vgx9yv0=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=8"
+        "read coins=2",
+        "read stats.wits=2",
+        "read world.hour=1",
+        "read world.weather=2",
+        "call price_of(ale)=1",
+        "write coins=8"
       ]
     },
     {
@@ -9961,7 +10438,12 @@
         "seen n_ftmgxk5mny=2",
         "seen n_g096tvs85b=1",
         "seen n_j5scyvzeqb=3",
-        "game coins=4"
+        "read coins=2",
+        "read stats.wits=3",
+        "read world.weather=3",
+        "call price_of(ale)=2",
+        "write coins=8",
+        "write coins=4"
       ]
     },
     {
@@ -10053,7 +10535,11 @@
         "seen n_j5scyvzeqb=3",
         "seen n_k2pky48cx2=1",
         "seen n_nqwpyhd6q2=1",
-        "game coins=8"
+        "read coins=1",
+        "read stats.wits=3",
+        "read world.weather=3",
+        "call price_of(ale)=1",
+        "write coins=8"
       ]
     },
     {
@@ -10132,7 +10618,11 @@
         "seen n_ftmgxk5mny=1",
         "seen n_g096tvs85b=1",
         "seen n_j5scyvzeqb=2",
-        "game coins=8"
+        "read coins=1",
+        "read stats.wits=3",
+        "read world.weather=2",
+        "call price_of(ale)=1",
+        "write coins=8"
       ]
     },
     {
@@ -10219,7 +10709,13 @@
         "seen n_g096tvs85b=1",
         "seen n_j5scyvzeqb=2",
         "seen n_k67ht58j06@marta=1",
-        "game coins=8"
+        "read coins=2",
+        "read stats.wits=2",
+        "read world.weather=2",
+        "call has_item(rope)=1",
+        "call price_of(ale)=1",
+        "call price_of(lantern)=2",
+        "write coins=8"
       ]
     },
     {
@@ -10310,7 +10806,11 @@
         "seen n_g096tvs85b=1",
         "seen n_j5scyvzeqb=3",
         "seen n_ngqrq44hb4@marta=1",
-        "game coins=8"
+        "read coins=1",
+        "read stats.wits=3",
+        "read world.weather=4",
+        "call price_of(ale)=1",
+        "write coins=8"
       ]
     },
     {
@@ -10401,7 +10901,11 @@
         "seen n_g096tvs85b=1",
         "seen n_j5scyvzeqb=3",
         "seen n_vt5vjhhtgf@marta=1",
-        "game coins=8"
+        "read coins=1",
+        "read stats.wits=3",
+        "read world.weather=3",
+        "call price_of(ale)=1",
+        "write coins=8"
       ]
     },
     {
@@ -10482,7 +10986,11 @@
         "seen n_ftmgxk5mny=1",
         "seen n_g096tvs85b=1",
         "seen n_j5scyvzeqb=2",
-        "game coins=8"
+        "read coins=1",
+        "read stats.wits=2",
+        "read world.weather=2",
+        "call price_of(ale)=1",
+        "write coins=8"
       ]
     },
     {
@@ -10567,7 +11075,11 @@
         "seen n_k2pky48cx2=1",
         "seen n_nqwpyhd6q2=1",
         "seen n_r50vgx9yv0=1",
-        "seen n_x57jc0nfg1=1"
+        "seen n_x57jc0nfg1=1",
+        "read coins=1",
+        "read stats.wits=2",
+        "read world.hour=1",
+        "read world.weather=2"
       ]
     },
     {
@@ -10682,7 +11194,14 @@
         "seen n_z7ab31hfwf=1",
         "seen n_zx5v2ks7za=1",
         "check n_zx5v2ks7za=success",
-        "game coins=10"
+        "read coins=4",
+        "read stats.grit=1",
+        "read stats.wits=2",
+        "read world.hour=1",
+        "read world.weather=2",
+        "call has_item(rope)=1",
+        "call price_of(lantern)=3",
+        "write coins=10"
       ]
     },
     {
@@ -10797,7 +11316,14 @@
         "seen n_x57jc0nfg1=1",
         "seen n_zx5v2ks7za=1",
         "check n_zx5v2ks7za=failure",
-        "game coins=10"
+        "read coins=4",
+        "read stats.grit=1",
+        "read stats.wits=2",
+        "read world.hour=1",
+        "read world.weather=2",
+        "call has_item(rope)=1",
+        "call price_of(lantern)=3",
+        "write coins=10"
       ]
     },
     {
@@ -10912,7 +11438,14 @@
         "seen n_x57jc0nfg1=1",
         "seen n_zx5v2ks7za=1",
         "check n_zx5v2ks7za=failure",
-        "game coins=10"
+        "read coins=4",
+        "read stats.grit=1",
+        "read stats.wits=2",
+        "read world.hour=1",
+        "read world.weather=2",
+        "call has_item(rope)=1",
+        "call price_of(lantern)=3",
+        "write coins=10"
       ]
     },
     {
@@ -11038,7 +11571,13 @@
         "seen n_q7d9yb9jgv=1",
         "seen n_r50vgx9yv0=2",
         "seen n_x57jc0nfg1=2",
-        "game coins=10"
+        "read coins=4",
+        "read stats.wits=3",
+        "read world.hour=2",
+        "read world.weather=3",
+        "call has_item(rope)=1",
+        "call price_of(lantern)=3",
+        "write coins=10"
       ]
     },
     {
@@ -11175,7 +11714,15 @@
         "seen n_q7d9yb9jgv=1",
         "seen n_r50vgx9yv0=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=6"
+        "read coins=4",
+        "read stats.wits=4",
+        "read world.hour=1",
+        "read world.weather=4",
+        "call has_item(rope)=1",
+        "call price_of(ale)=1",
+        "call price_of(lantern)=3",
+        "write coins=10",
+        "write coins=6"
       ]
     },
     {
@@ -11312,7 +11859,13 @@
         "seen n_q7d9yb9jgv=1",
         "seen n_r50vgx9yv0=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=10"
+        "read coins=3",
+        "read stats.wits=4",
+        "read world.hour=1",
+        "read world.weather=4",
+        "call has_item(rope)=1",
+        "call price_of(lantern)=3",
+        "write coins=10"
       ]
     },
     {
@@ -11438,7 +11991,13 @@
         "seen n_q7d9yb9jgv=1",
         "seen n_r50vgx9yv0=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=10"
+        "read coins=4",
+        "read stats.wits=3",
+        "read world.hour=1",
+        "read world.weather=3",
+        "call has_item(rope)=2",
+        "call price_of(lantern)=5",
+        "write coins=10"
       ]
     },
     {
@@ -11574,7 +12133,13 @@
         "seen n_q7d9yb9jgv=1",
         "seen n_r50vgx9yv0=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=10"
+        "read coins=3",
+        "read stats.wits=4",
+        "read world.hour=1",
+        "read world.weather=5",
+        "call has_item(rope)=1",
+        "call price_of(lantern)=3",
+        "write coins=10"
       ]
     },
     {
@@ -11710,7 +12275,13 @@
         "seen n_r50vgx9yv0=1",
         "seen n_vt5vjhhtgf@marta=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=10"
+        "read coins=3",
+        "read stats.wits=4",
+        "read world.hour=1",
+        "read world.weather=4",
+        "call has_item(rope)=1",
+        "call price_of(lantern)=3",
+        "write coins=10"
       ]
     },
     {
@@ -11836,7 +12407,13 @@
         "seen n_q7d9yb9jgv=1",
         "seen n_r50vgx9yv0=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=10"
+        "read coins=3",
+        "read stats.wits=3",
+        "read world.hour=1",
+        "read world.weather=3",
+        "call has_item(rope)=1",
+        "call price_of(lantern)=3",
+        "write coins=10"
       ]
     },
     {
@@ -11961,7 +12538,16 @@
         "seen n_r50vgx9yv0=1",
         "seen n_x57jc0nfg1=1",
         "seen n_zx5v2ks7za=1",
-        "game coins=6"
+        "read coins=4",
+        "read stats.grit=1",
+        "read stats.wits=3",
+        "read world.hour=1",
+        "read world.weather=3",
+        "call has_item(rope)=1",
+        "call price_of(ale)=1",
+        "call price_of(lantern)=3",
+        "write coins=10",
+        "write coins=6"
       ]
     },
     {
@@ -12098,7 +12684,15 @@
         "seen n_q7d9yb9jgv=1",
         "seen n_r50vgx9yv0=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=6"
+        "read coins=4",
+        "read stats.wits=4",
+        "read world.hour=1",
+        "read world.weather=4",
+        "call has_item(rope)=1",
+        "call price_of(ale)=1",
+        "call price_of(lantern)=3",
+        "write coins=10",
+        "write coins=6"
       ]
     },
     {
@@ -12233,7 +12827,16 @@
         "seen n_q7d9yb9jgv=1",
         "seen n_r50vgx9yv0=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=2"
+        "read coins=5",
+        "read stats.wits=4",
+        "read world.hour=1",
+        "read world.weather=4",
+        "call has_item(rope)=1",
+        "call price_of(ale)=2",
+        "call price_of(lantern)=3",
+        "write coins=10",
+        "write coins=6",
+        "write coins=2"
       ]
     },
     {
@@ -12371,7 +12974,16 @@
         "seen n_j5scyvzeqb=5",
         "seen n_k67ht58j06@marta=1",
         "seen n_q7d9yb9jgv=1",
-        "game coins=-2"
+        "read coins=5",
+        "read stats.wits=5",
+        "read world.weather=5",
+        "call has_item(rope)=1",
+        "call price_of(ale)=3",
+        "call price_of(lantern)=3",
+        "write coins=10",
+        "write coins=6",
+        "write coins=2",
+        "write coins=-2"
       ]
     },
     {
@@ -12512,7 +13124,15 @@
         "seen n_k67ht58j06@marta=1",
         "seen n_nqwpyhd6q2=1",
         "seen n_q7d9yb9jgv=1",
-        "game coins=2"
+        "read coins=4",
+        "read stats.wits=5",
+        "read world.weather=5",
+        "call has_item(rope)=1",
+        "call price_of(ale)=2",
+        "call price_of(lantern)=3",
+        "write coins=10",
+        "write coins=6",
+        "write coins=2"
       ]
     },
     {
@@ -12642,7 +13262,15 @@
         "seen n_j5scyvzeqb=4",
         "seen n_k67ht58j06@marta=2",
         "seen n_q7d9yb9jgv=1",
-        "game coins=2"
+        "read coins=5",
+        "read stats.wits=4",
+        "read world.weather=4",
+        "call has_item(rope)=2",
+        "call price_of(ale)=2",
+        "call price_of(lantern)=5",
+        "write coins=10",
+        "write coins=6",
+        "write coins=2"
       ]
     },
     {
@@ -12743,7 +13371,12 @@
         "seen n_x57jc0nfg1=2",
         "seen n_z7ab31hfwf=1",
         "seen n_zx5v2ks7za=1",
-        "check n_zx5v2ks7za=success"
+        "check n_zx5v2ks7za=success",
+        "read coins=3",
+        "read stats.grit=1",
+        "read stats.wits=2",
+        "read world.hour=2",
+        "read world.weather=2"
       ]
     },
     {
@@ -12857,7 +13490,13 @@
         "seen n_z7ab31hfwf=1",
         "seen n_zx5v2ks7za=1",
         "check n_zx5v2ks7za=success",
-        "game coins=1"
+        "read coins=3",
+        "read stats.grit=1",
+        "read stats.wits=3",
+        "read world.hour=1",
+        "read world.weather=3",
+        "call price_of(ale)=1",
+        "write coins=1"
       ]
     },
     {
@@ -12970,7 +13609,12 @@
         "seen n_x57jc0nfg1=1",
         "seen n_z7ab31hfwf=1",
         "seen n_zx5v2ks7za=1",
-        "check n_zx5v2ks7za=success"
+        "check n_zx5v2ks7za=success",
+        "read coins=2",
+        "read stats.grit=1",
+        "read stats.wits=3",
+        "read world.hour=1",
+        "read world.weather=3"
       ]
     },
     {
@@ -13078,7 +13722,14 @@
         "seen n_x57jc0nfg1=1",
         "seen n_z7ab31hfwf=1",
         "seen n_zx5v2ks7za=1",
-        "check n_zx5v2ks7za=success"
+        "check n_zx5v2ks7za=success",
+        "read coins=3",
+        "read stats.grit=1",
+        "read stats.wits=2",
+        "read world.hour=1",
+        "read world.weather=2",
+        "call has_item(rope)=1",
+        "call price_of(lantern)=2"
       ]
     },
     {
@@ -13190,7 +13841,12 @@
         "seen n_x57jc0nfg1=1",
         "seen n_z7ab31hfwf=1",
         "seen n_zx5v2ks7za=1",
-        "check n_zx5v2ks7za=success"
+        "check n_zx5v2ks7za=success",
+        "read coins=2",
+        "read stats.grit=1",
+        "read stats.wits=3",
+        "read world.hour=1",
+        "read world.weather=4"
       ]
     },
     {
@@ -13302,7 +13958,12 @@
         "seen n_x57jc0nfg1=1",
         "seen n_z7ab31hfwf=1",
         "seen n_zx5v2ks7za=1",
-        "check n_zx5v2ks7za=success"
+        "check n_zx5v2ks7za=success",
+        "read coins=2",
+        "read stats.grit=1",
+        "read stats.wits=3",
+        "read world.hour=1",
+        "read world.weather=3"
       ]
     },
     {
@@ -13404,7 +14065,12 @@
         "seen n_x57jc0nfg1=1",
         "seen n_z7ab31hfwf=1",
         "seen n_zx5v2ks7za=1",
-        "check n_zx5v2ks7za=success"
+        "check n_zx5v2ks7za=success",
+        "read coins=2",
+        "read stats.grit=1",
+        "read stats.wits=2",
+        "read world.hour=1",
+        "read world.weather=2"
       ]
     },
     {
@@ -13505,7 +14171,12 @@
         "seen n_r50vgx9yv0=3",
         "seen n_x57jc0nfg1=2",
         "seen n_zx5v2ks7za=1",
-        "check n_zx5v2ks7za=failure"
+        "check n_zx5v2ks7za=failure",
+        "read coins=3",
+        "read stats.grit=1",
+        "read stats.wits=2",
+        "read world.hour=2",
+        "read world.weather=2"
       ]
     },
     {
@@ -13619,7 +14290,13 @@
         "seen n_x57jc0nfg1=1",
         "seen n_zx5v2ks7za=1",
         "check n_zx5v2ks7za=failure",
-        "game coins=1"
+        "read coins=3",
+        "read stats.grit=1",
+        "read stats.wits=3",
+        "read world.hour=1",
+        "read world.weather=3",
+        "call price_of(ale)=1",
+        "write coins=1"
       ]
     },
     {
@@ -13732,7 +14409,12 @@
         "seen n_r50vgx9yv0=2",
         "seen n_x57jc0nfg1=1",
         "seen n_zx5v2ks7za=1",
-        "check n_zx5v2ks7za=failure"
+        "check n_zx5v2ks7za=failure",
+        "read coins=2",
+        "read stats.grit=1",
+        "read stats.wits=3",
+        "read world.hour=1",
+        "read world.weather=3"
       ]
     },
     {
@@ -13840,7 +14522,14 @@
         "seen n_r50vgx9yv0=2",
         "seen n_x57jc0nfg1=1",
         "seen n_zx5v2ks7za=1",
-        "check n_zx5v2ks7za=failure"
+        "check n_zx5v2ks7za=failure",
+        "read coins=3",
+        "read stats.grit=1",
+        "read stats.wits=2",
+        "read world.hour=1",
+        "read world.weather=2",
+        "call has_item(rope)=1",
+        "call price_of(lantern)=2"
       ]
     },
     {
@@ -13952,7 +14641,12 @@
         "seen n_r50vgx9yv0=2",
         "seen n_x57jc0nfg1=1",
         "seen n_zx5v2ks7za=1",
-        "check n_zx5v2ks7za=failure"
+        "check n_zx5v2ks7za=failure",
+        "read coins=2",
+        "read stats.grit=1",
+        "read stats.wits=3",
+        "read world.hour=1",
+        "read world.weather=4"
       ]
     },
     {
@@ -14064,7 +14758,12 @@
         "seen n_vt5vjhhtgf@marta=1",
         "seen n_x57jc0nfg1=1",
         "seen n_zx5v2ks7za=1",
-        "check n_zx5v2ks7za=failure"
+        "check n_zx5v2ks7za=failure",
+        "read coins=2",
+        "read stats.grit=1",
+        "read stats.wits=3",
+        "read world.hour=1",
+        "read world.weather=3"
       ]
     },
     {
@@ -14166,7 +14865,12 @@
         "seen n_r50vgx9yv0=2",
         "seen n_x57jc0nfg1=1",
         "seen n_zx5v2ks7za=1",
-        "check n_zx5v2ks7za=failure"
+        "check n_zx5v2ks7za=failure",
+        "read coins=2",
+        "read stats.grit=1",
+        "read stats.wits=2",
+        "read world.hour=1",
+        "read world.weather=2"
       ]
     },
     {
@@ -14267,7 +14971,12 @@
         "seen n_r50vgx9yv0=3",
         "seen n_x57jc0nfg1=2",
         "seen n_zx5v2ks7za=1",
-        "check n_zx5v2ks7za=failure"
+        "check n_zx5v2ks7za=failure",
+        "read coins=3",
+        "read stats.grit=1",
+        "read stats.wits=2",
+        "read world.hour=2",
+        "read world.weather=2"
       ]
     },
     {
@@ -14381,7 +15090,13 @@
         "seen n_x57jc0nfg1=1",
         "seen n_zx5v2ks7za=1",
         "check n_zx5v2ks7za=failure",
-        "game coins=1"
+        "read coins=3",
+        "read stats.grit=1",
+        "read stats.wits=3",
+        "read world.hour=1",
+        "read world.weather=3",
+        "call price_of(ale)=1",
+        "write coins=1"
       ]
     },
     {
@@ -14529,7 +15244,14 @@
         "seen n_k67ht58j06@marta=1",
         "seen n_k96vqxbrm1=2",
         "seen n_q7d9yb9jgv=1",
-        "game coins=4"
+        "read coins=4",
+        "read stats.wits=2",
+        "read world.weather=4",
+        "call has_item(rope)=2",
+        "call price_of(lantern)=5",
+        "call price_of(rope)=1",
+        "write coins=8",
+        "write coins=4"
       ]
     },
     {
@@ -14624,7 +15346,9 @@
         "seen n_fd61n5kt09=3",
         "seen n_jy67x4h1m8=1",
         "seen n_k96vqxbrm1=4",
-        "check n_a5nd9afge6=failure"
+        "check n_a5nd9afge6=failure",
+        "read stats.wits=3",
+        "read world.weather=4"
       ]
     },
     {
@@ -14685,7 +15409,9 @@
         "seen n_a5nd9afge6=1",
         "seen n_k96vqxbrm1=1",
         "seen n_mh9znkq67n=1",
-        "check n_a5nd9afge6=fumble"
+        "check n_a5nd9afge6=fumble",
+        "read stats.wits=1",
+        "read world.weather=1"
       ]
     },
     {
@@ -14839,7 +15565,9 @@
         "seen n_g096tvs85b=1",
         "seen n_j5scyvzeqb=3",
         "seen n_ngqrq44hb4@marta=1",
-        "seen n_vt5vjhhtgf@marta=1"
+        "seen n_vt5vjhhtgf@marta=1",
+        "read stats.wits=3",
+        "read world.weather=4"
       ]
     },
     {
@@ -14922,7 +15650,11 @@
         "seen l_hjt2pgepha@dov=3",
         "seen l_yt9sdn6365@dov=3",
         "seen n_7bwmdhmyz9@dov=6",
-        "seen n_r5yc1y2he1@dov=6"
+        "seen n_r5yc1y2he1@dov=6",
+        "read world.hour=6",
+        "read world.weather=3",
+        "call distance(traveller)=12",
+        "call item_count(ale)=6"
       ]
     },
     {
@@ -15005,7 +15737,11 @@
         "seen n_7bwmdhmyz9@oskar=1",
         "seen n_qrky7vqe63=4",
         "seen n_r5yc1y2he1@oskar=1",
-        "seen n_zwefpqmzgc=4"
+        "seen n_zwefpqmzgc=4",
+        "read world.hour=1",
+        "read world.weather=1",
+        "call distance(traveller)=2",
+        "call item_count(ale)=1"
       ]
     },
     {
@@ -15111,7 +15847,13 @@
         "seen n_j5scyvzeqb=2",
         "seen n_k67ht58j06@marta=1",
         "seen n_q7d9yb9jgv=1",
-        "game coins=8"
+        "read coins=2",
+        "read stats.wits=2",
+        "read world.weather=2",
+        "call has_item(rope)=1",
+        "call price_of(lantern)=3",
+        "call price_of(rope)=1",
+        "write coins=8"
       ]
     },
     {
@@ -15213,7 +15955,12 @@
         "seen n_x57jc0nfg1=1",
         "seen n_z7ab31hfwf=1",
         "seen n_zx5v2ks7za=1",
-        "check n_zx5v2ks7za=success"
+        "check n_zx5v2ks7za=success",
+        "read coins=2",
+        "read stats.grit=1",
+        "read stats.wits=2",
+        "read world.hour=1",
+        "read world.weather=2"
       ]
     },
     {
@@ -15303,7 +16050,11 @@
         "seen n_r50vgx9yv0=1",
         "seen n_wsqvg8c3c2=1",
         "seen n_x57jc0nfg1=1",
-        "game coins=8"
+        "read coins=2",
+        "read stats.wits=2",
+        "read world.hour=1",
+        "read world.weather=2",
+        "write coins=8"
       ]
     },
     {
@@ -15386,7 +16137,12 @@
         "seen n_j5scyvzeqb=2",
         "seen n_k2pky48cx2=1",
         "seen n_nqwpyhd6q2=1",
-        "game coins=22"
+        "read coins=1",
+        "read stats.wits=2",
+        "read world.weather=2",
+        "call has_item(ledger)=1",
+        "call item_count(ledger)=1",
+        "write coins=22"
       ]
     },
     {
@@ -15480,7 +16236,9 @@
         "seen n_7d3gd5tasd=1",
         "seen n_g096tvs85b=1",
         "seen n_j5scyvzeqb=3",
-        "check n_4dxwr3nb64=failure"
+        "check n_4dxwr3nb64=failure",
+        "read stats.wits=5",
+        "read world.weather=3"
       ]
     },
     {
@@ -15623,7 +16381,8 @@
         "seen n_v1a19169ve=1",
         "seen n_vr0sdkrqk0=1",
         "seen n_w98mj44vq2=1",
-        "check n_9amz1agn7g=failure"
+        "check n_9amz1agn7g=failure",
+        "read stats.grit=1"
       ]
     },
     {
@@ -15740,7 +16499,9 @@
         "seen n_jy67x4h1m8=1",
         "seen n_k96vqxbrm1=2",
         "seen n_vt5vjhhtgf@bryn=1",
-        "seen n_vt5vjhhtgf@marta=1"
+        "seen n_vt5vjhhtgf@marta=1",
+        "read stats.wits=2",
+        "read world.weather=4"
       ]
     },
     {
@@ -15962,7 +16723,12 @@
         "seen n_xzm9sksdda@bryn=1",
         "seen n_xzm9sksdda@marta=2",
         "check n_xzm9sksdda@bryn=success",
-        "check n_xzm9sksdda@marta=failure"
+        "check n_xzm9sksdda@marta=failure",
+        "read coins=6",
+        "read stats.wits=7",
+        "read world.weather=7",
+        "call has_item(rope)=6",
+        "call price_of(lantern)=12"
       ]
     },
     {
@@ -16052,7 +16818,9 @@
         "seen n_j5scyvzeqb=1",
         "seen n_v1a19169ve=1",
         "seen n_w98mj44vq2=1",
-        "seen n_xsj7sde0dy=1"
+        "seen n_xsj7sde0dy=1",
+        "read stats.wits=1",
+        "read world.weather=1"
       ]
     },
     {
@@ -16168,7 +16936,11 @@
         "seen n_w98mj44vq2=1",
         "seen n_xsj7sde0dy=1",
         "seen n_zwefpqmzgc=1",
-        "game coins=8"
+        "read coins=1",
+        "read stats.wits=2",
+        "read world.weather=2",
+        "call price_of(ale)=1",
+        "write coins=8"
       ]
     },
     {

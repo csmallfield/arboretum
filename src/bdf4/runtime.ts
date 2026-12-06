@@ -1062,7 +1062,7 @@ export class Runtime {
       const vr = this.varRef(ctx, target)
       const value = evalValue(to, this.env(ctx), report)
       if (value === undefined) return
-      this.vars.write(vr, value)
+      this.vars.write(vr, value, target.k === 'game' || target.k === 'entity_game')
     } catch (e) {
       if (e instanceof EvalFailure) report(e.code, e.message)
       else throw e
@@ -1131,15 +1131,15 @@ export class Runtime {
     const entities = this.entities
     return {
       entity: a => this.entity(ctx, a),
-      variable: name => {
+      variable: (name, game) => {
         const vr = this.vars.ref(name)
         if (!vr) throw new EvalFailure('eval.unresolved', `no variable "${name}"`)
-        return this.vars.read(vr)
+        return this.vars.read(vr, game)
       },
-      entityVariable: (id, name) => {
+      entityVariable: (id, name, game) => {
         const vr = this.vars.entityRef(id, name)
         if (!vr) throw new EvalFailure('eval.unresolved', `${id} has no variable "${name}"`)
-        return this.vars.read(vr)
+        return this.vars.read(vr, game)
       },
       field: (id, name) => {
         const entry = entities.entries.get(id)?.decl

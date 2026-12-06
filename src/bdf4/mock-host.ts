@@ -9,9 +9,14 @@
  *               (a constant expression) → the return type's zero value
  *
  * (A ref-typed variable or function with neither has no value; the runtime
- * reports it.) Writes to game-owned variables update the mock and are
- * recorded in `writes`; every command the runtime runs is recorded in
- * `commands`, in order. No check is resolved here unless `checks` forces it.
+ * reports it.) The mock is strict: it serves only game-owned variables, of
+ * the shape asked (getVariable: global; getEntityVariable: per-entity), and
+ * writes only game-owned read_write ones, so a runtime that routes state by
+ * anything but the compiled node kind fails visibly. It keeps the host
+ * interaction log a conformance transcript prints (spec §17): reads per name,
+ * calls per canonical key, and every write in order. Every command the
+ * runtime runs is recorded in `commands`, in order. No check is resolved here
+ * unless `checks` forces it.
  *
  * Function calls are matched by a canonical key, `name(arg, …)`, with each
  * argument written as a literal of its declared type: strings quoted
@@ -36,7 +41,7 @@ import { Runtime, type RuntimeOptions, type StartOptions } from './runtime'
 import type { EntityView } from './ty'
 import type { JsonScalar, Scenario, Uid } from './types'
 import { formatNumber, fromJson, toJson, zeroValue, type Value } from './value'
-import { varRef } from './vars'
+import { varRef, type VarRef } from './vars'
 
 /** An entity the game registers (register(id, type, fields, variables, { ephemeral })). */
 export interface EntitySpec {
@@ -64,6 +69,13 @@ export class MockHost implements HostProvider {
   readonly functions = new Map<string, JsonScalar>()
   /** game-owned variables dialogue wrote, with their latest value */
   readonly writes = new Map<string, JsonScalar>()
+  // ── the host interaction log (spec §17): what a conformance transcript prints of the host ──
+  /** every variable read through the host, by name (per-entity ones as <entity id>.<name>), with how many times */
+  readonly reads = new Map<string, number>()
+  /** every function call, by canonical key, with how many times */
+  readonly calls = new Map<string, number>()
+  /** every variable write through the host, in order */
+  readonly writeLog: [string, JsonScalar][] = []
   readonly commands: CommandCall[] = []
   /** check node uid → outcome to impose through resolveCheck */
   readonly checks = new Map<Uid, string>()
@@ -89,31 +101,51 @@ export class MockHost implements HostProvider {
   }
 
   getVariable(name: string): JsonScalar | undefined {
-    if (this.values.has(name)) return this.values.get(name)
-    const r = varRef(this.view, name)
-    if (!r || r.decl.owner !== 'game') return undefined
+    return this.read(name, r => r.k === 'global')
+  }
+
+  getEntityVariable(entity: string, name: string): JsonScalar | undefined {
+    return this.read(`${entity}.${name}`, r => r.k === 'entity')
+  }
+
+  setVariable(name: string, value: JsonScalar): void {
+    this.write(name, value, r => r.k === 'global')
+  }
+
+  setEntityVariable(entity: string, name: string, value: JsonScalar): void {
+    this.write(`${entity}.${name}`, value, r => r.k === 'entity')
+  }
+
+  /**
+   * Strict: only a game-owned variable of the asked shape (global, or per-entity of a known entity)
+   * is served; anything else is answered with no value, so a runtime that routes a dialogue-owned
+   * variable to the host fails visibly. Every read is counted, under the name asked.
+   */
+  private read(key: string, shape: (r: VarRef) => boolean): JsonScalar | undefined {
+    this.reads.set(key, (this.reads.get(key) ?? 0) + 1)
+    const r = varRef(this.view, key)
+    if (!r || r.decl.owner !== 'game' || !shape(r)) return undefined
+    if (this.values.has(key)) return this.values.get(key)
     if (r.decl.mock !== undefined) return r.decl.mock
     const zero = zeroValue(this.program.type(r.decl.type), this.program.schema)
     return zero ? toJson(zero) : undefined
   }
 
-  setVariable(name: string, value: JsonScalar): void {
-    this.values.set(name, value)
-    this.writes.set(name, value)
-  }
-
-  getEntityVariable(entity: string, name: string): JsonScalar | undefined {
-    return this.getVariable(`${entity}.${name}`)
-  }
-
-  setEntityVariable(entity: string, name: string, value: JsonScalar): void {
-    this.setVariable(`${entity}.${name}`, value)
+  /** Strict: only a game-owned read_write variable of the asked shape is written; every write is logged, in order. */
+  private write(key: string, value: JsonScalar, shape: (r: VarRef) => boolean): void {
+    this.writeLog.push([key, value])
+    const r = varRef(this.view, key)
+    if (!r || r.decl.owner !== 'game' || r.decl.access !== 'read_write' || !shape(r)) return
+    this.values.set(key, value)
+    this.writes.set(key, value)
   }
 
   callFunction(name: string, args: JsonScalar[]): JsonScalar | undefined {
+    const key = this.callKey(name, args)
+    const counted = key ?? `${name}(?)`
+    this.calls.set(counted, (this.calls.get(counted) ?? 0) + 1)
     const decl = this.program.schema.functions.get(name)?.decl
     if (!decl) return undefined
-    const key = this.callKey(name, args)
     if (key !== undefined && this.functions.has(key)) return this.functions.get(key)
     if (decl.mock !== undefined) {
       try {
@@ -168,6 +200,9 @@ export class MockHost implements HostProvider {
     for (const [k, v] of this.values) m.values.set(k, v)
     for (const [k, v] of this.functions) m.functions.set(k, v)
     for (const [k, v] of this.writes) m.writes.set(k, v)
+    for (const [k, v] of this.reads) m.reads.set(k, v)
+    for (const [k, v] of this.calls) m.calls.set(k, v)
+    m.writeLog.push(...this.writeLog)
     for (const [k, v] of this.checks) m.checks.set(k, v)
     m.commands.push(...this.commands)
     for (const [k, v] of this.ephemeral) m.ephemeral.set(k, v)

@@ -67,7 +67,11 @@
  *                            sorted by name (code point order); "-" when it has no value
  *   seen <uid>=<count>       every non-zero count, sorted by uid
  *   check <uid>=<outcome>    every remembered check result, sorted by uid
- *   game <name>=<value>      every game-owned variable dialogue wrote, its last value, sorted
+ *   read <name>=<count>      every variable read through the host (per-entity as <entity id>.<name>),
+ *                            with the number of reads, sorted
+ *   call <key>=<count>       every function call through the host, by canonical key, with the number
+ *                            of calls, sorted
+ *   write <name>=<value>     every variable write through the host, in the order written
  *
  * Values print as value.ts formatValue does: numbers without decimal noise,
  * true/false, enum member names, entity ids, strings as they are. Command
@@ -367,7 +371,9 @@ export class Runner {
     const sortedKeys = <T>(m: Map<string, T>) => [...m].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     for (const [uid, n] of sortedKeys(this.rt.seen)) if (n > 0) this.out.push(`seen ${uid}=${n}`)
     for (const [uid, c] of sortedKeys(this.rt.checks)) this.out.push(`check ${uid}=${c.outcome}`)
-    for (const [name, v] of sortedKeys(this.host.writes)) this.out.push(`game ${name}=${scalar(v)}`)
+    for (const [name, n] of sortedKeys(this.host.reads)) this.out.push(`read ${name}=${n}`)
+    for (const [key, n] of sortedKeys(this.host.calls)) this.out.push(`call ${key}=${n}`)
+    for (const [name, v] of this.host.writeLog) this.out.push(`write ${name}=${scalar(v)}`)
   }
 }
 

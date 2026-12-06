@@ -304,7 +304,7 @@ describe('actions', () => {
 
   it('applies every set operator with int truncation, float widening and string concatenation', () => {
     const t = playRuns(p, [{ start: { conversation: 'main', roles: { who: 'bob' } } }], undefined, true)
-    expect(t).toEqual(expect.arrayContaining(['var i=-10', 'var f=-8.5', 'var s=ab!', 'var bob.rep=low', 'game coins=6']))
+    expect(t).toEqual(expect.arrayContaining(['var i=-10', 'var f=-8.5', 'var s=ab!', 'var bob.rep=low', 'write coins=6']))
   })
 
   it('orders non-blocking, blocking and deferred commands', () => {
@@ -687,7 +687,31 @@ describe('host-owned state', () => {
   it('reads through the host with mocks, setup values and exact function calls; writes are recorded', () => {
     const t = playRuns(p, [{ start: { conversation: 'main' } }], { variables: { stat: 4 }, functions: { 'greet(bob, true)': 'HEY' } }, true)
     expect(said(t)).toEqual(['14 4 1.5 ', 'loud'])
-    expect(t).toContain('game coins=14')
+    // the host interaction log: reads per name, calls per canonical key, writes in order
+    expect(t.filter(x => /^(read|call|write) /.test(x))).toEqual(['read coins=2', 'read stat=2', 'read w.temp=1', 'call greet(bob, true)=1', 'write coins=14'])
+  })
+
+  it('routes by the compiled node kind, so a runtime that routes by name or caches host reads prints a different transcript', () => {
+    // a stale pack whose node says dialogue-owned for a game-owned variable fails instead of guessing
+    const pack = testPack({ convs: { main: { nodes: [line('a', '{coins}', { next: n('e') }), end('e')] } } })
+    const chunk = Object.values(pack.chunks)[0]
+    const text = pack.strings.en[chunk.uid][l('a.0')]
+    expect(text.parts).toEqual([{ k: 'value', e: { k: 'game', name: 'coins' } }])
+    text.parts = [{ k: 'value', e: { k: 'var', name: 'coins' } }]
+    const stale = playtest(new Program(memorySource(pack))).rt
+    stale.start('main')
+    expect(stale.errors.map(e => e.code)).toEqual(['eval.unresolved'])
+    // a host that caches reads (as a port that read each game variable once would) shows fewer reads
+    class Caching extends MockHost {
+      private cache = new Map<string, unknown>()
+      getVariable(name: string) { if (!this.cache.has(name)) this.cache.set(name, super.getVariable(name)); return this.cache.get(name) as ReturnType<MockHost['getVariable']> }
+    }
+    const reference = new MockHost(p)
+    new Runtime(p, { host: reference }).start('main')
+    const cached = new Caching(p)
+    new Runtime(p, { host: cached }).start('main')
+    expect(reference.reads.get('coins')).toBe(2)
+    expect(cached.reads.get('coins')).toBe(1)
   })
 
   it('treats a host value of the wrong type as a failure with a fallback', () => {

@@ -119,7 +119,7 @@ export function testProgram(p: TestProject): Program {
   return new Program(memorySource(testPack(p)))
 }
 
-const DUMP = /^(errors=|var |seen |check |game )/
+const DUMP = /^(errors=|var |seen |check |read |call |write )/
 
 /** Play runs and return the transcript; `dump` keeps the final state lines. */
 export function playRuns(program: Program, runs: Run[], setup?: Setup, dump = false): string[] {

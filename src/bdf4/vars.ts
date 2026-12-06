@@ -50,6 +50,13 @@ export function entityVarRef(program: Pick<Program, 'schema' | 'entities'>, enti
   return decl ? { k: 'entity', key: `${entity}.${variable}`, entity, variable, decl } : undefined
 }
 
+/** The compiled node's kind (game or dialogue) must agree with the declaration; a stale pack fails. */
+function owned(r: VarRef, game: boolean): void {
+  if (game !== (r.decl.owner === 'game')) {
+    throw new EvalFailure('eval.unresolved', `"${r.key}" is ${r.decl.owner === 'game' ? 'game' : 'dialogue'}-owned, but the pack reads it as ${game ? 'game' : 'dialogue'}-owned (a stale pack)`)
+  }
+}
+
 export class Variables {
   readonly values = new Map<string, Value>()
   private readonly program: Program
@@ -72,9 +79,15 @@ export class Variables {
     return entityVarRef(this.view, entity, variable)
   }
 
-  read(r: VarRef): Value {
+  /**
+   * Read a variable where the compiled node said it lives (`game`: through the host; else
+   * dialogue-owned storage). The compiled kind decides, not the schema: a node whose kind no
+   * longer matches the declaration (a stale pack) fails rather than guessing.
+   */
+  read(r: VarRef, game: boolean): Value {
     const ty = this.program.type(r.decl.type)
-    if (r.decl.owner === 'game') {
+    owned(r, game)
+    if (game) {
       const j = r.k === 'entity' ? this.host.getEntityVariable(r.entity, r.variable) : this.host.getVariable(r.key)
       const v = j === undefined ? null : fromJson(ty, j, this.program.schema, this.view.entities)
       if (!v) throw new EvalFailure('host.bad_value', `the game has no ${r.decl.type} value for "${r.key}" (got ${JSON.stringify(j)})`)
@@ -97,11 +110,13 @@ export class Variables {
     return zeroValue(ty, schema)
   }
 
-  write(r: VarRef, v: Value): void {
+  /** Write a variable where the compiled target said it lives (see read()). */
+  write(r: VarRef, v: Value, game: boolean): void {
     const ty = this.program.type(r.decl.type)
+    owned(r, game)
     const c = coerce(ty, v, this.view.entities)
     if (!c) throw new EvalFailure('eval.type', `a ${v.t} cannot be stored in "${r.key}" (${r.decl.type})`)
-    if (r.decl.owner === 'game') {
+    if (game) {
       if (r.decl.access !== 'read_write') throw new EvalFailure('state.not_writable', `"${r.key}" is a game variable with read access`)
       if (r.k === 'entity') this.host.setEntityVariable(r.entity, r.variable, toJson(c))
       else this.host.setVariable(r.key, toJson(c))
