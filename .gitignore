@@ -41,3 +41,4 @@ Thumbs.db
 # Misc Claude/scratch artifacts
 smoke.ts
 /tmp/
+site-dist/

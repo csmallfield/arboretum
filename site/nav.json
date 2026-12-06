@@ -1,0 +1,7 @@
+[
+  { "section": "Start", "pages": ["index", "quickstart"] },
+  { "section": "Branching patterns", "pages": ["patterns", "patterns/linear", "patterns/fork-rejoin", "patterns/hub", "patterns/gated", "patterns/remembering", "patterns/reactive-lines", "patterns/select", "patterns/checks", "patterns/call-jump", "patterns/player-opened"] },
+  { "section": "Conversation kinds", "pages": ["kinds/scene", "kinds/topic", "kinds/bark", "kinds/logic"] },
+  { "section": "Features", "pages": ["features/variables", "features/commands", "features/playtest", "features/many-npcs", "features/interruptions", "features/rules", "features/translations", "features/files-git", "features/refactoring", "features/godot"] },
+  { "section": "Reference", "pages": ["reference/nodes", "reference/expressions", "reference/shortcuts", "reference/diagnostics", "reference/glossary", "reference/spec"] }
+]

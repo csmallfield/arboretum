@@ -4,6 +4,9 @@ import path from 'path'
 
 export default defineConfig({
   plugins: [react()],
+  // ARBORETUM_BASE: the public path when the editor is served from a sub-path
+  // (the documentation site hosts it at /arboretum/app/); '/' otherwise
+  base: process.env.ARBORETUM_BASE ?? '/',
   // three chunks of a similar size, each under the 500 kB warning: React, the bdf4 library, the editor
   build: {
     rolldownOptions: {

@@ -10,7 +10,10 @@
     "test": "vitest run",
     "examples:bdf4": "BDF4_UPDATE_EXAMPLES=1 vitest run src/bdf4/__tests__/examples.test.ts",
     "check": "npm run lint && npm run test && npm run build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "site:build": "node scripts/site-build.mjs",
+    "site:shots": "node scripts/site-shots.mjs",
+    "site:serve": "node scripts/site-serve.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.2.9",
@@ -29,6 +32,8 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.5.0",
+    "marked": "^18.4.0",
+    "playwright-core": "^1.65.2",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.58.2",
     "vite": "^8.0.9",
