@@ -1,0 +1,115 @@
+# =============================================================================
+# bdf_check.gd — check models and a Check node's proposal (spec §5.6, §6.5,
+# §10.1). Mirrors src/bdf4/check.ts.
+#
+# A model is resolved by:
+#   1. rolling, if it has `roll` (NdM or NdM±K): N dice, each one draw
+#      (rng.die(M)), in order; roll = their sum + K;
+#   2. trying `auto` in the model's outcome order: the first whose condition
+#      is true is the outcome (a failed condition is false);
+#   3. else `compare`: true takes `pass` (default: the first outcome), false
+#      or failed takes `fail` (default: the last outcome).
+#
+# resolve_check() is a Check node's work: input, then difficulty, then the
+# outcome — remembered (`retry`), the host's resolve_check, or rolled and
+# computed. checkDone (bdf_steps.gd) remembers the outcome taken.
+# =============================================================================
+class_name BdfCheck
+extends RefCounted
+
+const V = preload("bdf_value.gd")
+const Eval = preload("bdf_eval.gd")
+const Env = preload("bdf_env.gd")
+
+static var _dice_re: RegEx = null
+
+
+## {count, sides, modifier} or null.
+static func parse_dice(s: String) -> Variant:
+	if _dice_re == null:
+		_dice_re = RegEx.create_from_string("^([1-9]\\d*)d([1-9]\\d*)(?:([+-])(\\d+))?$")
+	var m: RegExMatch = _dice_re.search(s)
+	if m == null:
+		return null
+	var modifier: int = 0
+	if m.get_string(3) != "":
+		modifier = (-1 if m.get_string(3) == "-" else 1) * int(m.get_string(4))
+	return {"count": int(m.get_string(1)), "sides": int(m.get_string(2)), "modifier": modifier}
+
+
+static func pass_outcome(m: Dictionary) -> String:
+	return m["pass"] if m.has("pass") else m["outcomes"][0]
+
+
+static func fail_outcome(m: Dictionary) -> String:
+	return m["fail"] if m.has("fail") else m["outcomes"][m["outcomes"].size() - 1]
+
+
+## Roll the model's dice: {roll, dice}, or null when it has none.
+static func roll_dice(m: Dictionary, rng: RefCounted) -> Variant:
+	var d: Variant = parse_dice(m["roll"]) if m.has("roll") else null
+	if d == null:
+		return null
+	var dice: Array = []
+	var total: int = 0
+	for i in d["count"]:
+		var x: int = rng.die(d["sides"])
+		dice.append(x)
+		total += x
+	return {"roll": total + d["modifier"], "dice": dice}
+
+
+## The outcome steps 2 and 3 arrive at; `env` answers the locals roll, input and difficulty.
+static func model_outcome(m: Dictionary, env: RefCounted, report: Callable) -> String:
+	var auto: Dictionary = m.get("auto", {})
+	for o in m["outcomes"]:
+		if auto.has(o) and Eval.eval_gate(auto[o], env, report):
+			return o
+	return pass_outcome(m) if Eval.eval_gate(m["compare"], env, report) else fail_outcome(m)
+
+
+## A Check node's proposal (§5.6, §10.1): {model, input, difficulty, roll?, dice?, outcome,
+## remembered}. A failed input or difficulty proposes the fail outcome without rolling; a
+## remembered result is proposed with `remembered`; else the host's, else the dice and the
+## model. null when the model is not declared (a stale pack: the caller dead-ends).
+static func resolve_check(rt: RefCounted, ctx: Dictionary, node: Dictionary) -> Variant:
+	var model: Variant = rt.program.schema_check_models.get(node["model"], null)
+	if model == null:
+		return null
+	var report: Callable = rt.reporter(node["uid"])
+	var iv: Variant = Eval.eval_value(node["input"], Env.env(rt, ctx), report)
+	var dv: Variant = Eval.eval_value(node["difficulty"], Env.env(rt, ctx), report)
+	if iv == null or dv == null or not V.is_num(iv) or not V.is_num(dv):
+		return {
+			"model": node["model"],
+			"input": iv["v"] if iv != null and V.is_num(iv) else 0,
+			"difficulty": dv["v"] if dv != null and V.is_num(dv) else 0,
+			"outcome": fail_outcome(model), "remembered": false,
+		}
+	var input: Variant = iv["v"]
+	var difficulty: Variant = dv["v"]
+	var rec_key: String = rt.key_in(ctx["conv"]["chunk"]["uid"], ctx["frame"].get("partner", null), node["uid"])
+	var rec: Variant = rt.checks.get(rec_key, null)
+	var retry: String = node.get("retry", "never")
+	if rec != null and (model["outcomes"] as Array).has(rec["outcome"]) \
+			and (retry == "never" or (retry == "after_change" and rec["input"] == input and rec["difficulty"] == difficulty)):
+		return {"model": node["model"], "input": input, "difficulty": difficulty, "outcome": rec["outcome"], "remembered": true}
+	var hosted: Variant = rt.host.resolve_check({"node": node["uid"], "model": node["model"], "input": input, "difficulty": difficulty})
+	if hosted != null:
+		if (model["outcomes"] as Array).has(hosted):
+			return {"model": node["model"], "input": input, "difficulty": difficulty, "outcome": hosted, "remembered": false}
+		rt.error("check.bad_outcome", "the host resolved %s as \"%s\"" % [node["model"], hosted], node["uid"])
+	var rolled: Variant = roll_dice(model, rt.rng)
+	var locals: Dictionary = {"input": V.float_v(float(input)), "difficulty": V.float_v(float(difficulty))}
+	if rolled != null:
+		locals["roll"] = V.int_v(rolled["roll"])
+	var local_ctx: Dictionary = ctx.duplicate()
+	local_ctx["locals"] = locals
+	var outcome: String = model_outcome(model, Env.env(rt, local_ctx), report)
+	var out: Dictionary = {"model": node["model"], "input": input, "difficulty": difficulty}
+	if rolled != null:
+		out["roll"] = rolled["roll"]
+		out["dice"] = rolled["dice"]
+	out["outcome"] = outcome
+	out["remembered"] = false
+	return out
