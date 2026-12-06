@@ -13,6 +13,7 @@
 
 import { useEffect, useState } from 'react'
 import { targetLocales } from '@/bdf4'
+import { currentBuildErrors } from '@/editor/play/buildErrors'
 import { startDefaults } from '@/editor/play/defaults'
 import { useConversation, useProject } from '@/hooks/useProject'
 import { navigateTo } from '@/components/ProblemsPanel/navigate'
@@ -54,6 +55,8 @@ export function PlayPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the open conversation changes
   }, [address])
 
+  const doc = useProjectStore(s => s.doc)
+  const buildErrors = currentBuildErrors({ errors: st.buildErrors, revision: st.buildRevision }, doc && { revision, diagnostics: doc.diagnostics })
   const stale = c !== null && c.revision !== revision
   const step = c?.step
   const policy = c?.policy ?? null
@@ -124,10 +127,10 @@ export function PlayPanel() {
         </div>
       </div>
 
-      {st.buildErrors.length > 0 && (
+      {buildErrors.length > 0 && (
         <div className={styles.blocked}>
-          <strong>The project has {st.buildErrors.length} error{st.buildErrors.length === 1 ? '' : 's'}, so it cannot be built to play.</strong>
-          {st.buildErrors.slice(0, 8).map((d, i) => (
+          <strong>The project has {buildErrors.length} error{buildErrors.length === 1 ? '' : 's'}, so it cannot be built to play.</strong>
+          {buildErrors.slice(0, 8).map((d, i) => (
             <button key={i} className={styles.blockedItem} onClick={() => project && navigateTo(d, project)}>{d.code} — {d.message} <span className={styles.muted}>{d.file}</span></button>
           ))}
         </div>

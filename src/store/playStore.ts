@@ -25,6 +25,8 @@ interface PlayState {
   /** bumped whenever the controller changes */
   version: number
   buildErrors: Diagnostic[]
+  /** the project revision the build errors were found at (editor/play/buildErrors.ts) */
+  buildRevision: number
   tab: PlayTab
   options: RunOptions
   autoCommands: boolean
@@ -51,6 +53,7 @@ export const usePlayStore = create<PlayState>((set, get) => ({
   controller: null,
   version: 0,
   buildErrors: [],
+  buildRevision: -1,
   tab: 'dialogue',
   options: { seed: 1 },
   autoCommands: false,
@@ -67,7 +70,7 @@ export const usePlayStore = create<PlayState>((set, get) => ({
     // entry and node starts: a partner and roles that fit the conversation (defaults when not chosen)
     const opts = point.kind === 'entry' || point.kind === 'node' || point.kind === 'scenario' ? { ...merged, ...fitOptions(doc.project, point.conversation, merged) } : merged
     const built = PlayController.build(doc.project, doc.revision)
-    if (!built.ok) { set({ buildErrors: built.errors, controller: null, options: opts, version: get().version + 1 }); return }
+    if (!built.ok) { set({ buildErrors: built.errors, buildRevision: doc.revision, controller: null, options: opts, version: get().version + 1 }); return }
     const previous = get().controller
     const c = built.controller
     c.autoCommands = get().autoCommands
