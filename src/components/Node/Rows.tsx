@@ -47,12 +47,14 @@ export function ChoiceRows({ node }: { node: ChoiceNode }) {
 }
 
 export function SelectRows({ node }: { node: SelectNode }) {
+  // without a when, a case is the default of a first-pick Select, and simply eligible in the other modes
+  const first = (node.pick ?? 'first') === 'first'
   return (
     <div className={styles.rows}>
       {node.cases.map((c, i) => (
-        <div key={i} className={styles.row} title={c.when ? `when ${c.when}` : 'default case'}>
+        <div key={i} className={styles.row} title={c.when ? `when ${c.when}` : first ? 'the default case' : 'always eligible'}>
           <span className={styles.rowIndex}>{i + 1}</span>
-          {c.when ? <Expr src={c.when} className={styles.rowExpr} /> : <span className={styles.rowMuted}>else</span>}
+          {c.when ? <Expr src={c.when} className={styles.rowExpr} /> : <span className={styles.rowMuted}>{first ? 'else' : 'always'}</span>}
           {c.weight !== undefined && <span className={styles.rowBadge} title="weight">×{c.weight}</span>}
         </div>
       ))}
@@ -73,7 +75,7 @@ export function CheckRows({ node }: { node: CheckNode }) {
       <div className={styles.row} title={`input ${node.input}\ndifficulty ${node.difficulty}`}>
         <Expr src={node.input} className={styles.rowExpr} />
         <span className={styles.rowMuted}>vs</span>
-        <Expr src={node.difficulty} className={styles.rowExpr} />
+        <Expr src={node.difficulty} className={styles.rowExprEnd} />
       </div>
       {Object.keys(node.outcomes ?? {}).map(o => (
         <div key={o} className={styles.row}>

@@ -57,6 +57,7 @@
 }
 .cardHead { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-muted); }
 .uid {
+  flex-shrink: 0; white-space: nowrap;
   font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--color-text-secondary);
   background: var(--color-surface-inset); border: 1px solid var(--color-border); border-radius: var(--radius-xs); padding: 1px 6px;
   text-transform: none; letter-spacing: 0;

@@ -26,6 +26,8 @@ import { usePlayStore } from '@/store/playStore'
 import { useProjectStore } from '@/store/projectStore'
 import { useViewStore } from '@/store/viewStore'
 import { useViewerStore } from '@/store/viewerStore'
+import { buildGraph } from '@/editor/graph/graph'
+import { measuredHeight } from '@/editor/graph/heights'
 import styles from './App.module.css'
 
 declare global {
@@ -44,7 +46,16 @@ export function App() {
 
   useEffect(() => {
     void useProjectStore.getState().init()
-    window.__arboretum = { project: useProjectStore, view: useViewStore, play: usePlayStore, viewer: useViewerStore, openHandle: (h: FileSystemDirectoryHandle) => useProjectStore.getState().openHandle(h) }
+    window.__arboretum = {
+      project: useProjectStore, view: useViewStore, play: usePlayStore, viewer: useViewerStore,
+      openHandle: (h: FileSystemDirectoryHandle) => useProjectStore.getState().openHandle(h),
+      /** estimated vs rendered height of the open conversation's nodes (tuning shapes.ts estimates) */
+      heights: () => {
+        const conv = useProjectStore.getState().doc?.project.index.conversationByAddress.get(useViewStore.getState().address ?? '')
+        if (!conv) return []
+        return buildGraph(conv.file, conv.layout).nodes.map(n => ({ uid: n.uid, type: n.node.type, est: n.estH, measured: measuredHeight(n.uid) ?? null }))
+      },
+    }
   }, [])
 
   // open a conversation when a project arrives (or the open one is gone)

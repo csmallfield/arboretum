@@ -120,6 +120,7 @@
 .rowIndex { font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--n-swatch); width: 12px; flex-shrink: 0; }
 .rowText { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rowExpr { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; font-size: var(--text-xs); }
+.rowExprEnd { flex: 0 1 auto; max-width: 50%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; font-size: var(--text-xs); }
 .rowKey {
   font-size: var(--text-2xs); font-weight: var(--weight-semibold); letter-spacing: 0.04em; text-transform: uppercase;
   color: var(--color-text-muted); flex-shrink: 0;
@@ -153,8 +154,8 @@
   color: var(--n-swatch); filter: brightness(1.2);
 }
 :global([data-theme="light"]) .speaker { filter: brightness(0.7); }
-.speaker[data-kind="role"]::before { content: '⟨'; }
-.speaker[data-kind="role"]::after { content: '⟩'; }
+.speaker[data-kind="role"]::before { content: '‹'; }
+.speaker[data-kind="role"]::after { content: '›'; }
 .variant { display: flex; flex-direction: column; gap: 3px; }
 .variant + .variant { border-top: 1px dashed var(--color-border-strong); padding-top: 5px; }
 .text { font-size: var(--text-sm); color: var(--color-text-primary); line-height: var(--leading-snug); }

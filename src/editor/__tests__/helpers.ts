@@ -18,6 +18,6 @@ export function waysideTexts(): Record<string, string> {
 /** What loading the doc's current files from scratch and validating them gives. */
 export function fullRecompute(doc: ProjectDoc): Diagnostic[] {
   const texts: Record<string, string> = {}
-  for (const p of doc.paths()) texts[p] = doc.isDirty(p) ? doc.textOf(p)! : doc.textOf(p)!
+  for (const p of doc.paths()) texts[p] = doc.textOf(p)!
   return validateProject(loadProject(memoryFs(texts)))
 }

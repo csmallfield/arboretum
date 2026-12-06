@@ -115,37 +115,54 @@ export function nodeShape(node: Node, collapsed: boolean, localUids: ReadonlySet
 export const nodeWidth = (node: Node): number => WIDTH[node.type]
 
 // ───────────────────────── height estimate ─────────────────────────
+// Calibrated against Node.module.css (body gap 5px, padding 8px + 12px; 13px text at 1.35,
+// 11–12px chips at 1.4–1.55) and checked in the browser against measured heights for every
+// Wayside node; errs on the tall side, so editor-placed nodes never overlap.
 
-const CHAR_W = 7.1        // average glyph width of the 13px body font
-const LINE_H = 18.5
-const CHIP_H = 20
-const PAD = 22            // body padding top + bottom
+const BODY_GAP = 5
+const BODY_PAD = 20
+const TEXT_LINE = 17.6      // 13px × 1.35
+const SMALL_LINE = 17.5     // 11–12px × 1.45–1.55
+const CHAR = 7.5            // generous average glyph width of 13px Inter
+const SMALL_CHAR = 6.9      // 11px mono / 12px UI
 
-const textLines = (text: string, w: number) => text.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil((l.length * CHAR_W) / (w - 28))), 0)
+const lines = (text: string, width: number, char: number) => text.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil((l.length * char) / width)), 0)
 
-/** A conservative guess of a node's rendered height (rounded up), before it has been measured. */
+/** A conservative guess of a node's rendered height, before it has been measured. */
 export function estimateHeight(node: Node, collapsed: boolean): number {
-  const shape = { w: WIDTH[node.type] }
-  let h = HEADER_H + (collapsed ? 0 : rowCount(node) * ROW_H)
-  if (collapsed) return h
-  let body = 0
-  const chips = (node.when ? 1 : 0) + (node.do?.length ? 1 : 0) + (node.tags?.length ? 1 : 0)
+  const w = WIDTH[node.type]
+  const inner = w - 4 - 2 * FRAME - 24          // left border, frame, body padding
+  const head = 2 * FRAME + HEADER_H + (collapsed ? 0 : rowCount(node) * ROW_H)
+  if (collapsed) return Math.ceil(head)
+  const items: number[] = []
+  const chip = (src: string) => 4 + lines(src, inner - 52, SMALL_CHAR) * SMALL_LINE
+  const actions = (list: { set?: string; to?: string; cmd?: string; args?: Record<string, string> }[]) =>
+    list.reduce((h, a) => h + lines(a.set !== undefined ? `${a.set} = ${a.to ?? ''}` : `${a.cmd}(${Object.entries(a.args ?? {}).map(([k, v]) => `${k}: ${v}`).join(', ')}) waits`, inner - 64, SMALL_CHAR) * SMALL_LINE, 4)
   switch (node.type) {
     case 'line': {
-      body += LINE_H                                  // speaker
-      if (node.variants[0]) body += textLines(node.variants[0].text, shape.w) * LINE_H
-      if (node.variants[0]?.when) body += CHIP_H
-      if (node.variants.length > 1) body += CHIP_H + 4
+      items.push(16)                                                         // speaker
+      const v = node.variants[0]
+      if (v?.when) items.push(chip(v.when))
+      if (v) items.push(lines(v.text, inner, CHAR) * TEXT_LINE)
+      if (v?.direction) items.push(lines(`(${v.direction})`, inner, SMALL_CHAR) * SMALL_LINE)
+      if (node.variants.length > 1) items.push(22)
       break
     }
-    case 'do': body += Math.max(1, node.do.length) * LINE_H; break
-    case 'call': body += LINE_H * (1 + (node.entry ? 1 : 0) + Object.keys(node.args ?? {}).length + (node.partner ? 1 : 0)); break
-    case 'jump': body += LINE_H * (1 + (node.entry ? 1 : 0) + Object.keys(node.args ?? {}).length); break
-    case 'end': body += LINE_H; break
+    case 'do': items.push(actions(node.do) - 4); break
+    case 'call': case 'jump': {
+      items.push(21)                                                         // target
+      items.push(17)                                                         // the target's title (when it has one)
+      if (node.partner) items.push(lines(`partner ${node.partner}`, inner, SMALL_CHAR) * SMALL_LINE + 1)
+      for (const [k, v] of Object.entries(node.args ?? {})) items.push(lines(`${k} ${v}`, inner, SMALL_CHAR) * SMALL_LINE + 1)
+      break
+    }
+    case 'end': items.push(19); break
     default: break
   }
-  body += chips * (CHIP_H + 4)
-  if (node.type === 'do') body -= node.do?.length ? CHIP_H + 4 : 0     // a Do's actions are its body, not a chip
-  if (body > 0) h += body + PAD
-  return Math.ceil(h / 4) * 4
+  if (node.when) items.push(chip(node.when))
+  if (node.type !== 'do' && node.do?.length) items.push(actions(node.do))
+  if (node.tags?.length) items.push(16 * Math.ceil(node.tags.join('  ').length * SMALL_CHAR / inner))
+  if (items.length === 0) return Math.ceil(head)
+  const body = items.reduce((a, b) => a + b, 0) + BODY_GAP * (items.length - 1) + BODY_PAD
+  return Math.ceil((head + body) / 4) * 4
 }

@@ -118,7 +118,8 @@ export function Canvas() {
     const w = worldRef.current, s = shellRef.current
     if (w) w.style.transform = `translate3d(${-vp.x * vp.zoom}px, ${-vp.y * vp.zoom}px, 0) scale(${vp.zoom})`
     if (s) {
-      const size = 24 * vp.zoom
+      // the dot grid: 24 world units, coarser when zoomed far out so it stays a grid, not a haze
+      const size = (vp.zoom < 0.35 ? 96 : 24) * vp.zoom
       s.style.backgroundSize = `${size}px ${size}px`
       s.style.backgroundPosition = `${-vp.x * vp.zoom}px ${-vp.y * vp.zoom}px`
     }
@@ -178,21 +179,19 @@ export function Canvas() {
   frameRef.current = frameAll
   useEffect(() => { if (frameCommand > 0) frameRef.current() }, [frameCommand])
 
-  // frame when the conversation changes (unless a focus request targets a node there)
-  const lastFocus = useRef<number>(-1)
+  // frame when the conversation changes — unless it was opened to focus a node (open(address, uid)):
+  // the focus effect below centres on that node. `handled` is the last focus request acted on.
+  const handled = useRef<number>(-1)
   useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      const fr = useViewStore.getState().focusRequest
-      if (fr && fr.seq !== lastFocus.current && boxes.has(fr.uid)) return
-      frameRef.current()
-    })
+    const fr = useViewStore.getState().focusRequest
+    if (fr && fr.seq !== handled.current) return
+    const id = requestAnimationFrame(() => frameRef.current())
     return () => cancelAnimationFrame(id)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on switching conversations
   }, [address])
 
   useEffect(() => {
-    if (!focusRequest || focusRequest.seq === lastFocus.current || !boxes.has(focusRequest.uid)) return
-    lastFocus.current = focusRequest.seq
+    if (!focusRequest || focusRequest.seq === handled.current || !boxes.has(focusRequest.uid)) return
+    handled.current = focusRequest.seq
     centerOn(focusRequest.uid)
     const el = document.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(focusRequest.uid)}"]`)
     if (el) { el.dataset.flash = ''; setTimeout(() => { delete el.dataset.flash }, 900) }

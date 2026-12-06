@@ -8,6 +8,9 @@
  * are placed from the node's shape (editor/graph/shapes.ts) — the same
  * numbers the edge layer uses — so wires always meet them.
  *
+ * Right-click (or a long press on touch) opens its menu: play from here,
+ * open a call's target, collapse, copy the uid.
+ *
  * Memoised: during a pan nothing re-renders; during a drag the transform is
  * written directly (useItemDrag). The rendered height is reported for
  * auto-layout (editor/graph/heights.ts) through one shared ResizeObserver.
@@ -20,6 +23,7 @@ import type { GraphNode } from '@/editor/graph/graph'
 import { worst } from '@/editor/graph/diagnosticIndex'
 import { reportHeight } from '@/editor/graph/heights'
 import { useItemDrag } from '@/hooks/useItemDrag'
+import { useLongPress } from '@/hooks/useLongPress'
 import { toggleCollapsed } from '@/store/canvasActions'
 import { usePlayStore } from '@/store/playStore'
 import { toast } from '@/store/toastStore'
@@ -51,7 +55,14 @@ interface Props {
 export const NodeView = memo(function NodeView({ g, address, selected, current, diagnostics, entries }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
-  const onDown = useItemDrag(g.uid, address)
+  const onDrag = useItemDrag(g.uid, address)
+  // touch: a long press opens the same menu as a right-click (it cancels the drag it started)
+  const longPress = useLongPress(p => {
+    p.cancelDrag()
+    useViewStore.getState().select([g.uid], { kind: 'node', address, uid: g.uid })
+    setMenu({ x: p.clientX, y: p.clientY })
+  })
+  const onDown = (e: React.PointerEvent<HTMLDivElement>) => { longPress.onPointerDown(e); onDrag(e) }
   const node = g.node
   const meta = NODE_META[node.type]
 

@@ -45,11 +45,9 @@ export function indexDiagnostics(project: Project, diagnostics: Diagnostic[]): D
     push(idx.byConversation, f.address, d)
     const node = /^nodes\[(\d+)\]/.exec(d.path ?? '')
     const scenario = /^scenarios\[(\d+)\]/.exec(d.path ?? '')
-    const position = /^positions\.(\S+)$/.exec(d.path ?? '')
     if (node && f.nodes[Number(node[1])]) push(idx.byNode, f.nodes[Number(node[1])], d)
     else if (scenario && f.scenarios[Number(scenario[1])]) push(idx.byScenario, f.scenarios[Number(scenario[1])], d)
-    else if (position) push(idx.conversationLevel, f.address, d)
-    else push(idx.conversationLevel, f.address, d)
+    else push(idx.conversationLevel, f.address, d)        // the conversation as a whole, or a layout entry like positions.<uid>
   }
   cache.set(diagnostics, idx)
   return idx
