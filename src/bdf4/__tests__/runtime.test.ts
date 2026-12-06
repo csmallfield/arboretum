@@ -66,7 +66,8 @@ describe('line variants and pick modes', () => {
     })
     const t = playRuns(p, [{ start: { conversation: 'main' } }], undefined, true)
     expect(said(t)).toEqual(['Y'])
-    expect(t).toContain('var f.n=0')
+    // the skipped Line's action did not run: f.n is unchanged, so the final dump leaves it out
+    expect(t.some(x => x.startsWith('var f.n='))).toBe(false)
     expect(t).not.toContain(`seen ${n('a')}=1`)
     expect(t).toContain(`seen ${n('b')}=1`)
   })
@@ -452,7 +453,9 @@ describe('scopes', () => {
   it('save persists; one run spans calls and jumps and resets at the next top-level start and at the end', () => {
     const t = playRuns(p, [{ start: { conversation: 'main' } }, { start: { conversation: 'main' } }], undefined, true)
     expect(said(t)).toEqual(['sv=1 rv=1', 'in a call rv=2', 'after a jump rv=2', 'sv=2 rv=1', 'in a call rv=2', 'after a jump rv=2'])
-    expect(t).toEqual(expect.arrayContaining(['var sv=2', 'var rv=0']))
+    // rv is back at its starting value (unchanged, so not printed)
+    expect(t).toContain('var sv=2')
+    expect(t.some(x => x.startsWith('var rv='))).toBe(false)
   })
 
   it('a bark gets a fresh private run scope and leaves a running dialogue\'s run variables untouched', () => {
@@ -742,7 +745,8 @@ describe('runtime failures', () => {
       `# eval.division_by_zero ${n('a')}`, `# eval.division_by_zero ${n('a')}`, `# eval.bad_range ${n('a')}`, `# state.unbound ${n('b')}`,
     ])
     expect(t).toContain(`> ? ${l('b.1')}: fine`)
-    expect(t).toContain('var i=1')
+    // both sets of i were skipped: it keeps its default, and the final dump prints only changed variables
+    expect(t.some(x => x.startsWith('var i='))).toBe(false)
   })
 
   it('a failed placeholder renders as the empty string', () => {
@@ -1021,5 +1025,29 @@ describe('interruptions', () => {
       '@ start talk partner=bob', `> ann ${l('t.a.0')}: Hello, rv=7.`, `? 0 ${l('t.o1')} Open.`, `? 1 ${l('t.o2')} Bye.`, '@ interrupt', '= SUSPENDED',
       '@ stop parked', '!> ping n=1', '= ABANDONED',
     ])
+  })
+})
+
+describe('the final var lines (spec §17)', () => {
+  const P = testProgram({
+    schema: { variables: { a: { type: 'int', default: 0 }, b: { type: 'int', default: 0 }, back: { type: 'int', default: 0 }, who: { type: 'ref:Person' } } },
+    convs: {
+      main: { partner: 'ref:Person', nodes: [
+        { uid: n('d'), type: 'do', do: [{ set: 'a', op: '+=', to: '1' }, { set: 'back', to: '5' }, { set: 'back', to: '0' }, { set: 'partner.rep', to: 'Rep.high' }], next: n('e') },
+        end('e'),
+      ] },
+    },
+  })
+
+  it('list only variables whose value differs from the start of the case (after the setup; a registered entity from its starting value)', () => {
+    const t = playRuns(P, [
+      { register: { id: 'gen:x', type: 'Person', fields: { name: 'X' }, variables: { rep: 'low' } } },
+      { register: { id: 'gen:y', type: 'Person', fields: { name: 'Y' } } },
+      { start: { conversation: 'main', partner: 'gen:x' } },
+    ], { variables: { b: 3, 'bob.rep': 'high' } }, true)
+    const vars = t.filter(x => x.startsWith('var '))
+    // a changed; b and bob.rep were set by the setup and kept; back returned to its default; who has no value
+    // before or after; gen:x.rep changed from its override (low); gen:y.rep kept its default
+    expect(vars).toEqual(['var a=1', 'var gen:x.rep=high'])
   })
 })

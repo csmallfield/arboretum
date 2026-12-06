@@ -64,7 +64,8 @@
  *
  *   errors=<number of # lines>
  *   var <name>=<value>       every dialogue-owned variable, per-entity ones as <entity id>.<name>,
- *                            sorted by name (code point order); "-" when it has no value
+ *                            whose value CHANGED during the case (see changedVariables), sorted by
+ *                            name (code point order); "-" when it has no value
  *   seen <uid>=<count>       every non-zero count, sorted by uid
  *   check <uid>=<outcome>    every remembered check result, sorted by uid
  *   read <name>=<count>      every variable read through the host (per-entity as <entity id>.<name>),
@@ -149,6 +150,8 @@ const lineText = (s: LineStep) => `> ${s.speaker ?? '?'} ${s.uid}: ${s.text}`
 export interface Snapshot {
   blob: unknown
   host: MockHost
+  /** the variables' values at the start of the case (changedVariables) */
+  baseline: Map<string, string>
   out: string[]
   run: number
   input: number
@@ -173,6 +176,8 @@ export class Runner {
   private step: Step = { kind: 'end' }
   private steps = 0
   private done = false
+  /** every dialogue-owned variable as printed right after the setup (changedVariables) */
+  private baseline = new Map<string, string>()
 
   constructor(program: Program, c: Pick<ConformanceCase, 'setup' | 'runs'>, snapshot?: Snapshot) {
     this.program = program
@@ -182,10 +187,11 @@ export class Runner {
     this.host.onCommand = cmd => this.out.push(command(cmd))
     this.host.onEnded = e => { if (e.abandoned) this.out.push('= ABANDONED') }
     if (snapshot) {
-      Object.assign(this, { out: [...snapshot.out], run: snapshot.run, input: snapshot.input, started: snapshot.started })
+      Object.assign(this, { out: [...snapshot.out], run: snapshot.run, input: snapshot.input, started: snapshot.started, baseline: new Map(snapshot.baseline) })
       this.step = this.rt.restore(snapshot.blob).step
     } else {
       applySetup(this.rt, this.host, c.setup ?? {})
+      this.baseline = new Map(this.rt.vars.dump().map(([name, v]) => [name, v ? formatValue(v) : '-']))
     }
   }
 
@@ -198,7 +204,7 @@ export class Runner {
   }
 
   snapshot(): Snapshot {
-    return { blob: JSON.parse(JSON.stringify(this.rt.save())), host: this.host.clone(), out: [...this.out], run: this.run, input: this.input, started: this.started }
+    return { blob: JSON.parse(JSON.stringify(this.rt.save())), host: this.host.clone(), baseline: new Map(this.baseline), out: [...this.out], run: this.run, input: this.input, started: this.started }
   }
 
   get finished(): boolean { return this.done }
@@ -367,7 +373,7 @@ export class Runner {
     if (this.done) return
     this.done = true
     this.out.push(`errors=${this.out.filter(l => l.startsWith('# ')).length}`)
-    for (const [name, v] of this.rt.vars.dump()) this.out.push(`var ${name}=${v ? formatValue(v) : '-'}`)
+    for (const [name, v] of changedVariables(this.rt, this.baseline)) this.out.push(`var ${name}=${v}`)
     const sortedKeys = <T>(m: Map<string, T>) => [...m].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     for (const [uid, n] of sortedKeys(this.rt.seen)) if (n > 0) this.out.push(`seen ${uid}=${n}`)
     for (const [uid, c] of sortedKeys(this.rt.checks)) this.out.push(`check ${uid}=${c.outcome}`)
@@ -375,6 +381,28 @@ export class Runner {
     for (const [key, n] of sortedKeys(this.host.calls)) this.out.push(`call ${key}=${n}`)
     for (const [name, v] of this.host.writeLog) this.out.push(`write ${name}=${scalar(v)}`)
   }
+}
+
+/**
+ * The final `var` lines (spec §17, the one statement of the rule): every dialogue-owned variable,
+ * global or per-entity, whose value at the end of the case differs from its value at the start of
+ * the case — after the setup, which may set it. A per-entity variable of an entity registered
+ * during the case starts at its starting value (the entity's override, else the declared default).
+ * Values are compared as printed ("-" for no value); the result is sorted by name.
+ */
+export function changedVariables(rt: Runtime, baseline: ReadonlyMap<string, string>): [string, string][] {
+  const out: [string, string][] = []
+  for (const [name, v] of rt.vars.dump()) {
+    const now = v ? formatValue(v) : '-'
+    let before = baseline.get(name)
+    if (before === undefined) {
+      const r = rt.vars.ref(name)
+      const start = r ? rt.vars.start(r) : null
+      before = start ? formatValue(start) : '-'
+    }
+    if (now !== before) out.push([name, now])
+  }
+  return out
 }
 
 /** Play a case to its end (or until its inputs run out). */

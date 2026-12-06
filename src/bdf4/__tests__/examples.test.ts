@@ -32,7 +32,7 @@ const program = new Program(filesSource(packFiles) as PackSource)
 const cases = waysideCases(project, program)
 const expectedText = JSON.stringify({
   format: 'bdf-conformance',
-  version: 4,
+  version: 5,
   bdf: '0.4',
   pack: 'wayside.bdfpack',
   content: program.contentHash,
@@ -116,7 +116,8 @@ describe('Wayside pack and conformance transcripts', () => {
       ['game write', /^write coins=/],
       ['host read counted', /^read coins=\d+$/],
       ['host call counted', /^call price_of\(lantern\)=\d+$/],
-      ['per-entity override', /^var dov\.rep=wary$/],
+      // Old Dov's override (rep: wary) is below neutral, so the cellar check is 3 harder
+      ['per-entity override', /^% check n_9amz1agn7g d20_crit input=\d+ difficulty=15 /],
       ['per-partner count', /^seen l_\w+@bryn=1$/],
       ['per-partner check', /^check n_\w+@marta=failure$/],
       ['blocking command in an included option', /^!! play_anim actor=marta clip=point_east$/],
