@@ -1,0 +1,38 @@
+{
+  "width": 1440,
+  "height": 900,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The **toolbar**: back and forward, undo and redo, zoom, frame all, auto-layout, return wires, minimap, theme."
+    },
+    {
+      "n": 2,
+      "label": "The **project tree**: conversations by folder, then entities, the schema and the rules."
+    },
+    {
+      "n": 3,
+      "label": "The **node palette**: click a node type to add one."
+    },
+    {
+      "n": 4,
+      "label": "The **canvas**: the open conversation as a graph of nodes and wires."
+    },
+    {
+      "n": 5,
+      "label": "The **inspector**: every member of what is selected. Nothing is selected, so it shows the conversation."
+    },
+    {
+      "n": 6,
+      "label": "The **status line**: the file, its error and warning counts, undo and redo."
+    },
+    {
+      "n": 7,
+      "label": "**Problems**: opens the list of every problem in the project."
+    },
+    {
+      "n": 8,
+      "label": "**▶ Play**: opens Playtest, where the conversation runs with no game."
+    }
+  ]
+}

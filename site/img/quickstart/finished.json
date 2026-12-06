@@ -1,0 +1,22 @@
+{
+  "width": 670,
+  "height": 137,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The second Line, inserted on the wire."
+    },
+    {
+      "n": 2,
+      "label": "The Choice with its two options."
+    },
+    {
+      "n": 3,
+      "label": "The first ending."
+    },
+    {
+      "n": 4,
+      "label": "The second ending, added by the quick fix."
+    }
+  ]
+}

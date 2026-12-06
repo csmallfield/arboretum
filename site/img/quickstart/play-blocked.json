@@ -1,0 +1,10 @@
+{
+  "width": 387,
+  "height": 81,
+  "legend": [
+    {
+      "n": 1,
+      "label": "Playtest names the error that stops it: `flow.missing_next`, a node with no next."
+    }
+  ]
+}

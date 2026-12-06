@@ -1,0 +1,17 @@
+{
+  "width": 414,
+  "height": 146,
+  "legend": [
+    {
+      "n": 1,
+      "label": "Editing the second option after pressing **Tab** in the first."
+    },
+    {
+      "n": null,
+      "label": "moves to the next option",
+      "keys": [
+        "Tab"
+      ]
+    }
+  ]
+}

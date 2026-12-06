@@ -1,0 +1,22 @@
+{
+  "width": 670,
+  "height": 161,
+  "legend": [
+    {
+      "n": 1,
+      "label": "A **Line**: the Stranger says one sentence."
+    },
+    {
+      "n": 2,
+      "label": "A **Choice**: the player picks one of two options."
+    },
+    {
+      "n": 3,
+      "label": "An **End**: the conversation is over."
+    },
+    {
+      "n": 4,
+      "label": "The **start** marker: where the conversation begins."
+    }
+  ]
+}

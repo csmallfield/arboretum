@@ -1,0 +1,18 @@
+{
+  "width": 400,
+  "height": 852,
+  "legend": [
+    {
+      "n": 1,
+      "label": "Where the run starts: the **start** entry."
+    },
+    {
+      "n": 2,
+      "label": "The transcript: each line as it is said."
+    },
+    {
+      "n": 3,
+      "label": "The options. Click one, or press its number."
+    }
+  ]
+}

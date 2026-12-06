@@ -1,0 +1,10 @@
+{
+  "width": 375,
+  "height": 363,
+  "legend": [
+    {
+      "n": 1,
+      "label": "**Line** under **insert on this wire**: a new Line goes between the two nodes."
+    }
+  ]
+}

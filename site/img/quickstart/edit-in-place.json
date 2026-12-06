@@ -1,0 +1,10 @@
+{
+  "width": 414,
+  "height": 115,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The text editor that opens on a double-click. **Enter** keeps the text; **Esc** cancels."
+    }
+  ]
+}

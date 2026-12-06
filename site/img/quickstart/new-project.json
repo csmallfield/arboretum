@@ -1,0 +1,22 @@
+{
+  "width": 476,
+  "height": 316,
+  "legend": [
+    {
+      "n": 1,
+      "label": "The project’s **name**."
+    },
+    {
+      "n": 2,
+      "label": "**start from**: leave it on **Empty**."
+    },
+    {
+      "n": 3,
+      "label": "**where**: leave it on **In browser storage**. You save into a folder at the end."
+    },
+    {
+      "n": 4,
+      "label": "**Create**."
+    }
+  ]
+}
