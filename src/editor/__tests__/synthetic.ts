@@ -3,8 +3,8 @@
  * conversations cloned under fresh uids (the library's renewUids) into
  * dialogue/gen/<batch>/…, until there are `conversations` of them. Small
  * conversations are cloned several times into one file (each copy reachable
- * from its own entry), so a file averages about 20 nodes — 2,000 files make
- * about 40,000 nodes. Clones keep calling and including the originals by
+ * from its own entry; topics only once, since only a topic's start Choice
+ * may omit `otherwise`), so 2,000 files make about 41,500 nodes. Clones keep calling and including the originals by
  * address, so the project is as clean as Wayside. Test-only; nothing ships.
  */
 
