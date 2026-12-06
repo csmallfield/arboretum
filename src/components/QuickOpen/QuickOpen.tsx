@@ -35,6 +35,11 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     for (const n of project.schema.variables.keys()) out.push({ key: `v:${n}`, badge: 'var', label: n, hint: project.schema.variables.get(n)!.decl.type, go: () => view.inspect({ kind: 'schema', section: 'variables', name: n }) })
     for (const [id, e] of project.entities.entries) out.push({ key: `e:${id}`, badge: 'entity', label: id, hint: String(e.decl.fields?.name ?? e.decl.type), go: () => view.inspect({ kind: 'entity', id }) })
     for (const n of project.schema.rules.keys()) out.push({ key: `r:${n}`, badge: 'rule', label: n, hint: project.schema.rules.get(n)!.decl.returns, go: () => view.inspect({ kind: 'rule', name: n }) })
+    for (const n of project.schema.commands.keys()) out.push({ key: `k:${n}`, badge: 'command', label: n, hint: (project.schema.commands.get(n)!.decl.args ?? []).map(a => a.name).join(', '), go: () => view.openDoc('commands', n) })
+    for (const n of project.schema.functions.keys()) out.push({ key: `f:${n}`, badge: 'function', label: n, hint: project.schema.functions.get(n)!.decl.returns, go: () => view.openDoc('functions', n) })
+    for (const n of project.schema.enums.keys()) out.push({ key: `n:${n}`, badge: 'enum', label: n, hint: project.schema.enums.get(n)!.decl.members.join(' '), go: () => view.openDoc('enums', n) })
+    for (const n of project.schema.types.keys()) out.push({ key: `t:${n}`, badge: 'type', label: n, hint: 'entity type', go: () => view.openDoc('types', n) })
+    for (const n of project.schema.checkModels.keys()) out.push({ key: `m:${n}`, badge: 'model', label: n, hint: project.schema.checkModels.get(n)!.decl.outcomes.join('/'), go: () => view.openDoc('checkModels', n) })
     return out
   }, [project])
 
@@ -61,7 +66,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
       <div className={styles.menuBox} role="dialog" aria-label="Search the project">
         <div className={styles.searchRow}>
           <span className={styles.tabIcon}>⌕</span>
-          <input ref={inputRef} className={styles.input} placeholder="Go to a conversation, line, variable, entity or rule…" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={onKey} spellCheck={false} />
+          <input ref={inputRef} className={styles.input} placeholder="Go to a conversation, line, variable, entity, rule, command…" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={onKey} spellCheck={false} />
           <kbd className={styles.hint}>Esc</kbd>
         </div>
         {filtered.length === 0 ? <div className={styles.empty}>No matches for “{query}”</div> : (

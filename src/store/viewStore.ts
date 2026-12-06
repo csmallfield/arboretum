@@ -89,6 +89,10 @@ interface ViewState {
   fullWires: ReadonlySet<string>
   /** a return stub or a node's "returns" badge under the pointer: its full wires are drawn while hovered */
   hoverReturn: { wire?: string; target?: string } | null
+  /** the project search panel (Ctrl/Cmd+Shift+F) */
+  searchOpen: boolean
+  /** usages shown in the search panel (Find usages), with what they are of */
+  usages: { title: string; places: { file: string; path: string; conversation?: string; rule?: string; uid?: string; src?: string }[] } | null
   /** documents open as tabs in the centre, in the order opened */
   docs: DocKind[]
   /** the document shown in the centre, or null for the canvas */
@@ -106,7 +110,8 @@ interface ViewState {
   focus: (uid: string) => void
   /** pan just enough to show a node (a node created off-screen) */
   reveal: (uid: string) => void
-  setPanel: (panel: 'leftOpen' | 'problemsOpen' | 'playOpen', open: boolean) => void
+  setPanel: (panel: 'leftOpen' | 'problemsOpen' | 'playOpen' | 'searchOpen', open: boolean) => void
+  showUsages: (u: ViewState['usages']) => void
   selectWire: (id: string | null) => void
   selectPort: (p: PortRef | null) => void
   editInPlace: (e: InPlace | null) => void
@@ -154,6 +159,8 @@ export const useViewStore = create<ViewState>((set, get) => ({
   pickTarget: null,
   fullWires: typeof localStorage !== 'undefined' ? loadFullWires() : new Set(),
   hoverReturn: null,
+  searchOpen: false,
+  usages: null,
   docs: [],
   center: null,
   docItem: {},
@@ -215,6 +222,7 @@ export const useViewStore = create<ViewState>((set, get) => ({
   focus: uid => set({ focusRequest: { uid, seq: ++seq } }),
   reveal: uid => set({ focusRequest: { uid, seq: ++seq, reveal: true } }),
   setPanel: (panel, open) => set({ [panel]: open } as Pick<ViewState, typeof panel>),
+  showUsages: u => set({ usages: u, searchOpen: true }),
   selectWire: id => set({ wire: id, ...(id ? { selected: new Set<string>(), port: null } : {}) }),
   selectPort: p => set({ port: p }),
   editInPlace: e => set({ inPlace: e }),

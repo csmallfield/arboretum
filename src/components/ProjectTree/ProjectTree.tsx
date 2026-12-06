@@ -29,6 +29,7 @@ import { worst } from '@/editor/graph/diagnosticIndex'
 import { useDiagnosticIndex, useDoc, useProject } from '@/hooks/useProject'
 import { edits } from '@/store/editActions'
 import { ask, confirmDialog } from '@/store/dialogStore'
+import { canRename, renameDialog, showUsages, type NameTarget } from '@/store/usageActions'
 import { toast } from '@/store/toastStore'
 import { useViewStore, type DocKind, type InspectorTarget } from '@/store/viewStore'
 import { ConversationDialog, type DialogMode } from './ConversationDialog'
@@ -89,6 +90,7 @@ function DialogueTree({ project, q, open, toggle, onDialog }: TreeProps & { onDi
     const folder = c.address.split('/').slice(0, -1).join('/')
     return [
       { label: 'Open', onClick: () => useViewStore.getState().open(c.address) },
+      { label: 'Find usages', onClick: () => showUsages({ kind: 'conversation', address: c.address }) },
       { label: 'Move or rename…', divider: true, onClick: () => onDialog({ kind: 'move', address: c.address }) },
       { label: 'Duplicate…', onClick: () => onDialog({ kind: 'duplicate', address: c.address }) },
       { label: 'New conversation here…', onClick: () => onDialog({ kind: 'new', folder }) },
@@ -224,8 +226,27 @@ function Schema({ project, q, open, toggle }: TreeProps) {
 
 interface Item { id: string; label: string; meta?: string; target: InspectorTarget; glyph: string }
 
+/** The name an inspector target of a declaration stands for (Find usages, Rename). */
+function nameTarget(t: InspectorTarget): NameTarget | null {
+  if (t.kind === 'entity') return { kind: 'entity', id: t.id }
+  if (t.kind === 'rule') return { kind: 'rule', name: t.name }
+  if (t.kind !== 'schema') return null
+  const kinds = { variables: 'variable', enums: 'enum', functions: 'function', commands: 'command', checkModels: 'checkModel', types: 'entityType' } as const
+  const k = (kinds as Record<string, NameTarget['kind']>)[t.section]
+  return k ? ({ kind: k, name: t.name } as NameTarget) : null
+}
+
 function Items({ items, q, depth = 0 }: { items: Item[]; q: string; depth?: number }) {
   const inspector = useViewStore(s => s.inspector)
+  const [menu, setMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null)
+  const menuFor = (t: InspectorTarget): ContextMenuItem[] => {
+    const n = nameTarget(t)
+    return [
+      { label: 'Open', onClick: () => useViewStore.getState().inspect(t) },
+      ...(n ? [{ label: 'Find usages', onClick: () => showUsages(n) }] : []),
+      ...(n && canRename(n) ? [{ label: 'Rename…', onClick: () => void renameDialog(n) }] : []),
+    ]
+  }
   const active = (t: InspectorTarget) => JSON.stringify(t) === JSON.stringify(inspector)
   const shown = items.filter(i => !q || i.label.toLowerCase().includes(q) || i.id.toLowerCase().includes(q))
   if (!shown.length) return <div className={styles.muted} style={{ paddingLeft: 12 + depth * 12 }}>none</div>
@@ -233,12 +254,14 @@ function Items({ items, q, depth = 0 }: { items: Item[]; q: string; depth?: numb
     <>
       {shown.map(i => (
         <button key={i.id} className={`${styles.item} ${active(i.target) ? styles.itemActive : ''}`} style={{ paddingLeft: 12 + depth * 12 }}
-          onClick={() => useViewStore.getState().inspect(i.target)} title={i.id}>
+          onClick={() => useViewStore.getState().inspect(i.target)} title={i.id}
+          onContextMenu={e => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, items: menuFor(i.target) }) }}>
           <span className={styles.glyph}>{i.glyph}</span>
           <span className={styles.label}>{i.label}</span>
           {i.meta && <span className={styles.meta}>{i.meta}</span>}
         </button>
       ))}
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
     </>
   )
 }

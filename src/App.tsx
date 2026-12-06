@@ -6,7 +6,8 @@
  * place of the canvas; the inspector is hidden while one is shown.
  *
  * Global keys: Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z (or Ctrl+Y) redo,
- * Ctrl/Cmd+S save, Alt+←/→ back/forward, Ctrl/Cmd+K search (Tab on the
+ * Ctrl/Cmd+S save, Alt+←/→ back/forward, Ctrl/Cmd+Shift+F project search,
+ * Ctrl/Cmd+K quick open (Tab on the
  * canvas adds a node; the canvas owns its own editing keys).
  * Leaving with unsaved changes to a project folder asks first; the working
  * copy is flushed on pagehide and when the tab is hidden, so a reload never
@@ -26,6 +27,7 @@ import { Inspector } from '@/components/Inspector/Inspector'
 import { PlayPanel } from '@/components/PlayPanel/PlayPanel'
 import { ProblemsPanel } from '@/components/ProblemsPanel/ProblemsPanel'
 import { ProjectTree } from '@/components/ProjectTree/ProjectTree'
+import { SearchPanel } from '@/components/SearchPanel/SearchPanel'
 import { QuickOpen } from '@/components/QuickOpen/QuickOpen'
 import { ToastStack } from '@/components/Toast/Toast'
 import { StatusLine } from '@/components/StatusLine/StatusLine'
@@ -82,6 +84,7 @@ export function App() {
       const mod = e.metaKey || e.ctrlKey
       const project = useProjectStore.getState()
       if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); void project.save(); return }
+      if (mod && e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); useViewStore.getState().setPanel('searchOpen', true); return }
       if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearch(true); return }
       if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); useViewStore.getState().goBack(); return }
       if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); useViewStore.getState().goForward(); return }
@@ -118,6 +121,7 @@ export function App() {
             {status !== 'ready' ? <div className={styles.booting}>Loading project…</div> : center ? <DocView kind={center} /> : <Canvas />}
           </div>
           <ProblemsPanel />
+          <SearchPanel />
           <StatusLine />
         </div>
         {!center && <Inspector />}

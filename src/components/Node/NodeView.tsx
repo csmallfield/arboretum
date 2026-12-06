@@ -42,6 +42,7 @@ import { addNode, copySelection, deleteSelection, duplicateSelection, edits } fr
 import { usePlayStore } from '@/store/playStore'
 import { useProjectStore } from '@/store/projectStore'
 import { toast } from '@/store/toastStore'
+import { showUsages } from '@/store/usageActions'
 import { useViewStore, type InPlace } from '@/store/viewStore'
 import { DoBody, EndBody, LineBody, TargetBody } from './Bodies'
 import { DoChip, TagsChip, WhenChip } from './Chips'
@@ -122,6 +123,8 @@ export const NodeView = memo(function NodeView({ g, address, index, selected, cu
     { label: 'Copy', shortcut: 'Ctrl+C', onClick: () => { copySelection() } },
     { label: 'Make "start" point here', onClick: () => { const d = useProjectStore.getState().doc; if (d) edits.moveEntry(d, address, 'start', g.uid) } },
     { label: g.collapsed ? 'Expand' : 'Collapse', divider: true, onClick: () => toggleCollapsed(address, g.uid) },
+    { label: 'Find usages (seen / count / scenarios)', onClick: () => showUsages({ kind: 'uid', uid: g.uid }) },
+    ...(node.type === 'line' || node.type === 'choice' ? (node.type === 'line' ? node.variants : node.options.filter(o => !('include' in o))).map((l, i) => ({ label: `Find usages of line ${i + 1} (${l.uid})`, onClick: () => showUsages({ kind: 'uid', uid: l.uid }) })) : []),
     { label: 'Copy uid', onClick: () => { void navigator.clipboard?.writeText(g.uid); toast.info(`Copied ${g.uid}`) } },
     { label: 'Delete', shortcut: 'Del', danger: true, divider: true, onClick: deleteSelection },
   ]
