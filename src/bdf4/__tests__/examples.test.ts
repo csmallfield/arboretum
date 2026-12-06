@@ -1,0 +1,122 @@
+/*
+ * examples.test.ts — the Wayside pack and its expected transcripts are
+ * generated files: examples/wayside.bdfpack/ (what a game loads) and
+ * examples/wayside.expected.json (what any runtime must print playing it).
+ *
+ * `npm run examples:bdf4` rewrites them; a normal test run fails when they
+ * are stale. The cases are run from the written pack files, not from the
+ * source project, so what is tested is what ships.
+ */
+
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { buildPack } from '../build'
+import { runScript, type ConformanceCase } from '../conformance'
+import { nodeFs } from '../fs-node'
+import { loadProject } from '../load'
+import { filesSource, writePack, type PackSource } from '../pack'
+import { Program } from '../program'
+import { waysideCases } from './wayside-cases'
+
+const EXAMPLES = join(__dirname, '../../../examples')
+const PACK_DIR = join(EXAMPLES, 'wayside.bdfpack')
+const EXPECTED = join(EXAMPLES, 'wayside.expected.json')
+
+const project = loadProject(nodeFs(join(EXAMPLES, 'wayside.bdf')))
+const built = buildPack(project)
+if (!built.ok) throw new Error(`Wayside does not build: ${JSON.stringify(built.diagnostics)}`)
+const packFiles = writePack(built.pack)
+const program = new Program(filesSource(packFiles) as PackSource)
+const cases = waysideCases(project, program)
+const expectedText = JSON.stringify({
+  format: 'bdf-conformance',
+  version: 2,
+  bdf: '0.4',
+  pack: 'wayside.bdfpack',
+  content: program.contentHash,
+  random: 'lcg32: s = (s * 1664525 + 1013904223) mod 2^32; value = s / 2^32',
+  transcript: 'docs/bdf-0.4-spec.md §17',
+  cases,
+}, null, 2) + '\n'
+
+function filesOnDisk(dir: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  const walk = (d: string) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name)
+      if (e.isDirectory()) walk(p)
+      else out[relative(dir, p).split('\\').join('/')] = readFileSync(p, 'utf8')
+    }
+  }
+  if (existsSync(dir)) walk(dir)
+  return out
+}
+
+if (process.env.BDF4_UPDATE_EXAMPLES) {
+  rmSync(PACK_DIR, { recursive: true, force: true })
+  for (const [path, text] of Object.entries(packFiles)) {
+    mkdirSync(dirname(join(PACK_DIR, path)), { recursive: true })
+    writeFileSync(join(PACK_DIR, path), text)
+  }
+  writeFileSync(EXPECTED, expectedText)
+}
+
+describe('Wayside pack and conformance transcripts', () => {
+  it('generated files are up to date (run `npm run examples:bdf4`)', () => {
+    expect(filesOnDisk(PACK_DIR)).toEqual(packFiles)
+    expect(existsSync(EXPECTED) && readFileSync(EXPECTED, 'utf8')).toBe(expectedText)
+  })
+
+  it('every conversation is started at top level and every dispatch tag is queried', () => {
+    const started = new Set(cases.flatMap(c => c.transcript.flatMap(l => {
+      const m = /^@ (?:start (\S+)|(?:find|bark) \S+ \S+ -> (\S+))/.exec(l)
+      return m ? [m[1] ?? m[2]] : []
+    })))
+    for (const conv of project.conversations) expect(started.has(conv.address), conv.address).toBe(true)
+  })
+
+  it('every case ends cleanly or at the depth cap, with no runtime errors', () => {
+    for (const c of cases) {
+      expect(c.transcript.some(l => l.startsWith('= END')), c.name).toBe(true)
+      expect(c.transcript, c.name).toContain('errors=0')
+    }
+  })
+
+  it('reaches every runtime feature', () => {
+    const all = cases.flatMap(c => c.transcript)
+    const has = (re: RegExp) => all.some(l => re.test(l))
+    const features: [string, RegExp][] = [
+      ['locked option', /^\? \d+ \S+ \(locked\)/],
+      ['blocking command', /^!! /],
+      ['non-blocking command', /^! /],
+      ['deferred command', /^!> start_combat/],
+      ['call and return with a result', /^- return bought$/],
+      ['call at a named entry', /^\+ call shared\/barter open$/],
+      ['include', /^\+ include shared\/common_topics$/],
+      ['jump to another file', /^~ jump road\/bryn_farewell start$/],
+      ['jump to an entry', /^~ jump road\/bryn_farewell friendly$/],
+      ['remembered check', / remembered -> /],
+      ['rolled check', / roll=\d+ dice=/],
+      ['computed check', /^% check \S+ threshold /],
+      ['critical', /^% critical$/], ['fumble', /^% fumble$/],
+      ['reload', /^@ reload$/],
+      ['dispatch by type', /^@ find oskar talk -> inn\/patron_greeting$/],
+      ['dispatch by cast id', /^@ find marta talk -> inn\/marta_greeting$/],
+      ['own bark', /^@ bark marta bark -> barks\/marta_barks$/],
+      ['game write', /^game coins=/],
+      ['per-actor override', /^var dov\.rep=wary$/],
+    ]
+    for (const [name, re] of features) expect(has(re), name).toBe(true)
+  })
+
+  it('replaying every case reproduces its transcript', () => {
+    const fresh = new Program(filesSource(packFiles) as PackSource)
+    for (const c of cases) expect(runScript(fresh, c).transcript, c.name).toEqual(c.transcript)
+  })
+
+  it('the expected file parses back into cases', () => {
+    const parsed = JSON.parse(expectedText) as { cases: ConformanceCase[] }
+    expect(parsed.cases.length).toBe(cases.length)
+  })
+})

@@ -1,0 +1,151 @@
+/*
+ * save.test.ts — save state and restore (spec §10.4).
+ *
+ * The property that matters: at ANY step, restoring a save into a fresh
+ * runtime and giving it the same inputs produces the same remaining
+ * transcript. It is checked at every step of every Wayside conformance case.
+ */
+
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { buildPack } from '../build'
+import { Runner } from '../conformance'
+import { nodeFs } from '../fs-node'
+import { loadProject } from '../load'
+import { MockHost, playtest } from '../mock-host'
+import { memorySource } from '../pack'
+import { Program } from '../program'
+import { Runtime } from '../runtime'
+import { end, l, line, n, opt, testPack, testProgram, type TestProject } from './helpers'
+import { waysideCases } from './wayside-cases'
+
+describe('the save/restore property', () => {
+  const project = loadProject(nodeFs(join(__dirname, '../../../examples/wayside.bdf')))
+  const built = buildPack(project)
+  if (!built.ok) throw new Error('Wayside must build')
+  const program = new Program(memorySource(built.pack))
+  const cases = waysideCases(project, program)
+
+  it('restoring at every step of every Wayside case continues with the same transcript', () => {
+    let restores = 0
+    for (const c of cases) {
+      const r = new Runner(program, c)
+      // a save after the dialogue ended restores to an end step without its result (the host
+      // already had it), so the property is checked at every other step
+      const snapshots = []
+      do if (r.resting !== 'end') snapshots.push(r.snapshot())
+      while (r.tick())
+      expect(r.out, c.name).toEqual(c.transcript)
+      for (const s of snapshots) {
+        const resumed = new Runner(program, c, s)
+        while (resumed.tick()) { /* continue */ }
+        expect(resumed.out, `${c.name} restored after ${s.out.length} lines`).toEqual(c.transcript)
+        restores++
+      }
+    }
+    expect(restores).toBeGreaterThan(1000)
+  })
+})
+
+describe('save blobs', () => {
+  const P: TestProject = {
+    schema: { variables: { 'f.n': { type: 'int', default: 0 } } },
+    convs: {
+      main: { nodes: [
+        line('a', ['One', 'Two'], { pick: 'shuffle', next: n('call'), do: [{ set: 'f.n', op: '+=', to: '1' }, { cmd: 'ping', args: { n: '7' }, at: 'end' }] }),
+        { uid: n('call'), type: 'call', target: 'sub', args: { k: '4' }, next: n('after') },
+        line('after', 'After ({result}).', { next: n('e') }),
+        end('e'),
+      ] },
+      sub: { kind: 'topic', params: { k: { type: 'int', default: 0 } }, nodes: [
+        { uid: n('s.menu'), type: 'choice', options: [opt('s.go', 'Go {k}', 's.end')] },
+        end('s.end', { result: 'went' }),
+      ] },
+    },
+  }
+
+  it('holds only dialogue-owned state, with sorted keys, and survives JSON', () => {
+    const { rt } = playtest(testProgram(P))
+    rt.start('main')
+    rt.advance()
+    const blob = rt.save()
+    expect(blob).toMatchObject({
+      format: 'bdf-save', version: 1, variables: { 'f.n': 1 },
+      deferred: [{ cmd: 'ping', args: { n: 7 } }],
+      stack: [{ phase: 'call', node: n('call') }, { phase: 'options', node: n('s.menu'), params: { k: 4 } }],
+    })
+    expect(Object.keys(blob.seen)).toEqual([...Object.keys(blob.seen)].sort())
+    expect(JSON.parse(JSON.stringify(blob))).toEqual(blob)
+    expect(rt.save()).toEqual(blob)
+  })
+
+  it('restores mid-call and continues, delivering deferred commands at the end', () => {
+    const program = testProgram(P)
+    const a = playtest(program)
+    a.rt.start('main')
+    const atMenu = a.rt.advance()
+    const blob = JSON.parse(JSON.stringify(a.rt.save()))
+    const host = new MockHost(program)
+    const b = new Runtime(program, { host })
+    const report = b.restore(blob)
+    expect(report).toMatchObject({ ok: true, contentChanged: false, errors: [] })
+    expect(report.step).toEqual(atMenu)
+    const s = b.choose(0)
+    expect(s.kind === 'line' && s.text).toBe('After (went).')
+    expect(b.advance()).toEqual({ kind: 'end' })
+    expect(host.commands.map(x => `${x.cmd} ${x.deferred}`)).toEqual(['ping true'])
+  })
+
+  it('tolerates stale content: drops unknown entries and unwinds a frame whose node is gone', () => {
+    const v1 = testProgram(P)
+    const a = playtest(v1)
+    a.rt.start('main')
+    a.rt.advance()
+    const blob = JSON.parse(JSON.stringify(a.rt.save()))
+    blob.variables['gone.var'] = 3
+    blob.variables['f.n'] = 'not a number'
+    blob.seen['l_0000000000'] = 2
+    blob.deferred.push({ cmd: 'retired_command', args: {}, node: n('a') })
+
+    // v2: the sub-conversation's menu got a new uid (a different node)
+    const pack2 = testPack(P)
+    const sub = Object.values(pack2.chunks).find(ch => ch.address === 'sub')!
+    sub.nodes[0].uid = n('s.menu2')
+    sub.entries.start = n('s.menu2')
+    pack2.index.uids = Object.fromEntries(Object.entries(pack2.index.uids).filter(([u]) => u !== n('s.menu')).concat([[n('s.menu2'), sub.uid]]))
+    const v2 = new Program(memorySource(pack2))
+    const b = new Runtime(v2, { host: new MockHost(v2) })
+    const report = b.restore(blob)
+    expect(report.contentChanged).toBe(true)
+    expect(report.errors.map(e => e.code)).toEqual(['save.bad_value', 'save.unknown_variable', 'save.unknown_uid', 'save.unknown_uid', 'save.unknown_command', 'save.stale_frame'])
+    // the caller resumes as if the call had ended without a result
+    expect(report.step.kind === 'line' && report.step.text).toBe('After ().')
+    expect(b.deferred.map(d => d.cmd)).toEqual(['ping'])
+  })
+
+  it('ends the dialogue when no saved frame is still valid, and refuses blobs that are not saves', () => {
+    const program = testProgram(P)
+    const a = playtest(program)
+    a.rt.start('main')
+    const blob = JSON.parse(JSON.stringify(a.rt.save()))
+    blob.stack[0].conversation = 'c_0000000000'
+    const host = new MockHost(program)
+    const b = new Runtime(program, { host })
+    expect(b.restore(blob).step).toEqual({ kind: 'end' })
+    expect(host.commands.map(x => x.cmd)).toEqual(['ping'])
+    expect(b.restore({ format: 'bdf-save', version: 2 })).toMatchObject({ ok: false, errors: [{ code: 'save.bad_format' }] })
+    expect(b.restore(null).ok).toBe(false)
+  })
+
+  it('keeps the random state, so a reload cannot re-roll', () => {
+    const p = testProgram({ convs: { main: { nodes: [line('a', ['A', 'B', 'C', 'D', 'E'], { pick: 'random', next: n('b') }), line('b', ['A', 'B', 'C', 'D', 'E'], { pick: 'random', next: n('e') }), end('e')] } } })
+    const a = playtest(p, { seed: 99 })
+    a.rt.start('main')
+    const blob = a.rt.save()
+    const first = a.rt.advance()
+    const b = new Runtime(p, { host: new MockHost(p), seed: 1 })
+    b.restore(blob)
+    expect(b.advance()).toEqual(first)
+    expect(first.kind === 'line' && first.uid.startsWith(l('b.0').slice(0, 2))).toBe(true)
+  })
+})

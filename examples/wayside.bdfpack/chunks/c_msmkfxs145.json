@@ -1,0 +1,33 @@
+{
+  "uid": "c_msmkfxs145",
+  "address": "barks/marta_barks",
+  "kind": "bark",
+  "partner": "Character",
+  "entries": {
+    "start": "n_qrky7vqe63"
+  },
+  "nodes": [
+    {
+      "uid": "n_qrky7vqe63",
+      "type": "line",
+      "speaker": "marta",
+      "pick": "cycle",
+      "variants": [
+        {
+          "uid": "l_gd8g5y16e6"
+        },
+        {
+          "uid": "l_b7215nvksb"
+        },
+        {
+          "uid": "l_3k5sw00kv8"
+        }
+      ],
+      "next": "n_zwefpqmzgc"
+    },
+    {
+      "uid": "n_zwefpqmzgc",
+      "type": "end"
+    }
+  ]
+}

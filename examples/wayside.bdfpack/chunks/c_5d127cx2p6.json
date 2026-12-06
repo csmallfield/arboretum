@@ -1,0 +1,59 @@
+{
+  "uid": "c_5d127cx2p6",
+  "address": "shared/common_topics",
+  "kind": "topic",
+  "partner": "Character",
+  "entries": {
+    "start": "n_q47syx4c32"
+  },
+  "nodes": [
+    {
+      "uid": "n_q47syx4c32",
+      "type": "choice",
+      "options": [
+        {
+          "uid": "l_nt6bg6e2q8",
+          "do": [
+            {
+              "set": "talk.asked",
+              "op": "+=",
+              "to": "1"
+            }
+          ],
+          "next": "n_ngqrq44hb4"
+        },
+        {
+          "uid": "l_pqx4p1w7cg",
+          "once": true,
+          "next": "n_vt5vjhhtgf"
+        }
+      ]
+    },
+    {
+      "uid": "n_ngqrq44hb4",
+      "type": "line",
+      "speaker": "partner",
+      "variants": [
+        {
+          "uid": "l_s6p7jz3fzk"
+        }
+      ],
+      "next": "n_063y10jmwk"
+    },
+    {
+      "uid": "n_vt5vjhhtgf",
+      "type": "line",
+      "speaker": "partner",
+      "variants": [
+        {
+          "uid": "l_3v89yxe976"
+        }
+      ],
+      "next": "n_063y10jmwk"
+    },
+    {
+      "uid": "n_063y10jmwk",
+      "type": "end"
+    }
+  ]
+}

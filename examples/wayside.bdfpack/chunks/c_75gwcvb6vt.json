@@ -1,0 +1,93 @@
+{
+  "uid": "c_75gwcvb6vt",
+  "address": "inn/ledger_quest",
+  "kind": "topic",
+  "partner": "Character",
+  "entries": {
+    "start": "n_h2fmg3feaa"
+  },
+  "nodes": [
+    {
+      "uid": "n_h2fmg3feaa",
+      "type": "select",
+      "cases": [
+        {
+          "when": "quest.ledger == Stage.done",
+          "next": "n_44fdsz81cz"
+        },
+        {
+          "when": "quest.ledger >= Stage.offered and has_item(ledger)",
+          "next": "n_cq5q117qgg"
+        },
+        {
+          "next": "n_den13ahsm7"
+        }
+      ]
+    },
+    {
+      "uid": "n_den13ahsm7",
+      "type": "line",
+      "speaker": "marta",
+      "variants": [
+        {
+          "uid": "l_61rs5nqce4"
+        }
+      ],
+      "do": [
+        {
+          "set": "quest.ledger",
+          "to": "Stage.offered"
+        }
+      ],
+      "next": "n_k2pky48cx2"
+    },
+    {
+      "uid": "n_cq5q117qgg",
+      "type": "line",
+      "speaker": "marta",
+      "variants": [
+        {
+          "uid": "l_2xzeqxqx2j"
+        }
+      ],
+      "do": [
+        {
+          "cmd": "take_item",
+          "args": {
+            "item": "ledger",
+            "count": "item_count(ledger)"
+          }
+        },
+        {
+          "set": "quest.ledger",
+          "to": "Stage.done"
+        },
+        {
+          "set": "marta.rep",
+          "to": "Rep.ally"
+        },
+        {
+          "set": "coins",
+          "op": "+=",
+          "to": "10"
+        }
+      ],
+      "next": "n_k2pky48cx2"
+    },
+    {
+      "uid": "n_44fdsz81cz",
+      "type": "line",
+      "speaker": "marta",
+      "variants": [
+        {
+          "uid": "l_1w0sjm67gk"
+        }
+      ],
+      "next": "n_k2pky48cx2"
+    },
+    {
+      "uid": "n_k2pky48cx2",
+      "type": "end"
+    }
+  ]
+}

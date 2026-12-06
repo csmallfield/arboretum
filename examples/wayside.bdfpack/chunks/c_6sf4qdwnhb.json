@@ -1,0 +1,131 @@
+{
+  "uid": "c_6sf4qdwnhb",
+  "address": "shared/barter",
+  "kind": "topic",
+  "partner": "Character",
+  "roles": {
+    "merchant": "ref:Character"
+  },
+  "params": {
+    "discount": {
+      "type": "int",
+      "default": 0
+    }
+  },
+  "entries": {
+    "start": "n_k67ht58j06",
+    "open": "n_3zwwzhzay2"
+  },
+  "nodes": [
+    {
+      "uid": "n_k67ht58j06",
+      "type": "line",
+      "speaker": "merchant",
+      "variants": [
+        {
+          "uid": "l_524nxz33dn",
+          "when": "merchant.rep >= Rep.friend"
+        },
+        {
+          "uid": "l_nzbdktyq5a"
+        }
+      ],
+      "next": "n_3zwwzhzay2"
+    },
+    {
+      "uid": "n_3zwwzhzay2",
+      "type": "choice",
+      "options": [
+        {
+          "uid": "l_8hvap5zp87",
+          "when": "coins >= price_of(lantern) - discount",
+          "if_unavailable": "lock",
+          "next": "n_f0gy56dtbs"
+        },
+        {
+          "uid": "l_6nqfzexz51",
+          "when": "not has_item(rope)",
+          "next": "n_69646p0q06"
+        },
+        {
+          "uid": "l_npeey98j60",
+          "next": "n_ed5yj1fs20"
+        }
+      ]
+    },
+    {
+      "uid": "n_f0gy56dtbs",
+      "type": "do",
+      "do": [
+        {
+          "set": "coins",
+          "op": "-=",
+          "to": "price_of(lantern) - discount"
+        },
+        {
+          "cmd": "give_item",
+          "args": {
+            "item": "lantern",
+            "count": "1"
+          }
+        },
+        {
+          "cmd": "play_anim",
+          "args": {
+            "actor": "merchant",
+            "clip": "'hand_over'"
+          },
+          "wait": false
+        }
+      ],
+      "next": "n_2c1m53bj3z"
+    },
+    {
+      "uid": "n_69646p0q06",
+      "type": "do",
+      "do": [
+        {
+          "set": "coins",
+          "op": "-=",
+          "to": "price_of(rope)"
+        },
+        {
+          "cmd": "give_item",
+          "args": {
+            "item": "rope",
+            "count": "1"
+          }
+        }
+      ],
+      "next": "n_2c1m53bj3z"
+    },
+    {
+      "uid": "n_2c1m53bj3z",
+      "type": "line",
+      "speaker": "merchant",
+      "pick": "cycle",
+      "variants": [
+        {
+          "uid": "l_99egpw2fcb"
+        },
+        {
+          "uid": "l_8dzrdmqphp"
+        },
+        {
+          "uid": "l_yth5xrn680"
+        }
+      ],
+      "next": "n_8s9rax1q50"
+    },
+    {
+      "uid": "n_8s9rax1q50",
+      "type": "end",
+      "result": "bought"
+    },
+    {
+      "uid": "n_ed5yj1fs20",
+      "type": "end",
+      "result": "declined"
+    }
+  ]
+}

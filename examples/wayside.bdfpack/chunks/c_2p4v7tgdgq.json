@@ -1,0 +1,39 @@
+{
+  "uid": "c_2p4v7tgdgq",
+  "address": "barks/patron_barks",
+  "kind": "bark",
+  "partner": "Character",
+  "entries": {
+    "start": "n_r5yc1y2he1"
+  },
+  "nodes": [
+    {
+      "uid": "n_r5yc1y2he1",
+      "type": "line",
+      "speaker": "partner",
+      "pick": "shuffle",
+      "variants": [
+        {
+          "uid": "l_yt9sdn6365"
+        },
+        {
+          "uid": "l_hjt2pgepha",
+          "when": "partner.rep <= Rep.wary"
+        },
+        {
+          "uid": "l_va4hcj3wgy",
+          "when": "world.hour >= 23 and random() < 0.5"
+        },
+        {
+          "uid": "l_dqd5jex7z8",
+          "when": "item_count(ale) > 0 or inn.rounds > 2"
+        }
+      ],
+      "next": "n_7bwmdhmyz9"
+    },
+    {
+      "uid": "n_7bwmdhmyz9",
+      "type": "end"
+    }
+  ]
+}
