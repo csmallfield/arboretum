@@ -8,6 +8,7 @@
  * variant's text to edit it in place (InPlace.tsx).
  */
 
+import { useDraft } from '@/lib/drafts'
 import { useState } from 'react'
 import type { CallNode, EndNode, JumpNode, LineNode } from '@/bdf4'
 import { Expr, Text } from '@/components/Code/Code'
@@ -36,10 +37,12 @@ export function LineBody({ node }: { node: LineNode }) {
 }
 
 function Variant({ v, onEdit }: { v: LineNode['variants'][number]; onEdit: () => void }) {
+  const draft = useDraft(v.uid)
+  const text = draft ?? v.text
   return (
     <div className={styles.variant} onDoubleClick={e => { e.stopPropagation(); onEdit() }} title="Double-click to edit">
       {v.when && <WhenChip src={v.when} />}
-      {v.text ? <Text src={v.text} className={styles.text} /> : <span className={styles.rowEmpty}>empty — double-click to write</span>}
+      {text ? <Text src={text} className={styles.text} /> : <span className={styles.rowEmpty}>empty — double-click to write</span>}
       {v.direction && <div className={styles.direction}>({v.direction})</div>}
     </div>
   )

@@ -54,7 +54,7 @@ export function newNode(type: NodeType, project: Pick<Project, 'schema' | 'entit
   switch (type) {
     case 'line': return { uid, type, speaker: defaultSpeaker(project, conv), variants: [newVariant(gen)] }
     case 'choice': return { uid, type, options: [newOption(gen), newOption(gen)] }
-    case 'select': return { uid, type, cases: [newCase(gen, 'true'), newCase(gen)] }
+    case 'select': return { uid, type, cases: [newCase(gen, ''), newCase(gen)] }
     case 'check': {
       const model = [...project.schema.checkModels.keys()].sort()[0] ?? 'model'
       return { uid, type, model, input: '0', difficulty: '0' }

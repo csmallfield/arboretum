@@ -65,7 +65,16 @@ export function ProjectTree() {
       <div className={styles.filterRow}>
         <input className={styles.filter} placeholder="Filter…" value={filter} onChange={e => setFilter(e.target.value)} aria-label="Filter the project tree" spellCheck={false} />
       </div>
-      <div className={styles.scroll}>
+      <div className={styles.scroll} onKeyDown={e => {
+        // ↑/↓ move between items, → opens a folder, ← closes it
+        const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button')]
+        const i = buttons.indexOf(document.activeElement as HTMLButtonElement)
+        if (i < 0) return
+        const b = buttons[i]
+        if (e.key.startsWith('Arrow')) e.stopPropagation()
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); buttons[Math.max(0, Math.min(buttons.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]?.focus() }
+        else if ((e.key === 'ArrowRight' && b.getAttribute('aria-expanded') === 'false') || (e.key === 'ArrowLeft' && b.getAttribute('aria-expanded') === 'true')) { e.preventDefault(); b.click() }
+      }}>
         {section('dialogue', 'Dialogue', project.conversations.length, 'sky', <DialogueTree project={project} q={q} open={open} toggle={toggle} onDialog={setDialog} />, () => setDialog({ kind: 'new', folder: useViewStore.getState().address?.split('/').slice(0, -1).join('/') ?? '' }))}
         {section('entities', 'Entities', project.entities.entries.size, 'amber', <Entities project={project} q={q} open={open} toggle={toggle} />, undefined, 'entities')}
         {section('schema', 'Schema', project.schema.variables.size, 'violet', <Schema project={project} q={q} open={open} toggle={toggle} />, undefined, 'variables')}

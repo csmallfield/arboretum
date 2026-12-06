@@ -16,7 +16,7 @@
  */
 
 import {
-  copyNodes as libCopy, deleteConversation, deleteNodes as libDelete, duplicateConversation, firstOpenPort, getAt, isIdent,
+  copyNodes as libCopy, deleteConversation, extractConversation, deleteNodes as libDelete, duplicateConversation, firstOpenPort, getAt, isIdent,
   moveRow as libMoveRow, newConversation, newNode, pasteNodes as libPaste, portsOf, QUICK_FIX_CODES, quickFixes, renameConversation, renameEntry,
   newUid, renameParam, renameRole, setAt, setPort,
   type ConversationFile, type ConversationKind, type Diagnostic, type Fragment, type LayoutFile, type Node, type NodeType, type Position,
@@ -291,6 +291,11 @@ export function moveConversation(doc: ProjectDoc, from: string, to: string): Edi
 
 export function copyConversation(doc: ProjectDoc, from: string, to: string): EditResult {
   return fromRefactor(doc, duplicateConversation(doc.project, files(doc), from, to, uidsFor(doc)), `Duplicate ${from}`)
+}
+
+/** Extract nodes into a new conversation that this one calls (bdf4 extract.ts). */
+export function extract(doc: ProjectDoc, address: string, uids: readonly string[], to: string, kind: ConversationKind, title?: string): EditResult {
+  return fromRefactor(doc, extractConversation(doc.project, files(doc), address, uids, to, { kind, title }, uidsFor(doc)), `Extract to ${to}`)
 }
 
 export function removeConversation(doc: ProjectDoc, address: string, force = false): EditResult {

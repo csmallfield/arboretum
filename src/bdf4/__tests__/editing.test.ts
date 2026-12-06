@@ -71,7 +71,7 @@ describe('new nodes', () => {
     // nothing is dropped by the loader: no structural problems at all
     expect(diags.filter(d => d.code.startsWith('struct.'))).toEqual([])
     const codes = new Set(diags.map(d => d.code))
-    expect([...codes].sort()).toEqual(['check.outcomes_mismatch', 'flow.empty_do', 'flow.missing_next', 'flow.unreachable', 'ref.unknown_conversation'])
+    expect([...codes].sort()).toEqual(['check.outcomes_mismatch', 'flow.empty_do', 'flow.empty_when', 'flow.missing_next', 'flow.unreachable', 'ref.unknown_conversation'])
   })
 
   it('makes actions typed from the schema and moves rows', () => {

@@ -174,7 +174,7 @@ function TypeEditor({ conv, node, base, set, project }: { conv: LoadedConversati
                 onUp={i > 0 ? () => edits.moveNodeRow(doc, a, node.uid, 'variants', i, i - 1) : undefined}
                 onDown={i < node.variants.length - 1 ? () => edits.moveNodeRow(doc, a, node.uid, 'variants', i, i + 1) : undefined}
                 onRemove={node.variants.length > 1 ? () => set('variants', node.variants.filter((_, j) => j !== i), 'Remove variant') : undefined}>
-                <div data-path={`${base}.variants[${i}].text`}><TextField address={a} path={`${base}.variants[${i}].text`} value={v.text} onCommit={t => set(`variants[${i}].text`, t ?? '', 'Edit text', `${v.uid}:text`)} label={`variant ${i + 1} text`} testId={`variant-${i}-text`} /></div>
+                <div data-path={`${base}.variants[${i}].text`}><TextField address={a} path={`${base}.variants[${i}].text`} value={v.text} onCommit={t => set(`variants[${i}].text`, t ?? '', 'Edit text', `${v.uid}:text`)} label={`variant ${i + 1} text`} testId={`variant-${i}-text`} draftKey={v.uid} /></div>
                 <Row label="when" path={`${base}.variants[${i}].when`}><ExprField address={a} path={`${base}.variants[${i}].when`} value={v.when} optional onCommit={w => set(`variants[${i}].when`, w, 'Edit when', `${v.uid}:when`)} placeholder="always" testId={`variant-${i}-when`} /></Row>
                 <Row label="direction"><TextInput value={v.direction} onCommit={t => set(`variants[${i}].direction`, t || undefined, 'Edit direction', `${v.uid}:dir`)} placeholder="for the actor" /></Row>
                 <Row label="context"><TextInput value={v.context} onCommit={t => set(`variants[${i}].context`, t || undefined, 'Edit context', `${v.uid}:ctx`)} placeholder="for the translator" /></Row>
@@ -328,7 +328,7 @@ function ChoiceEditor({ conv, node, base, set, project }: { conv: LoadedConversa
           return (
             <RowShell key={o.uid} index={i} onUp={up} onDown={down} onRemove={remove} testId={`option-${i}`} selected={port?.port === `option:${o.uid}`} onDragStart={setDrag} onDropAt={dropOn}
               title={<><span>option {i + 1}</span><Uid uid={o.uid} /></>}>
-              <div data-path={`${op}.text`}><TextField address={a} path={`${op}.text`} value={o.text} onCommit={t => set(`options[${i}].text`, t ?? '', 'Edit option', `${o.uid}:text`)} label={`option ${i + 1} text`} testId={`option-${i}-text`} /></div>
+              <div data-path={`${op}.text`}><TextField address={a} path={`${op}.text`} value={o.text} onCommit={t => set(`options[${i}].text`, t ?? '', 'Edit option', `${o.uid}:text`)} label={`option ${i + 1} text`} testId={`option-${i}-text`} draftKey={o.uid} /></div>
               <Row label="when" path={`${op}.when`}><ExprField address={a} path={`${op}.when`} value={o.when} optional onCommit={w => set(`options[${i}].when`, w, 'Edit when', `${o.uid}:when`)} placeholder="always offered" testId={`option-${i}-when`} /></Row>
               <div className={styles.inline}>
                 <Toggle checked={!!o.once} onChange={v => set(`options[${i}].once`, v || undefined, v ? 'Once' : 'Not once')} label="once" testId={`option-${i}-once`} />

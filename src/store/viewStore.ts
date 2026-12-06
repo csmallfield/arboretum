@@ -85,6 +85,8 @@ interface ViewState {
   addMenu: AddMenu | null
   /** a node whose target picker the inspector should open (a Call or Jump just created) */
   pickTarget: string | null
+  /** a Call or Jump waiting for its target: created only once one is picked (never committed with an empty target) */
+  pendingTarget: { type: 'call' | 'jump'; at: { x: number; y: number } | null; from?: PortRef } | null
   /** conversations whose return wires are drawn in full instead of as stubs (the toolbar toggle) */
   fullWires: ReadonlySet<string>
   /** a return stub or a node's "returns" badge under the pointer: its full wires are drawn while hovered */
@@ -117,6 +119,7 @@ interface ViewState {
   editInPlace: (e: InPlace | null) => void
   openAddMenu: (m: AddMenu | null) => void
   setPickTarget: (uid: string | null) => void
+  setPendingTarget: (p: ViewState['pendingTarget']) => void
   toggleFullWires: (address: string) => void
   setHoverReturn: (h: { wire?: string; target?: string } | null) => void
   /** open (or bring forward) a document in the centre, optionally selecting an item in it */
@@ -157,6 +160,7 @@ export const useViewStore = create<ViewState>((set, get) => ({
   inPlace: null,
   addMenu: null,
   pickTarget: null,
+  pendingTarget: null,
   fullWires: typeof localStorage !== 'undefined' ? loadFullWires() : new Set(),
   hoverReturn: null,
   searchOpen: false,
@@ -228,6 +232,7 @@ export const useViewStore = create<ViewState>((set, get) => ({
   editInPlace: e => set({ inPlace: e }),
   openAddMenu: m => set({ addMenu: m }),
   setPickTarget: uid => set({ pickTarget: uid }),
+  setPendingTarget: p => set({ pendingTarget: p }),
   toggleFullWires: address => set(s => {
     const next = new Set(s.fullWires)
     if (next.has(address)) next.delete(address)

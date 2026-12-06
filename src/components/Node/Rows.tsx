@@ -10,6 +10,7 @@
  * condition edits it in place.
  */
 
+import { useDraft } from '@/lib/drafts'
 import { portsOf, type CheckNode, type ChoiceNode, type SelectNode } from '@/bdf4'
 import { modelOutcomesOf } from '@/editor/graph/shapes'
 import { Expr } from '@/components/Code/Code'
@@ -47,7 +48,7 @@ export function ChoiceRows({ node, address, port }: { node: ChoiceNode } & RowPr
             onClick={e => pickPort(e, address, node.uid, `option:${o.uid}`)}
             onDoubleClick={e => { e.stopPropagation(); useViewStore.getState().editInPlace({ uid: node.uid, kind: 'option', row: o.uid }) }}>
             <span className={styles.rowIndex}>{i + 1}</span>
-            <span className={`${styles.rowText} ${o.text ? '' : styles.rowEmpty}`}>{o.text || 'empty — double-click to write'}</span>
+            <OptionText uid={o.uid} text={o.text} />
             {o.when && <span className={styles.rowWhen}>when</span>}
             {o.when && o.if_unavailable === 'lock' && <span className={styles.rowBadge} title="shown locked when unavailable">lock</span>}
             {o.once && <span className={styles.rowBadge} title="disappears once picked">once</span>}
@@ -104,4 +105,10 @@ export function CheckRows({ node, address, port }: { node: CheckNode } & RowProp
       ))}
     </div>
   )
+}
+
+/** An option's text on its row: the inspector's draft while it is being typed (lib/drafts), else the file's. */
+function OptionText({ uid, text }: { uid: string; text: string }) {
+  const t = useDraft(uid) ?? text
+  return <span className={`${styles.rowText} ${t ? '' : styles.rowEmpty}`}>{t || 'empty — double-click to write'}</span>
 }

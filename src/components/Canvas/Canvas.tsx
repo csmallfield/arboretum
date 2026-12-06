@@ -23,12 +23,15 @@
  *
  * Editing: a double-click on empty canvas, Tab, or the context menu opens
  * the add-node menu where the author acted; the palette adds by click or
- * drag; keys — Delete/Backspace, Ctrl/Cmd+C/X/V/D/A, arrows nudge (Shift:
- * ×10), Alt+↑/↓ moves the selected row, Escape clears. The viewport never
+ * drag; keys — Delete/Backspace, Ctrl/Cmd+C/X/V/D/A, arrows walk the graph
+ * from the selected node (→ flow, ← back, ↑/↓ siblings), Ctrl/Cmd+arrows
+ * nudge (Shift: ×10), Alt+↑/↓ moves the selected row, Enter edits the
+ * node's main text, Escape clears. The viewport never
  * moves for an edit: new nodes appear where the author acted.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { portsOf } from '@/bdf4'
 import { BackdropView } from '@/components/Backdrop/Backdrop'
 import { ContextMenu, type ContextMenuItem } from '@/components/ContextMenu/ContextMenu'
 import { ConversationHeader } from '@/components/ConversationHeader/ConversationHeader'
@@ -49,6 +52,7 @@ import { useViewStore } from '@/store/viewStore'
 import { useViewerStore, type Viewport } from '@/store/viewerStore'
 import { AddNodeMenu, Palette } from './AddNodeMenu'
 import { createAt } from './create'
+import { TargetPrompt } from './TargetPrompt'
 import styles from './Canvas.module.css'
 
 const MIN_ZOOM = 0.1
@@ -100,6 +104,24 @@ const LONG_BACK = 900
 function isReturn(back: boolean, targetType: string, from: { x: number; y: number }, to: { x: number; y: number }): boolean {
   if (back && targetType === 'choice') return true
   return to.x < from.x - 40 && Math.hypot(from.x - to.x, from.y - to.y) > LONG_BACK
+}
+
+/** The node keyboard navigation moves to from `uid`: → its first target, ← its first predecessor, ↑/↓ the previous / next target of that predecessor. */
+function neighbour(uid: string, key: string): string | undefined {
+  const doc = useProjectStore.getState().doc
+  const home = doc?.project.index.nodeByUid.get(uid)
+  if (!doc || !home) return undefined
+  const nodes = home.conversation.file.nodes
+  const local = new Set(nodes.map(n => n.uid))
+  const targets = (n: (typeof nodes)[number]) => portsOf(n, n.type === 'check' ? doc.project.schema.checkModels.get(n.model)?.decl.outcomes : undefined).map(p => p.target).filter((t): t is string => !!t && local.has(t) && t !== n.uid)
+  const node = home.node
+  if (key === 'ArrowRight') return targets(node)[0]
+  const pred = nodes.find(n => targets(n).includes(uid))
+  if (key === 'ArrowLeft') return pred?.uid
+  if (!pred) return undefined
+  const sibs = [...new Set(targets(pred))]
+  const i = sibs.indexOf(uid)
+  return sibs[key === 'ArrowUp' ? i - 1 : i + 1]
 }
 
 const intersects = (a: Rect, b: Rect, m = 0) => a.x < b.x + b.w + m && b.x < a.x + a.w + m && a.y < b.y + b.h + m && b.y < a.y + a.h + m
@@ -321,7 +343,13 @@ export function Canvas() {
       if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelection() }
       if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); selectAll() }
       if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); moveSelectedRow(e.key === 'ArrowUp' ? -1 : 1); return }
-      if (!mod && !e.altKey && e.key.startsWith('Arrow') && v.selected.size) {
+      if (!mod && !e.altKey && !e.shiftKey && e.key.startsWith('Arrow') && v.selected.size === 1) {
+        // walk the graph: → follows flow, ← goes back to a predecessor, ↑/↓ move between siblings
+        const to = neighbour([...v.selected][0], e.key)
+        if (to && v.address) { e.preventDefault(); v.select([to], { kind: 'node', address: v.address, uid: to }); v.reveal(to) }
+        return
+      }
+      if (mod && !e.altKey && e.key.startsWith('Arrow') && v.selected.size) {
         e.preventDefault()
         const step = e.shiftKey ? 100 : 10
         nudge(e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0, e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0)
@@ -474,6 +502,7 @@ export function Canvas() {
       <div ref={boxRef} className={styles.box} />
       {conv && <Palette />}
       {addMenu && <AddNodeMenu menu={addMenu} />}
+      <TargetPrompt />
       {menu && <ContextMenu x={menu.x} y={menu.y} items={canvasMenu(menu.world)} onClose={() => setMenu(null)} />}
       {conv && <ConversationHeader conv={conv} problems={convProblems} />}
       {!conv && (

@@ -2,9 +2,9 @@
  * components/Inspector/Inspector.tsx — the right panel: whatever the author
  * is looking at (viewStore.inspector). A node, a scenario, a backdrop or note
  * and the open conversation (when nothing is selected) are editors built
- * from the typed field components (components/Fields); a schema item,
- * entity or rule picked in the project tree is shown read-only (their
- * editors are phase 3).
+ * from the typed field components (components/Fields); a selected wire
+ * shows WireInspector. Declarations (schema, entities, rules) open as
+ * documents in the centre instead (components/Docs).
  */
 
 import { useProject } from '@/hooks/useProject'
@@ -12,14 +12,15 @@ import { useViewStore } from '@/store/viewStore'
 import { BoardInspector } from './BoardInspector'
 import { ConversationEditor } from './ConversationEditor'
 import { NodeInspector } from './NodeInspector'
-import { EntityInspector, RuleInspector, SchemaInspector } from './OtherInspectors'
 import { ScenarioEditor } from './ScenarioEditor'
+import { WireInspector } from './WireInspector'
 import styles from './Inspector.module.css'
 
 export function Inspector() {
   const project = useProject()
   const target = useViewStore(s => s.inspector)
   const address = useViewStore(s => s.address)
+  const wire = useViewStore(s => s.wire)
   if (!project) return <aside className={styles.panel} />
   const t = target ?? (address ? { kind: 'conversation' as const, address } : null)
   let body: React.ReactNode = <><p className={styles.empty}>Nothing selected</p><p className={styles.emptyHint}>Open a conversation from the project tree, or select a node.</p></>
@@ -42,11 +43,9 @@ export function Inspector() {
         }
         break
       }
-      case 'schema': body = <SchemaInspector project={project} section={t.section} name={t.name} />; break
-      case 'entity': body = <EntityInspector project={project} id={t.id} />; break
-      case 'rule': body = <RuleInspector project={project} name={t.name} />; break
-      case 'file': break
+      default: break   // declarations open as documents in the centre (viewStore.openDoc)
     }
   }
+  if (wire && address) body = <WireInspector address={address} wire={wire} />
   return <aside className={styles.panel} aria-label="Inspector" data-no-wheel="">{body}</aside>
 }

@@ -38,7 +38,7 @@ import { useLongPress } from '@/hooks/useLongPress'
 import { itemAt } from '@/lib/canvasRegistry'
 import { startWireDrag } from '@/lib/wireDrag'
 import { toggleCollapsed } from '@/store/canvasActions'
-import { addNode, copySelection, deleteSelection, duplicateSelection, edits } from '@/store/editActions'
+import { addNode, copySelection, deleteSelection, duplicateSelection, edits, extractSelection } from '@/store/editActions'
 import { usePlayStore } from '@/store/playStore'
 import { useProjectStore } from '@/store/projectStore'
 import { toast } from '@/store/toastStore'
@@ -120,6 +120,7 @@ export const NodeView = memo(function NodeView({ g, address, index, selected, cu
     { label: 'Add Choice after', onClick: add('choice') },
     { label: 'Add End after', onClick: add('end') },
     { label: 'Duplicate', shortcut: 'Ctrl+D', divider: true, onClick: duplicateSelection },
+    { label: 'Extract to topic/scene…', onClick: () => void extractSelection() },
     { label: 'Copy', shortcut: 'Ctrl+C', onClick: () => { copySelection() } },
     { label: 'Make "start" point here', onClick: () => { const d = useProjectStore.getState().doc; if (d) edits.moveEntry(d, address, 'start', g.uid) } },
     { label: g.collapsed ? 'Expand' : 'Collapse', divider: true, onClick: () => toggleCollapsed(address, g.uid) },
@@ -153,7 +154,7 @@ export const NodeView = memo(function NodeView({ g, address, index, selected, cu
       onPointerDown={onDown}
       onClick={select}
       onDoubleClick={e => e.stopPropagation()}
-      onContextMenu={e => { e.preventDefault(); e.stopPropagation(); useViewStore.getState().select([g.uid], { kind: 'node', address, uid: g.uid }); setMenu({ x: e.clientX, y: e.clientY }) }}
+      onContextMenu={e => { e.preventDefault(); e.stopPropagation(); if (!useViewStore.getState().selected.has(g.uid)) useViewStore.getState().select([g.uid], { kind: 'node', address, uid: g.uid }); setMenu({ x: e.clientX, y: e.clientY }) }}
     >
       {entries && (
         <div className={styles.entries}>

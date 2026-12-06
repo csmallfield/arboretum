@@ -517,6 +517,13 @@
     "description": "A Do node with an empty action list (as an editor creates one)."
   },
   {
+    "folder": "flow-empty-when",
+    "codes": [
+      "flow.empty_when"
+    ],
+    "description": "A Select case with an empty condition (as an editor creates the first case of a new Select)."
+  },
+  {
     "folder": "flow-weight-ignored",
     "codes": [
       "flow.weight_ignored"

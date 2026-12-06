@@ -30,6 +30,7 @@ export interface DialogSpec {
   details?: string[]
   fields?: DialogField[]
   confirm: string
+  /** the cancel button's label; '' for none (a notice) */
   cancel?: string
   danger?: boolean
   testId?: string

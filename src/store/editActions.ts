@@ -16,6 +16,7 @@ import * as E from '@/editor/doc/edits'
 import { buildGraph } from '@/editor/graph/graph'
 import { screenToWorld } from '@/lib/viewportMath'
 import { useProjectStore } from './projectStore'
+import { ask, confirmDialog } from './dialogStore'
 import { toast } from './toastStore'
 import { useViewStore, type PortRef } from './viewStore'
 
@@ -61,14 +62,55 @@ export function addNode(type: NodeType, at?: Position | null, connect?: PortRef 
   }
   // wired from a node: placed beside it, unless the author dropped it somewhere exactly
   const pos = from ? (exactly ? at ?? null : null) : (at ?? canvasCentre())
+  // a Call or Jump is created only once its target is picked (TargetPrompt), so the file never holds an empty target
+  if (type === 'call' || type === 'jump') { v.setPendingTarget({ type, at: pos, ...(from ? { from } : {}) }); return null }
   const r = run(d => E.createNode(d, address, type, pos, from ? { from: from.uid, port: from.port || undefined } : undefined))
   const uid = r?.created?.[0]
   if (!uid) return null
   v.select([uid], { kind: 'node', address, uid })
   v.selectPort(null)
   v.reveal(uid)
-  if (type === 'call' || type === 'jump') v.setPickTarget(uid)
   return uid
+}
+
+/** Create the pending Call or Jump with its target (a conversation address, or #<uid> for a local Jump). */
+export function createWithTarget(target: string): string | null {
+  const v = view()
+  const p = v.pendingTarget
+  const address = v.address
+  v.setPendingTarget(null)
+  if (!p || !address) return null
+  const r = run(d => E.createNode(d, address, p.type, p.at, p.from ? { from: p.from.uid, port: p.from.port || undefined } : undefined, n => ({ ...n, target } as typeof n)))
+  const uid = r?.created?.[0]
+  if (!uid) return null
+  v.select([uid], { kind: 'node', address, uid })
+  v.selectPort(null)
+  v.reveal(uid)
+  return uid
+}
+
+/** Extract the selected nodes into a new conversation the open one calls (asks where; explains a refusal). */
+export async function extractSelection(): Promise<void> {
+  const v = view()
+  const d = doc()
+  const address = v.address
+  const nodes = [...v.selected].filter(u => u.startsWith('n_'))
+  if (!d || !address || !nodes.length) return
+  const folder = address.split('/').slice(0, -1).join('/')
+  const r = await ask({
+    title: `Extract ${nodes.length} node${nodes.length === 1 ? '' : 's'} to a conversation`, confirm: 'Extract', testId: 'extract-dialog',
+    message: 'The nodes move into a new conversation; a Call takes their place. Params and roles are not carried over.',
+    fields: [
+      { key: 'address', label: 'address', value: `${folder ? `${folder}/` : ''}${address.split('/').pop()}_part`, validate: a => (/^[A-Za-z0-9_][A-Za-z0-9_-]*(\/[A-Za-z0-9_][A-Za-z0-9_-]*)*$/.test(a) ? (d.project.index.conversationByAddress.has(a) ? 'that conversation exists' : null) : 'letters, digits, _ and -, folders joined by /') },
+      { key: 'kind', label: 'kind', options: ['topic', 'scene'] },
+      { key: 'title', label: 'title', value: '', mono: false },
+    ],
+  })
+  if (!r) return
+  const res = E.extract(d, address, nodes, r.address, r.kind as 'topic' | 'scene', r.title || undefined)
+  if (!res.ok) { await confirmDialog({ title: 'Cannot extract this selection', message: res.message, details: res.report, confirm: 'OK', cancel: '' }); return }
+  v.clearSelection()
+  reportWithUndo(res.report?.[0] ?? 'Extracted', res.report?.slice(1))
 }
 
 export function connectPort(from: string, port: string, to: string | undefined) {

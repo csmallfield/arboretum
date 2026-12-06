@@ -108,6 +108,7 @@ export const CATALOG = {
   'flow.no_default_case': { severity: 'warning', description: 'A first-pick Select has no case without a when.' },
   'flow.unreachable': { severity: 'warning', description: 'A node cannot be reached from any entry.' },
   'flow.contentless_cycle': { severity: 'error', description: 'A cycle passes through no Line, Choice or Call, so it would spin forever.' },
+  'flow.empty_when': { severity: 'warning', description: 'A Select case has an empty condition (an editor creates the first case of a new Select this way): the case is never taken until a condition is written.' },
   'flow.empty_do': { severity: 'warning', description: 'A Do node has no actions, so it only passes flow on (an editor creates one empty; add an action or remove it).' },
   'flow.weight_ignored': { severity: 'warning', description: 'A case has a weight but its Select does not pick at random.' },
   'flow.choice_in_bark': { severity: 'warning', description: 'A bark conversation contains a Choice, which a bark cannot present (the bark ends there).' },

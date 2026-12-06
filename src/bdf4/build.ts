@@ -195,7 +195,7 @@ function compileNode(n: Node, env: CompileEnv, project: Project, table: Record<U
     case 'select':
       return {
         ...head, type: 'select', ...opt('do', actions(n.do)), ...opt('pick', n.pick),
-        cases: n.cases.map(c => ({ ...opt('when', expr(c.when)), ...opt('weight', c.weight), ...opt('next', c.next) })), ...tail(n),
+        cases: n.cases.map(c => ({ ...opt('when', expr(c.when !== undefined && c.when.trim() === '' ? 'false' : c.when)), ...opt('weight', c.weight), ...opt('next', c.next) })), ...tail(n),
       }
     case 'check':
       return {

@@ -57,7 +57,7 @@ function DialogBox() {
           </label>
         ))}
         <div className={styles.buttons}>
-          <button className={styles.cancel} onClick={() => close(null)}>{spec.cancel ?? 'Cancel'}</button>
+          {spec.cancel !== '' && <button className={styles.cancel} onClick={() => close(null)}>{spec.cancel ?? 'Cancel'}</button>}
           <button ref={goRef} className={spec.danger ? styles.danger : styles.go} disabled={!ok} onClick={go} data-testid="dialog-confirm">{spec.confirm}</button>
         </div>
       </div>

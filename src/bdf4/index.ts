@@ -76,3 +76,4 @@ export {
   findUsages, defaultLiteral, filesOfKind, type UsageTarget, type ArgMapping,
 } from './refactor-decl'
 export { TextIndex, conversationEntries, replaceText, type SearchEntry, type SearchHit, type SearchKind, type SearchQuery, type SearchResult, type ReplacePreview } from './search'
+export { extractConversation } from './extract'

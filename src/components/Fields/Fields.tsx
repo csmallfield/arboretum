@@ -64,7 +64,7 @@ export const ExprField = memo(function ExprField(p: BoundProps & { mode?: 'live'
 })
 
 /** A line text: placeholders checked and completed; a preview from Playtest's values or defaults. */
-export const TextField = memo(function TextField(p: BoundProps & { mode?: 'live' | 'explicit'; onCancel?: () => void; onTab?: (shift: boolean) => void; selectOnFocus?: boolean }) {
+export const TextField = memo(function TextField(p: BoundProps & { mode?: 'live' | 'explicit'; onCancel?: () => void; onTab?: (shift: boolean) => void; selectOnFocus?: boolean; draftKey?: string }) {
   const doc = useDoc()
   const conv = doc?.project.index.conversationByAddress.get(p.address)
   const file = conv?.file
@@ -84,7 +84,7 @@ export const TextField = memo(function TextField(p: BoundProps & { mode?: 'live'
     <CodeField
       kind="text" value={value} scope={scope} onCommit={src => p.onCommit(src)} mode={p.mode} onCancel={p.onCancel} onTab={p.onTab}
       project={doc?.project} home={p.address} label={p.label} placeholder={p.placeholder} autoFocus={p.autoFocus} selectOnFocus={p.selectOnFocus}
-      external={external.map(d => ({ code: d.code, message: d.message }))} preview={preview} testId={p.testId} onBlur={endBurst}
+      external={external.map(d => ({ code: d.code, message: d.message }))} preview={preview} testId={p.testId} onBlur={endBurst} draftKey={p.draftKey}
     />
   )
 })

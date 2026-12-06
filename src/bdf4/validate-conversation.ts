@@ -262,6 +262,10 @@ function checkSite(project: Project, conv: LoadedConversation, site: Site, scope
       return
     }
     case 'expr': {
+      if (site.src.trim() === '' && /\.cases\[\d+\]\.when$/.test(site.path)) {
+        out.push(diag('flow.empty_when', 'this case has no condition yet: it is never taken until one is written', { file, uid, path: site.path }))
+        return
+      }
       const r = expr(site.src)
       const t = r.type
       if (t.k === 'unknown') return

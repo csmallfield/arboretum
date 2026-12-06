@@ -154,3 +154,10 @@
 .paletteButton:hover { background: var(--color-surface-hover); color: var(--color-text-primary); }
 .paletteButton:focus-visible { outline: 2px solid var(--color-border-focus); }
 .paletteLabel { white-space: nowrap; }
+/* a new Call / Jump asking for its target (nothing is written before one is picked) */
+.targetPrompt {
+  position: absolute; left: 50%; top: 120px; transform: translateX(-50%); z-index: 30;
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px; min-width: 360px;
+  background: var(--color-surface-raised); border: 1px solid var(--color-accent); border-radius: var(--radius-md); box-shadow: var(--shadow-lg);
+}
+.targetPromptLabel { font-size: var(--text-sm); color: var(--color-text-primary); white-space: nowrap; }

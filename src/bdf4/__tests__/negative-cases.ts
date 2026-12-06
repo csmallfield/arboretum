@@ -302,6 +302,8 @@ export const NEGATIVE_CASES: NegativeCase[] = [
     } },
   { folder: 'flow-empty-do', codes: ['flow.empty_do'], description: 'A Do node with an empty action list (as an editor creates one).',
     build: b => { b.insertAfterLine({ uid: b.uid('n'), type: 'do', do: [], next: b.end.uid }) } },
+  { folder: 'flow-empty-when', codes: ['flow.empty_when'], description: 'A Select case with an empty condition (as an editor creates the first case of a new Select).',
+    build: b => { b.insertAfterLine({ uid: b.uid('n'), type: 'select', cases: [{ uid: b.uid('k'), when: '', next: b.end.uid }, { uid: b.uid('k'), next: b.end.uid }] }) } },
   { folder: 'flow-weight-ignored', codes: ['flow.weight_ignored'], description: 'A case has a weight, but its Select picks first.',
     build: b => { b.insertAfterLine({ uid: b.uid('n'), type: 'select', cases: [{ uid: b.uid('k'), weight: 2, next: b.end.uid }] }) } },
   { folder: 'flow-choice-in-bark', codes: ['flow.choice_in_bark'], description: 'A bark conversation contains a Choice.',

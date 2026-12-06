@@ -46,6 +46,7 @@ import {
   type Completion, type CompletionResult, type Expected, type FieldCheck, type Project, type Scope,
 } from '@/bdf4'
 import { exprTokens, textTokens, type Token } from '@/lib/exprTokens'
+import { setDraft as publishDraft } from '@/lib/drafts'
 import { registerPendingEdit } from '@/lib/pendingEdits'
 import styles from './CodeField.module.css'
 
@@ -78,6 +79,8 @@ export interface CodeFieldProps {
   testId?: string
   /** select the whole value on focus */
   selectOnFocus?: boolean
+  /** publish the draft under this key while typing (lib/drafts: the canvas shows it before the commit) */
+  draftKey?: string
   /** after leaving the field (and committing) */
   onBlur?: () => void
 }
@@ -136,8 +139,11 @@ export const CodeField = memo(function CodeField(p: CodeFieldProps) {
   onBlurRef.current = p.onBlur
   const onCommitRef = useRef(onCommit)
   onCommitRef.current = onCommit
+  const draftKeyRef = useRef(p.draftKey)
+  draftKeyRef.current = p.draftKey
   const flush = useCallback(() => {
     const q = pending.current
+    if (draftKeyRef.current) publishDraft(draftKeyRef.current, undefined)
     if (!q) return
     pending.current = null
     clearTimeout(q.timer)
@@ -163,6 +169,7 @@ export const CodeField = memo(function CodeField(p: CodeFieldProps) {
     cancelPending()
     committed.current = src
     onCommit(src)
+    if (draftKeyRef.current) publishDraft(draftKeyRef.current, undefined)
   }, [onCommit])
 
   const schedule = (src: string) => {
@@ -173,6 +180,7 @@ export const CodeField = memo(function CodeField(p: CodeFieldProps) {
 
   const change = (src: string, cursor: number) => {
     setDraft(src)
+    if (p.draftKey) publishDraft(p.draftKey, src)
     setCaret(cursor)
     if (mode === 'live') {
       const ok = !scope || src.trim() === '' ? (optional || kind === 'text' || src.trim() !== '') : (kind === 'expr' ? checkExprField(src, scope, expected) : checkTextField(src, scope)).parses
