@@ -42,7 +42,7 @@ import type { CheckRecord, Frame, Phase, Runtime } from './runtime'
 import type { RuntimeError } from './runtime-errors'
 import { RUNTIME_ID } from './entities'
 import type { JsonScalar, Uid } from './types'
-import { fromJson, toJson } from './value'
+import { fromJson, toJson, type Value } from './value'
 
 export interface SavedFrame extends Omit<Frame, 'params'> {
   params: Record<string, JsonScalar>
@@ -71,6 +71,8 @@ export interface SaveBlob {
   /** wait: awaited when the dialogue reaches its End (a blocking deferred command) */
   deferred: { cmd: string; args: Record<string, JsonScalar>; wait?: true; node: Uid }[]
   stack: SavedFrame[]
+  /** a dialogue interrupt() suspended: its stack, deferred queue and run-scope values */
+  parked?: { stack: SavedFrame[]; deferred: SaveBlob['deferred']; variables: Record<string, JsonScalar> }
   /** present when the dialogue reached its End and is delivering its deferred queue: the End's result, and the blocking deferred command it waits for */
   closing?: { result?: string; waiting?: { cmd: string; args: Record<string, JsonScalar>; node: Uid } }
 }
@@ -105,14 +107,23 @@ export function saveRuntime(rt: Runtime): SaveBlob {
     checks: sorted([...rt.checks].filter(([k]) => !keyed(k)).map(([k, v]) => [k, { ...v }])),
     picks: sorted([...rt.picks].filter(([k]) => !keyed(k)).map(([k, v]) => [k, clone(v)])),
     random: rt.rng.state,
-    deferred: rt.deferred.map(d => ({ cmd: d.cmd, args: { ...d.args }, ...(d.wait ? { wait: true as const } : {}), node: d.node })),
-    stack: rt.stack.map(f => ({ ...clone({ ...f, params: {} }), params: sorted(Object.entries(f.params).map(([k, v]) => [k, toJson(v)])) })),
+    deferred: rt.deferred.map(savedDeferred),
+    stack: rt.stack.map(savedFrame),
+    ...(rt.parked ? { parked: {
+      stack: rt.parked.stack.map(savedFrame),
+      deferred: rt.parked.deferred.map(savedDeferred),
+      variables: sorted([...rt.parked.run].filter(([k]) => !ephemeral(entityOf(k))).map(([k, v]) => [k, toJson(v)])),
+    } } : {}),
     ...(rt.closing ? { closing: {
       ...(rt.closing.result !== undefined ? { result: rt.closing.result } : {}),
       ...(rt.closing.waiting ? { waiting: { cmd: rt.closing.waiting.cmd, args: { ...rt.closing.waiting.args }, node: rt.closing.waiting.node } } : {}),
     } } : {}),
   }
 }
+
+type SavedDeferred = SaveBlob['deferred'][number]
+const savedDeferred = (d: CommandCall): SavedDeferred => ({ cmd: d.cmd, args: { ...d.args }, ...(d.wait ? { wait: true as const } : {}), node: d.node })
+const savedFrame = (f: Frame): SavedFrame => ({ ...clone({ ...f, params: {} }), params: sorted(Object.entries(f.params).map(([k, v]) => [k, toJson(v)])) })
 
 const PHASES: readonly Phase[] = ['enter', 'actions', 'command', 'line', 'options', 'check', 'call', 'include']
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -184,12 +195,24 @@ export function restoreRuntime(rt: Runtime, blob: unknown): RestoreReport {
     if (isObj(p) && typeof p.cursor === 'number') rt.picks.set(key, { cursor: p.cursor, ...(Array.isArray(p.order) ? { order: p.order.filter(x => typeof x === 'number') } : {}) })
   }
   if (typeof blob.random === 'number') rt.rng.state = blob.random >>> 0
-  for (const d of Array.isArray(blob.deferred) ? blob.deferred : []) {
-    if (!isObj(d) || typeof d.cmd !== 'string' || !program.schema.commands.has(d.cmd)) { rt.error('save.unknown_command', `deferred: command ${isObj(d) ? String(d.cmd) : '?'} is not declared`); continue }
-    const args = commandArgs(rt, d.cmd, d.args)
-    if (!args) { rt.error('save.bad_value', `deferred: the arguments of ${d.cmd} no longer fit it`); continue }
-    const call: CommandCall = { cmd: d.cmd, args, wait: d.wait === true, deferred: true, node: typeof d.node === 'string' ? d.node : '' }
-    rt.deferred.push(call)
+  rt.deferred = deferredFrom(rt, blob.deferred)
+
+  // the parked dialogue: its frames as for the stack (unwound at the lowest stale frame); if none is
+  // left it is closed as abandoned (its deferred commands delivered, the host told)
+  rt.parked = undefined
+  if (isObj(blob.parked)) {
+    const p = blob.parked
+    const deferred = deferredFrom(rt, p.deferred)
+    const stack = framesFrom(rt, p.stack)
+    const run = new Map<string, Value>()
+    for (const [key, j] of Object.entries(isObj(p.variables) ? p.variables : {})) {
+      const r = rt.vars.ref(key)
+      const v = r && r.decl.owner !== 'game' && r.decl.scope === 'run' ? fromJson(program.type(r.decl.type), j, program.schema, rt.entities) : null
+      if (v) run.set(key, v)
+      else rt.error('save.bad_value', `parked run-scope value "${key}" dropped`)
+    }
+    rt.parked = { stack, deferred, run }
+    if (stack.length === 0) rt.stop('parked')
   }
 
   // a dialogue that had reached its End, waiting for a blocking deferred command: it waits again (not re-delivered)
@@ -207,15 +230,34 @@ export function restoreRuntime(rt: Runtime, blob: unknown): RestoreReport {
   }
 
   const saved = Array.isArray(blob.stack) ? blob.stack : []
-  for (const raw of saved) {
-    const f = frameFrom(rt, raw)
-    if (!f) { rt.error('save.stale_frame', `a saved frame (${isObj(raw) ? `${String(raw.conversation)} ${String(raw.node)}` : '?'}) points at content that no longer exists`); break }
-    rt.stack.push(f)
-  }
-  if (saved.length === 0) return report(true, contentChanged, rt.step = { kind: 'end' })
+  rt.stack = framesFrom(rt, saved)
+  if (saved.length === 0) return report(true, contentChanged, rt.step = rt.parked ? { kind: 'suspended' } : { kind: 'end' })
   const top = rt.stack[rt.stack.length - 1]
   const step = top && rt.stack.length === saved.length && ['line', 'options', 'command', 'check'].includes(top.phase) ? rt.present(top) : rt.pump()
   return report(true, contentChanged, step)
+}
+
+/** Saved deferred commands still declared and whose arguments still fit (others dropped, reported). */
+function deferredFrom(rt: Runtime, raw: unknown): CommandCall[] {
+  const out: CommandCall[] = []
+  for (const d of Array.isArray(raw) ? raw : []) {
+    if (!isObj(d) || typeof d.cmd !== 'string' || !rt.program.schema.commands.has(d.cmd)) { rt.error('save.unknown_command', `deferred: command ${isObj(d) ? String(d.cmd) : '?'} is not declared`); continue }
+    const args = commandArgs(rt, d.cmd, d.args)
+    if (!args) { rt.error('save.bad_value', `deferred: the arguments of ${d.cmd} no longer fit it`); continue }
+    out.push({ cmd: d.cmd, args, wait: d.wait === true, deferred: true, node: typeof d.node === 'string' ? d.node : '' })
+  }
+  return out
+}
+
+/** Saved frames, bottom first, up to (not including) the lowest one that points at missing content (reported). */
+function framesFrom(rt: Runtime, raw: unknown): Frame[] {
+  const out: Frame[] = []
+  for (const r of Array.isArray(raw) ? raw : []) {
+    const f = frameFrom(rt, r)
+    if (!f) { rt.error('save.stale_frame', `a saved frame (${isObj(r) ? `${String(r.conversation)} ${String(r.node)}` : '?'}) points at content that no longer exists`); break }
+    out.push(f)
+  }
+  return out
 }
 
 /** A saved frame as a live one, or null when it points at missing content. */
@@ -293,6 +335,7 @@ function frameFrom(rt: Runtime, raw: unknown): Frame | null {
     case 'call': if (node.type !== 'call') return null; break
     case 'include': if (node.type !== 'choice') return null; break
   }
+  if (raw.resume === true) f.resume = true
   if (f.variant === undefined && typeof raw.variant === 'string' && node.type === 'line' && node.variants.some(v => v.uid === raw.variant)) f.variant = raw.variant
   return f
 }

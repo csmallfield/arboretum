@@ -328,6 +328,10 @@ export const NEGATIVE_CASES: NegativeCase[] = [
   { folder: 'text-unknown-select-key', codes: ['text.unknown_select_key'], description: 'A select on Mood has a key "angry", which is not a member.',
     build: b => { b.variant.text = '{mood, select, calm {Fine.} angry {Grr.} other {Hm.}}' } },
 
+  // ── interruptions ──
+  { folder: 'interrupt-resume-ignored', codes: ['interrupt.resume_ignored'], description: 'The conversation names an on_resume entry but keeps the default interrupt policy (abandon), so it is never played.',
+    build: b => { b.conv.entries.again = b.line.uid as string; b.conv.on_resume = 'again' } },
+
   // ── rules ──
   { folder: 'rule-recursive', codes: ['rule.recursive'], description: 'Two rules call each other, so evaluating either would never end.',
     build: b => {

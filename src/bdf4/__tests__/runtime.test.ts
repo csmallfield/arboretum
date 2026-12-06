@@ -897,3 +897,105 @@ describe('runtime entities', () => {
     expect(rt.start('talk', { partner: 'gen:x' }).kind).toBe('end')
   })
 })
+
+describe('interruptions', () => {
+  const P = testProgram({
+    schema: { variables: { rv: { type: 'int', scope: 'run', default: 0 }, open: { type: 'bool', default: true } } },
+    convs: {
+      talk: { interrupt: 'suspend', on_resume: 'again', partner: 'ref:Person', entries: { start: n('t.a'), again: n('t.r') }, nodes: [
+        line('t.a', 'Hello, rv={rv}.', { do: [{ set: 'rv', to: '7' }, { cmd: 'ping', args: { n: '1' }, at: 'end' }], next: n('t.ch') }),
+        { uid: n('t.ch'), type: 'choice', options: [opt('t.o1', 'Open.', 't.w', { when: 'open' }), opt('t.o2', 'Bye.', 't.e')] },
+        { uid: n('t.w'), type: 'do', do: [{ cmd: 'wave', args: { who: 'partner' } }], next: n('t.e') },
+        end('t.e', { result: 'done' }),
+        line('t.r', 'Where were we, {partner.name}? rv={rv}.', { next: n('t.re') }), end('t.re'),
+      ] },
+      plain: { nodes: [line('p.a', 'Plain, rv={rv}.', { next: n('p.ch') }), { uid: n('p.ch'), type: 'choice', options: [opt('p.o', 'Ok.', 'p.e')] }, end('p.e')] },
+      fixed: { interrupt: 'never', nodes: [line('f.a', 'Fixed.', { next: n('f.e') }), end('f.e')] },
+      via: { nodes: [{ uid: n('v.j'), type: 'jump', target: 'fixed' }] },
+    },
+  })
+
+  it('suspend parks the dialogue; another runs meanwhile; resume plays on_resume as a call, then presents its resting step again', () => {
+    const { rt, host } = playtest(P)
+    rt.start('talk', { partner: 'ann' })
+    rt.advance()
+    expect(rt.interrupt()).toEqual({ kind: 'suspended' })
+    expect(rt.running).toBe(false)
+    expect(rt.parked).toBeDefined()
+    expect(host.commands).toEqual([])
+    const s = rt.start('plain')
+    expect(s.kind === 'line' && s.text).toBe('Plain, rv=0.')
+    expect(rt.resume()).toBe(s)
+    expect(rt.errors.map(e => e.code)).toEqual(['resume.refused'])
+    rt.advance(); rt.choose(0)
+    rt.setVariable('open', false)
+    const r = rt.resume()
+    expect(r.kind === 'line' && r.text).toBe('Where were we, Ann? rv=7.')
+    const back = rt.advance()
+    // the menu is evaluated again: the first option has closed meanwhile
+    expect(back.kind === 'options' && back.options.map(o => o.uid)).toEqual([l('t.o2')])
+    expect(rt.choose(0)).toEqual({ kind: 'end', result: 'done' })
+    expect(host.commands.map(c => c.cmd)).toEqual(['ping'])
+    expect(host.closes).toEqual([{ kind: 'end' }, { kind: 'end', result: 'done' }])
+  })
+
+  it('a waited-for command is not delivered again; abandon and never; one parked dialogue at most; stop(parked)', () => {
+    const { rt, host } = playtest(P)
+    rt.start('talk', { partner: 'ann' })
+    rt.advance()
+    expect(rt.choose(0).kind).toBe('command')
+    rt.interrupt()
+    rt.start('talk', { partner: 'bob' })
+    expect(rt.interrupt().kind).toBe('line')
+    rt.stop()
+    expect(rt.resume().kind).toBe('line')
+    rt.advance()
+    expect(rt.step.kind).toBe('command')
+    expect(host.commands.map(c => c.cmd)).toEqual(['wave', 'ping'])
+    rt.stop()
+    rt.start('plain')
+    expect(rt.interrupt()).toEqual({ kind: 'end', abandoned: true })
+    rt.start('fixed')
+    expect(rt.interrupt().kind).toBe('line')
+    expect(rt.start('plain').kind).toBe('line')
+    expect(rt.step.kind === 'line' && rt.step.text).toBe('Fixed.')
+    rt.advance()
+    // never applies to the outermost conversation, which a top-level jump can change
+    rt.start('via')
+    expect(rt.interrupt().kind).toBe('line')
+    rt.advance()
+    expect(rt.errors.map(e => e.code)).toEqual(['interrupt.refused', 'interrupt.refused', 'start.refused', 'interrupt.refused'])
+    rt.start('talk', { partner: 'ann' })
+    rt.interrupt()
+    expect(rt.stop('parked')).toEqual({ kind: 'end', abandoned: true })
+    expect(rt.parked).toBeUndefined()
+    expect(host.commands.map(c => `${c.cmd} ${c.wait}`).slice(-1)).toEqual(['ping false'])
+  })
+
+  it('a parked dialogue is part of save state; transcripts show interrupt, resume and stop parked', () => {
+    const { rt } = playtest(P)
+    rt.start('talk', { partner: 'ann' })
+    rt.advance()
+    rt.interrupt()
+    rt.start('plain')
+    const blob = JSON.parse(JSON.stringify(rt.save()))
+    expect(blob.parked).toMatchObject({ stack: [{ phase: 'options', node: n('t.ch') }], deferred: [{ cmd: 'ping' }], variables: { rv: 7 } })
+    const b = playtest(P).rt
+    expect(b.restore(blob).step).toEqual(rt.step)
+    b.advance(); b.choose(0)
+    expect(b.resume().kind).toBe('line')
+    expect(playRuns(P, [
+      { start: { conversation: 'talk', partner: 'ann' }, inputs: ['interrupt'] },
+      { start: { conversation: 'plain' }, inputs: [0] },
+      { resume: {}, inputs: [1] },
+      { start: { conversation: 'talk', partner: 'bob' }, inputs: ['interrupt'] },
+      { stop: 'parked' },
+    ])).toEqual([
+      '@ start talk partner=ann', `> ann ${l('t.a.0')}: Hello, rv=7.`, `? 0 ${l('t.o1')} Open.`, `? 1 ${l('t.o2')} Bye.`, '@ interrupt', '= SUSPENDED',
+      '@ start plain', `> ann ${l('p.a.0')}: Plain, rv=0.`, `? 0 ${l('p.o')} Ok.`, `* 0 ${l('p.o')}`, '= END',
+      '@ resume', '+ call talk again', `> ann ${l('t.r.0')}: Where were we, Ann? rv=7.`, '- return', `? 0 ${l('t.o1')} Open.`, `? 1 ${l('t.o2')} Bye.`, `* 1 ${l('t.o2')}`, '!> ping n=1', '= END done',
+      '@ start talk partner=bob', `> ann ${l('t.a.0')}: Hello, rv=7.`, `? 0 ${l('t.o1')} Open.`, `? 1 ${l('t.o2')} Bye.`, '@ interrupt', '= SUSPENDED',
+      '@ stop parked', '!> ping n=1', '= ABANDONED',
+    ])
+  })
+})

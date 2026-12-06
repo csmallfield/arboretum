@@ -120,6 +120,9 @@ export const CATALOG = {
   'text.missing_other': { severity: 'error', description: 'A plural or select placeholder has no other case.' },
   'text.unknown_select_key': { severity: 'error', description: 'A select key is not a member of the value\'s enum.' },
 
+  // ── interruptions ──
+  'interrupt.resume_ignored': { severity: 'warning', description: 'A conversation names an on_resume entry, but its interrupt policy is not suspend, so it is never played.' },
+
   // ── rules ──
   'rule.recursive': { severity: 'error', description: 'A rule calls itself, directly or through other rules.' },
 

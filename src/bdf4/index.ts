@@ -34,7 +34,7 @@ export { writePack, filesSource, memorySource, packJson, PACK_FORMAT, PACK_VERSI
 export { Program, type LoadedChunk } from './program'
 export { EntityRegistry, RUNTIME_ID } from './entities'
 export { Runtime, type RuntimeOptions, type StartOptions, type Frame, type FindResult, type BarkResult, type EvaluateResult, type RunResult, type EntityResult } from './runtime'
-export type { Step, LineStep, OptionsStep, CommandStep, CheckStep, EndStep, OfferedOption, CommandCall, CheckRequest, HostProvider, TraceEvent } from './host'
+export type { Step, LineStep, OptionsStep, CommandStep, CheckStep, EndStep, SuspendedStep, OfferedOption, CommandCall, CheckRequest, HostProvider, TraceEvent } from './host'
 export { RUNTIME_ERRORS, type RuntimeError, type RuntimeErrorCode } from './runtime-errors'
 export { MockHost, applySetup, canonicalCall, playtest, scenarioStart, type Setup } from './mock-host'
 export type { SaveBlob, RestoreReport } from './save'

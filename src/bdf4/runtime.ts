@@ -124,6 +124,16 @@ export interface Frame {
   options?: OfferedRef[]
   check?: PendingCheck
   command?: CommandCall
+  /** the on_resume call of a resumed dialogue: when it ends, its caller's resting step is presented again */
+  resume?: true
+}
+
+/** A suspended dialogue (§10.11). */
+export interface Parked {
+  stack: Frame[]
+  deferred: CommandCall[]
+  /** its run-scope values, put back on resume */
+  run: Map<string, Value>
 }
 
 export interface CheckRecord { outcome: string; input: number; difficulty: number }
@@ -159,6 +169,8 @@ export class Runtime {
   deferred: CommandCall[] = []
   /** after the final End, while the deferred queue is delivered: the End's result, and the blocking deferred command awaited */
   closing: { result?: string; waiting?: CommandCall } | undefined
+  /** a dialogue interrupt() suspended: its stack, deferred queue and run scope, untouched until resume() or stop('parked') */
+  parked: Parked | undefined
   readonly rng: Rng
   stack: Frame[] = []
   // ── not saved ──
@@ -196,6 +208,10 @@ export class Runtime {
    * one starts (or is refused).
    */
   start(conversation: string, opts: StartOptions = {}): Step {
+    if (this.stack.length > 0 && this.policy() === 'never') {
+      this.error('start.refused', `the running dialogue (${this.program.addressOf(this.stack[0].conversation)}) cannot be interrupted`)
+      return this.step
+    }
     this.leave()
     const uid = this.program.conversationUid(conversation)
     const conv = uid === undefined ? undefined : this.program.conversation(uid)
@@ -262,9 +278,98 @@ export class Runtime {
   }
 
   /** Abandon the running dialogue: it closes (deferred commands, run-scope reset, the host told) and rests on an `abandoned` end. */
-  stop(): Step {
+  stop(which: 'running' | 'parked' = 'running'): Step {
+    if (which === 'parked') return this.abandonParked()
     if (!this.running) return this.step
     return this.leave()
+  }
+
+  /**
+   * Interrupt the running dialogue (§10.11). The policy of its OUTERMOST conversation (the bottom
+   * frame) decides: abandon — it closes as abandoned, like stop(); suspend — it is parked (stack,
+   * run scope, deferred queue kept, nothing delivered) and the runtime rests on a `suspended` step;
+   * never — refused (`interrupt.refused`). At most one dialogue is parked: interrupting a suspend
+   * dialogue while another is parked is refused. With nothing running it does nothing; a dialogue
+   * already past its End (closing) has its wait cut short instead, as by stop().
+   */
+  interrupt(): Step {
+    if (this.busy('interrupt')) return this.step
+    if (!this.running) return this.step
+    if (this.closing) return this.leave()
+    const policy = this.policy()
+    if (policy === 'abandon') return this.close({ abandoned: true })
+    const refuse = (why: string) => { this.error('interrupt.refused', why); return this.step }
+    if (policy === 'never') return refuse(`${this.program.addressOf(this.stack[0].conversation)} cannot be interrupted`)
+    if (this.parked) return refuse('another dialogue is already parked')
+    this.parked = { stack: this.stack, deferred: this.deferred, run: this.vars.takeRun() }
+    this.stack = []
+    this.deferred = []
+    return this.setStep({ kind: 'suspended' })
+  }
+
+  /**
+   * Resume the parked dialogue (§10.11); refused (`resume.refused`) when nothing is parked or a
+   * dialogue is running. Its stack, deferred queue and run scope come back; its outermost
+   * conversation's on_resume entry, if it declares one, plays first as a call (same partner, roles
+   * and params); then the step it was resting on is presented again: a line is shown again (text
+   * rendered now), options are evaluated again, a blocking command it was waiting for is waited for
+   * again (not delivered again), a check proposes the same outcome again.
+   */
+  resume(): Step {
+    if (this.busy('resume')) return this.step
+    const p = this.parked
+    if (!p || this.running) {
+      this.error('resume.refused', p ? 'a dialogue is running' : 'no dialogue is parked')
+      return this.step
+    }
+    this.parked = undefined
+    this.stack = p.stack
+    this.deferred = p.deferred
+    this.vars.restoreRun(p.run)
+    const outer = this.stack[0]
+    const conv = this.program.conversation(outer.conversation)
+    const entry = conv?.chunk.on_resume
+    if (conv && entry !== undefined) {
+      const node = conv.chunk.entries[entry]
+      if (node !== undefined && conv.nodes.has(node) && this.stack.length < (this.opts.maxDepth ?? 64)) {
+        this.trace({ kind: 'call', conversation: conv.chunk.address, entry })
+        this.stack.push({ ...this.newFrame(conv, outer.partner), roles: { ...outer.roles }, params: { ...outer.params }, node, resume: true })
+        return this.pump()
+      }
+      this.error('flow.missing_node', `${conv.chunk.address} has no entry "${entry}" to resume with`, outer.node)
+    }
+    return this.represent(this.top()!)
+  }
+
+  /** The interrupt policy of the running dialogue: its outermost conversation's. */
+  private policy(): 'abandon' | 'suspend' | 'never' {
+    return this.program.conversation(this.stack[0].conversation)?.chunk.interrupt ?? 'abandon'
+  }
+
+  /** Abandon the parked dialogue: its deferred queue is delivered (never awaited), its run scope dropped, the host told. Whatever runs is untouched. */
+  private abandonParked(): Step {
+    const p = this.parked
+    if (!p) return this.step
+    this.parked = undefined
+    for (const d of p.deferred) this.deliver({ ...d, wait: false, deferred: true })
+    const end: EndStep = { kind: 'end', abandoned: true }
+    this.host.ended?.(end)
+    return this.running ? this.step : this.setStep(end)
+  }
+
+  /**
+   * Present a resting frame again after an interruption: options are evaluated again (taking
+   * otherwise, or ending, if none is open now); a line, a waited-for command and a check are
+   * presented as they were. A frame that is not resting (after a stale restore) just continues.
+   */
+  private represent(f: Frame): Step {
+    if (f.phase === 'options') {
+      const conv = this.program.conversation(f.conversation)
+      const node = conv?.nodes.get(f.node)
+      if (conv && node?.type === 'choice') return this.offer(f, conv, node) ?? this.pump()
+    }
+    if (f.phase === 'line' || f.phase === 'command' || f.phase === 'check' || f.phase === 'options') return this.present(f)
+    return this.pump()
   }
 
   /**
@@ -529,20 +634,22 @@ export class Runtime {
   /** Does dialogue state in play (running, closing or parked) refer to an entity? */
   private inUse(id: string): boolean {
     const refers = (v: JsonScalar | Value | undefined) => (typeof v === 'object' && v !== null ? v.t === 'ref' && v.v === id : v === id)
-    const frames = this.stack
+    const frames = [...this.stack, ...(this.parked?.stack ?? [])]
     for (const f of frames) {
       if (f.partner === id || Object.values(f.roles).includes(id) || Object.values(f.params).some(refers)) return true
       if (f.command && Object.values(f.command.args).some(refers)) return true
     }
     if (this.closing?.waiting && Object.values(this.closing.waiting.args).some(refers)) return true
-    return this.deferred.some(d => Object.values(d.args).some(refers))
+    return [...this.deferred, ...(this.parked?.deferred ?? [])].some(d => Object.values(d.args).some(refers))
   }
 
   /** Drop everything keyed to an entity, and stored variables holding it (unregister, and ephemeral entities at save). */
   private forget(id: string): void {
     const suffix = `@${id}`
     for (const m of [this.seen, this.checks, this.picks] as Map<string, unknown>[]) for (const k of [...m.keys()]) if (k.endsWith(suffix)) m.delete(k)
-    for (const [k, v] of [...this.vars.values]) if (k.startsWith(`${id}.`) || (v.t === 'ref' && v.v === id)) this.vars.values.delete(k)
+    for (const values of [this.vars.values, this.parked?.run ?? new Map<string, Value>()]) {
+      for (const [k, v] of [...values]) if (k.startsWith(`${id}.`) || (v.t === 'ref' && v.v === id)) values.delete(k)
+    }
   }
 
   /** Set a dialogue-owned variable from a JSON literal (scenario setup); false if it is not one or the value does not fit. */
@@ -663,18 +770,7 @@ export class Runtime {
         this.bump(this.keyIn(f.conversation, f.partner, f.variant!))
         f.phase = 'line'
         return this.present(f)
-      case 'choice': {
-        const offered = this.menu(f, conv, node)
-        if (!offered.some(o => !o.locked)) {
-          // a topic's start Choice that has run out of options returns to its caller (§5.3)
-          if (node.otherwise === undefined && conv.chunk.kind === 'topic' && node.uid === conv.chunk.entries.start) return this.endConversation(undefined)
-          if (node.otherwise === undefined) return this.deadEnd(f, `choice ${node.uid} has no open option and no otherwise`)
-          this.goTo(f, node.otherwise)
-          return null
-        }
-        Object.assign(f, { phase: 'options', options: offered })
-        return this.present(f)
-      }
+      case 'choice': return this.offer(f, conv, node)
       case 'do':
         this.goTo(f, node.next)
         return null
@@ -695,6 +791,20 @@ export class Runtime {
       case 'jump': return this.jump(f, conv, node)
       case 'end': return this.endConversation(node.result)
     }
+  }
+
+  /** Build a Choice's menu and rest on it; with nothing open, take otherwise (or a topic set returns, or a dead end). */
+  private offer(f: Frame, conv: LoadedChunk, node: Extract<PackNode, { type: 'choice' }>): Step | null {
+    const offered = this.menu(f, conv, node)
+    if (!offered.some(o => !o.locked)) {
+      // a topic's start Choice that has run out of options returns to its caller (§5.3)
+      if (node.otherwise === undefined && conv.chunk.kind === 'topic' && node.uid === conv.chunk.entries.start) return this.endConversation(undefined)
+      if (node.otherwise === undefined) return this.deadEnd(f, `choice ${node.uid} has no open option and no otherwise`)
+      this.goTo(f, node.otherwise)
+      return null
+    }
+    Object.assign(f, { phase: 'options', options: offered })
+    return this.present(f)
   }
 
   private menu(f: Frame, conv: LoadedChunk, node: Extract<PackNode, { type: 'choice' }>): OfferedRef[] {
@@ -749,6 +859,7 @@ export class Runtime {
     const next = this.bind({ frame: f, conv }, target.conv, node.args, node.partner, node.uid)
     next.node = target.node
     this.trace({ kind: 'jump', conversation: target.conv.chunk.address, entry: node.entry ?? 'start' })
+    if (f.resume) next.resume = true
     this.stack[this.stack.length - 1] = next
     return null
   }
@@ -793,10 +904,12 @@ export class Runtime {
   }
 
   private endConversation(result: string | undefined): Step | null {
-    this.stack.pop()
+    const done = this.stack.pop()
     const caller = this.top()
     if (!caller) return this.finish(result)
     this.trace({ kind: 'return', ...(result !== undefined ? { result } : {}) })
+    // the on_resume call ended: the resumed dialogue presents the step it rested on again
+    if (done?.resume) return this.represent(caller)
     return this.returnTo(caller, result)
   }
 

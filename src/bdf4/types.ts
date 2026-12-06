@@ -150,6 +150,7 @@ export interface EntityDecl {
 
 export type ConversationKind = 'scene' | 'topic' | 'bark' | 'logic'
 export type Memory = 'global' | 'per_partner'
+export type InterruptPolicy = 'abandon' | 'suspend' | 'never'
 
 export interface ConversationFile extends FileHeader {
   uid: Uid
@@ -159,6 +160,10 @@ export interface ConversationFile extends FileHeader {
   partner?: TypeName
   /** global (default): counts, once, checks and picks are remembered once; per_partner: per partner entity (§10.7) */
   memory?: Memory
+  /** what interrupt() does while this is the outermost conversation of the running dialogue (§10.11); default abandon */
+  interrupt?: InterruptPolicy
+  /** an entry played as a call when a suspended dialogue resumes, before its resting step is presented again */
+  on_resume?: string
   /** role name → ref:<CastType> */
   roles?: Record<string, TypeName>
   params?: Record<string, ParamDecl>

@@ -13,6 +13,8 @@
  *   { run: { conversation, entry?, partner?, roles?, args? } }   run() a logic graph
  *   { register: { id, type, fields?, variables?, ephemeral? } }  register() an entity
  *   { unregister: <id> }                  unregister() it
+ *   { resume: {}, inputs }                resume() the parked dialogue and play on
+ *   { stop: "parked" }                    stop('parked'): abandon the parked dialogue
  *
  * Inputs answer decisions only; lines advance and blocking commands finish
  * by themselves. An input is an option index (options), an outcome name
@@ -21,7 +23,9 @@
  * a fresh runtime over the same game state, continue), "stop" (at any
  * decision: stop() abandons the dialogue; the run ends) or "leave" (at any
  * decision: the run ends with the dialogue still running, so the next
- * run's start() abandons it).
+ * run's start() abandons it) or "interrupt" (at any decision: interrupt();
+ * suspended, the run ends; abandoned, likewise; refused, the next input
+ * answers the same decision).
  *
  * Transcript lines, in the order things happen:
  *
@@ -33,7 +37,9 @@
  *                                                     then its calls, auto checks and errors as they
  *                                                     happen, the commands it returned (! / !>), = END
  *   @ register <id> <type>[ ephemeral] | @ unregister <id>
- *   @ reload | @ stop | @ leave                       those inputs
+ *   @ reload | @ stop | @ leave | @ interrupt         those inputs
+ *   @ resume | @ stop parked                          those runs
+ *   = SUSPENDED                                       interrupt() parked the dialogue
  *   > <speaker id or ?> <line uid>: <text>
  *   ? <index> <option uid>[ (locked)] <text>          one line per option shown
  *   * <index> <option uid>                            the pick
@@ -88,6 +94,8 @@ export type Run =
   | { run: Omit<StartSpec, 'node'> }
   | { register: EntitySpec }
   | { unregister: string }
+  | { resume: Record<string, never>; inputs?: Input[] }
+  | { stop: 'parked' }
 
 export interface ConformanceCase {
   name: string
@@ -103,6 +111,9 @@ export interface ScriptResult {
 }
 
 const MAX_STEPS = 400
+
+/** Inputs that act on the runtime rather than answer the decision. */
+const CONTROL: ReadonlySet<Input> = new Set(['reload', 'stop', 'leave', 'interrupt'])
 
 const scalar = (v: JsonScalar): string => (typeof v === 'number' ? formatNumber(v) : String(v))
 const command = (c: CommandCall): string =>
@@ -208,6 +219,9 @@ export class Runner {
       case 'command':
         this.step = this.rt.commandDone()
         return true
+      case 'suspended':
+        this.nextRun()
+        return true
       case 'end':
         // an abandonment was printed when the host was told (= ABANDONED)
         if (!s.abandoned) this.out.push(`= END${s.result !== undefined ? ` ${s.result}` : ''}`)
@@ -217,7 +231,7 @@ export class Runner {
         s.options.forEach((o, i) => this.out.push(`? ${i} ${o.uid}${o.locked ? ' (locked)' : ''} ${o.text}`))
         const pick = this.decision(inputs, s.options.flatMap((o, i) => (o.locked ? [] : [i])))
         if (pick === undefined) return false
-        if (pick === 'reload' || pick === 'stop' || pick === 'leave') return true
+        if (CONTROL.has(pick)) return true
         this.out.push(`* ${pick} ${s.options[Number(pick)]?.uid ?? '?'}`)
         this.step = this.rt.choose(Number(pick))
         return true
@@ -226,7 +240,7 @@ export class Runner {
         this.out.push(`% check ${checkText(s)}`)
         const how = this.decision(inputs, s.remembered ? ['roll'] : [...s.outcomes, 'roll'])
         if (how === undefined) return false
-        if (how === 'reload' || how === 'stop' || how === 'leave') return true
+        if (CONTROL.has(how)) return true
         // printed before the runtime moves on, so what the outcome leads to follows it; a refused one is not printed
         if (how === 'roll' || s.outcomes.includes(String(how))) this.out.push(`% ${how === 'roll' ? s.outcome : how}`)
         this.step = how === 'roll' ? this.rt.checkDone() : this.rt.checkDone(String(how))
@@ -254,6 +268,14 @@ export class Runner {
       this.out.push('@ leave')
       this.nextRun()
     }
+    if (i === 'interrupt') {
+      this.out.push('@ interrupt')
+      this.step = this.rt.interrupt()
+      if (this.step.kind === 'suspended') {
+        this.out.push('= SUSPENDED')
+        this.nextRun()
+      }
+    }
     return i
   }
 
@@ -274,6 +296,19 @@ export class Runner {
       this.out.push(`@ bark ${run.bark.entity} ${run.bark.tag} -> ${found?.conversation ?? 'none'}`)
       const r = found ? this.rt.bark(run.bark.entity, run.bark.tag, l => this.out.push(lineText(l))) : null
       if (r) this.out.push(`= END${r.result !== undefined ? ` ${r.result}` : ''}`)
+      this.nextRun()
+      return
+    }
+    if ('resume' in run) {
+      this.out.push('@ resume')
+      const ok = this.rt.parked !== undefined && !this.rt.running
+      this.step = this.rt.resume()
+      if (!ok) this.nextRun()
+      return
+    }
+    if ('stop' in run) {
+      this.out.push('@ stop parked')
+      this.rt.stop('parked')
       this.nextRun()
       return
     }

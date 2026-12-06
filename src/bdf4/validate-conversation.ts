@@ -94,6 +94,12 @@ export function validateConversation(project: Project, conv: LoadedConversation)
     }
   }
 
+  // ── interruptions ──
+  if (c.on_resume !== undefined) {
+    if (c.entries[c.on_resume] === undefined) emit('ref.unknown_entry', `on_resume names "${c.on_resume}", which is not an entry of this conversation`, 'on_resume', c.uid)
+    if (c.interrupt !== 'suspend') emit('interrupt.resume_ignored', `on_resume is only played when a suspended dialogue resumes, and this conversation's interrupt is ${c.interrupt ?? 'abandon'}`, 'on_resume', c.uid)
+  }
+
   // ── dispatch ──
   if (c.dispatch && (c.kind === 'topic' || c.kind === 'logic')) emit('dispatch.kind', `a ${c.kind} is ${c.kind === 'topic' ? 'called or included' : 'called or run()'}, never dispatched or started at top level`, 'dispatch', c.uid)
 

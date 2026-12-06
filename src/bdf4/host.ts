@@ -102,7 +102,12 @@ export interface EndStep {
   abandoned?: true
 }
 
-export type Step = LineStep | OptionsStep | CommandStep | CheckStep | EndStep
+/** interrupt() parked the running dialogue (its policy is suspend); nothing runs until start() or resume() */
+export interface SuspendedStep {
+  kind: 'suspended'
+}
+
+export type Step = LineStep | OptionsStep | CommandStep | CheckStep | EndStep | SuspendedStep
 
 export interface CheckRequest {
   node: Uid

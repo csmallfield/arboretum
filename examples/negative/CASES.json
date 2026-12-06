@@ -580,6 +580,13 @@
     "description": "A select on Mood has a key \"angry\", which is not a member."
   },
   {
+    "folder": "interrupt-resume-ignored",
+    "codes": [
+      "interrupt.resume_ignored"
+    ],
+    "description": "The conversation names an on_resume entry but keeps the default interrupt policy (abandon), so it is never played."
+  },
+  {
     "folder": "rule-recursive",
     "codes": [
       "rule.recursive"

@@ -25,7 +25,7 @@
 
 import type { CEntity, CRoot, CTarget, CText, Memory } from './compiled'
 import type {
-  EntityTypeDecl, CommandDecl, ConversationKind, EnumDecl, JsonScalar, Pick, Retry, TypeName, Uid, VariableDecl,
+  EntityTypeDecl, CommandDecl, ConversationKind, EnumDecl, InterruptPolicy, JsonScalar, Pick, Retry, TypeName, Uid, VariableDecl,
 } from './types'
 
 export const PACK_FORMAT = 'bdf-pack'
@@ -140,6 +140,10 @@ export interface PackChunk {
   partner?: string
   /** present (per_partner) only when not global */
   memory?: Exclude<Memory, 'global'>
+  /** present only when not abandon (§10.11) */
+  interrupt?: Exclude<InterruptPolicy, 'abandon'>
+  /** the entry played as a call when the dialogue resumes */
+  on_resume?: string
   roles?: Record<string, TypeName>
   params?: Record<string, { type: TypeName; default?: JsonScalar }>
   entries: Record<string, Uid>
