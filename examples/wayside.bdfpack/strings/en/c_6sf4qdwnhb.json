@@ -79,7 +79,7 @@
             "fn": "price_of",
             "args": [
               {
-                "k": "actor",
+                "k": "entity",
                 "id": "lantern"
               }
             ]

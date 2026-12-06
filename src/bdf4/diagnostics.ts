@@ -40,7 +40,7 @@ export const CATALOG = {
   'entry.missing_start': { severity: 'error', description: 'A conversation has no "start" entry.' },
 
   // ── declarations and names ──
-  'decl.duplicate': { severity: 'error', description: 'A name is declared twice (across schema or cast files, or within one list).' },
+  'decl.duplicate': { severity: 'error', description: 'A name is declared twice (across schema or entities files, or within one list).' },
   'decl.bad_name': { severity: 'error', description: 'A declared name is not a valid identifier (or dotted identifier, for variables).' },
   'name.unknown': { severity: 'error', description: 'A name in an expression, text or set target does not resolve.' },
   'name.ambiguous': { severity: 'error', description: 'Two declarations make the same name resolvable in two ways.' },
@@ -48,31 +48,31 @@ export const CATALOG = {
   'enum.unknown_member': { severity: 'error', description: 'A value names a member its enum does not have.' },
 
   // ── references ──
-  'ref.unknown_type': { severity: 'error', description: 'A type name is not bool, int, float, string, a declared enum, or ref:<declared cast type>.' },
+  'ref.unknown_type': { severity: 'error', description: 'A type name is not bool, int, float, string, a declared enum, or ref:<declared entity type>.' },
   'ref.unknown_node': { severity: 'error', description: 'A node reference does not resolve within the conversation.' },
   'ref.unknown_conversation': { severity: 'error', description: 'A call, jump or include target is not a conversation address.' },
   'ref.unknown_entry': { severity: 'error', description: 'A call or jump names an entry its target does not declare.' },
-  'ref.unknown_speaker': { severity: 'error', description: 'A Line speaker is not a cast id, a role, partner or pc.' },
-  'ref.not_a_speaker': { severity: 'error', description: 'A Line speaker resolves to an actor whose cast type cannot speak.' },
+  'ref.unknown_speaker': { severity: 'error', description: 'A Line speaker is not an entity id, a role, partner or pc.' },
+  'ref.not_a_speaker': { severity: 'error', description: 'A Line speaker resolves to an entity whose entity type cannot speak.' },
   'ref.unknown_command': { severity: 'error', description: 'An action runs a command the schema does not declare.' },
   'ref.unknown_function': { severity: 'error', description: 'An expression calls a function that is neither declared nor builtin.' },
   'ref.unknown_check_model': { severity: 'error', description: 'A Check names a model the schema does not declare.' },
   'ref.unknown_uid': { severity: 'error', description: 'seen()/count() or a scenario names a line or node uid that does not exist.' },
-  'ref.unknown_actor': { severity: 'error', description: 'A dispatch actor, scenario role or ref value is not a cast id (or cast type, for dispatch).' },
-  'cast.player_count': { severity: 'error', description: 'Exactly one cast entry must be flagged as the player.' },
-  'cast.unknown_variable': { severity: 'error', description: 'A cast entry overrides a variable its cast type does not declare per actor.' },
+  'ref.unknown_entity': { severity: 'error', description: 'A dispatch entity, scenario role or ref value is not an entity id (or entity type, for dispatch).' },
+  'entity.player_count': { severity: 'error', description: 'Exactly one entity must be flagged as the player.' },
+  'entity.unknown_variable': { severity: 'error', description: 'An entity overrides a variable its entity type does not declare per entity.' },
 
   // ── types ──
   'type.mismatch': { severity: 'error', description: 'A value or expression has a type that does not fit where it is used.' },
   'type.not_bool': { severity: 'error', description: 'A when, dispatch when or check-model condition is not bool.' },
   'type.unordered_compare': { severity: 'error', description: '< <= > >= used on something other than numbers or an ordered enum.' },
-  'type.not_writable': { severity: 'error', description: 'A set target is read-only (game variable with read access, cast field, param, result).' },
+  'type.not_writable': { severity: 'error', description: 'A set target is read-only (game variable with read access, entity field, param, result).' },
   'type.bad_operator': { severity: 'error', description: 'A set operator is not valid for the target type.' },
   'type.arity': { severity: 'error', description: 'A function is called with the wrong number of arguments.' },
   'expr.syntax': { severity: 'error', description: 'An expression does not parse.' },
   'expr.assignment': { severity: 'error', description: 'An expression contains an assignment operator; assignments belong in set actions.' },
-  'binding.missing': { severity: 'error', description: 'A required command argument, call parameter or role, or cast field is not given.' },
-  'binding.unknown': { severity: 'error', description: 'A command argument, call argument, cast field or scenario role is not declared.' },
+  'binding.missing': { severity: 'error', description: 'A required command argument, call parameter or role, or entity field is not given.' },
+  'binding.unknown': { severity: 'error', description: 'A command argument, call argument, entity field or scenario role is not declared.' },
 
   // ── checks, actions, includes ──
   'check.outcomes_mismatch': { severity: 'error', description: 'A Check node\'s outcomes are not exactly its model\'s outcomes.' },
@@ -87,12 +87,12 @@ export const CATALOG = {
 
   // ── partner and dispatch ──
   'partner.missing': { severity: 'error', description: 'A Call, Jump or include enters a conversation that declares a partner from one that declares none to pass on.' },
-  'partner.mismatch': { severity: 'error', description: 'A dispatch actor, or a partner passed on by a Call, Jump or include, is not of the declared partner type.' },
+  'partner.mismatch': { severity: 'error', description: 'A dispatch entity, or a partner passed on by a Call, Jump or include, is not of the declared partner type.' },
   'dispatch.topic': { severity: 'error', description: 'A topic conversation has a dispatch block; topics are called or included, never started at top level.' },
 
   // ── memory ──
   'memory.needs_partner': { severity: 'error', description: 'Per-partner memory is used with no partner declared: a per_partner conversation without a partner, or seen()/count() of a per-partner uid where no partner is declared.' },
-  'memory.bad_key': { severity: 'error', description: 'A scenario seen key does not fit its uid\'s memory: uid@<cast id> is only for a uid of a per_partner conversation, which needs it.' },
+  'memory.bad_key': { severity: 'error', description: 'A scenario seen key does not fit its uid\'s memory: uid@<entity id> is only for a uid of a per_partner conversation, which needs it.' },
 
   // ── flow ──
   'flow.missing_next': { severity: 'error', description: 'A node or row lacks the routing it needs; endings must be explicit.' },

@@ -14,7 +14,7 @@
  * typed nodes and never parses (spec §10.3.1). What is kept: the schema
  * minus docs (variable and function mocks stay, so Playtest runs from the
  * very pack a game ships; function mocks and check-model conditions are
- * compiled), the cast minus notes, and every conversation as a chunk whose
+ * compiled), the entities minus notes, and every conversation as a chunk whose
  * nodes are the source nodes minus notes, text and translator context.
  * Text goes to the source-locale string table, compiled. Layout files,
  * scenarios and tests are not built. The index adds address → uid, the
@@ -76,7 +76,7 @@ export function buildPack(project: Project, opts: BuildOptions = {}): BuildResul
         ...(auto ? { auto: Object.fromEntries(Object.entries(auto).map(([o, src]) => [o, compileExpression(src, env)])) } : {}),
       }
     }),
-    types: decls(project.schema.types, 'cast_type'),
+    types: decls(project.schema.types, 'entity_type'),
   }
 
   const chunks: Record<Uid, PackChunk> = {}
@@ -111,7 +111,7 @@ export function buildPack(project: Project, opts: BuildOptions = {}): BuildResul
       const when = dispatchWhen.get(c.conversation.file.uid)
       const d: PackDispatch = {
         conversation: c.conversation.file.uid,
-        ...(c.actor !== undefined ? { actor: c.actor } : {}),
+        ...(c.entity !== undefined ? { entity: c.entity } : {}),
         specificity: c.specificity,
         priority: c.priority,
         ...(when !== undefined ? { when } : {}),
@@ -127,8 +127,8 @@ export function buildPack(project: Project, opts: BuildOptions = {}): BuildResul
   ]
   for (const [u, c] of homes.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) uids[u] = c
 
-  const cast = Object.fromEntries([...project.cast.entries].map(([id, d]) =>
-    [id, compact(d.decl as unknown as JsonValue, { k: 'shape', shape: 'cast_entry' })])) as unknown as PackIndex['cast']
+  const entities = Object.fromEntries([...project.entities.entries].map(([id, d]) =>
+    [id, compact(d.decl as unknown as JsonValue, { k: 'shape', shape: 'entity' })])) as unknown as PackIndex['entities']
 
   const locale = project.config?.source_locale ?? 'en'
   const index: PackIndex = {
@@ -136,7 +136,7 @@ export function buildPack(project: Project, opts: BuildOptions = {}): BuildResul
     name: project.config?.name ?? '',
     source_locale: locale,
     locales: [locale],
-    schema, cast, conversations, dispatch, uids,
+    schema, entities, conversations, dispatch, uids,
   }
   return { ok: true, pack: { index, chunks, strings: { [locale]: strings } } }
 }

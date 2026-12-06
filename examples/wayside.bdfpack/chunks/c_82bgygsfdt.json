@@ -16,7 +16,7 @@
       "uid": "n_ht8pqkq8vt",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "marta"
       },
       "variants": [
@@ -113,7 +113,7 @@
           "cmd": "give_item",
           "args": {
             "item": {
-              "k": "actor",
+              "k": "entity",
               "id": "room_key"
             },
             "count": {
@@ -147,7 +147,7 @@
       "uid": "n_z7ab31hfwf",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "marta"
       },
       "variants": [
@@ -181,7 +181,7 @@
       "uid": "n_7255qh53kb",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "marta"
       },
       "variants": [

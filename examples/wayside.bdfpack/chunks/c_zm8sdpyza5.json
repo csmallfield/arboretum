@@ -11,7 +11,7 @@
       "uid": "n_50zywb4wjc",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "bryn"
       },
       "pick": "shuffle",
@@ -64,7 +64,7 @@
       "entry": "open",
       "args": {
         "merchant": {
-          "k": "actor",
+          "k": "entity",
           "id": "bryn"
         },
         "discount": {
@@ -73,9 +73,9 @@
             "k": "ge",
             "type": "enum",
             "a": {
-              "k": "actor_var",
+              "k": "entity_var",
               "of": {
-                "k": "actor",
+                "k": "entity",
                 "id": "bryn"
               },
               "name": "rep"
@@ -152,7 +152,7 @@
       "uid": "n_9kxnzcvext",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "bryn"
       },
       "variants": [
@@ -163,9 +163,9 @@
       "do": [
         {
           "set": {
-            "k": "actor_var",
+            "k": "entity_var",
             "of": {
-              "k": "actor",
+              "k": "entity",
               "id": "bryn"
             },
             "name": "rep"
@@ -184,7 +184,7 @@
       "uid": "n_dh0vsrr2xw",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "bryn"
       },
       "variants": [
@@ -195,9 +195,9 @@
       "do": [
         {
           "set": {
-            "k": "actor_var",
+            "k": "entity_var",
             "of": {
-              "k": "actor",
+              "k": "entity",
               "id": "bryn"
             },
             "name": "rep"
@@ -216,7 +216,7 @@
       "uid": "n_fd61n5kt09",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "bryn"
       },
       "variants": [
@@ -244,7 +244,7 @@
       "uid": "n_mh9znkq67n",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "bryn"
       },
       "variants": [
@@ -255,9 +255,9 @@
       "do": [
         {
           "set": {
-            "k": "actor_var",
+            "k": "entity_var",
             "of": {
-              "k": "actor",
+              "k": "entity",
               "id": "bryn"
             },
             "name": "rep"

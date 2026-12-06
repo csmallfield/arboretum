@@ -5,10 +5,10 @@
  * through the host. One key space for both kinds:
  *
  *   flag.met_piper     a global variable (its declared, dotted name)
- *   marta.rep          a per-actor variable: "<cast id>.<variable>"
+ *   marta.rep          a per-entity variable: "<entity id>.<variable>"
  *
  * A dialogue-owned variable that was never set reads as its starting value:
- * for a per-actor variable the actor's cast-entry override, else the
+ * for a per-entity variable the entity's own override, else the
  * declared default, else the type's zero value (a ref with no default has
  * none, and reading it fails). Only values that have been set are stored,
  * so a save carries only what play changed.
@@ -29,24 +29,24 @@ import type { Program } from './program'
 import type { VariableDecl, VariableScope } from './types'
 import { coerce, fromJson, toJson, zeroValue, type Value } from './value'
 
-/** What a storage key names: a global variable, or an actor's per-actor variable. */
+/** What a storage key names: a global variable, or an entity's per-entity variable. */
 export type VarRef =
   | { k: 'global'; key: string; decl: VariableDecl }
-  | { k: 'actor'; key: string; actor: string; variable: string; decl: VariableDecl }
+  | { k: 'entity'; key: string; entity: string; variable: string; decl: VariableDecl }
 
-/** What a storage key names, against a program's schema and cast. */
-export function varRef(program: Pick<Program, 'schema' | 'cast'>, key: string): VarRef | undefined {
+/** What a storage key names, against a program's schema and entities. */
+export function varRef(program: Pick<Program, 'schema' | 'entities'>, key: string): VarRef | undefined {
   const g = program.schema.variables.get(key)
   if (g) return { k: 'global', key, decl: g.decl }
   const dot = key.indexOf('.')
   if (dot < 0) return undefined
-  return actorVarRef(program, key.slice(0, dot), key.slice(dot + 1))
+  return entityVarRef(program, key.slice(0, dot), key.slice(dot + 1))
 }
 
-export function actorVarRef(program: Pick<Program, 'schema' | 'cast'>, actor: string, variable: string): VarRef | undefined {
-  const entry = program.cast.entries.get(actor)?.decl
+export function entityVarRef(program: Pick<Program, 'schema' | 'entities'>, entity: string, variable: string): VarRef | undefined {
+  const entry = program.entities.entries.get(entity)?.decl
   const decl = entry && program.schema.types.get(entry.type)?.decl.variables?.[variable]
-  return decl ? { k: 'actor', key: `${actor}.${variable}`, actor, variable, decl } : undefined
+  return decl ? { k: 'entity', key: `${entity}.${variable}`, entity, variable, decl } : undefined
 }
 
 export class Variables {
@@ -64,15 +64,15 @@ export class Variables {
     return varRef(this.program, key)
   }
 
-  actorRef(actor: string, variable: string): VarRef | undefined {
-    return actorVarRef(this.program, actor, variable)
+  entityRef(entity: string, variable: string): VarRef | undefined {
+    return entityVarRef(this.program, entity, variable)
   }
 
   read(r: VarRef): Value {
     const ty = this.program.type(r.decl.type)
     if (r.decl.owner === 'game') {
-      const j = this.host.getVariable(r.key)
-      const v = j === undefined ? null : fromJson(ty, j, this.program.schema, this.program.cast)
+      const j = r.k === 'entity' ? this.host.getEntityVariable(r.entity, r.variable) : this.host.getVariable(r.key)
+      const v = j === undefined ? null : fromJson(ty, j, this.program.schema, this.program.entities)
       if (!v) throw new EvalFailure('host.bad_value', `the game has no ${r.decl.type} value for "${r.key}" (got ${JSON.stringify(j)})`)
       return v
     }
@@ -85,21 +85,22 @@ export class Variables {
 
   /** The starting value of a dialogue-owned variable (override, default, zero). */
   start(r: VarRef): Value | null {
-    const { schema, cast } = this.program
+    const { schema, entities } = this.program
     const ty = this.program.type(r.decl.type)
-    const override = r.k === 'actor' ? cast.entries.get(r.actor)?.decl.variables?.[r.variable] : undefined
+    const override = r.k === 'entity' ? entities.entries.get(r.entity)?.decl.variables?.[r.variable] : undefined
     const literal = override ?? r.decl.default
-    if (literal !== undefined) return fromJson(ty, literal, schema, cast)
+    if (literal !== undefined) return fromJson(ty, literal, schema, entities)
     return zeroValue(ty, schema)
   }
 
   write(r: VarRef, v: Value): void {
     const ty = this.program.type(r.decl.type)
-    const c = coerce(ty, v, this.program.cast)
+    const c = coerce(ty, v, this.program.entities)
     if (!c) throw new EvalFailure('eval.type', `a ${v.t} cannot be stored in "${r.key}" (${r.decl.type})`)
     if (r.decl.owner === 'game') {
       if (r.decl.access !== 'read_write') throw new EvalFailure('state.not_writable', `"${r.key}" is a game variable with read access`)
-      this.host.setVariable(r.key, toJson(c))
+      if (r.k === 'entity') this.host.setEntityVariable(r.entity, r.variable, toJson(c))
+      else this.host.setVariable(r.key, toJson(c))
       return
     }
     this.values.set(r.key, c)
@@ -136,8 +137,8 @@ export class Variables {
       out.push([r.key, this.values.get(r.key) ?? this.start(r)])
     }
     for (const name of this.program.schema.variables.keys()) add(this.ref(name))
-    for (const [id, entry] of this.program.cast.entries) {
-      for (const v of Object.keys(this.program.schema.types.get(entry.decl.type)?.decl.variables ?? {})) add(this.actorRef(id, v))
+    for (const [id, entry] of this.program.entities.entries) {
+      for (const v of Object.keys(this.program.schema.types.get(entry.decl.type)?.decl.variables ?? {})) add(this.entityRef(id, v))
     }
     return out.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
   }

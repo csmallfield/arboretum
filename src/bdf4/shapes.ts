@@ -27,7 +27,7 @@
  */
 
 import type {
-  Action, Backdrop, CallNode, Case, CastEntry, CastFile, CastTypeDecl, CheckModelDecl, CheckNode,
+  Action, Backdrop, CallNode, Case, EntityDecl, EntitiesFile, EntityTypeDecl, CheckModelDecl, CheckNode,
   ChoiceNode, CommandDecl, ConversationFile, Dispatch, DoNode, EndNode, EnumDecl, FunctionDecl,
   IncludeRow, JumpNode, LayoutFile, LayoutNote, LineNode, NodeType, Option, ParamDecl, Position,
   ProjectFile, Scenario, SchemaFile, SelectNode, VariableDecl, Variant,
@@ -163,8 +163,8 @@ export const NODE_TYPES = Object.keys(NODE_SHAPES) as NodeType[]
 // ── every other kind ──
 
 export type ShapeName =
-  | 'project' | 'schema' | 'enum' | 'variable' | 'function' | 'command' | 'check_model' | 'cast_type'
-  | 'cast' | 'cast_entry' | 'conversation' | 'param' | 'dispatch' | 'variant' | 'option' | 'include'
+  | 'project' | 'schema' | 'enum' | 'variable' | 'function' | 'command' | 'check_model' | 'entity_type'
+  | 'entities' | 'entity' | 'conversation' | 'param' | 'dispatch' | 'variant' | 'option' | 'include'
   | 'case' | 'action' | 'layout' | 'position' | 'backdrop' | 'layout_note' | 'scenario'
 
 export const SHAPES: Record<ShapeName, readonly Member[]> = {
@@ -179,7 +179,7 @@ export const SHAPES: Record<ShapeName, readonly Member[]> = {
     { name: 'functions', field: { k: 'map', of: { k: 'shape', shape: 'function' }, keys: 'ident' } },
     { name: 'commands', field: { k: 'map', of: { k: 'shape', shape: 'command' }, keys: 'ident' } },
     { name: 'check_models', field: { k: 'map', of: { k: 'shape', shape: 'check_model' }, keys: 'ident' } },
-    { name: 'types', field: { k: 'map', of: { k: 'shape', shape: 'cast_type' }, keys: 'ident' } },
+    { name: 'types', field: { k: 'map', of: { k: 'shape', shape: 'entity_type' }, keys: 'ident' } },
   ]),
   enum: members<EnumDecl>()([
     { name: 'members', field: { k: 'array', of: { k: 'ident' }, nonEmpty: true }, required: true },
@@ -205,15 +205,15 @@ export const SHAPES: Record<ShapeName, readonly Member[]> = {
     { name: 'pass', field: STRING }, { name: 'fail', field: STRING },
     { name: 'auto', field: EXPR_MAP }, DOC,
   ]),
-  cast_type: members<CastTypeDecl>()([
+  entity_type: members<EntityTypeDecl>()([
     { name: 'speaks', field: BOOL }, { name: 'fields', field: TYPE_MAP },
     { name: 'variables', field: { k: 'map', of: { k: 'shape', shape: 'variable' }, keys: 'ident' } }, DOC,
   ]),
-  cast: members<CastFile>()([
+  entities: members<EntitiesFile>()([
     FORMAT, VERSION,
-    { name: 'cast', field: { k: 'map', of: { k: 'shape', shape: 'cast_entry' }, keys: 'ident' }, required: true },
+    { name: 'entities', field: { k: 'map', of: { k: 'shape', shape: 'entity' }, keys: 'ident' }, required: true },
   ]),
-  cast_entry: members<CastEntry>()([
+  entity: members<EntityDecl>()([
     { name: 'type', field: STRING, required: true }, { name: 'player', field: BOOL },
     { name: 'fields', field: { k: 'map', of: SCALAR, keys: 'ident' } },
     { name: 'variables', field: { k: 'map', of: SCALAR, keys: 'ident' } }, NOTE,
@@ -234,7 +234,7 @@ export const SHAPES: Record<ShapeName, readonly Member[]> = {
     { name: 'type', field: STRING, required: true }, { name: 'default', field: SCALAR }, DOC,
   ]),
   dispatch: members<Dispatch>()([
-    { name: 'actor', field: STRING },
+    { name: 'entity', field: STRING },
     { name: 'tags', field: { k: 'array', of: STRING, nonEmpty: true }, required: true },
     WHEN, { name: 'priority', field: INT },
   ]),

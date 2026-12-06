@@ -15,7 +15,7 @@
  *
  * Function calls are matched by a canonical key, `name(arg, …)`, with each
  * argument written as a literal of its declared type: strings quoted
- * ('text'), enum members as Enum.member, actors as cast ids, numbers as
+ * ('text'), enum members as Enum.member, entities as entity ids, numbers as
  * formatNumber prints them. A setup key written as source ("has_item(ledger)",
  * "greet(Rep.friend, 'hi')") is brought to the same form by canonicalCall()
  * — the only place a parser is used here (this is tooling: a port's
@@ -23,7 +23,7 @@
  * case in examples/wayside.expected.json is, and never parse).
  *
  * A Setup is a scenario's starting state (layout files, §12.1) without its
- * start: variables (dialogue- or game-owned, global or per-actor), function
+ * start: variables (dialogue- or game-owned, global or per-entity), function
  * results, seen uids and the random seed. playtest() makes a runtime and a
  * mock host from one.
  */
@@ -42,7 +42,7 @@ export interface Setup {
   variables?: Record<string, JsonScalar>
   /** a call written as source → its result */
   functions?: Record<string, JsonScalar>
-  /** memory keys: a uid, or uid@<cast id> for a uid of a per_partner conversation */
+  /** memory keys: a uid, or uid@<entity id> for a uid of a per_partner conversation */
   seen?: string[]
 }
 
@@ -80,6 +80,14 @@ export class MockHost implements HostProvider {
   setVariable(name: string, value: JsonScalar): void {
     this.values.set(name, value)
     this.writes.set(name, value)
+  }
+
+  getEntityVariable(entity: string, name: string): JsonScalar | undefined {
+    return this.getVariable(`${entity}.${name}`)
+  }
+
+  setEntityVariable(entity: string, name: string, value: JsonScalar): void {
+    this.setVariable(`${entity}.${name}`, value)
   }
 
   callFunction(name: string, args: JsonScalar[]): JsonScalar | undefined {
@@ -127,7 +135,7 @@ export class MockHost implements HostProvider {
     const parts: string[] = []
     for (const [i, j] of args.entries()) {
       const ty = this.program.type(params[i] ?? '?')
-      const v = fromJson(ty, j, this.program.schema, this.program.cast)
+      const v = fromJson(ty, j, this.program.schema, this.program.entities)
       if (!v) return undefined
       parts.push(literal(v))
     }
@@ -160,7 +168,7 @@ function literal(v: Value): string {
 /**
  * The canonical key of a call written as source, like "greet(Rep.friend, 'hi')", or undefined when it
  * is not a call of a declared function whose arguments are literals (numbers, strings, bools,
- * Enum.member, cast ids, pc) of the declared types.
+ * Enum.member, entity ids, pc) of the declared types.
  */
 export function canonicalCall(host: MockHost, source: string): string | undefined {
   const { program } = host
@@ -173,8 +181,8 @@ export function canonicalCall(host: MockHost, source: string): string | undefine
       case 'bool': return a.value
       case 'unary': return a.op === 'neg' && a.operand.k === 'number' ? -a.operand.value : undefined
       case 'name': {
-        if (a.name === 'pc') return program.cast.player ?? undefined
-        if (program.cast.entries.has(a.name)) return a.name
+        if (a.name === 'pc') return program.entities.player ?? undefined
+        if (program.entities.entries.has(a.name)) return a.name
         const [e, m, more] = a.name.split('.')
         return more === undefined && m !== undefined && program.enumIndex(e, m) >= 0 ? m : undefined
       }
@@ -186,16 +194,16 @@ export function canonicalCall(host: MockHost, source: string): string | undefine
   return host.callKey(p.expr.callee, args as JsonScalar[])
 }
 
-/** An environment for constant expressions (function mocks): literals, enum members and actors only. */
+/** An environment for constant expressions (function mocks): literals, enum members and entities only. */
 function constEnv(program: Program): EvalEnv {
   const none = (what: string) => (): never => { throw new EvalFailure('eval.unresolved', `a constant expression cannot read ${what}`) }
   return {
-    actor: a => {
-      if (a.k === 'pc' && program.cast.player) return program.cast.player
-      if (a.k === 'actor' && program.cast.entries.has(a.id)) return a.id
-      throw new EvalFailure('eval.unresolved', 'a constant expression names no such actor')
+    entity: a => {
+      if (a.k === 'pc' && program.entities.player) return program.entities.player
+      if (a.k === 'entity' && program.entities.entries.has(a.id)) return a.id
+      throw new EvalFailure('eval.unresolved', 'a constant expression names no such entity')
     },
-    variable: none('variables'), actorVariable: none('variables'), field: none('fields'), param: none('params'),
+    variable: none('variables'), entityVariable: none('variables'), field: none('fields'), param: none('params'),
     result: none('result'), local: none('locals'), call: none('functions'), random: none('random'),
     count: () => 0,
     enumIndex: (e, m) => program.enumIndex(e, m),
@@ -212,7 +220,7 @@ export function applySetup(rt: Runtime, host: MockHost, setup: Setup): string[] 
   for (const [key, value] of Object.entries(setup.variables ?? {})) {
     const r = varRef(rt.program, key)
     if (r?.decl.owner === 'game') {
-      if (fromJson(rt.program.type(r.decl.type), value, rt.program.schema, rt.program.cast)) host.values.set(r.key, value)
+      if (fromJson(rt.program.type(r.decl.type), value, rt.program.schema, rt.program.entities)) host.values.set(r.key, value)
       else problems.push(key)
     } else if (!rt.setVariable(key, value)) problems.push(key)
   }

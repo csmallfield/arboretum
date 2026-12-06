@@ -46,7 +46,7 @@
  */
 
 import { failOutcome, modelOutcome, rollDice } from './check'
-import type { CActor, CRoot, CTarget, Memory } from './compiled'
+import type { CEntity, CRoot, CTarget, Memory } from './compiled'
 import { evalGate, evalValue, EvalFailure, type EvalEnv, type Report } from './eval'
 import type { CheckStep, CommandCall, EndStep, HostProvider, LineStep, OptionsStep, Step, TraceEvent } from './host'
 import type { PackChunk, PackNode, PackOption } from './pack'
@@ -81,9 +81,9 @@ export interface StartOptions {
   entry?: string
   /** or any node of the conversation (scenarios) */
   node?: Uid
-  /** the cast id the conversation is with */
+  /** the entity id the conversation is with */
   partner?: string
-  /** role → cast id */
+  /** role → entity id */
   roles?: Record<string, string>
   /** param → value */
   args?: Record<string, JsonScalar>
@@ -195,13 +195,13 @@ export class Runtime {
     const frame = this.newFrame(conv, opts.partner)
     for (const [role, id] of Object.entries(opts.roles ?? {})) {
       if (!conv.roleNames.has(role)) this.error('input.invalid', `${conv.chunk.address} has no role "${role}"`)
-      else if (!this.program.cast.entries.has(id)) this.error('state.unknown_actor', `no cast entry "${id}"`)
+      else if (!this.program.entities.entries.has(id)) this.error('state.unknown_entity', `no entity "${id}"`)
       else frame.roles[role] = id
     }
     for (const role of conv.roleNames) if (frame.roles[role] === undefined) this.error('input.invalid', `role "${role}" of ${conv.chunk.address} is not bound`)
     for (const [name, j] of Object.entries(opts.args ?? {})) {
       const decl = conv.chunk.params?.[name]
-      const v = decl ? fromJson(this.program.type(decl.type), j, this.program.schema, this.program.cast) : null
+      const v = decl ? fromJson(this.program.type(decl.type), j, this.program.schema, this.program.entities) : null
       if (v) frame.params[name] = v
       else this.error('input.invalid', `"${name}" is not a param of ${conv.chunk.address}, or ${JSON.stringify(j)} does not fit it`)
     }
@@ -221,8 +221,8 @@ export class Runtime {
     if (c.kind === 'topic') return `${c.address} is a topic; call or include it instead`
     if (c.partner === undefined) return undefined
     if (partner === undefined) return `${c.address} needs a ${c.partner} partner`
-    const type = this.program.cast.entries.get(partner)?.decl.type
-    if (type !== c.partner) return `${c.address} needs a ${c.partner} partner; "${partner}" is ${type === undefined ? 'not in the cast' : `a ${type}`}`
+    const type = this.program.entities.entries.get(partner)?.decl.type
+    if (type !== c.partner) return `${c.address} needs a ${c.partner} partner; "${partner}" is ${type === undefined ? 'not an entity' : `a ${type}`}`
     return undefined
   }
 
@@ -289,14 +289,14 @@ export class Runtime {
     return this.run()
   }
 
-  /** The best dispatch candidate for an actor and tag (§8), or null. Touches no conversation chunk. */
-  find(actor: string, tag: string): FindResult | null {
-    const entry = this.program.cast.entries.get(actor)?.decl
-    if (!entry) { this.error('state.unknown_actor', `no cast entry "${actor}"`); return null }
+  /** The best dispatch candidate for an entity and tag (§8), or null. Touches no conversation chunk. */
+  find(entity: string, tag: string): FindResult | null {
+    const entry = this.program.entities.entries.get(entity)?.decl
+    if (!entry) { this.error('state.unknown_entity', `no entity "${entity}"`); return null }
     for (const c of this.program.index.dispatch[tag] ?? []) {
-      if (c.actor !== undefined && c.actor !== actor && c.actor !== entry.type) continue
+      if (c.entity !== undefined && c.entity !== entity && c.entity !== entry.type) continue
       if (c.when !== undefined) {
-        const ctx: Ctx = { frame: { node: c.conversation, partner: actor, roles: {}, params: {} } }
+        const ctx: Ctx = { frame: { node: c.conversation, partner: entity, roles: {}, params: {} } }
         if (!evalGate(c.when, this.env(ctx), this.reporter(c.conversation))) continue
       }
       return { conversation: this.program.addressOf(c.conversation) ?? c.conversation, uid: c.conversation }
@@ -305,7 +305,7 @@ export class Runtime {
   }
 
   /**
-   * Run a bark (§7): find(actor, tag), then play the conversation to its end
+   * Run a bark (§7): find(entity, tag), then play the conversation to its end
    * without entering dialogue mode, collecting its lines. A running dialogue
    * is left untouched, its run-scope variables included: the bark runs with
    * a fresh, private run scope that is discarded when it ends. A bark plays
@@ -315,14 +315,14 @@ export class Runtime {
    * (the blocking command is not delivered). Deferred commands queued by
    * the bark are delivered when it ends; the host is not told it ended.
    */
-  bark(actor: string, tag: string, onLine?: (line: LineStep) => void): BarkResult | null {
-    const found = this.find(actor, tag)
+  bark(entity: string, tag: string, onLine?: (line: LineStep) => void): BarkResult | null {
+    const found = this.find(entity, tag)
     if (!found) return null
     const conv = this.program.conversation(found.uid)
     if (!conv) return null
     const saved = { stack: this.stack, step: this.step, deferred: this.deferred }
     const run = this.vars.takeRun()
-    this.stack = [{ ...this.newFrame(conv, actor), node: conv.chunk.entries.start }]
+    this.stack = [{ ...this.newFrame(conv, entity), node: conv.chunk.entries.start }]
     this.deferred = []
     this.barking = true
     const lines: LineStep[] = []
@@ -345,13 +345,13 @@ export class Runtime {
   setVariable(key: string, value: JsonScalar): boolean {
     const r = this.vars.ref(key)
     if (!r || r.decl.owner === 'game') return false
-    const v = fromJson(this.program.type(r.decl.type), value, this.program.schema, this.program.cast)
+    const v = fromJson(this.program.type(r.decl.type), value, this.program.schema, this.program.entities)
     if (!v) return false
     this.vars.values.set(r.key, v)
     return true
   }
 
-  /** Mark a memory key (a uid, or uid@<cast id> for per-partner memory) as seen (scenario setup). */
+  /** Mark a memory key (a uid, or uid@<entity id> for per-partner memory) as seen (scenario setup). */
   markSeen(key: string, times = 1): void {
     this.seen.set(key, (this.seen.get(key) ?? 0) + times)
   }
@@ -559,7 +559,7 @@ export class Runtime {
     if (partner !== undefined) {
       const v = evalValue(partner, this.env(ctx), report)
       const type = target.chunk.partner
-      handed = v?.t === 'ref' && (type === undefined || this.program.cast.entries.get(v.v)?.decl.type === type) ? v.v : undefined
+      handed = v?.t === 'ref' && (type === undefined || this.program.entities.entries.get(v.v)?.decl.type === type) ? v.v : undefined
       if (v && handed === undefined) this.error('eval.type', `the partner handed to ${target.chunk.address} is not a ${type}`, at)
     }
     const frame = this.newFrame(target, handed)
@@ -571,7 +571,7 @@ export class Runtime {
       }
       const decl = target.chunk.params?.[name]
       if (!decl) { this.error('eval.unresolved', `${target.chunk.address} has no param or role "${name}"`, at); continue }
-      const c = v && coerce(this.program.type(decl.type), v, this.program.cast)
+      const c = v && coerce(this.program.type(decl.type), v, this.program.entities)
       const fallback = this.paramDefault(target.chunk, name)
       if (c) frame.params[name] = c
       else if (fallback) frame.params[name] = fallback
@@ -644,7 +644,7 @@ export class Runtime {
         if (!v) break
         const step: LineStep = {
           kind: 'line', conversation: f.conversation, node: node.uid, uid: v.uid,
-          speaker: this.actorOrNull({ frame: f, conv }, node.speaker, node.uid),
+          speaker: this.entityOrNull({ frame: f, conv }, node.speaker, node.uid),
           text: this.text({ frame: f, conv }, v.uid),
           ...(v.direction !== undefined ? { direction: v.direction } : {}),
           tags: [...(node.tags ?? []), ...(v.tags ?? [])],
@@ -689,7 +689,7 @@ export class Runtime {
     if (!t) { this.error('flow.missing_node', `no text for line ${lineUid}`, lineUid); return '' }
     return renderText(t, {
       env: this.env(ctx), report: this.reporter(lineUid), plural: this.opts.plural ?? englishPlural,
-      schema: this.program.schema, cast: this.program.cast,
+      schema: this.program.schema, entities: this.program.entities,
     })
   }
 
@@ -712,7 +712,7 @@ export class Runtime {
   private varRef(ctx: Ctx, t: CTarget | undefined): VarRef {
     let vr: VarRef | undefined
     if (t?.k === 'var' || t?.k === 'game') vr = this.vars.ref(t.name)
-    else if (t?.k === 'actor_var' || t?.k === 'actor_game') vr = this.vars.actorRef(this.actor(ctx, t.of), t.name)
+    else if (t?.k === 'entity_var' || t?.k === 'entity_game') vr = this.vars.entityRef(this.entity(ctx, t.of), t.name)
     if (!vr) throw new EvalFailure('state.not_writable', 'the set target is not a variable')
     return vr
   }
@@ -725,7 +725,7 @@ export class Runtime {
       const v = evalValue(expr, this.env(ctx), this.reporter(at))
       if (v === undefined) return null
       const type = decl.args?.[name]
-      const c = type === undefined ? null : coerce(this.program.type(type), v, this.program.cast)
+      const c = type === undefined ? null : coerce(this.program.type(type), v, this.program.entities)
       if (!c) { this.error('eval.type', `argument "${name}" of ${cmd} does not fit its type`, at); return null }
       out[name] = c.v
     }
@@ -766,23 +766,23 @@ export class Runtime {
   // ───────────────────────── evaluation ─────────────────────────
 
   private env(ctx: Ctx): EvalEnv {
-    const { schema, cast } = this.program
+    const { schema, entities } = this.program
     return {
-      actor: a => this.actor(ctx, a),
+      entity: a => this.entity(ctx, a),
       variable: name => {
         const vr = this.vars.ref(name)
         if (!vr) throw new EvalFailure('eval.unresolved', `no variable "${name}"`)
         return this.vars.read(vr)
       },
-      actorVariable: (id, name) => {
-        const vr = this.vars.actorRef(id, name)
+      entityVariable: (id, name) => {
+        const vr = this.vars.entityRef(id, name)
         if (!vr) throw new EvalFailure('eval.unresolved', `${id} has no variable "${name}"`)
         return this.vars.read(vr)
       },
       field: (id, name) => {
-        const entry = cast.entries.get(id)?.decl
+        const entry = entities.entries.get(id)?.decl
         const type = entry && schema.types.get(entry.type)?.decl.fields?.[name]
-        const v = type === undefined ? null : fromJson(this.program.type(type), entry?.fields?.[name], schema, cast)
+        const v = type === undefined ? null : fromJson(this.program.type(type), entry?.fields?.[name], schema, entities)
         if (!v) throw new EvalFailure('eval.unresolved', `${id} has no field "${name}"`)
         return v
       },
@@ -804,7 +804,7 @@ export class Runtime {
         const decl = schema.functions.get(name)?.decl
         if (!decl) throw new EvalFailure('eval.unresolved', `no function "${name}"`)
         const j = this.host.callFunction(name, args.map(a => a.v))
-        const v = j === undefined ? null : fromJson(this.program.type(decl.returns), j, schema, cast)
+        const v = j === undefined ? null : fromJson(this.program.type(decl.returns), j, schema, entities)
         if (!v) throw new EvalFailure('host.bad_value', `${name}() returned ${JSON.stringify(j)}, not a ${decl.returns}`)
         return v
       },
@@ -816,7 +816,7 @@ export class Runtime {
 
   /**
    * The memory key (§10.7) every count, once, check result and pick state is kept under: the uid
-   * itself, or uid@<partner cast id> when the owning conversation's memory is per_partner. Without a
+   * itself, or uid@<partner entity id> when the owning conversation's memory is per_partner. Without a
    * partner (a stale pack) per-partner memory falls back to the global key, with a runtime error.
    */
   memoryKey(uid: Uid, memory: Memory, partner: string | undefined): string {
@@ -831,8 +831,8 @@ export class Runtime {
     return this.memoryKey(uid, this.program.conversation(conversation)?.chunk.memory ?? 'global', partner)
   }
 
-  /** The cast id an actor node names here: a role, partner, pc or a cast id. Throws EvalFailure. */
-  private actor(ctx: Ctx, a: CActor): string {
+  /** The entity id an entity node names here: a role, partner, pc or an entity id. Throws EvalFailure. */
+  private entity(ctx: Ctx, a: CEntity): string {
     switch (a.k) {
       case 'role': {
         const id = ctx.frame.roles[a.name]
@@ -843,18 +843,18 @@ export class Runtime {
         if (ctx.frame.partner === undefined) throw new EvalFailure('state.unbound', 'no partner was given')
         return ctx.frame.partner
       case 'pc':
-        if (this.program.cast.player === null) throw new EvalFailure('state.unbound', 'the cast has no player')
-        return this.program.cast.player
-      case 'actor':
-        if (!this.program.cast.entries.has(a.id)) throw new EvalFailure('state.unknown_actor', `no cast entry "${a.id}"`)
+        if (this.program.entities.player === null) throw new EvalFailure('state.unbound', 'there is no player entity')
+        return this.program.entities.player
+      case 'entity':
+        if (!this.program.entities.entries.has(a.id)) throw new EvalFailure('state.unknown_entity', `no entity "${a.id}"`)
         return a.id
     }
-    throw new EvalFailure('eval.unresolved', 'not an actor')
+    throw new EvalFailure('eval.unresolved', 'not an entity')
   }
 
-  private actorOrNull(ctx: Ctx, head: CActor, at: Uid): string | null {
+  private entityOrNull(ctx: Ctx, head: CEntity, at: Uid): string | null {
     try {
-      return this.actor(ctx, head)
+      return this.entity(ctx, head)
     } catch (e) {
       if (!(e instanceof EvalFailure)) throw e
       this.error(e.code, e.message, at)
@@ -866,7 +866,7 @@ export class Runtime {
     const decl = chunk.params?.[name]
     if (!decl) return undefined
     const ty = this.program.type(decl.type)
-    return (decl.default !== undefined ? fromJson(ty, decl.default, this.program.schema, this.program.cast) : zeroValue(ty, this.program.schema)) ?? undefined
+    return (decl.default !== undefined ? fromJson(ty, decl.default, this.program.schema, this.program.entities) : zeroValue(ty, this.program.schema)) ?? undefined
   }
 
   // ───────────────────────── helpers ─────────────────────────
@@ -883,8 +883,8 @@ export class Runtime {
   }
 
   private newFrame(conv: LoadedChunk, partner: string | undefined): Frame {
-    if (partner !== undefined && !this.program.cast.entries.has(partner)) {
-      this.error('state.unknown_actor', `no cast entry "${partner}" for partner`)
+    if (partner !== undefined && !this.program.entities.entries.has(partner)) {
+      this.error('state.unknown_entity', `no entity "${partner}" for partner`)
       partner = undefined
     }
     return { conversation: conv.chunk.uid, node: '', phase: 'enter', ...(partner !== undefined ? { partner } : {}), roles: {}, params: {} }

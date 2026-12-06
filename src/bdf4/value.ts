@@ -9,9 +9,9 @@
  *
  *   bool  int  float  string     as their names say
  *   enum                         the member name, with its enum
- *   ref                          a cast id
+ *   ref                          an entity id
  *
- * At every boundary — defaults, cast fields and overrides, host values,
+ * At every boundary — defaults, entity fields and overrides, host values,
  * save blobs, scenario setups — values are JSON scalars (spec §16 #15) and
  * are converted here against a declared type: fromJson() refuses a value
  * that does not fit, coerce() is the single widening rule (int → float).
@@ -21,7 +21,7 @@
  * 2.0 → "2"), as JavaScript's Number#toString writes it; -0 prints "0".
  */
 
-import type { CastView, Ty, TypeSchema } from './ty'
+import type { EntityView, Ty, TypeSchema } from './ty'
 import type { JsonScalar } from './types'
 
 export type Value =
@@ -45,10 +45,10 @@ export function isNum(v: Value): v is { t: 'int' | 'float'; v: number } {
 
 /**
  * A JSON literal as a value of the declared type, or null when it does not
- * fit (wrong JSON type, non-integer int, unknown enum member, unknown cast id
- * or a cast id of another type).
+ * fit (wrong JSON type, non-integer int, unknown enum member, unknown entity id
+ * or an entity id of another type).
  */
-export function fromJson(ty: Ty, j: unknown, schema: TypeSchema, cast: CastView): Value | null {
+export function fromJson(ty: Ty, j: unknown, schema: TypeSchema, entities: EntityView): Value | null {
   switch (ty.k) {
     case 'bool': return typeof j === 'boolean' ? bool(j) : null
     case 'int': return typeof j === 'number' && Number.isInteger(j) ? int(j) : null
@@ -57,7 +57,7 @@ export function fromJson(ty: Ty, j: unknown, schema: TypeSchema, cast: CastView)
     case 'enum':
       return typeof j === 'string' && (schema.enums.get(ty.name)?.decl.members ?? []).includes(j) ? { t: 'enum', e: ty.name, v: j } : null
     case 'ref':
-      return typeof j === 'string' && cast.entries.get(j)?.decl.type === ty.castType ? ref(j) : null
+      return typeof j === 'string' && entities.entries.get(j)?.decl.type === ty.entityType ? ref(j) : null
     case 'unknown': return null
   }
 }
@@ -66,7 +66,7 @@ export function toJson(v: Value): JsonScalar {
   return v.v
 }
 
-/** The zero value of a type (§16 #16); refs have none ("no actor"). */
+/** The zero value of a type (§16 #16); refs have none ("no entity"). */
 export function zeroValue(ty: Ty, schema: TypeSchema): Value | null {
   switch (ty.k) {
     case 'bool': return bool(false)
@@ -85,13 +85,13 @@ export function zeroValue(ty: Ty, schema: TypeSchema): Value | null {
  * A value as the declared type for storage or binding: int widens to float,
  * everything else must already match. null when it does not fit.
  */
-export function coerce(ty: Ty, v: Value, cast: CastView): Value | null {
+export function coerce(ty: Ty, v: Value, entities: EntityView): Value | null {
   switch (ty.k) {
     case 'float': return isNum(v) ? float(v.v) : null
     case 'int': return v.t === 'int' ? v : null
     case 'bool': case 'string': return v.t === ty.k ? v : null
     case 'enum': return v.t === 'enum' && v.e === ty.name ? v : null
-    case 'ref': return v.t === 'ref' && cast.entries.get(v.v)?.decl.type === ty.castType ? v : null
+    case 'ref': return v.t === 'ref' && entities.entries.get(v.v)?.decl.type === ty.entityType ? v : null
     case 'unknown': return null
   }
 }
@@ -108,7 +108,7 @@ export function formatNumber(n: number): string {
   return n === 0 ? '0' : String(n)
 }
 
-/** A value as transcripts and save dumps print it: refs as cast ids, enums as member names. */
+/** A value as transcripts and save dumps print it: refs as entity ids, enums as member names. */
 export function formatValue(v: Value): string {
   switch (v.t) {
     case 'int': case 'float': return formatNumber(v.v)

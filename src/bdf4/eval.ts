@@ -44,7 +44,7 @@
  * others are the callers' handling of an undefined evalValue().
  */
 
-import type { CActor, CExpr, Memory, NumType } from './compiled'
+import type { CEntity, CExpr, Memory, NumType } from './compiled'
 import type { RuntimeErrorCode } from './runtime-errors'
 import { bool, float, int, isNum, ref, sameValue, str, type Value } from './value'
 
@@ -60,12 +60,12 @@ export class EvalFailure {
 
 /** Where state comes from; each method throws EvalFailure when it has no value. */
 export interface EvalEnv {
-  /** the cast id an actor node names here */
-  actor(a: CActor): string
+  /** the entity id an entity node names here */
+  entity(a: CEntity): string
   /** a global variable; `game` says the compiled node read it through the host */
   variable(name: string, game: boolean): Value
-  /** a per-actor variable of a cast id */
-  actorVariable(id: string, name: string, game: boolean): Value
+  /** a per-entity variable of an entity id */
+  entityVariable(id: string, name: string, game: boolean): Value
   field(id: string, name: string): Value
   param(name: string): Value
   result(): Value
@@ -114,10 +114,10 @@ export function evaluate(e: CExpr, env: EvalEnv): Value {
     case 'bool': return bool(e.v)
     case 'str': return str(e.v)
     case 'enum': return { t: 'enum', e: e.enum, v: e.member }
-    case 'actor': case 'role': case 'partner': case 'pc': return ref(env.actor(e))
+    case 'entity': case 'role': case 'partner': case 'pc': return ref(env.entity(e))
     case 'var': case 'game': return env.variable(e.name, e.k === 'game')
-    case 'actor_var': case 'actor_game': return env.actorVariable(env.actor(e.of), e.name, e.k === 'actor_game')
-    case 'field': return env.field(env.actor(e.of), e.name)
+    case 'entity_var': case 'entity_game': return env.entityVariable(env.entity(e.of), e.name, e.k === 'entity_game')
+    case 'field': return env.field(env.entity(e.of), e.name)
     case 'param': return env.param(e.name)
     case 'result': return env.result()
     case 'local': return env.local(e.name)

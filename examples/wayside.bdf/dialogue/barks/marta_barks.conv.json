@@ -5,7 +5,7 @@
   "title": "Marta, busy",
   "kind": "bark",
   "dispatch": {
-    "actor": "marta",
+    "entity": "marta",
     "tags": [
       "bark"
     ],

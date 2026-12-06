@@ -7,7 +7,7 @@ import type { DiagnosticCode } from '../diagnostics'
 import { parseExpr, type Expr } from '../expr'
 import { T, type Declared, type Scope, type Ty } from '../scope'
 import { checkExpr } from '../typecheck'
-import type { CastEntry, CastTypeDecl, CheckModelDecl, CommandDecl, EnumDecl, FunctionDecl, VariableDecl } from '../types'
+import type { EntityDecl, EntityTypeDecl, CheckModelDecl, CommandDecl, EnumDecl, FunctionDecl, VariableDecl } from '../types'
 
 const d = <X>(decl: X): Declared<X> => ({ decl, file: 'schema/test.schema.json', path: '' })
 const map = <X>(o: Record<string, X>) => new Map(Object.entries(o).map(([k, v]) => [k, d(v)]))
@@ -23,13 +23,13 @@ function scope(over: Partial<Scope> = {}): Scope {
       functions: map<FunctionDecl>({ has_item: { args: { item: 'ref:Item' }, returns: 'bool' }, dist: { args: { to: 'ref:Person', scale: 'float' }, returns: 'float' } }),
       commands: map<CommandDecl>({}),
       checkModels: map<CheckModelDecl>({}),
-      types: map<CastTypeDecl>({
+      types: map<EntityTypeDecl>({
         Person: { speaks: true, fields: { name: 'string' }, variables: { rep: { type: 'Rep' } } },
         Item: { fields: { name: 'string' } },
       }),
     },
-    cast: {
-      entries: map<CastEntry>({ hero: { type: 'Person', player: true }, ann: { type: 'Person' }, key: { type: 'Item' } }),
+    entities: {
+      entries: map<EntityDecl>({ hero: { type: 'Person', player: true }, ann: { type: 'Person' }, key: { type: 'Item' } }),
       player: 'hero',
     },
     roles: new Map([['merchant', 'Person']]),
@@ -44,7 +44,7 @@ function scope(over: Partial<Scope> = {}): Scope {
 const typeOf = (src: string, s = scope()) => {
   const r = checkExpr(src, s)
   expect(r.diagnostics, src).toEqual([])
-  return r.type.k === 'enum' ? `enum:${r.type.name}` : r.type.k === 'ref' ? `ref:${r.type.castType}` : r.type.k
+  return r.type.k === 'enum' ? `enum:${r.type.name}` : r.type.k === 'ref' ? `ref:${r.type.entityType}` : r.type.k
 }
 const codes = (src: string, s = scope()): DiagnosticCode[] => checkExpr(src, s).diagnostics.map(x => x.code)
 
@@ -113,7 +113,7 @@ describe('type checker', () => {
     expect(typeOf('flag.met ? 1 : 2.5')).toBe('float')
   })
 
-  it('resolves actors, per-actor variables, fields, params and result', () => {
+  it('resolves entities, per-entity variables, fields, params and result', () => {
     expect(typeOf('ann')).toBe('ref:Person')
     expect(typeOf('ann.rep >= Rep.mid')).toBe('bool')
     expect(typeOf('pc.name')).toBe('string')
@@ -173,6 +173,6 @@ describe('type checker', () => {
 
   it('records name resolutions for a later evaluator', () => {
     const r = checkExpr('ann.rep >= Rep.mid', scope())
-    expect([...r.names.values()].map(x => x.k)).toEqual(['actor_variable', 'enum_member'])
+    expect([...r.names.values()].map(x => x.k)).toEqual(['entity_variable', 'enum_member'])
   })
 })

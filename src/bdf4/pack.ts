@@ -4,7 +4,7 @@
  * A pack is what `buildPack` (build.ts) compiles a project into and what the
  * runtime runs from. It is plain JSON, written as files:
  *
- *   index.json                      PackIndex: the schema's runtime subset, the cast,
+ *   index.json                      PackIndex: the schema's runtime subset, the entities,
  *                                   address → conversation uid, the dispatch index
  *                                   (candidates pre-sorted), node/line uid → conversation uid
  *   chunks/<conversation uid>.json  PackChunk: one conversation, its nodes with every
@@ -23,9 +23,9 @@
  * `src`, which runtimes ignore.
  */
 
-import type { CActor, CRoot, CTarget, CText, Memory } from './compiled'
+import type { CEntity, CRoot, CTarget, CText, Memory } from './compiled'
 import type {
-  CastTypeDecl, CommandDecl, ConversationKind, EnumDecl, JsonScalar, Pick, Retry, TypeName, Uid, VariableDecl,
+  EntityTypeDecl, CommandDecl, ConversationKind, EnumDecl, JsonScalar, Pick, Retry, TypeName, Uid, VariableDecl,
 } from './types'
 
 export const PACK_FORMAT = 'bdf-pack'
@@ -54,10 +54,10 @@ export interface PackSchema {
   functions: Record<string, PackFunction>
   commands: Record<string, CommandDecl>
   check_models: Record<string, PackCheckModel>
-  types: Record<string, CastTypeDecl>
+  types: Record<string, EntityTypeDecl>
 }
 
-export interface PackCastEntry {
+export interface PackEntity {
   type: string
   player?: boolean
   fields?: Record<string, JsonScalar>
@@ -66,11 +66,11 @@ export interface PackCastEntry {
 
 export interface PackDispatch {
   conversation: Uid
-  /** cast id, cast type, or absent (any actor) */
-  actor?: string
-  specificity: 'cast' | 'type' | 'any'
+  /** entity id, entity type, or absent (any entity) */
+  entity?: string
+  specificity: 'entity' | 'type' | 'any'
   priority: number
-  /** compiled; partner is the queried actor */
+  /** compiled; partner is the queried entity */
   when?: CRoot
 }
 
@@ -82,7 +82,7 @@ export interface PackIndex {
   /** locales with a strings folder in this pack */
   locales: string[]
   schema: PackSchema
-  cast: Record<string, PackCastEntry>
+  entities: Record<string, PackEntity>
   /** conversation address → uid, sorted by address */
   conversations: Record<string, Uid>
   /** tag → candidates, best first (priority, then specificity, then address) */
@@ -113,7 +113,7 @@ export interface PackInclude { include: string; when?: CRoot }
 export interface PackCase { when?: CRoot; weight?: number; next?: Uid }
 
 export type PackNode =
-  | PackNodeBase & { type: 'line'; speaker: CActor; pick?: Pick; variants: PackVariant[]; next?: Uid }
+  | PackNodeBase & { type: 'line'; speaker: CEntity; pick?: Pick; variants: PackVariant[]; next?: Uid }
   | PackNodeBase & { type: 'choice'; options: (PackOption | PackInclude)[]; otherwise?: Uid }
   | PackNodeBase & { type: 'do'; next?: Uid }
   | PackNodeBase & { type: 'select'; pick?: Pick; cases: PackCase[] }
@@ -126,7 +126,7 @@ export interface PackChunk {
   uid: Uid
   address: string
   kind: ConversationKind
-  /** the declared cast type of `partner` (§7), when the conversation declares one */
+  /** the declared entity type of `partner` (§7), when the conversation declares one */
   partner?: string
   /** present (per_partner) only when not global */
   memory?: Exclude<Memory, 'global'>

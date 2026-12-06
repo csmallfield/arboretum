@@ -12,7 +12,7 @@
  *      report format.not_canonical if they differ;
  *   4. check format/version and structure (structure.ts), keeping what is
  *      sound;
- *   5. merge every schema file and every cast file — a name declared twice
+ *   5. merge every schema file and every entities file — a name declared twice
  *      is decl.duplicate naming both files;
  *   6. attach each layout file to its sibling conversation;
  *   7. build the indexes (indexes.ts).
@@ -28,9 +28,9 @@ import type { BdfFs } from './fs'
 import { buildIndex } from './indexes'
 import { isJsonObject, parseJson } from './json'
 import type { LoadedConversation, Project, SourceFile } from './model'
-import type { CastView, Declared, SchemaView } from './scope'
+import type { EntityView, Declared, SchemaView } from './scope'
 import { checkField, type StructureContext } from './structure'
-import type { CastEntry, CastFile, ConversationFile, LayoutFile, ProjectFile, SchemaFile } from './types'
+import type { EntityDecl, EntitiesFile, ConversationFile, LayoutFile, ProjectFile, SchemaFile } from './types'
 
 interface Parsed { file: SourceFile; value: unknown; dropped: Set<string>; clean: boolean }
 
@@ -60,7 +60,7 @@ export function loadProject(fs: BdfFs): Project {
   if (!files.has(PROJECT_FILE)) diagnostics.push(diag('file.missing_project', 'the project has no project.json', { file: PROJECT_FILE }))
 
   const schema = mergeSchema(parsed.filter(p => p.file.kind === 'schema'), diagnostics)
-  const cast = mergeCast(parsed.filter(p => p.file.kind === 'cast'), diagnostics)
+  const entities = mergeEntities(parsed.filter(p => p.file.kind === 'entities'), diagnostics)
 
   const layouts = new Map<string, Parsed>()
   for (const p of parsed.filter(q => q.file.kind === 'layout')) layouts.set(conversationPathForLayout(p.file.path), p)
@@ -84,7 +84,7 @@ export function loadProject(fs: BdfFs): Project {
   }
   conversations.sort((a, b) => (a.address < b.address ? -1 : a.address > b.address ? 1 : 0))
 
-  const partial = { files, config, schema, cast, conversations, diagnostics }
+  const partial = { files, config, schema, entities, conversations, diagnostics }
   return { ...partial, index: buildIndex(partial) }
 }
 
@@ -133,14 +133,14 @@ function mergeSchema(files: Parsed[], out: Diagnostic[]): SchemaView {
   return merged as SchemaView
 }
 
-function mergeCast(files: Parsed[], out: Diagnostic[]): CastView {
-  const entries = new Map<string, Declared<CastEntry>>()
+function mergeEntities(files: Parsed[], out: Diagnostic[]): EntityView {
+  const entries = new Map<string, Declared<EntityDecl>>()
   let player: string | null = null
   for (const p of files) {
-    for (const [id, entry] of Object.entries((p.value as CastFile).cast)) {
-      const path = at('cast', id)
+    for (const [id, entry] of Object.entries((p.value as EntitiesFile).entities)) {
+      const path = at('entities', id)
       const first = entries.get(id)
-      if (first) { out.push(diag('decl.duplicate', `cast id "${id}" is declared in ${first.file} and again in ${p.file.path}`, { file: p.file.path, path })); continue }
+      if (first) { out.push(diag('decl.duplicate', `entity id "${id}" is declared in ${first.file} and again in ${p.file.path}`, { file: p.file.path, path })); continue }
       entries.set(id, { decl: entry, file: p.file.path, path })
       if (entry.player && player === null) player = id
     }

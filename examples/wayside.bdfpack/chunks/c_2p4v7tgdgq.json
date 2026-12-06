@@ -25,7 +25,7 @@
             "k": "le",
             "type": "enum",
             "a": {
-              "k": "actor_var",
+              "k": "entity_var",
               "of": {
                 "k": "partner"
               },
@@ -80,7 +80,7 @@
                 "fn": "item_count",
                 "args": [
                   {
-                    "k": "actor",
+                    "k": "entity",
                     "id": "ale"
                   }
                 ]

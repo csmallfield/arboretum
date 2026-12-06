@@ -48,7 +48,7 @@
               "fn": "has_item",
               "args": [
                 {
-                  "k": "actor",
+                  "k": "entity",
                   "id": "ledger"
                 }
               ]
@@ -65,7 +65,7 @@
       "uid": "n_den13ahsm7",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "marta"
       },
       "variants": [
@@ -93,7 +93,7 @@
       "uid": "n_cq5q117qgg",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "marta"
       },
       "variants": [
@@ -106,7 +106,7 @@
           "cmd": "take_item",
           "args": {
             "item": {
-              "k": "actor",
+              "k": "entity",
               "id": "ledger"
             },
             "count": {
@@ -114,7 +114,7 @@
               "fn": "item_count",
               "args": [
                 {
-                  "k": "actor",
+                  "k": "entity",
                   "id": "ledger"
                 }
               ]
@@ -135,9 +135,9 @@
         },
         {
           "set": {
-            "k": "actor_var",
+            "k": "entity_var",
             "of": {
-              "k": "actor",
+              "k": "entity",
               "id": "marta"
             },
             "name": "rep"
@@ -174,7 +174,7 @@
       "uid": "n_44fdsz81cz",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "marta"
       },
       "variants": [

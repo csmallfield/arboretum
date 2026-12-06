@@ -58,16 +58,16 @@ describe('buildPack', () => {
     if (!r.ok || !d.ok) throw new Error('Wayside must build')
     const marta = r.pack.chunks.c_qbrgxhm3fq
     const greet = marta.nodes[0]
-    expect(greet.type === 'line' && greet.speaker).toEqual({ k: 'actor', id: 'marta' })
+    expect(greet.type === 'line' && greet.speaker).toEqual({ k: 'entity', id: 'marta' })
     expect(greet.type === 'line' && greet.variants[1].when).toEqual({
-      k: 'ge', type: 'enum', a: { k: 'actor_var', of: { k: 'actor', id: 'marta' }, name: 'rep' }, b: { k: 'enum', enum: 'Rep', member: 'friend', index: 3 },
+      k: 'ge', type: 'enum', a: { k: 'entity_var', of: { k: 'entity', id: 'marta' }, name: 'rep' }, b: { k: 'enum', enum: 'Rep', member: 'friend', index: 3 },
     })
     const debugGreet = d.pack.chunks.c_qbrgxhm3fq.nodes[0]
     expect(debugGreet.type === 'line' && debugGreet.variants[1].when?.src).toBe('marta.rep >= Rep.friend')
     expect(d.pack.strings.en.c_qbrgxhm3fq.l_pcg5trpnv1.src).toBe("Rain's coming off you in sheets. Sit before you flood my floor.")
     // a compound assignment is spelled out as a plain one
     const pour = marta.nodes.find(n => n.uid === 'n_ftmgxk5mny')!
-    expect(pour.do?.[0]).toEqual({ set: { k: 'game', name: 'coins' }, to: { k: 'sub', type: 'int', a: { k: 'game', name: 'coins' }, b: { k: 'call', fn: 'price_of', args: [{ k: 'actor', id: 'ale' }] } } })
+    expect(pour.do?.[0]).toEqual({ set: { k: 'game', name: 'coins' }, to: { k: 'sub', type: 'int', a: { k: 'game', name: 'coins' }, b: { k: 'call', fn: 'price_of', args: [{ k: 'entity', id: 'ale' }] } } })
     // the debug pack differs only by its sources: same cases, same transcripts
     const a = new Program(memorySource(r.pack))
     const b = new Program(memorySource(d.pack))

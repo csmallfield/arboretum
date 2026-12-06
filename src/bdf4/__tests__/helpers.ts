@@ -6,7 +6,7 @@
  *
  * Uids are derived from short names (n('end'), l('hi'), c('main')), so tests
  * read like prose and still use valid, stable uids. A default schema (Person
- * who speaks, an ordered Rep enum, coins, a coin-flip check model) and cast
+ * who speaks, an ordered Rep enum, coins, a coin-flip check model) and entities
  * (hero the player, ann, bob, key) are merged with whatever a test adds.
  * The project must validate without errors, or testProgram throws with the
  * diagnostics.
@@ -57,7 +57,7 @@ export const opt = (name: string, text: string, next: string, extra: Obj = {}): 
 
 export interface TestProject {
   schema?: Obj
-  cast?: Obj
+  entities?: Obj
   convs: Record<string, Obj & { nodes: Obj[] }>
 }
 
@@ -77,7 +77,7 @@ const BASE_SCHEMA: Obj = {
     Item: { fields: { name: 'string' } },
   },
 }
-const BASE_CAST: Obj = {
+const BASE_ENTITIES: Obj = {
   hero: { type: 'Person', player: true, fields: { name: 'Hero' } },
   ann: { type: 'Person', fields: { name: 'Ann' } },
   bob: { type: 'Person', fields: { name: 'Bob' } },
@@ -96,7 +96,7 @@ export function testFiles(p: TestProject): Record<string, string> {
   const files: Record<string, Obj> = {
     'project.json': { ...H, name: 'Test', source_locale: 'en' },
     'schema/core.schema.json': { ...H, ...merge(BASE_SCHEMA, p.schema) },
-    'cast/main.cast.json': { ...H, cast: { ...BASE_CAST, ...p.cast } },
+    'entities/main.entities.json': { ...H, entities: { ...BASE_ENTITIES, ...p.entities } },
   }
   for (const [address, conv] of Object.entries(p.convs)) {
     const { nodes, ...rest } = conv

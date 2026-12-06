@@ -31,7 +31,7 @@
     "codes": [
       "file.misplaced"
     ],
-    "description": "A cast file sits in schema/ and is not loaded."
+    "description": "An entities file sits in schema/ and is not loaded."
   },
   {
     "folder": "file-orphan-layout",
@@ -150,7 +150,7 @@
     "codes": [
       "name.ambiguous"
     ],
-    "description": "A variable is named \"ann\", the same as a cast id, so \"ann\" reads two ways."
+    "description": "A variable is named \"ann\", the same as an entity id, so \"ann\" reads two ways."
   },
   {
     "folder": "name-reserved",
@@ -199,7 +199,7 @@
     "codes": [
       "ref.unknown_speaker"
     ],
-    "description": "The Line is spoken by \"bob\", who is not in the cast."
+    "description": "The Line is spoken by \"bob\", who is not an entity."
   },
   {
     "folder": "ref-not-a-speaker",
@@ -237,32 +237,32 @@
     "description": "A variant asks seen() of a line uid that does not exist."
   },
   {
-    "folder": "ref-unknown-actor",
+    "folder": "ref-unknown-entity",
     "codes": [
-      "ref.unknown_actor"
+      "ref.unknown_entity"
     ],
-    "description": "The dispatch actor \"nobody\" is neither a cast id nor a cast type."
+    "description": "The dispatch entity \"nobody\" is neither an entity id nor an entity type."
   },
   {
-    "folder": "cast-unknown-variable",
+    "folder": "entity-unknown-variable",
     "codes": [
-      "cast.unknown_variable"
+      "entity.unknown_variable"
     ],
-    "description": "Cast entry ann overrides \"mood\", which Person does not declare per actor."
+    "description": "Entity ann overrides \"mood\", which Person does not declare per entity."
   },
   {
-    "folder": "cast-variable-type",
+    "folder": "entity-variable-type",
     "codes": [
       "type.mismatch"
     ],
-    "description": "Cast entry ann starts rep at 3, but rep is a Rep."
+    "description": "Entity ann starts rep at 3, but rep is a Rep."
   },
   {
-    "folder": "cast-player-count",
+    "folder": "entity-player-count",
     "codes": [
-      "cast.player_count"
+      "entity.player_count"
     ],
-    "description": "No cast entry is flagged as the player."
+    "description": "No entity is flagged as the player."
   },
   {
     "folder": "type-mismatch",
@@ -409,7 +409,7 @@
     "codes": [
       "partner.mismatch"
     ],
-    "description": "The conversation's partner is a Person, but its dispatch actor is the Item \"key\"."
+    "description": "The conversation's partner is a Person, but its dispatch entity is the Item \"key\"."
   },
   {
     "folder": "dispatch-topic",

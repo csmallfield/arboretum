@@ -11,7 +11,7 @@
       "uid": "n_7npyft92g5",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "bryn"
       },
       "pick": "sequence",
@@ -33,7 +33,7 @@
           "cmd": "play_anim",
           "args": {
             "actor": {
-              "k": "actor",
+              "k": "entity",
               "id": "bryn"
             },
             "clip": {
@@ -68,7 +68,7 @@
       "uid": "n_2dd2c9yw2x",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "bryn"
       },
       "variants": [

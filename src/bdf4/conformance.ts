@@ -7,8 +7,8 @@
  * seen uids) and one or more runs played in order on the same state:
  *
  *   { start: { conversation, entry?, node?, partner?, roles?, args? }, inputs }
- *   { find: { actor, tag }, inputs }     find(), then start the match with partner = actor
- *   { bark: { actor, tag } }             bark()
+ *   { find: { entity, tag }, inputs }     find(), then start the match with partner = entity
+ *   { bark: { entity, tag } }             bark()
  *
  * Inputs answer decisions only; lines advance and blocking commands finish
  * by themselves. An input is an option index (options), an outcome name
@@ -22,8 +22,8 @@
  * Transcript lines, in the order things happen:
  *
  *   @ start <address>[ entry=<e>][ node=<uid>][ partner=<id>][ role.<r>=<id>…][ arg.<p>=<v>…]
- *   @ find <actor> <tag> -> <address>|none
- *   @ bark <actor> <tag> -> <address>|none
+ *   @ find <entity> <tag> -> <address>|none
+ *   @ bark <entity> <tag> -> <address>|none
  *   @ reload | @ stop | @ leave                       those inputs
  *   > <speaker id or ?> <line uid>: <text>
  *   ? <index> <option uid>[ (locked)] <text>          one line per option shown
@@ -45,14 +45,14 @@
  * then, after the last run:
  *
  *   errors=<number of # lines>
- *   var <name>=<value>       every dialogue-owned variable, per-actor ones as <cast id>.<name>,
+ *   var <name>=<value>       every dialogue-owned variable, per-entity ones as <entity id>.<name>,
  *                            sorted by name (code point order); "-" when it has no value
  *   seen <uid>=<count>       every non-zero count, sorted by uid
  *   check <uid>=<outcome>    every remembered check result, sorted by uid
  *   game <name>=<value>      every game-owned variable dialogue wrote, its last value, sorted
  *
  * Values print as value.ts formatValue does: numbers without decimal noise,
- * true/false, enum member names, cast ids, strings as they are. Command
+ * true/false, enum member names, entity ids, strings as they are. Command
  * arguments print in the order the action wrote them; roles and args in the
  * order given.
  */
@@ -70,8 +70,8 @@ export interface StartSpec extends StartOptions { conversation: string }
 
 export type Run =
   | { start: StartSpec; inputs?: Input[] }
-  | { find: { actor: string; tag: string }; inputs?: Input[] }
-  | { bark: { actor: string; tag: string } }
+  | { find: { entity: string; tag: string }; inputs?: Input[] }
+  | { bark: { entity: string; tag: string } }
 
 export interface ConformanceCase {
   name: string
@@ -233,19 +233,19 @@ export class Runner {
     this.input = 0
     this.steps = 0
     if ('bark' in run) {
-      const found = this.rt.find(run.bark.actor, run.bark.tag)
-      this.out.push(`@ bark ${run.bark.actor} ${run.bark.tag} -> ${found?.conversation ?? 'none'}`)
-      const r = found ? this.rt.bark(run.bark.actor, run.bark.tag, l => this.out.push(lineText(l))) : null
+      const found = this.rt.find(run.bark.entity, run.bark.tag)
+      this.out.push(`@ bark ${run.bark.entity} ${run.bark.tag} -> ${found?.conversation ?? 'none'}`)
+      const r = found ? this.rt.bark(run.bark.entity, run.bark.tag, l => this.out.push(lineText(l))) : null
       if (r) this.out.push(`= END${r.result !== undefined ? ` ${r.result}` : ''}`)
       this.nextRun()
       return
     }
     let start: StartSpec
     if ('find' in run) {
-      const found = this.rt.find(run.find.actor, run.find.tag)
-      this.out.push(`@ find ${run.find.actor} ${run.find.tag} -> ${found?.conversation ?? 'none'}`)
+      const found = this.rt.find(run.find.entity, run.find.tag)
+      this.out.push(`@ find ${run.find.entity} ${run.find.tag} -> ${found?.conversation ?? 'none'}`)
       if (!found) { this.nextRun(); return }
-      start = { conversation: found.conversation, partner: run.find.actor }
+      start = { conversation: found.conversation, partner: run.find.entity }
     } else {
       start = run.start
       this.out.push(`@ start ${start.conversation}${start.entry ? ` entry=${start.entry}` : ''}${start.node ? ` node=${start.node}` : ''}`

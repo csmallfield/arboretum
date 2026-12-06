@@ -11,8 +11,8 @@
  * looks at a value to decide what an operator means.
  *
  *   literals      int float bool str enum
- *   actors        actor (a cast-id literal)  role  partner  pc
- *   state         var game actor_var actor_game field param result local
+ *   entities      entity (an entity-id literal)  role  partner  pc
+ *   state         var game entity_var entity_game field param result local
  *   builtins      seen count random random_int
  *   functions     call
  *   operators     not neg add sub mul div mod concat eq ne lt le gt ge and or cond
@@ -28,15 +28,15 @@ import type { Memory } from './types'
 
 export type { Memory }
 
-/** An expression that names an actor; evaluates to a ref value (a cast id). */
-export type CActor =
-  /** a cast id written literally */
-  | { k: 'actor'; id: string }
+/** An expression that names an entity; evaluates to a ref value (an entity id). */
+export type CEntity =
+  /** an entity id written literally */
+  | { k: 'entity'; id: string }
   /** a role of the current conversation, bound by the caller or start() */
   | { k: 'role'; name: string }
-  /** the actor the conversation is with */
+  /** the entity the conversation is with */
   | { k: 'partner' }
-  /** the cast entry flagged as the player */
+  /** the entity flagged as the player */
   | { k: 'pc' }
 
 export type CExpr =
@@ -46,17 +46,17 @@ export type CExpr =
   | { k: 'str'; v: string }
   /** an enum member; `index` is its position in the declaration (the order ordered enums compare by) */
   | { k: 'enum'; enum: string; member: string; index: number }
-  | CActor
+  | CEntity
   /** a dialogue-owned global variable */
   | { k: 'var'; name: string }
   /** a game-owned global variable, read through the host */
   | { k: 'game'; name: string }
-  /** a dialogue-owned per-actor variable of the actor `of` evaluates to */
-  | { k: 'actor_var'; of: CActor; name: string }
-  /** a game-owned per-actor variable, read through the host as "<cast id>.<name>" */
-  | { k: 'actor_game'; of: CActor; name: string }
-  /** a cast field of the actor `of` evaluates to */
-  | { k: 'field'; of: CActor; name: string }
+  /** a dialogue-owned per-entity variable of the entity `of` evaluates to */
+  | { k: 'entity_var'; of: CEntity; name: string }
+  /** a game-owned per-entity variable, read through the host as "<entity id>.<name>" */
+  | { k: 'entity_game'; of: CEntity; name: string }
+  /** an entity field of the entity `of` evaluates to */
+  | { k: 'field'; of: CEntity; name: string }
   /** a param of the current conversation (its default when unbound) */
   | { k: 'param'; name: string }
   /** the result of the Call the current node follows */
@@ -89,7 +89,7 @@ export type CExpr =
 export type NumType = 'int' | 'float'
 
 /** What a set action writes. */
-export type CTarget = Extract<CExpr, { k: 'var' | 'game' | 'actor_var' | 'actor_game' }>
+export type CTarget = Extract<CExpr, { k: 'var' | 'game' | 'entity_var' | 'entity_game' }>
 
 /** A root expression: what an expression member of a pack holds. */
 export type CRoot = CExpr & { src?: string }

@@ -5,14 +5,14 @@
  *   nodeByUid / lineByUid / scenarioByUid     every identity in the project
  *   duplicates                                uids used more than once
  *   callers                                   address → calls, jumps, includes of it
- *   uses                                      variables, per-actor variables,
+ *   uses                                      variables, per-entity variables,
  *                                             functions, commands, speakers → where used
  *   dispatch                                  tag → candidates, best first
  *
  * Uses are found by walking sites.ts and resolving names in the same scopes
  * the validator uses, so "find every use of X" agrees with what the
- * validator checks. Speaker uses are indexed by cast id (lines spoken by a
- * role are not attributed to any one actor).
+ * validator checks. Speaker uses are indexed by entity id (lines spoken by a
+ * role are not attributed to any one entity).
  */
 
 import { parseExpr, walkExpr, type Expr } from './expr'
@@ -34,9 +34,9 @@ export interface Reference {
 
 export interface DispatchCandidate {
   conversation: LoadedConversation
-  /** cast id, cast type, or absent (any actor) */
-  actor?: string
-  specificity: 'cast' | 'type' | 'any'
+  /** entity id, entity type, or absent (any entity) */
+  entity?: string
+  specificity: 'entity' | 'type' | 'any'
   tags: string[]
   when?: string
   priority: number
@@ -56,7 +56,7 @@ export interface ProjectIndex {
   uses: {
     variables: Map<string, Reference[]>
     /** keyed <CastType>.<variable>, e.g. Character.rep */
-    actorVariables: Map<string, Reference[]>
+    entityVariables: Map<string, Reference[]>
     functions: Map<string, Reference[]>
     commands: Map<string, Reference[]>
     speakers: Map<string, Reference[]>
@@ -71,14 +71,14 @@ function push<K, V>(m: Map<K, V[]>, k: K, v: V): void {
   else m.set(k, [v])
 }
 
-const SPECIFICITY_RANK = { cast: 2, type: 1, any: 0 } as const
+const SPECIFICITY_RANK = { entity: 2, type: 1, any: 0 } as const
 
 export function buildIndex(project: Omit<Project, 'index'>): ProjectIndex {
   const index: ProjectIndex = {
     conversationByAddress: new Map(), conversationByUid: new Map(),
     nodeByUid: new Map(), lineByUid: new Map(), scenarioByUid: new Map(),
     duplicates: [], callers: new Map(),
-    uses: { variables: new Map(), actorVariables: new Map(), functions: new Map(), commands: new Map(), speakers: new Map() },
+    uses: { variables: new Map(), entityVariables: new Map(), functions: new Map(), commands: new Map(), speakers: new Map() },
     dispatch: new Map(),
   }
   const homes = new Map<string, Reference>()
@@ -138,8 +138,8 @@ export function buildIndex(project: Omit<Project, 'index'>): ProjectIndex {
           push(index.uses.commands, site.name, where)
           break
         case 'speaker': {
-          const id = site.name === 'pc' ? project.cast.player : site.name
-          if (id && project.cast.entries.has(id)) push(index.uses.speakers, id, where)
+          const id = site.name === 'pc' ? project.entities.player : site.name
+          if (id && project.entities.entries.has(id)) push(index.uses.speakers, id, where)
           break
         }
       }
@@ -147,8 +147,8 @@ export function buildIndex(project: Omit<Project, 'index'>): ProjectIndex {
 
     const d = conv.file.dispatch
     if (d) {
-      const specificity = d.actor === undefined ? 'any' : project.cast.entries.has(d.actor) ? 'cast' : dispatchActorType(project, d.actor) ? 'type' : 'any'
-      const cand: DispatchCandidate = { conversation: conv, actor: d.actor, specificity, tags: d.tags, when: d.when, priority: d.priority ?? 0 }
+      const specificity = d.entity === undefined ? 'any' : project.entities.entries.has(d.entity) ? 'entity' : dispatchActorType(project, d.entity) ? 'type' : 'any'
+      const cand: DispatchCandidate = { conversation: conv, entity: d.entity, specificity, tags: d.tags, when: d.when, priority: d.priority ?? 0 }
       for (const tag of d.tags) push(index.dispatch, tag, cand)
     }
   }
@@ -162,5 +162,5 @@ export function buildIndex(project: Omit<Project, 'index'>): ProjectIndex {
 
 function recordResolution(index: ProjectIndex, r: Resolution, where: Reference): void {
   if (r.k === 'variable') push(index.uses.variables, r.name, where)
-  else if (r.k === 'actor_variable') push(index.uses.actorVariables, `${r.castType}.${r.variable}`, where)
+  else if (r.k === 'entity_variable') push(index.uses.entityVariables, `${r.entityType}.${r.variable}`, where)
 }

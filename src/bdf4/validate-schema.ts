@@ -1,6 +1,6 @@
 /*
- * bdf4/validate-schema.ts — checks on declarations (schema/) and the cast
- * (cast/), and on project-wide name clashes.
+ * bdf4/validate-schema.ts — checks on declarations (schema/) and the entities
+ * (entities/), and on project-wide name clashes.
  *
  * Per-conversation names (roles, params) are checked with the conversation
  * in validate-conversation.ts; the clash rule itself is shared: a declared
@@ -20,12 +20,12 @@ const ROLL_RE = /^[1-9]\d*d[1-9]\d*(?:[+-]\d+)?$/
 
 export function validateSchema(project: Project): Diagnostic[] {
   const out: Diagnostic[] = []
-  const { schema, cast } = project
+  const { schema, entities } = project
 
   /** report a type name that names nothing */
   const typeName = (name: string, file: string, path: string): Ty => {
     const t = parseTypeName(name, schema)
-    if (!t) out.push(diag('ref.unknown_type', `"${name}" is not a type (bool, int, float, string, an enum, or ref:<cast type>)`, { file, path }))
+    if (!t) out.push(diag('ref.unknown_type', `"${name}" is not a type (bool, int, float, string, an enum, or ref:<entity type>)`, { file, path }))
     return t ?? T.unknown
   }
 
@@ -40,7 +40,7 @@ export function validateSchema(project: Project): Diagnostic[] {
     for (const member of ['default', 'mock'] as const) {
       const v = d[member]
       if (v === undefined) continue
-      const problem = checkValue(ty, v, schema, cast)
+      const problem = checkValue(ty, v, schema, entities)
       if (problem) out.push(place(problem, { file, path: at(path, member) }))
     }
   }
@@ -115,10 +115,10 @@ export function validateSchema(project: Project): Diagnostic[] {
     }
   }
 
-  // cast types
+  // entity types
   for (const [name, { decl, file, path }] of schema.types) {
-    if (RESERVED_NAMES.has(name)) out.push(diag('name.reserved', `"${name}" is reserved and cannot name a cast type`, { file, path }))
-    if (cast.entries.has(name)) out.push(diag('name.ambiguous', `"${name}" is both a cast type and a cast id`, { file, path }))
+    if (RESERVED_NAMES.has(name)) out.push(diag('name.reserved', `"${name}" is reserved and cannot name an entity type`, { file, path }))
+    if (entities.entries.has(name)) out.push(diag('name.ambiguous', `"${name}" is both an entity type and an entity id`, { file, path }))
     for (const [field, t] of Object.entries(decl.fields ?? {})) typeName(t, file, at(at(path, 'fields'), field))
     for (const [v, d] of Object.entries(decl.variables ?? {})) {
       const p = at(at(path, 'variables'), v)
@@ -127,14 +127,14 @@ export function validateSchema(project: Project): Diagnostic[] {
     }
   }
 
-  // cast entries
+  // entities
   const players: { id: string; file: string; path: string }[] = []
-  for (const [id, { decl, file, path }] of cast.entries) {
-    if (RESERVED_NAMES.has(id)) out.push(diag('name.reserved', `"${id}" is reserved and cannot be a cast id`, { file, path }))
-    if (schema.enums.has(id)) out.push(diag('name.ambiguous', `"${id}" is both a cast id and an enum`, { file, path }))
+  for (const [id, { decl, file, path }] of entities.entries) {
+    if (RESERVED_NAMES.has(id)) out.push(diag('name.reserved', `"${id}" is reserved and cannot be an entity id`, { file, path }))
+    if (schema.enums.has(id)) out.push(diag('name.ambiguous', `"${id}" is both an entity id and an enum`, { file, path }))
     if (decl.player) players.push({ id, file, path })
     const type = schema.types.get(decl.type)?.decl
-    if (!type) { out.push(diag('ref.unknown_type', `cast type "${decl.type}" is not declared`, { file, path: at(path, 'type') })); continue }
+    if (!type) { out.push(diag('ref.unknown_type', `entity type "${decl.type}" is not declared`, { file, path: at(path, 'type') })); continue }
     const fields = type.fields ?? {}
     const given = decl.fields ?? {}
     const b = compareBindings(Object.keys(given), Object.keys(fields), Object.keys(fields))
@@ -142,25 +142,25 @@ export function validateSchema(project: Project): Diagnostic[] {
     for (const f of b.unknown) out.push(diag('binding.unknown', `${decl.type} has no field "${f}"`, { file, path: at(at(path, 'fields'), f) }))
     for (const [f, v] of Object.entries(given)) {
       if (fields[f] === undefined) continue
-      const problem = checkValue(tyOf(fields[f], schema), v, schema, cast)
+      const problem = checkValue(tyOf(fields[f], schema), v, schema, entities)
       if (problem) out.push(place(problem, { file, path: at(at(path, 'fields'), f) }))
     }
-    // per-actor variable overrides: declared on the type, dialogue-owned, a value of its type
+    // per-entity variable overrides: declared on the type, dialogue-owned, a value of its type
     for (const [name, v] of Object.entries(decl.variables ?? {})) {
       const p = at(at(path, 'variables'), name)
       const pv = type.variables?.[name]
-      if (!pv) { out.push(diag('cast.unknown_variable', `${decl.type} declares no per-actor variable "${name}"`, { file, path: p })); continue }
-      if (pv.owner === 'game') { out.push(diag('struct.misplaced_member', `"${name}" is game-owned; the game supplies its value, so a cast entry cannot set it`, { file, path: p })); continue }
-      const problem = checkValue(tyOf(pv.type, schema), v, schema, cast)
+      if (!pv) { out.push(diag('entity.unknown_variable', `${decl.type} declares no per-entity variable "${name}"`, { file, path: p })); continue }
+      if (pv.owner === 'game') { out.push(diag('struct.misplaced_member', `"${name}" is game-owned; the game supplies its value, so an entity cannot set it`, { file, path: p })); continue }
+      const problem = checkValue(tyOf(pv.type, schema), v, schema, entities)
       if (problem) out.push(place(problem, { file, path: p }))
     }
   }
   if (players.length === 0) {
-    const file = [...cast.entries.values()][0]?.file ?? 'project.json'
-    out.push(diag('cast.player_count', 'no cast entry is flagged "player": true', { file }))
+    const file = [...entities.entries.values()][0]?.file ?? 'project.json'
+    out.push(diag('entity.player_count', 'no entity is flagged "player": true', { file }))
   }
   for (const extra of players.slice(1)) {
-    out.push(diag('cast.player_count', `"${extra.id}" is flagged as the player, but so is "${players[0].id}"`, { file: extra.file, path: extra.path }))
+    out.push(diag('entity.player_count', `"${extra.id}" is flagged as the player, but so is "${players[0].id}"`, { file: extra.file, path: extra.path }))
   }
 
   return out
@@ -169,9 +169,9 @@ export function validateSchema(project: Project): Diagnostic[] {
 export function describeResolution(k: string): string {
   switch (k) {
     case 'enum_member': return 'an enum member'
-    case 'actor': return 'an actor'
-    case 'actor_variable': return 'a per-actor variable'
-    case 'actor_field': return 'a cast field'
+    case 'entity': return 'an entity'
+    case 'entity_variable': return 'a per-entity variable'
+    case 'entity_field': return 'an entity field'
     case 'param': return 'a param'
     case 'result': return 'result'
     default: return k

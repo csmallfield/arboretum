@@ -32,7 +32,7 @@
             "k": "ge",
             "type": "enum",
             "a": {
-              "k": "actor_var",
+              "k": "entity_var",
               "of": {
                 "k": "role",
                 "name": "merchant"
@@ -74,7 +74,7 @@
                 "fn": "price_of",
                 "args": [
                   {
-                    "k": "actor",
+                    "k": "entity",
                     "id": "lantern"
                   }
                 ]
@@ -97,7 +97,7 @@
               "fn": "has_item",
               "args": [
                 {
-                  "k": "actor",
+                  "k": "entity",
                   "id": "rope"
                 }
               ]
@@ -164,7 +164,7 @@
       "do": [
         {
           "set": {
-            "k": "actor_var",
+            "k": "entity_var",
             "of": {
               "k": "role",
               "name": "merchant"
@@ -219,7 +219,7 @@
                 "fn": "price_of",
                 "args": [
                   {
-                    "k": "actor",
+                    "k": "entity",
                     "id": "lantern"
                   }
                 ]
@@ -235,7 +235,7 @@
           "cmd": "give_item",
           "args": {
             "item": {
-              "k": "actor",
+              "k": "entity",
               "id": "lantern"
             },
             "count": {
@@ -281,7 +281,7 @@
               "fn": "price_of",
               "args": [
                 {
-                  "k": "actor",
+                  "k": "entity",
                   "id": "rope"
                 }
               ]
@@ -292,7 +292,7 @@
           "cmd": "give_item",
           "args": {
             "item": {
-              "k": "actor",
+              "k": "entity",
               "id": "rope"
             },
             "count": {

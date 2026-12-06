@@ -9,7 +9,7 @@
  *                                 numbers   without decimal noise (20, 2.5)
  *                                 bool      true / false
  *                                 enum      the member name
- *                                 ref       the cast entry's `name` field if its type
+ *                                 ref       the entity's `name` field if its type
  *                                           declares a string field `name`, else its id
  *   plural                      an exact `=N` key matching the number wins; else the
  *                               plural rule's category if that case exists; else other.
@@ -27,7 +27,7 @@
 
 import type { CText, CTextPart } from './compiled'
 import { EvalFailure, evaluate, type EvalEnv, type Report } from './eval'
-import type { CastView, TypeSchema } from './ty'
+import type { EntityView, TypeSchema } from './ty'
 import { formatNumber, isNum, type Value } from './value'
 
 export type PluralCategory = 'zero' | 'one' | 'two' | 'few' | 'many' | 'other'
@@ -40,7 +40,7 @@ export interface RenderContext {
   report: Report
   plural: PluralRule
   schema: TypeSchema
-  cast: CastView
+  entities: EntityView
 }
 
 export function renderText(t: CText, ctx: RenderContext): string {
@@ -80,12 +80,12 @@ function read(p: Extract<CTextPart, { e: unknown }>, ctx: RenderContext): Value 
 }
 
 /** A value as players see it. */
-export function displayValue(v: Value, ctx: Pick<RenderContext, 'schema' | 'cast'>): string {
+export function displayValue(v: Value, ctx: Pick<RenderContext, 'schema' | 'entities'>): string {
   switch (v.t) {
     case 'int': case 'float': return formatNumber(v.v)
     case 'bool': return v.v ? 'true' : 'false'
     case 'ref': {
-      const entry = ctx.cast.entries.get(v.v)?.decl
+      const entry = ctx.entities.entries.get(v.v)?.decl
       const hasName = entry && ctx.schema.types.get(entry.type)?.decl.fields?.name === 'string'
       const name = hasName ? entry.fields?.name : undefined
       return typeof name === 'string' ? name : v.v

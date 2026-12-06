@@ -6,11 +6,11 @@
  * What compiling decides, so a runtime never has to:
  *
  *   - every name's kind (scope.ts resolveName, the type checker's rule):
- *     enum member (with its index), dialogue or game variable, per-actor
- *     variable (dialogue or game) or cast field of an actor, the actor
+ *     enum member (with its index), dialogue or game variable, per-entity
+ *     variable (dialogue or game) or entity field of an entity, the entity
  *     itself, param, result, check-model local;
- *   - every actor head's kind: role, cast-id literal, pc, partner — in the
- *     order scope.ts actorType tries them;
+ *   - every entity head's kind: role, entity-id literal, pc, partner — in the
+ *     order scope.ts entityHeadType tries them;
  *   - seen()/count(): the memory mode of the conversation that owns the uid;
  *   - operators from the static types the type checker recorded: int or
  *     float arithmetic, string concatenation, number or enum ordering;
@@ -20,7 +20,7 @@
  * With `debug`, root expressions and texts keep their source as `src`.
  */
 
-import type { CActor, CExpr, CRoot, CTarget, CText, CTextPart, Memory, NumType } from './compiled'
+import type { CEntity, CExpr, CRoot, CTarget, CText, CTextPart, Memory, NumType } from './compiled'
 import type { Expr } from './expr'
 import { resolveName, type Resolution, type Scope, type Ty } from './scope'
 import { checkText, type TextPart } from './text'
@@ -66,13 +66,13 @@ export function compileAssignment(target: string, op: SetOp, to: string, env: Co
   return { set, to: src !== undefined ? { ...combined, src: `${target} ${op} ${src}` } : combined }
 }
 
-/** A Line speaker, or any actor head. */
-export function compileActor(head: string, scope: Scope): CActor {
+/** A Line speaker, or any entity head. */
+export function compileActor(head: string, scope: Scope): CEntity {
   if (scope.roles.has(head)) return { k: 'role', name: head }
-  if (scope.cast.entries.has(head)) return { k: 'actor', id: head }
+  if (scope.entities.entries.has(head)) return { k: 'entity', id: head }
   if (head === 'pc') return { k: 'pc' }
   if (head === 'partner') return { k: 'partner' }
-  return fail(`"${head}" is not an actor`)
+  return fail(`"${head}" is not an entity`)
 }
 
 export function compileText(src: string, env: CompileEnv): CText {
@@ -97,7 +97,7 @@ export function compileText(src: string, env: CompileEnv): CText {
 
 function targetOf(r: Resolution, scope: Scope): CTarget | undefined {
   if (r.k === 'variable' && r.writable) return { k: r.decl.owner === 'game' ? 'game' : 'var', name: r.name }
-  if (r.k === 'actor_variable' && r.writable) return { k: r.decl.owner === 'game' ? 'actor_game' : 'actor_var', of: compileActor(r.actor, scope), name: r.variable }
+  if (r.k === 'entity_variable' && r.writable) return { k: r.decl.owner === 'game' ? 'entity_game' : 'entity_var', of: compileActor(r.entity, scope), name: r.variable }
   return undefined
 }
 
@@ -167,9 +167,9 @@ class Compiler {
         return { k: 'enum', enum: r.enumName, member: r.member, index }
       }
       case 'variable': return { k: r.decl.owner === 'game' ? 'game' : 'var', name: r.name }
-      case 'actor': return compileActor(r.actor, scope)
-      case 'actor_variable': return { k: r.decl.owner === 'game' ? 'actor_game' : 'actor_var', of: compileActor(r.actor, scope), name: r.variable }
-      case 'actor_field': return { k: 'field', of: compileActor(r.actor, scope), name: r.field }
+      case 'entity': return compileActor(r.entity, scope)
+      case 'entity_variable': return { k: r.decl.owner === 'game' ? 'entity_game' : 'entity_var', of: compileActor(r.entity, scope), name: r.variable }
+      case 'entity_field': return { k: 'field', of: compileActor(r.entity, scope), name: r.field }
       case 'param': return { k: 'param', name: r.name }
       case 'result': return { k: 'result' }
       case 'local':

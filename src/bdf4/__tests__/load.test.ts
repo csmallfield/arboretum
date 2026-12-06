@@ -82,7 +82,7 @@ describe('indexes', () => {
 
   it('records uses of variables, functions, commands and speakers', () => {
     expect(addresses(p.index.uses.variables.get('quest.ledger'))).toEqual(['inn/cellar_dispute', 'inn/ledger_quest', 'inn/marta_greeting'])
-    expect(addresses(p.index.uses.actorVariables.get('Character.rep'))).toContain('shared/barter')
+    expect(addresses(p.index.uses.entityVariables.get('Character.rep'))).toContain('shared/barter')
     expect(addresses(p.index.uses.functions.get('distance'))).toEqual(['barks/patron_barks'])
     expect(addresses(p.index.uses.commands.get('start_combat'))).toEqual(['inn/cellar_dispute'])
     expect(addresses(p.index.uses.speakers.get('bryn'))).toEqual(['road/bryn_farewell', 'road/bryn_pedlar'])
@@ -90,7 +90,7 @@ describe('indexes', () => {
 
   it('orders dispatch candidates by priority, then specificity', () => {
     const talk = p.index.dispatch.get('talk')!.map(c => `${c.conversation.address}:${c.specificity}`)
-    expect(talk).toEqual(['inn/marta_greeting:cast', 'road/bryn_pedlar:cast', 'inn/patron_greeting:type'])
+    expect(talk).toEqual(['inn/marta_greeting:entity', 'road/bryn_pedlar:entity', 'inn/patron_greeting:type'])
     expect(p.index.dispatch.get('bark')!.map(c => c.priority)).toEqual([5, 0])
   })
 })
@@ -101,12 +101,12 @@ describe('loader robustness', () => {
     files['dialogue/broken.conv.json'] = '{ "nodes": [ '
     files['dialogue/weird.conv.json'] = '[1, 2, 3]\n'
     files['schema/null.schema.json'] = 'null'
-    files['cast/odd.cast.json'] = '{"format": "bdf", "version": "0.4", "cast": {"x": 5}}'
+    files['entities/odd.entities.json'] = '{"format": "bdf", "version": "0.4", "entities": {"x": 5}}'
     const p = loadProject(memoryFs(files))
     const ds = validateProject(p)
     expect(ds.find(d => d.file === 'dialogue/broken.conv.json')).toMatchObject({ code: 'json.syntax', line: 1 })
     expect(ds.some(d => d.file === 'dialogue/weird.conv.json' && d.code === 'struct.wrong_type')).toBe(true)
-    expect(ds.some(d => d.file === 'cast/odd.cast.json' && d.path === 'cast.x')).toBe(true)
+    expect(ds.some(d => d.file === 'entities/odd.entities.json' && d.path === 'entities.x')).toBe(true)
     expect(p.conversations.length).toBe(wayside().conversations.length)
   })
 

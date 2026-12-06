@@ -342,7 +342,7 @@
       }
     }
   },
-  "cast": {
+  "entities": {
     "traveller": {
       "type": "Character",
       "player": true,
@@ -435,8 +435,8 @@
     "bark": [
       {
         "conversation": "c_msmkfxs145",
-        "actor": "marta",
-        "specificity": "cast",
+        "entity": "marta",
+        "specificity": "entity",
         "priority": 5,
         "when": {
           "k": "gt",
@@ -453,7 +453,7 @@
       },
       {
         "conversation": "c_2p4v7tgdgq",
-        "actor": "Character",
+        "entity": "Character",
         "specificity": "type",
         "priority": 0,
         "when": {
@@ -478,19 +478,19 @@
     "talk": [
       {
         "conversation": "c_qbrgxhm3fq",
-        "actor": "marta",
-        "specificity": "cast",
+        "entity": "marta",
+        "specificity": "entity",
         "priority": 10
       },
       {
         "conversation": "c_zm8sdpyza5",
-        "actor": "bryn",
-        "specificity": "cast",
+        "entity": "bryn",
+        "specificity": "entity",
         "priority": 10
       },
       {
         "conversation": "c_5m9pezretd",
-        "actor": "Character",
+        "entity": "Character",
         "specificity": "type",
         "priority": 0
       }

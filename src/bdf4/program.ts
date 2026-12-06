@@ -13,8 +13,8 @@
 import type { CText } from './compiled'
 import type { PackCheckModel, PackChunk, PackFunction, PackIndex, PackNode, PackSource } from './pack'
 import { sha256 } from './sha256'
-import { parseTypeName, T, type CastView, type Declared, type Ty } from './ty'
-import type { CastTypeDecl, CommandDecl, EnumDecl, Uid, VariableDecl } from './types'
+import { parseTypeName, T, type EntityView, type Declared, type Ty } from './ty'
+import type { EntityTypeDecl, CommandDecl, EnumDecl, Uid, VariableDecl } from './types'
 import { isUid } from './uid'
 
 /** The pack's declarations, as the runtime reads them. */
@@ -24,7 +24,7 @@ export interface RuntimeSchema {
   functions: ReadonlyMap<string, Declared<PackFunction>>
   commands: ReadonlyMap<string, Declared<CommandDecl>>
   checkModels: ReadonlyMap<string, Declared<PackCheckModel>>
-  types: ReadonlyMap<string, Declared<CastTypeDecl>>
+  types: ReadonlyMap<string, Declared<EntityTypeDecl>>
 }
 
 export interface LoadedChunk {
@@ -40,7 +40,7 @@ export class Program {
   readonly source: PackSource
   readonly index: PackIndex
   readonly schema: RuntimeSchema
-  readonly cast: CastView
+  readonly entities: EntityView
   private readonly chunks = new Map<Uid, LoadedChunk | null>()
   private hash: string | undefined
   private addresses: Map<Uid, string> | undefined
@@ -53,9 +53,9 @@ export class Program {
       enums: declared(s.enums), variables: declared(s.variables), functions: declared(s.functions),
       commands: declared(s.commands), checkModels: declared(s.check_models), types: declared(s.types),
     }
-    const entries = declared(source.index.cast)
+    const entries = declared(source.index.entities)
     const player = [...entries].find(([, e]) => e.decl.player)?.[0] ?? null
-    this.cast = { entries, player }
+    this.entities = { entries, player }
   }
 
   /** SHA-256 of index.json: the save blob's `content`. */
@@ -93,9 +93,9 @@ export class Program {
   }
 
   /**
-   * Does a memory key (§10.4) fit the pack: `uid` for a uid of a global conversation, `uid@<cast id>`
+   * Does a memory key (§10.4) fit the pack: `uid` for a uid of a global conversation, `uid@<entity id>`
    * for one of a per_partner conversation. 'unknown_uid' when the uid is not in the pack; 'bad_key'
-   * for an unknown cast id or a key that does not fit the owning conversation's memory mode.
+   * for an unknown entity id or a key that does not fit the owning conversation's memory mode.
    */
   checkMemoryKey(key: string): 'ok' | 'unknown_uid' | 'bad_key' {
     const at = key.indexOf('@')
@@ -104,7 +104,7 @@ export class Program {
     if (home === undefined) return 'unknown_uid'
     const perPartner = this.conversation(home)?.chunk.memory === 'per_partner'
     if (at < 0) return perPartner ? 'bad_key' : 'ok'
-    return perPartner && this.cast.entries.has(key.slice(at + 1)) ? 'ok' : 'bad_key'
+    return perPartner && this.entities.entries.has(key.slice(at + 1)) ? 'ok' : 'bad_key'
   }
 
   /** An enum member's declaration index (-1 if it is not a member). */

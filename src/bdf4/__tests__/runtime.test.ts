@@ -152,7 +152,7 @@ describe('includes', () => {
   const p = testProgram({
     schema: { variables: { asked: { type: 'int', default: 0 } } },
     convs: {
-      main: { partner: 'ref:Person', dispatch: { actor: 'ann', tags: ['talk'] }, nodes: [
+      main: { partner: 'ref:Person', dispatch: { entity: 'ann', tags: ['talk'] }, nodes: [
         { uid: n('hub'), type: 'choice', do: [{ set: 'asked', op: '+=', to: '1' }], options: [{ include: 'topics' }, opt('bye', 'Bye.', 'end')] },
         end('end', { result: 'left' }),
       ] },
@@ -445,7 +445,7 @@ describe('scopes', () => {
       ] },
       sub: { kind: 'topic', nodes: [line('s', 'in a call rv={rv}', { do: [{ set: 'rv', op: '+=', to: '1' }], next: n('s.e') }), end('s.e')] },
       tail: { nodes: [line('t', 'after a jump rv={rv}', { next: n('t.e') }), end('t.e')] },
-      bark: { kind: 'bark', dispatch: { actor: 'ann', tags: ['bark'] }, nodes: [line('b', 'bark rv={rv}', { do: [{ set: 'rv', op: '+=', to: '10' }], next: n('b.e') }), end('b.e')] },
+      bark: { kind: 'bark', dispatch: { entity: 'ann', tags: ['bark'] }, nodes: [line('b', 'bark rv={rv}', { do: [{ set: 'rv', op: '+=', to: '10' }], next: n('b.e') }), end('b.e')] },
     },
   })
 
@@ -526,7 +526,7 @@ describe('closing a dialogue', () => {
 })
 
 describe('barks', () => {
-  const bark = (nodes: object[]) => testProgram({ convs: { b: { kind: 'bark', dispatch: { actor: 'ann', tags: ['bark'] }, nodes } } })
+  const bark = (nodes: object[]) => testProgram({ convs: { b: { kind: 'bark', dispatch: { entity: 'ann', tags: ['bark'] }, nodes } } })
   const lines = (p: Program) => { const { rt, host } = playtest(p); const r = rt.bark('ann', 'bark'); return { r, rt, host } }
 
   it('plays lines and non-blocking commands; a Check is resolved without a step; deferred commands are delivered at its end', () => {
@@ -564,12 +564,12 @@ describe('barks', () => {
 })
 
 describe('dispatch', () => {
-  const conv = (actor: string | undefined, priority: number, when?: string) => ({
+  const conv = (entity: string | undefined, priority: number, when?: string) => ({
     partner: 'ref:Person',
-    dispatch: { ...(actor ? { actor } : {}), tags: ['talk'], priority, ...(when ? { when } : {}) },
+    dispatch: { ...(entity ? { entity } : {}), tags: ['talk'], priority, ...(when ? { when } : {}) },
     nodes: [end('e')],
   })
-  it('orders by priority, then cast id over cast type over any actor, then address; when gates', () => {
+  it('orders by priority, then entity id over entity type over any entity, then address; when gates', () => {
     const mk = (convs: Record<string, ReturnType<typeof conv>>) => {
       const fixed = Object.fromEntries(Object.entries(convs).map(([a, cv]) => [a, { ...cv, nodes: [end(`${a}.e`)] }]))
       const { rt } = playtest(testProgram({ schema: { variables: { f: { type: 'bool', default: false } } }, convs: fixed }))

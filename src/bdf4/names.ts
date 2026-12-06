@@ -9,7 +9,7 @@
  *   dotted identifier   identifiers joined by '.', for variable names
  *
  * Reserved names have a meaning of their own in expressions and may not be
- * declared as cast ids, roles, params, enums, cast types or variable heads.
+ * declared as entity ids, roles, params, enums, entity types or variable heads.
  */
 
 export const IDENT_SOURCE = '[A-Za-z_][A-Za-z0-9_]*'
@@ -19,7 +19,7 @@ const DOTTED_RE = new RegExp(`^${IDENT_SOURCE}(?:\\.${IDENT_SOURCE})*$`)
 /** Words with a meaning in the expression grammar. */
 export const KEYWORDS: ReadonlySet<string> = new Set(['and', 'or', 'not', 'true', 'false'])
 
-/** Actor and context words resolved by the runtime, not declared. */
+/** Entity and context words resolved by the runtime, not declared. */
 export const RESERVED_NAMES: ReadonlySet<string> = new Set(['pc', 'partner', 'result'])
 
 /** Functions BDF itself provides. */

@@ -10,15 +10,15 @@
  *   - + adds numbers or concatenates two strings; - * / % need numbers;
  *     int / int and int % int stay int (truncating toward zero);
  *   - == and != need comparable types: two numbers, or two values of the same
- *     type (bool, string, the same enum, the same cast type);
+ *     type (bool, string, the same enum, the same entity type);
  *   - < <= > >= need two numbers or two members of the same ordered enum;
  *   - and, or, not, and the test of ?: need bool; the branches of ?: must
  *     have the same type (or both be numeric);
  *   - builtins: seen(uid) → bool and count(uid) → int, taking a line or node
  *     uid token; random() → float; random(min, max) → int with int bounds;
  *   - declared functions take their args positionally, in declaration order,
- *     and are checked against the signature (ref:T args accept any actor
- *     reference of cast type T: a cast id, a role, partner, pc).
+ *     and are checked against the signature (ref:T args accept any entity
+ *     reference of entity type T: an entity id, a role, partner, pc).
  *
  * Once a sub-expression is broken its type is `unknown`, which satisfies
  * every rule, so one mistake yields one diagnostic.

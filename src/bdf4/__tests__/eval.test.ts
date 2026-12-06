@@ -19,7 +19,7 @@ const P: TestProject = {
     variables: { i: { type: 'int', default: 0 }, f: { type: 'float', default: 0 }, s: { type: 'string', default: '' }, r: { type: 'Rep', default: 'low' }, m: { type: 'Mood', default: 'calm' } },
     types: { Thing: { fields: { size: 'int' } } },
   },
-  cast: { rock: { type: 'Thing', fields: { size: 3 } } },
+  entities: { rock: { type: 'Thing', fields: { size: 3 } } },
   convs: { main: { nodes: [end('e')] } },
 }
 const program = testProgram(P)
@@ -30,9 +30,9 @@ const compile = (src: string): CExpr => compileExpression(src, cenv)
 function env(vals: Record<string, Value>, draws: number[] = []): EvalEnv {
   const none = (): never => { throw new EvalFailure('eval.unresolved', 'not in this test') }
   return {
-    actor: a => (a.k === 'pc' ? 'hero' : a.k === 'actor' ? a.id : none()),
+    entity: a => (a.k === 'pc' ? 'hero' : a.k === 'entity' ? a.id : none()),
     variable: name => vals[name] ?? none(),
-    actorVariable: none, field: none, param: none, result: none, local: none, call: none,
+    entityVariable: none, field: none, param: none, result: none, local: none, call: none,
     random: () => draws.shift() ?? 0.5,
     count: () => 0,
     enumIndex: (e, m) => program.enumIndex(e, m),
@@ -63,7 +63,7 @@ describe('evaluation', () => {
     expect(compile('7 / 2')).toMatchObject({ k: 'div', type: 'int' })
     expect(compile("s + '!'")).toMatchObject({ k: 'concat' })
     expect(compile('r >= Rep.mid')).toEqual({ k: 'ge', type: 'enum', a: { k: 'var', name: 'r' }, b: { k: 'enum', enum: 'Rep', member: 'mid', index: 1 } })
-    expect(compile('coins + rock.size')).toEqual({ k: 'add', type: 'int', a: { k: 'game', name: 'coins' }, b: { k: 'field', of: { k: 'actor', id: 'rock' }, name: 'size' } })
+    expect(compile('coins + rock.size')).toEqual({ k: 'add', type: 'int', a: { k: 'game', name: 'coins' }, b: { k: 'field', of: { k: 'entity', id: 'rock' }, name: 'size' } })
     // an int operation on a value that is not an int (a stale pack) fails instead of guessing
     expect(() => ev('i * 2', { i: float(1.5) })).toThrow(EvalFailure)
   })
@@ -104,12 +104,12 @@ describe('text rendering', () => {
   const render = (src: string, vals: Record<string, Value>, plural: PluralRule = englishPlural) => {
     const errors: string[] = []
     const out = renderText(compileText(src, cenv), {
-      env: env(vals), report: code => errors.push(code), plural, schema: program.schema, cast: program.cast,
+      env: env(vals), report: code => errors.push(code), plural, schema: program.schema, entities: program.entities,
     })
     return errors.length ? `${out} [${errors.join(',')}]` : out
   }
 
-  it('substitutes values without decimal noise and actors by name', () => {
+  it('substitutes values without decimal noise and entities by name', () => {
     expect(render('{i} {f} {s}', { i: int(20), f: float(2.5), s: str('x') })).toBe('20 2.5 x')
     expect(render('{f}', { f: float(20) })).toBe('20')
     expect(render('{pc} {rock}', {})).toBe('Hero rock')

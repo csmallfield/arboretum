@@ -5,10 +5,10 @@
  * builders live here because both the validator (type checks) and the index
  * (who uses which variable) must resolve names in exactly the same scope.
  *
- * `partner` (spec §6.2, §7) is the actor the conversation is with: the
- * engine supplies it at start, dispatch supplies the matched actor, and a
+ * `partner` (spec §6.2, §7) is the entity the conversation is with: the
+ * engine supplies it at start, dispatch supplies the matched entity, and a
  * Call, Jump or include passes the caller's partner on (a Call or Jump may
- * hand over another actor instead). Its static type is the conversation's
+ * hand over another entity instead). Its static type is the conversation's
  * own `"partner": "ref:<CastType>"` declaration and nothing else; without
  * one, `partner` is an unknown name there. (A Line's own `speaker` member is
  * unrelated: it names who says the line, and may be `partner`.)
@@ -18,7 +18,7 @@ import type { Diagnostic } from './diagnostics'
 import type { FileKind } from './files'
 import type { ProjectIndex } from './indexes'
 import type { JsonValue } from './json'
-import { parseTypeName, type CastView, type SchemaView, type Scope, type Ty } from './scope'
+import { parseTypeName, type EntityView, type SchemaView, type Scope, type Ty } from './scope'
 import type { ConversationFile, LayoutFile, Memory, Node, ProjectFile } from './types'
 
 export interface SourceFile {
@@ -47,7 +47,7 @@ export interface Project {
   files: ReadonlyMap<string, SourceFile>
   config: ProjectFile | null
   schema: SchemaView
-  cast: CastView
+  entities: EntityView
   /** sorted by address */
   conversations: LoadedConversation[]
   index: ProjectIndex
@@ -57,18 +57,18 @@ export interface Project {
 
 // ───────────────────────── scopes ─────────────────────────
 
-/** The cast type a dispatch actor names (a cast id or a cast type), or undefined. */
-export function dispatchActorType(project: Pick<Project, 'schema' | 'cast'>, actor: string): string | undefined {
-  const entry = project.cast.entries.get(actor)
+/** The entity type a dispatch entity names (an entity id or an entity type), or undefined. */
+export function dispatchActorType(project: Pick<Project, 'schema' | 'entities'>, entity: string): string | undefined {
+  const entry = project.entities.entries.get(entity)
   if (entry) return entry.decl.type
-  return project.schema.types.has(actor) ? actor : undefined
+  return project.schema.types.has(entity) ? entity : undefined
 }
 
-/** The cast type a conversation declares for `partner`, or null when it declares none (or a broken type). */
+/** The entity type a conversation declares for `partner`, or null when it declares none (or a broken type). */
 export function partnerType(project: Pick<Project, 'schema'>, conv: Pick<ConversationFile, 'partner'>): string | null {
   if (conv.partner === undefined) return null
   const t = parseTypeName(conv.partner, project.schema)
-  return t?.k === 'ref' ? t.castType : null
+  return t?.k === 'ref' ? t.entityType : null
 }
 
 /** The memory mode (§10.7) of the conversation that owns a node or line uid. */
@@ -83,18 +83,18 @@ export function uidOwner(project: Pick<Project, 'index' | 'schema'>, uid: string
   return home && { memory: home.conversation.file.memory ?? 'global', partner: partnerType(project, home.conversation.file) }
 }
 
-/** A memory key (§10.4): a uid, or uid@<cast id>. */
-export function splitMemoryKey(key: string): { uid: string; actor?: string } {
+/** A memory key (§10.4): a uid, or uid@<entity id>. */
+export function splitMemoryKey(key: string): { uid: string; entity?: string } {
   const at = key.indexOf('@')
-  return at < 0 ? { uid: key } : { uid: key.slice(0, at), actor: key.slice(at + 1) }
+  return at < 0 ? { uid: key } : { uid: key.slice(0, at), entity: key.slice(at + 1) }
 }
 
-/** Role name → cast type, for roles whose type is a valid ref:<CastType>. */
+/** Role name → entity type, for roles whose type is a valid ref:<CastType>. */
 export function roleTypes(project: Pick<Project, 'schema'>, conv: ConversationFile): Map<string, string> {
   const out = new Map<string, string>()
   for (const [role, typeName] of Object.entries(conv.roles ?? {})) {
     const t = parseTypeName(typeName, project.schema)
-    if (t?.k === 'ref') out.set(role, t.castType)
+    if (t?.k === 'ref') out.set(role, t.entityType)
   }
   return out
 }
@@ -121,12 +121,12 @@ export interface ConversationScopes {
   node(node: Node): Scope
 }
 
-export function conversationScopes(project: Pick<Project, 'schema' | 'cast' | 'index'>, conv: ConversationFile): ConversationScopes {
+export function conversationScopes(project: Pick<Project, 'schema' | 'entities' | 'index'>, conv: ConversationFile): ConversationScopes {
   const hasUid = (uid: string) => project.index.nodeByUid.has(uid) || project.index.lineByUid.has(uid)
   const owner = (uid: string) => uidOwner(project, uid)
   const partner = partnerType(project, conv)
   const base: Scope = {
-    schema: project.schema, cast: project.cast,
+    schema: project.schema, entities: project.entities,
     roles: roleTypes(project, conv), params: paramTypes(project, conv),
     partner, result: false, hasUid, uidOwner: owner,
   }
@@ -139,7 +139,7 @@ export function conversationScopes(project: Pick<Project, 'schema' | 'cast' | 'i
   }
 }
 
-/** A scope with only schema and cast: function mocks, defaults. */
-export function globalScope(project: Pick<Project, 'schema' | 'cast'>, locals?: ReadonlyMap<string, Ty>): Scope {
-  return { schema: project.schema, cast: project.cast, roles: new Map(), params: new Map(), partner: null, result: false, locals }
+/** A scope with only schema and entities: function mocks, defaults. */
+export function globalScope(project: Pick<Project, 'schema' | 'entities'>, locals?: ReadonlyMap<string, Ty>): Scope {
+  return { schema: project.schema, entities: project.entities, roles: new Map(), params: new Map(), partner: null, result: false, locals }
 }

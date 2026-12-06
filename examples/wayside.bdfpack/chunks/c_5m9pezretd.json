@@ -28,7 +28,7 @@
             "k": "ge",
             "type": "enum",
             "a": {
-              "k": "actor_var",
+              "k": "entity_var",
               "of": {
                 "k": "partner"
               },

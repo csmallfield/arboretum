@@ -20,7 +20,7 @@ export type ExprSrc = string
 export type TextSrc = string
 /** bool | int | float | string | <EnumName> | ref:<CastType> */
 export type TypeName = string
-/** A JSON literal used for defaults, mocks, cast fields and scenario values. */
+/** A JSON literal used for defaults, mocks, entity fields and scenario values. */
 export type JsonScalar = string | number | boolean
 
 export interface FileHeader {
@@ -45,7 +45,7 @@ export interface SchemaFile extends FileHeader {
   functions?: Record<string, FunctionDecl>
   commands?: Record<string, CommandDecl>
   check_models?: Record<string, CheckModelDecl>
-  types?: Record<string, CastTypeDecl>
+  types?: Record<string, EntityTypeDecl>
 }
 
 export interface EnumDecl {
@@ -104,26 +104,26 @@ export interface CheckModelDecl {
   doc?: string
 }
 
-export interface CastTypeDecl {
+export interface EntityTypeDecl {
   /** entries of this type may be Line speakers */
   speaks?: boolean
   fields?: Record<string, TypeName>
-  /** per-actor variables, addressed as <actor>.<name> */
+  /** per-entity variables, addressed as <entity>.<name> */
   variables?: Record<string, VariableDecl>
   doc?: string
 }
 
-// ───────────────────────── cast/*.cast.json ─────────────────────────
+// ───────────────────────── entities/*.entities.json ─────────────────────────
 
-export interface CastFile extends FileHeader {
-  cast: Record<string, CastEntry>
+export interface EntitiesFile extends FileHeader {
+  entities: Record<string, EntityDecl>
 }
 
-export interface CastEntry {
+export interface EntityDecl {
   type: string
   player?: boolean
   fields?: Record<string, JsonScalar>
-  /** this actor's starting values for per-actor variables of its type (dialogue-owned only) */
+  /** this entity's starting values for per-entity variables of its type (dialogue-owned only) */
   variables?: Record<string, JsonScalar>
   note?: string
 }
@@ -137,9 +137,9 @@ export interface ConversationFile extends FileHeader {
   uid: Uid
   title?: string
   kind?: ConversationKind
-  /** ref:<CastType> of the actor the conversation is with; required to use `partner` (§7) */
+  /** ref:<CastType> of the entity the conversation is with; required to use `partner` (§7) */
   partner?: TypeName
-  /** global (default): counts, once, checks and picks are remembered once; per_partner: per partner actor (§10.7) */
+  /** global (default): counts, once, checks and picks are remembered once; per_partner: per partner entity (§10.7) */
   memory?: Memory
   /** role name → ref:<CastType> */
   roles?: Record<string, TypeName>
@@ -156,8 +156,8 @@ export interface ParamDecl {
 }
 
 export interface Dispatch {
-  /** a cast id, a cast type, or absent for any actor */
-  actor?: string
+  /** an entity id, an entity type, or absent for any entity */
+  entity?: string
   tags: string[]
   when?: ExprSrc
   priority?: number
@@ -258,7 +258,7 @@ export interface CallNode extends NodeBase {
   entry?: string
   /** param or role name → expression */
   args?: Record<string, ExprSrc>
-  /** an actor to hand the callee as its partner (default: the caller's partner) */
+  /** an entity to hand the callee as its partner (default: the caller's partner) */
   partner?: ExprSrc
   next?: Uid
 }
@@ -269,7 +269,7 @@ export interface JumpNode extends NodeBase {
   target: string
   entry?: string
   args?: Record<string, ExprSrc>
-  /** an actor to hand the target as its partner (default: the current partner) */
+  /** an entity to hand the target as its partner (default: the current partner) */
   partner?: ExprSrc
 }
 
@@ -326,15 +326,15 @@ export interface Scenario {
   title?: string
   /** any node of the conversation; default its start entry */
   start?: Uid
-  /** the cast id the conversation is with (for a conversation that declares a partner) */
+  /** the entity id the conversation is with (for a conversation that declares a partner) */
   partner?: string
-  /** role → cast id */
+  /** role → entity id */
   roles?: Record<string, string>
-  /** variable name (incl. actor.var) → value */
+  /** variable name (incl. entity.var) → value */
   variables?: Record<string, JsonScalar>
   /** call written as source, e.g. "has_item(ledger)" → value */
   functions?: Record<string, JsonScalar>
-  /** memory keys marked seen once: a uid, or uid@<cast id> for a uid of a per_partner conversation */
+  /** memory keys marked seen once: a uid, or uid@<entity id> for a uid of a per_partner conversation */
   seen?: string[]
   seed?: number
   note?: string

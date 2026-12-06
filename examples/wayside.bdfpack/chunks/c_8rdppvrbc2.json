@@ -13,7 +13,7 @@
       "uid": "n_58zxr8bbsn",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "oskar"
       },
       "variants": [
@@ -28,7 +28,7 @@
             "name": "inn.last_server"
           },
           "to": {
-            "k": "actor",
+            "k": "entity",
             "id": "oskar"
           }
         },
@@ -93,7 +93,7 @@
             },
             {
               "set": {
-                "k": "actor_var",
+                "k": "entity_var",
                 "of": {
                   "k": "role",
                   "name": "brawler"
@@ -136,7 +136,7 @@
             "k": "lt",
             "type": "enum",
             "a": {
-              "k": "actor_var",
+              "k": "entity_var",
               "of": {
                 "k": "role",
                 "name": "brawler"
@@ -186,7 +186,7 @@
       "uid": "n_30cs87nr1s",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "oskar"
       },
       "variants": [
@@ -283,7 +283,7 @@
           "when": {
             "k": "eq",
             "a": {
-              "k": "actor_var",
+              "k": "entity_var",
               "of": {
                 "k": "role",
                 "name": "brawler"
@@ -325,7 +325,7 @@
       "uid": "n_s0z4ffj7dy",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "oskar"
       },
       "variants": [
@@ -366,7 +366,7 @@
       "uid": "n_w75tg2ccxc",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "oskar"
       },
       "variants": [
@@ -379,7 +379,7 @@
           "cmd": "give_item",
           "args": {
             "item": {
-              "k": "actor",
+              "k": "entity",
               "id": "ledger"
             },
             "count": {

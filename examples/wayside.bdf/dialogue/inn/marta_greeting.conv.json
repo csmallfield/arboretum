@@ -6,7 +6,7 @@
   "kind": "scene",
   "partner": "ref:Character",
   "dispatch": {
-    "actor": "marta",
+    "entity": "marta",
     "tags": [
       "talk"
     ],

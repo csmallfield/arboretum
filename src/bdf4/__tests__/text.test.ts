@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { T, type Declared, type Scope } from '../scope'
 import { checkText, parseText, type TextPart } from '../text'
-import type { CastEntry, CastTypeDecl, EnumDecl, FunctionDecl, VariableDecl } from '../types'
+import type { EntityDecl, EntityTypeDecl, EnumDecl, FunctionDecl, VariableDecl } from '../types'
 
 const d = <X>(decl: X): Declared<X> => ({ decl, file: 'x', path: '' })
 const map = <X>(o: Record<string, X>) => new Map(Object.entries(o).map(([k, v]) => [k, d(v)]))
@@ -14,9 +14,9 @@ const scope: Scope = {
     enums: map<EnumDecl>({ Weather: { members: ['clear', 'rain'] } }),
     variables: map<VariableDecl>({ coins: { type: 'int' }, weather: { type: 'Weather' }, flag: { type: 'bool' }, word: { type: 'string' } }),
     functions: map<FunctionDecl>({ larger: { args: { a: 'int', b: 'int' }, returns: 'int' } }), commands: new Map(), checkModels: new Map(),
-    types: map<CastTypeDecl>({ Person: { speaks: true, fields: { name: 'string' } } }),
+    types: map<EntityTypeDecl>({ Person: { speaks: true, fields: { name: 'string' } } }),
   },
-  cast: { entries: map<CastEntry>({ hero: { type: 'Person', player: true } }), player: 'hero' },
+  entities: { entries: map<EntityDecl>({ hero: { type: 'Person', player: true } }), player: 'hero' },
   roles: new Map(), params: new Map([['n', T.float]]), partner: null, result: false,
 }
 

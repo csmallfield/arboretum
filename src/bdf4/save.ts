@@ -10,7 +10,7 @@
  *   seen              memory key → count
  *   checks            memory key of a check node → { outcome, input, difficulty }
  *   picks             memory key of a Line or Select → { cursor, order? }
- *                     (a memory key is the uid, or uid@<cast id> for a uid of a
+ *                     (a memory key is the uid, or uid@<entity id> for a uid of a
  *                     per_partner conversation, §10.4)
  *   random            the generator state
  *   deferred          commands queued with at: "end", with evaluated args
@@ -22,7 +22,7 @@
  *
  * Restore never throws and tolerates stale content (a newer pack):
  *   - a different `content` hash is reported (contentChanged), not refused;
- *   - unknown uids, memory keys whose cast id is unknown or that no longer
+ *   - unknown uids, memory keys whose entity id is unknown or that no longer
  *     fit their conversation's memory mode, undeclared or
  *     no-longer-dialogue-owned variables and values that no longer fit their
  *     type are dropped and reported;
@@ -52,7 +52,7 @@ export interface SaveBlob {
   version: 1
   content: string
   variables: Record<string, JsonScalar>
-  /** memory key (uid, or uid@<cast id>) → count */
+  /** memory key (uid, or uid@<entity id>) → count */
   seen: Record<string, number>
   checks: Record<string, CheckRecord>
   picks: Record<string, PickState>
@@ -107,7 +107,7 @@ export function restoreRuntime(rt: Runtime, blob: unknown): RestoreReport {
   const known = (key: string, what: string): boolean => {
     const k = program.checkMemoryKey(key)
     if (k === 'unknown_uid') rt.error('save.unknown_uid', `${what}: no uid ${key}`)
-    else if (k === 'bad_key') rt.error('save.bad_key', `${what}: ${key} names no cast entry, or does not fit its conversation's memory`)
+    else if (k === 'bad_key') rt.error('save.bad_key', `${what}: ${key} names no entity, or does not fit its conversation's memory`)
     return k === 'ok'
   }
 
@@ -118,7 +118,7 @@ export function restoreRuntime(rt: Runtime, blob: unknown): RestoreReport {
   for (const [key, j] of Object.entries(isObj(blob.variables) ? blob.variables : {})) {
     const r = rt.vars.ref(key)
     if (!r || r.decl.owner === 'game') { rt.error('save.unknown_variable', `"${key}" is not a dialogue-owned variable`); continue }
-    const v = fromJson(program.type(r.decl.type), j, program.schema, program.cast)
+    const v = fromJson(program.type(r.decl.type), j, program.schema, program.entities)
     if (!v) { rt.error('save.bad_value', `${JSON.stringify(j)} does not fit "${key}" (${r.decl.type})`); continue }
     rt.vars.values.set(r.key, v)
   }
@@ -166,16 +166,16 @@ function frameFrom(rt: Runtime, raw: unknown): Frame | null {
   const f: Frame = { conversation: conv.chunk.uid, node: node.uid, phase, roles: {}, params: {} }
 
   if (raw.partner !== undefined) {
-    if (typeof raw.partner !== 'string' || !program.cast.entries.has(raw.partner)) return null
+    if (typeof raw.partner !== 'string' || !program.entities.entries.has(raw.partner)) return null
     f.partner = raw.partner
   }
   for (const [role, id] of Object.entries(isObj(raw.roles) ? raw.roles : {})) {
-    if (!conv.roleNames.has(role) || typeof id !== 'string' || !program.cast.entries.has(id)) return null
+    if (!conv.roleNames.has(role) || typeof id !== 'string' || !program.entities.entries.has(id)) return null
     f.roles[role] = id
   }
   for (const [name, j] of Object.entries(isObj(raw.params) ? raw.params : {})) {
     const decl = conv.chunk.params?.[name]
-    const v = decl && fromJson(program.type(decl.type), j, program.schema, program.cast)
+    const v = decl && fromJson(program.type(decl.type), j, program.schema, program.entities)
     if (v) f.params[name] = v
     else rt.error('save.bad_value', `param "${name}" of ${conv.chunk.address} dropped`)
   }

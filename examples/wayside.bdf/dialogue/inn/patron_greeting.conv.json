@@ -7,7 +7,7 @@
   "partner": "ref:Character",
   "memory": "per_partner",
   "dispatch": {
-    "actor": "Character",
+    "entity": "Character",
     "tags": [
       "talk"
     ],

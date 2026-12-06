@@ -5,7 +5,7 @@
   "title": "Main",
   "kind": "topic",
   "dispatch": {
-    "actor": "ann",
+    "entity": "ann",
     "tags": [
       "talk"
     ]

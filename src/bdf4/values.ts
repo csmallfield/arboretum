@@ -2,20 +2,20 @@
  * bdf4/values.ts — checks for JSON literal values and named bindings.
  *
  * Literal values appear wherever state is written down rather than computed:
- * variable defaults and mocks, param defaults, cast fields, scenario values.
+ * variable defaults and mocks, param defaults, entity fields, scenario values.
  * They all follow one rule: bool → true/false, int → an integer, float → any
  * number, string → a string, an enum → the member name as a string
- * ("neutral"), ref:T → the id of a cast entry of type T.
+ * ("neutral"), ref:T → the id of an entity of type T.
  *
  * Bindings are name → value maps checked against a declaration: command
- * args, call/jump args (params and roles), cast fields, scenario roles.
+ * args, call/jump args (params and roles), entity fields, scenario roles.
  */
 
 import type { LocalDiag } from './diagnostics'
-import { tyName, type CastView, type SchemaView, type Ty } from './scope'
+import { tyName, type EntityView, type SchemaView, type Ty } from './scope'
 import type { JsonScalar } from './types'
 
-export function checkValue(ty: Ty, v: JsonScalar, schema: SchemaView, cast: CastView): LocalDiag | null {
+export function checkValue(ty: Ty, v: JsonScalar, schema: SchemaView, entities: EntityView): LocalDiag | null {
   const mismatch = (): LocalDiag => ({ code: 'type.mismatch', message: `expected ${describeTy(ty)}, found ${JSON.stringify(v)}` })
   switch (ty.k) {
     case 'unknown': return null
@@ -30,16 +30,16 @@ export function checkValue(ty: Ty, v: JsonScalar, schema: SchemaView, cast: Cast
     }
     case 'ref': {
       if (typeof v !== 'string') return mismatch()
-      const entry = cast.entries.get(v)
-      if (!entry) return { code: 'ref.unknown_actor', message: `no cast entry "${v}"` }
-      return entry.decl.type === ty.castType ? null : { code: 'type.mismatch', message: `"${v}" is a ${entry.decl.type}, expected ${ty.castType}` }
+      const entry = entities.entries.get(v)
+      if (!entry) return { code: 'ref.unknown_entity', message: `no entity "${v}"` }
+      return entry.decl.type === ty.entityType ? null : { code: 'type.mismatch', message: `"${v}" is a ${entry.decl.type}, expected ${ty.entityType}` }
     }
   }
 }
 
 function describeTy(ty: Ty): string {
   if (ty.k === 'enum') return `a member of ${ty.name}`
-  if (ty.k === 'ref') return `a ${ty.castType} cast id`
+  if (ty.k === 'ref') return `a ${ty.entityType} entity id`
   return tyName(ty)
 }
 

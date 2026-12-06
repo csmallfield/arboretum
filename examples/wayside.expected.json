@@ -3,7 +3,7 @@
   "version": 3,
   "bdf": "0.4",
   "pack": "wayside.bdfpack",
-  "content": "e802e576e6126f5832510e69a8b914296205224afea8c7c2257865b60f830411",
+  "content": "de76b7d4dcdffe019a5781da83bb8c27c444ae1d5a0723fec20c02215474f6fc",
   "random": "lcg32: s = (s * 1664525 + 1013904223) mod 2^32; value = s / 2^32",
   "transcript": "docs/bdf-0.4-spec.md §17",
   "cases": [
@@ -8759,7 +8759,7 @@
       "runs": [
         {
           "find": {
-            "actor": "bryn",
+            "entity": "bryn",
             "tag": "talk"
           },
           "inputs": [
@@ -8830,7 +8830,7 @@
       "runs": [
         {
           "find": {
-            "actor": "bryn",
+            "entity": "bryn",
             "tag": "talk"
           },
           "inputs": [
@@ -8901,7 +8901,7 @@
       "runs": [
         {
           "find": {
-            "actor": "bryn",
+            "entity": "bryn",
             "tag": "talk"
           },
           "inputs": [
@@ -8960,7 +8960,7 @@
       "runs": [
         {
           "find": {
-            "actor": "bryn",
+            "entity": "bryn",
             "tag": "talk"
           },
           "inputs": [
@@ -9024,7 +9024,7 @@
       "runs": [
         {
           "bark": {
-            "actor": "bryn",
+            "entity": "bryn",
             "tag": "bark"
           }
         }
@@ -9061,7 +9061,7 @@
       "runs": [
         {
           "find": {
-            "actor": "dov",
+            "entity": "dov",
             "tag": "talk"
           },
           "inputs": []
@@ -9103,7 +9103,7 @@
       "runs": [
         {
           "bark": {
-            "actor": "dov",
+            "entity": "dov",
             "tag": "bark"
           }
         }
@@ -9140,7 +9140,7 @@
       "runs": [
         {
           "find": {
-            "actor": "marta",
+            "entity": "marta",
             "tag": "talk"
           },
           "inputs": [
@@ -9218,7 +9218,7 @@
       "runs": [
         {
           "find": {
-            "actor": "marta",
+            "entity": "marta",
             "tag": "talk"
           },
           "inputs": [
@@ -9282,7 +9282,7 @@
       "runs": [
         {
           "find": {
-            "actor": "marta",
+            "entity": "marta",
             "tag": "talk"
           },
           "inputs": [
@@ -9358,7 +9358,7 @@
       "runs": [
         {
           "find": {
-            "actor": "marta",
+            "entity": "marta",
             "tag": "talk"
           },
           "inputs": [
@@ -9436,7 +9436,7 @@
       "runs": [
         {
           "bark": {
-            "actor": "marta",
+            "entity": "marta",
             "tag": "bark"
           }
         }
@@ -9473,7 +9473,7 @@
       "runs": [
         {
           "find": {
-            "actor": "oskar",
+            "entity": "oskar",
             "tag": "talk"
           },
           "inputs": []
@@ -9515,7 +9515,7 @@
       "runs": [
         {
           "bark": {
-            "actor": "oskar",
+            "entity": "oskar",
             "tag": "bark"
           }
         }
@@ -14400,7 +14400,7 @@
         },
         {
           "find": {
-            "actor": "bryn",
+            "entity": "bryn",
             "tag": "talk"
           },
           "inputs": [
@@ -14847,37 +14847,37 @@
       "runs": [
         {
           "bark": {
-            "actor": "dov",
+            "entity": "dov",
             "tag": "bark"
           }
         },
         {
           "bark": {
-            "actor": "dov",
+            "entity": "dov",
             "tag": "bark"
           }
         },
         {
           "bark": {
-            "actor": "dov",
+            "entity": "dov",
             "tag": "bark"
           }
         },
         {
           "bark": {
-            "actor": "dov",
+            "entity": "dov",
             "tag": "bark"
           }
         },
         {
           "bark": {
-            "actor": "dov",
+            "entity": "dov",
             "tag": "bark"
           }
         },
         {
           "bark": {
-            "actor": "dov",
+            "entity": "dov",
             "tag": "bark"
           }
         }
@@ -14935,31 +14935,31 @@
       "runs": [
         {
           "bark": {
-            "actor": "marta",
+            "entity": "marta",
             "tag": "bark"
           }
         },
         {
           "bark": {
-            "actor": "marta",
+            "entity": "marta",
             "tag": "bark"
           }
         },
         {
           "bark": {
-            "actor": "marta",
+            "entity": "marta",
             "tag": "bark"
           }
         },
         {
           "bark": {
-            "actor": "marta",
+            "entity": "marta",
             "tag": "bark"
           }
         },
         {
           "bark": {
-            "actor": "oskar",
+            "entity": "oskar",
             "tag": "bark"
           }
         }
@@ -15493,19 +15493,19 @@
       "runs": [
         {
           "find": {
-            "actor": "oskar",
+            "entity": "oskar",
             "tag": "talk"
           }
         },
         {
           "find": {
-            "actor": "oskar",
+            "entity": "oskar",
             "tag": "talk"
           }
         },
         {
           "find": {
-            "actor": "oskar",
+            "entity": "oskar",
             "tag": "talk"
           }
         }
@@ -15641,7 +15641,7 @@
         },
         {
           "find": {
-            "actor": "bryn",
+            "entity": "bryn",
             "tag": "talk"
           },
           "inputs": [
@@ -15764,7 +15764,7 @@
         },
         {
           "find": {
-            "actor": "bryn",
+            "entity": "bryn",
             "tag": "talk"
           },
           "inputs": [
@@ -16070,7 +16070,7 @@
         },
         {
           "bark": {
-            "actor": "marta",
+            "entity": "marta",
             "tag": "bark"
           }
         },

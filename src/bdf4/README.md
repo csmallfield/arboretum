@@ -48,9 +48,9 @@ const blob = rt.save()                                    // JSON; rt.restore(bl
 
 | | |
 |---|---|
-| `loadProject(fs)` | Read a project through a `BdfFs` (`list()`, `read(path)`) into a `Project`: merged schema and cast, conversations with their layouts, indexes, load diagnostics. |
+| `loadProject(fs)` | Read a project through a `BdfFs` (`list()`, `read(path)`) into a `Project`: merged schema and entities, conversations with their layouts, indexes, load diagnostics. |
 | `validateProject(project)` | Every diagnostic: load problems plus semantic checks. |
-| `formatFile(shape, value)` | Canonical JSON for a whole file (`'project'`, `'schema'`, `'cast'`, `'conversation'`, `'layout'`). |
+| `formatFile(shape, value)` | Canonical JSON for a whole file (`'project'`, `'schema'`, `'entities'`, `'conversation'`, `'layout'`). |
 | `memoryFs(files)` / `nodeFs(dir)` | File-system adapters. |
 | `parseExpr`, `checkExpr(src, scope)` | Expression AST with spans; type, diagnostics and name resolutions. |
 | `parseText`, `checkText(src, scope)` | Line text: literals, `{expression}`, ICU plural/select. |

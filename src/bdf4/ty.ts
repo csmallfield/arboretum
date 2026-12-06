@@ -7,21 +7,21 @@
  * the type checker (typecheck.ts) are authoring-only (spec §10.3: a pack
  * carries resolved, compiled expressions; a runtime never parses).
  *
- *   Ty            bool | int | float | string | enum <name> | ref <cast type> | unknown
+ *   Ty            bool | int | float | string | enum <name> | ref <entity type> | unknown
  *   parseTypeName "int", "Rep", "ref:Character" → Ty (null when it names nothing)
- *   TypeSchema    the enums and cast types a type name is read against
+ *   TypeSchema    the enums and entity types a type name is read against
  *   SchemaView    every declaration of a loaded project, with where it came from
- *   CastView      cast entries and the player
+ *   EntityView      entities and the player
  */
 
-import type { CastEntry, CastTypeDecl, CheckModelDecl, CommandDecl, EnumDecl, FunctionDecl, TypeName, VariableDecl } from './types'
+import type { EntityDecl, EntityTypeDecl, CheckModelDecl, CommandDecl, EnumDecl, FunctionDecl, TypeName, VariableDecl } from './types'
 
 // ───────────────────────── value types ─────────────────────────
 
 export type Ty =
   | { k: 'bool' } | { k: 'int' } | { k: 'float' } | { k: 'string' }
   | { k: 'enum'; name: string }
-  | { k: 'ref'; castType: string }
+  | { k: 'ref'; entityType: string }
   /** the type of something already reported as broken; never reported again */
   | { k: 'unknown' }
 
@@ -35,7 +35,7 @@ export const T = {
 
 export function tyName(t: Ty): string {
   if (t.k === 'enum') return t.name
-  if (t.k === 'ref') return `ref:${t.castType}`
+  if (t.k === 'ref') return `ref:${t.entityType}`
   return t.k === 'unknown' ? '?' : t.k
 }
 
@@ -44,7 +44,7 @@ export const isNumeric = (t: Ty) => t.k === 'int' || t.k === 'float'
 export function sameTy(a: Ty, b: Ty): boolean {
   if (a.k !== b.k) return false
   if (a.k === 'enum') return a.name === (b as { name: string }).name
-  if (a.k === 'ref') return a.castType === (b as { castType: string }).castType
+  if (a.k === 'ref') return a.entityType === (b as { entityType: string }).entityType
   return true
 }
 
@@ -60,10 +60,10 @@ export function assignable(to: Ty, from: Ty): boolean {
 /** A declaration with where it came from. */
 export interface Declared<T> { decl: T; file: string; path: string }
 
-/** What a type name is read against: declared enums and cast types (a project's or a pack's). */
+/** What a type name is read against: declared enums and entity types (a project's or a pack's). */
 export interface TypeSchema {
   enums: ReadonlyMap<string, Declared<EnumDecl>>
-  types: ReadonlyMap<string, Declared<CastTypeDecl>>
+  types: ReadonlyMap<string, Declared<EntityTypeDecl>>
 }
 
 export interface SchemaView extends TypeSchema {
@@ -73,9 +73,9 @@ export interface SchemaView extends TypeSchema {
   checkModels: ReadonlyMap<string, Declared<CheckModelDecl>>
 }
 
-export interface CastView {
-  entries: ReadonlyMap<string, Declared<CastEntry>>
-  /** the id of the (first) cast entry flagged as player */
+export interface EntityView {
+  entries: ReadonlyMap<string, Declared<EntityDecl>>
+  /** the id of the (first) entity flagged as player */
   player: string | null
 }
 
@@ -88,8 +88,8 @@ export function parseTypeName(name: TypeName, schema: TypeSchema): Ty | null {
     case 'string': return T.string
   }
   if (name.startsWith('ref:')) {
-    const castType = name.slice(4)
-    return schema.types.has(castType) ? { k: 'ref', castType } : null
+    const entityType = name.slice(4)
+    return schema.types.has(entityType) ? { k: 'ref', entityType } : null
   }
   return schema.enums.has(name) ? { k: 'enum', name } : null
 }

@@ -74,9 +74,9 @@ function base(): CaseBuilder {
   const files: Record<string, Obj> = {
     'project.json': { ...HEADER, name: 'Negative case', source_locale: 'en' },
     'schema/core.schema.json': schema,
-    'cast/main.cast.json': {
+    'entities/main.entities.json': {
       ...HEADER,
-      cast: {
+      entities: {
         hero: { type: 'Person', player: true, fields: { name: 'Hero' } },
         ann: { type: 'Person', fields: { name: 'Ann' } },
         key: { type: 'Item', fields: { name: 'Key' } },
@@ -116,8 +116,8 @@ export const NEGATIVE_CASES: NegativeCase[] = [
     build: b => { b.raw[CONV] = formatFile('conversation', b.conv).replace('"title": "Main",', '"title": "Main",\n  "title": "Main again",') } },
   { folder: 'file-missing-project', codes: ['file.missing_project'], description: 'There is no project.json.',
     build: b => { delete b.files['project.json'] } },
-  { folder: 'file-misplaced', codes: ['file.misplaced'], description: 'A cast file sits in schema/ and is not loaded.',
-    build: b => { b.files['schema/extra.cast.json'] = { ...HEADER, cast: {} } } },
+  { folder: 'file-misplaced', codes: ['file.misplaced'], description: 'An entities file sits in schema/ and is not loaded.',
+    build: b => { b.files['schema/extra.entities.json'] = { ...HEADER, entities: {} } } },
   { folder: 'file-orphan-layout', codes: ['file.orphan_layout'], description: 'A layout file has no conversation beside it.',
     build: b => { b.files['dialogue/ghost.layout.json'] = { ...HEADER } } },
   { folder: 'format-version', codes: ['format.version'], description: 'The conversation declares version 0.3.',
@@ -137,7 +137,7 @@ export const NEGATIVE_CASES: NegativeCase[] = [
   { folder: 'struct-wrong-type-scope', codes: ['struct.wrong_type'], description: 'A variable has scope "conversation", which BDF 0.4 dropped (save or run only).',
     build: b => { b.schema.variables['flag.a'] = { type: 'bool', default: false, scope: 'conversation' } } },
   { folder: 'struct-empty-collection', codes: ['struct.empty_collection'], description: 'The dispatch block has an empty tags list.',
-    build: b => { b.conv.dispatch = { actor: 'ann', tags: [] } } },
+    build: b => { b.conv.dispatch = { entity: 'ann', tags: [] } } },
   { folder: 'struct-misplaced-member', codes: ['struct.misplaced_member'], description: 'A set action is deferred with "at": "end"; only commands can be.',
     build: b => { b.line.do = [{ set: 'flag.a', to: 'true', at: 'end' }] } },
 
@@ -156,7 +156,7 @@ export const NEGATIVE_CASES: NegativeCase[] = [
     build: b => { b.schema.variables['flag b'] = { type: 'bool' } } },
   { folder: 'name-unknown', codes: ['name.unknown'], description: 'A variant gates on flag.b, which is not declared.',
     build: b => { b.variant.when = 'flag.b' } },
-  { folder: 'name-ambiguous', codes: ['name.ambiguous'], description: 'A variable is named "ann", the same as a cast id, so "ann" reads two ways.',
+  { folder: 'name-ambiguous', codes: ['name.ambiguous'], description: 'A variable is named "ann", the same as an entity id, so "ann" reads two ways.',
     build: b => { b.schema.variables.ann = { type: 'bool' } } },
   { folder: 'name-reserved', codes: ['name.reserved'], description: 'The conversation declares a role named "partner".',
     build: b => { b.conv.roles = { partner: 'ref:Person' } } },
@@ -172,7 +172,7 @@ export const NEGATIVE_CASES: NegativeCase[] = [
     build: b => { b.insertAfterLine({ uid: b.uid('n'), type: 'call', target: 'nowhere', next: b.end.uid }) } },
   { folder: 'ref-unknown-entry', codes: ['ref.unknown_entry'], description: 'A Call names entry "middle", which its target does not have.',
     build: b => { b.addConversation('side', { kind: 'topic' }); b.insertAfterLine({ uid: b.uid('n'), type: 'call', target: 'side', entry: 'middle', next: b.end.uid }) } },
-  { folder: 'ref-unknown-speaker', codes: ['ref.unknown_speaker'], description: 'The Line is spoken by "bob", who is not in the cast.',
+  { folder: 'ref-unknown-speaker', codes: ['ref.unknown_speaker'], description: 'The Line is spoken by "bob", who is not an entity.',
     build: b => { b.line.speaker = 'bob' } },
   { folder: 'ref-not-a-speaker', codes: ['ref.not_a_speaker'], description: 'The Line is spoken by "key", an Item, which cannot speak.',
     build: b => { b.line.speaker = 'key' } },
@@ -184,14 +184,14 @@ export const NEGATIVE_CASES: NegativeCase[] = [
     build: b => { b.insertAfterLine({ uid: b.uid('n'), type: 'check', model: 'dice', input: 'stat', difficulty: '2', outcomes: { heads: b.end.uid, tails: b.end.uid } }) } },
   { folder: 'ref-unknown-uid', codes: ['ref.unknown_uid'], description: 'A variant asks seen() of a line uid that does not exist.',
     build: b => { b.variant.when = `not seen(${b.uid('l')})` } },
-  { folder: 'ref-unknown-actor', codes: ['ref.unknown_actor'], description: 'The dispatch actor "nobody" is neither a cast id nor a cast type.',
-    build: b => { b.conv.dispatch = { actor: 'nobody', tags: ['talk'] } } },
-  { folder: 'cast-unknown-variable', codes: ['cast.unknown_variable'], description: 'Cast entry ann overrides "mood", which Person does not declare per actor.',
-    build: b => { ((b.files['cast/main.cast.json'].cast as Obj).ann as Obj).variables = { mood: 'calm' } } },
-  { folder: 'cast-variable-type', codes: ['type.mismatch'], description: 'Cast entry ann starts rep at 3, but rep is a Rep.',
-    build: b => { ((b.files['cast/main.cast.json'].cast as Obj).ann as Obj).variables = { rep: 3 } } },
-  { folder: 'cast-player-count', codes: ['cast.player_count'], description: 'No cast entry is flagged as the player.',
-    build: b => { delete ((b.files['cast/main.cast.json'].cast as Obj).hero as Obj).player } },
+  { folder: 'ref-unknown-entity', codes: ['ref.unknown_entity'], description: 'The dispatch entity "nobody" is neither an entity id nor an entity type.',
+    build: b => { b.conv.dispatch = { entity: 'nobody', tags: ['talk'] } } },
+  { folder: 'entity-unknown-variable', codes: ['entity.unknown_variable'], description: 'Entity ann overrides "mood", which Person does not declare per entity.',
+    build: b => { ((b.files['entities/main.entities.json'].entities as Obj).ann as Obj).variables = { mood: 'calm' } } },
+  { folder: 'entity-variable-type', codes: ['type.mismatch'], description: 'Entity ann starts rep at 3, but rep is a Rep.',
+    build: b => { ((b.files['entities/main.entities.json'].entities as Obj).ann as Obj).variables = { rep: 3 } } },
+  { folder: 'entity-player-count', codes: ['entity.player_count'], description: 'No entity is flagged as the player.',
+    build: b => { delete ((b.files['entities/main.entities.json'].entities as Obj).hero as Obj).player } },
 
   // ── types ──
   { folder: 'type-mismatch', codes: ['type.mismatch'], description: 'A variant compares the int coins with a string.',
@@ -252,10 +252,10 @@ export const NEGATIVE_CASES: NegativeCase[] = [
   // ── partner and dispatch ──
   { folder: 'partner-missing', codes: ['partner.missing'], description: 'The main conversation, which declares no partner, calls "side", which needs one.',
     build: b => { b.addConversation('side', { kind: 'topic', partner: 'ref:Person' }); b.insertAfterLine({ uid: b.uid('n'), type: 'call', target: 'side', next: b.end.uid }) } },
-  { folder: 'partner-mismatch', codes: ['partner.mismatch'], description: 'The conversation\'s partner is a Person, but its dispatch actor is the Item "key".',
-    build: b => { b.conv.partner = 'ref:Person'; b.conv.dispatch = { actor: 'key', tags: ['talk'] } } },
+  { folder: 'partner-mismatch', codes: ['partner.mismatch'], description: 'The conversation\'s partner is a Person, but its dispatch entity is the Item "key".',
+    build: b => { b.conv.partner = 'ref:Person'; b.conv.dispatch = { entity: 'key', tags: ['talk'] } } },
   { folder: 'dispatch-topic', codes: ['dispatch.topic'], description: 'A topic conversation has a dispatch block.',
-    build: b => { b.conv.kind = 'topic'; b.conv.dispatch = { actor: 'ann', tags: ['talk'] } } },
+    build: b => { b.conv.kind = 'topic'; b.conv.dispatch = { entity: 'ann', tags: ['talk'] } } },
 
   // ── memory ──
   { folder: 'memory-needs-partner', codes: ['memory.needs_partner'], description: 'The conversation remembers per partner but declares no partner type.',

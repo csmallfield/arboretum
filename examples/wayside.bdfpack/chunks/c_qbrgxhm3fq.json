@@ -12,7 +12,7 @@
       "uid": "n_g096tvs85b",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "marta"
       },
       "pick": "first",
@@ -22,9 +22,9 @@
           "when": {
             "k": "not",
             "a": {
-              "k": "actor_var",
+              "k": "entity_var",
               "of": {
-                "k": "actor",
+                "k": "entity",
                 "id": "marta"
               },
               "name": "met"
@@ -38,9 +38,9 @@
             "k": "ge",
             "type": "enum",
             "a": {
-              "k": "actor_var",
+              "k": "entity_var",
               "of": {
-                "k": "actor",
+                "k": "entity",
                 "id": "marta"
               },
               "name": "rep"
@@ -60,9 +60,9 @@
       "do": [
         {
           "set": {
-            "k": "actor_var",
+            "k": "entity_var",
             "of": {
-              "k": "actor",
+              "k": "entity",
               "id": "marta"
             },
             "name": "met"
@@ -215,7 +215,7 @@
       "uid": "n_6vgma0ywyh",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "marta"
       },
       "variants": [
@@ -229,7 +229,7 @@
       "uid": "n_6nxd7h36nv",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "marta"
       },
       "variants": [
@@ -260,7 +260,7 @@
               "fn": "price_of",
               "args": [
                 {
-                  "k": "actor",
+                  "k": "entity",
                   "id": "ale"
                 }
               ]
@@ -307,7 +307,7 @@
           "cmd": "play_anim",
           "args": {
             "actor": {
-              "k": "actor",
+              "k": "entity",
               "id": "marta"
             },
             "clip": {
@@ -321,7 +321,7 @@
           "cmd": "give_item",
           "args": {
             "item": {
-              "k": "actor",
+              "k": "entity",
               "id": "ale"
             },
             "count": {
@@ -346,7 +346,7 @@
       "uid": "n_emm36bmgk7",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "marta"
       },
       "pick": "sequence",
@@ -384,9 +384,9 @@
             "k": "lt",
             "type": "enum",
             "a": {
-              "k": "actor_var",
+              "k": "entity_var",
               "of": {
-                "k": "actor",
+                "k": "entity",
                 "id": "marta"
               },
               "name": "rep"
@@ -418,7 +418,7 @@
       "uid": "n_7d3gd5tasd",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "marta"
       },
       "variants": [
@@ -429,9 +429,9 @@
       "do": [
         {
           "set": {
-            "k": "actor_var",
+            "k": "entity_var",
             "of": {
-              "k": "actor",
+              "k": "entity",
               "id": "marta"
             },
             "name": "rep"
@@ -468,7 +468,7 @@
       "uid": "n_0m9br532bh",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "marta"
       },
       "variants": [
@@ -484,7 +484,7 @@
       "target": "shared/barter",
       "args": {
         "merchant": {
-          "k": "actor",
+          "k": "entity",
           "id": "marta"
         },
         "discount": {
@@ -493,9 +493,9 @@
             "k": "ge",
             "type": "enum",
             "a": {
-              "k": "actor_var",
+              "k": "entity_var",
               "of": {
-                "k": "actor",
+                "k": "entity",
                 "id": "marta"
               },
               "name": "rep"
@@ -523,7 +523,7 @@
       "uid": "n_q7d9yb9jgv",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "marta"
       },
       "variants": [
@@ -570,7 +570,7 @@
         }
       },
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "marta"
       },
       "variants": [
@@ -584,7 +584,7 @@
       "uid": "n_4mytctzv0j",
       "type": "line",
       "speaker": {
-        "k": "actor",
+        "k": "entity",
         "id": "marta"
       },
       "pick": "random",

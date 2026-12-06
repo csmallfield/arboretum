@@ -62,7 +62,7 @@ describe('partner', () => {
 
   it('must be declared by a caller or includer of a conversation that needs one, with a compatible type', () => {
     expect(withChanges({ [PEDLAR]: o => { delete o.partner } })).toEqual(['partner.missing @ nodes[1].options[2].include', 'partner.missing @ nodes[2].target'])
-    expect(withChanges({ [PEDLAR]: o => { o.partner = 'ref:Item'; delete o.dispatch.actor } })).toEqual(['partner.mismatch @ nodes[1].options[2].include', 'partner.mismatch @ nodes[2].target'])
+    expect(withChanges({ [PEDLAR]: o => { o.partner = 'ref:Item'; delete o.dispatch.entity } })).toEqual(['partner.mismatch @ nodes[1].options[2].include', 'partner.mismatch @ nodes[2].target'])
     // a Call that hands over its own partner needs none of its own
     expect(withChanges({ [PEDLAR]: o => { delete o.partner; delete o.nodes[1].options[2]; o.nodes[1].options = o.nodes[1].options.filter(Boolean); node(o, 'call').partner = 'bryn' } })).toEqual([])
   })
@@ -90,7 +90,7 @@ describe('memory', () => {
   it('scenario seen keys name the partner exactly for per-partner uids', () => {
     expect(withChanges({ [MARTA_LAYOUT]: o => { o.scenarios[0].seen = ['l_pcg5trpnv1', 'l_pqx4p1w7cg@marta'] } })).toEqual([])
     expect(withChanges({ [MARTA_LAYOUT]: o => { o.scenarios[0].seen = ['l_pqx4p1w7cg'] } })).toEqual(['memory.bad_key @ scenarios[0].seen[0]'])
-    expect(withChanges({ [MARTA_LAYOUT]: o => { o.scenarios[0].seen = ['l_pqx4p1w7cg@nobody'] } })).toEqual(['ref.unknown_actor @ scenarios[0].seen[0]'])
+    expect(withChanges({ [MARTA_LAYOUT]: o => { o.scenarios[0].seen = ['l_pqx4p1w7cg@nobody'] } })).toEqual(['ref.unknown_entity @ scenarios[0].seen[0]'])
   })
 })
 
@@ -102,7 +102,7 @@ describe('topics', () => {
 })
 
 describe('names', () => {
-  it('rejects a role that shadows a cast id, and a variable a role would shadow', () => {
+  it('rejects a role that shadows an entity id, and a variable a role would shadow', () => {
     // the new role is also unbound at both call sites
     expect(withChanges({ [BARTER]: o => { o.roles.marta = 'ref:Character' } })).toEqual(['binding.missing @ nodes[11]', 'binding.missing @ nodes[2]', 'name.ambiguous @ roles.marta'])
     expect(withChanges({
@@ -111,7 +111,7 @@ describe('names', () => {
     })).toEqual(['name.ambiguous @ roles.merchant', 'type.mismatch @ nodes[0].variants[0].when', 'type.mismatch @ nodes[3].do[0].to'])
   })
 
-  it('rejects a cast type field and variable with the same name', () => {
+  it('rejects an entity type field and variable with the same name', () => {
     expect(withChanges({ 'schema/core.schema.json': o => { o.types.Character.fields.rep = 'string' } }))
       .toEqual(expect.arrayContaining(['name.ambiguous @ types.Character.variables.rep']))
   })
@@ -133,17 +133,17 @@ describe('schema', () => {
   })
 })
 
-describe('cast', () => {
-  const INN = 'cast/inn.cast.json'
-  it('checks per-actor variable overrides on cast entries', () => {
-    expect(withChanges({ [INN]: o => { o.cast.marta.variables = { rep: 'friend', met: true } } })).toEqual([])
-    expect(withChanges({ [INN]: o => { o.cast.marta.variables = { mood: 'x' } } })).toEqual(['cast.unknown_variable @ cast.marta.variables.mood'])
-    expect(withChanges({ [INN]: o => { o.cast.marta.variables = { rep: 'besotted' } } })).toEqual(['enum.unknown_member @ cast.marta.variables.rep'])
-    expect(withChanges({ [INN]: o => { o.cast.ale.variables = { rep: 'friend' } } })).toEqual(['cast.unknown_variable @ cast.ale.variables.rep'])
+describe('entities', () => {
+  const INN = 'entities/inn.entities.json'
+  it('checks per-entity variable overrides on entities', () => {
+    expect(withChanges({ [INN]: o => { o.entities.marta.variables = { rep: 'friend', met: true } } })).toEqual([])
+    expect(withChanges({ [INN]: o => { o.entities.marta.variables = { mood: 'x' } } })).toEqual(['entity.unknown_variable @ entities.marta.variables.mood'])
+    expect(withChanges({ [INN]: o => { o.entities.marta.variables = { rep: 'besotted' } } })).toEqual(['enum.unknown_member @ entities.marta.variables.rep'])
+    expect(withChanges({ [INN]: o => { o.entities.ale.variables = { rep: 'friend' } } })).toEqual(['entity.unknown_variable @ entities.ale.variables.rep'])
     expect(withChanges({
       'schema/core.schema.json': o => { o.types.Character.variables.mood = { type: 'int', owner: 'game' } },
-      [INN]: o => { o.cast.marta.variables = { mood: 1 } },
-    })).toEqual(['struct.misplaced_member @ cast.marta.variables.mood'])
+      [INN]: o => { o.entities.marta.variables = { mood: 1 } },
+    })).toEqual(['struct.misplaced_member @ entities.marta.variables.mood'])
   })
 })
 

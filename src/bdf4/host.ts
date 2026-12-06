@@ -15,7 +15,7 @@
  * Game-owned state and effects go through a HostProvider the runtime calls
  * synchronously: read and write game-owned variables, call game functions,
  * run commands and, optionally, resolve checks. Values cross this boundary as
- * JSON scalars — enums as member names, actor refs as cast ids — and the
+ * JSON scalars — enums as member names, entity refs as entity ids — and the
  * runtime checks each against its declared type (value.ts).
  *
  * Commands. Every command the runtime runs is handed to provider.command()
@@ -48,7 +48,7 @@ export interface LineStep {
   node: Uid
   /** the variant's line uid: string tables and voice files hang off it */
   uid: Uid
-  /** the speaking actor's cast id; null when it could not be resolved (reported) */
+  /** the speaking entity's id; null when it could not be resolved (reported) */
   speaker: string | null
   text: string
   direction?: string
@@ -113,10 +113,14 @@ export interface CheckRequest {
 
 /** What the runtime asks of the game. Every method is synchronous. */
 export interface HostProvider {
-  /** a game-owned variable (per-actor ones as "<cast id>.<name>"); undefined if the game has no value */
+  /** a game-owned global variable; undefined if the game has no value */
   getVariable(name: string): JsonScalar | undefined
-  /** only for game-owned variables declared access: read_write */
+  /** only for game-owned global variables declared access: read_write */
   setVariable(name: string, value: JsonScalar): void
+  /** a game-owned per-entity variable of one entity (authored or registered); undefined if the game has no value */
+  getEntityVariable(entity: string, name: string): JsonScalar | undefined
+  /** only for game-owned per-entity variables declared access: read_write */
+  setEntityVariable(entity: string, name: string, value: JsonScalar): void
   /** a declared function, args positional in declaration order */
   callFunction(name: string, args: JsonScalar[]): JsonScalar | undefined
   /** every command, as it runs (see the header) */

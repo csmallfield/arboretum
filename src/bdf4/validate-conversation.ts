@@ -11,7 +11,7 @@ import { at, diag, place, type Diagnostic, type Where } from './diagnostics'
 import { conversationScopes, dispatchActorType, partnerType, type LoadedConversation, type Project } from './model'
 import { RESERVED_NAMES } from './names'
 import { walkExpr, type Expr } from './expr'
-import { actorType, assignable, isNumeric, parseTypeName, resolveName, tyName, tyOf, type Resolution, type Scope, type Ty } from './scope'
+import { entityHeadType, assignable, isNumeric, parseTypeName, resolveName, tyName, tyOf, type Resolution, type Scope, type Ty } from './scope'
 import { isLocalJump } from './routing'
 import { actionsOf, conversationRefsOf, nodePath, sitesOf, type Site } from './sites'
 import { checkText } from './text'
@@ -37,7 +37,7 @@ export function validateConversation(project: Project, conv: LoadedConversation)
   const out: Diagnostic[] = []
   const file = conv.path
   const c = conv.file
-  const { schema, cast, index } = project
+  const { schema, entities, index } = project
   const scopes = conversationScopes(project, c)
   const where = (path: string, uid?: string): Where => ({ file, path, uid })
   const emit = (code: Diagnostic['code'], message: string, path: string, uid?: string) => out.push(diag(code, message, where(path, uid)))
@@ -45,7 +45,7 @@ export function validateConversation(project: Project, conv: LoadedConversation)
   // ── roles and params: types, reserved names, clashes ──
   const heads = (name: string, kind: string, path: string) => {
     if (RESERVED_NAMES.has(name)) emit('name.reserved', `"${name}" is reserved and cannot name a ${kind}`, path)
-    else if (cast.entries.has(name)) emit('name.ambiguous', `${kind} "${name}" has the same name as a cast id`, path)
+    else if (entities.entries.has(name)) emit('name.ambiguous', `${kind} "${name}" has the same name as an entity id`, path)
     else if (schema.enums.has(name)) emit('name.ambiguous', `${kind} "${name}" has the same name as an enum`, path)
   }
   for (const [role, typeName] of Object.entries(c.roles ?? {})) {
@@ -53,7 +53,7 @@ export function validateConversation(project: Project, conv: LoadedConversation)
     heads(role, 'role', path)
     const t = parseTypeName(typeName, schema)
     if (!t) emit('ref.unknown_type', `"${typeName}" is not a type`, path)
-    else if (t.k !== 'ref') emit('type.mismatch', `a role must have a ref:<cast type> type, found ${typeName}`, path)
+    else if (t.k !== 'ref') emit('type.mismatch', `a role must have a ref:<entity type> type, found ${typeName}`, path)
   }
   for (const [name, p] of Object.entries(c.params ?? {})) {
     const path = at('params', name)
@@ -62,7 +62,7 @@ export function validateConversation(project: Project, conv: LoadedConversation)
     const t = parseTypeName(p.type, schema)
     if (!t) emit('ref.unknown_type', `"${p.type}" is not a type`, at(path, 'type'))
     if (t && p.default !== undefined) {
-      const problem = checkValue(t, p.default, schema, cast)
+      const problem = checkValue(t, p.default, schema, entities)
       if (problem) out.push(place(problem, where(at(path, 'default'))))
     }
   }
@@ -70,7 +70,7 @@ export function validateConversation(project: Project, conv: LoadedConversation)
   if (c.partner !== undefined) {
     const t = parseTypeName(c.partner, schema)
     if (!t) emit('ref.unknown_type', `"${c.partner}" is not a type`, 'partner', c.uid)
-    else if (t.k !== 'ref') emit('type.mismatch', `partner must have a ref:<cast type> type, found ${c.partner}`, 'partner', c.uid)
+    else if (t.k !== 'ref') emit('type.mismatch', `partner must have a ref:<entity type> type, found ${c.partner}`, 'partner', c.uid)
   }
   const ownPartner = partnerType(project, c)
   if (c.memory === 'per_partner' && c.partner === undefined) emit('memory.needs_partner', 'a per_partner conversation must declare its partner type', 'memory', c.uid)
@@ -96,10 +96,10 @@ export function validateConversation(project: Project, conv: LoadedConversation)
 
   // ── dispatch ──
   if (c.dispatch && c.kind === 'topic') emit('dispatch.topic', 'a topic is called or included, never dispatched or started at top level', 'dispatch', c.uid)
-  if (c.dispatch?.actor !== undefined) {
-    const t = dispatchActorType(project, c.dispatch.actor)
-    if (t === undefined) emit('ref.unknown_actor', `dispatch actor "${c.dispatch.actor}" is neither a cast id nor a cast type`, 'dispatch.actor', c.uid)
-    else if (ownPartner !== null && t !== ownPartner) emit('partner.mismatch', `dispatch actor "${c.dispatch.actor}" is a ${t}, but the conversation's partner is ${ownPartner}`, 'dispatch.actor', c.uid)
+  if (c.dispatch?.entity !== undefined) {
+    const t = dispatchActorType(project, c.dispatch.entity)
+    if (t === undefined) emit('ref.unknown_entity', `dispatch entity "${c.dispatch.entity}" is neither an entity id nor an entity type`, 'dispatch.entity', c.uid)
+    else if (ownPartner !== null && t !== ownPartner) emit('partner.mismatch', `dispatch entity "${c.dispatch.entity}" is a ${t}, but the conversation's partner is ${ownPartner}`, 'dispatch.entity', c.uid)
   }
 
   // ── actions: exactly one kind, members that fit it ──
@@ -200,11 +200,11 @@ function checkSite(project: Project, conv: LoadedConversation, site: Site, scope
 
   switch (site.k) {
     case 'speaker': {
-      // a speaker is always an actor: resolve it as one (rule b), not as a general name
-      const castType = site.name.includes('.') ? undefined : actorType(site.name, scope)
-      if (castType === null) { emit('ref.unknown_speaker', '"partner" is unknown here: the conversation declares no "partner": "ref:<CastType>"'); return }
-      if (castType === undefined) { emit('ref.unknown_speaker', `speaker "${site.name}" is not a cast id, a role, partner or pc`); return }
-      if (project.schema.types.get(castType)?.decl.speaks !== true) emit('ref.not_a_speaker', `"${site.name}" is a ${castType}, which cannot speak (its cast type needs "speaks": true)`)
+      // a speaker is always an entity: resolve it as one (rule b), not as a general name
+      const entityType = site.name.includes('.') ? undefined : entityHeadType(site.name, scope)
+      if (entityType === null) { emit('ref.unknown_speaker', '"partner" is unknown here: the conversation declares no "partner": "ref:<CastType>"'); return }
+      if (entityType === undefined) { emit('ref.unknown_speaker', `speaker "${site.name}" is not an entity id, a role, partner or pc`); return }
+      if (project.schema.types.get(entityType)?.decl.speaks !== true) emit('ref.not_a_speaker', `"${site.name}" is a ${entityType}, which cannot speak (its entity type needs "speaks": true)`)
       return
     }
     case 'text': {
@@ -270,7 +270,7 @@ function checkSite(project: Project, conv: LoadedConversation, site: Site, scope
           if (!node || (node.type !== 'call' && node.type !== 'jump')) return
           const target = project.index.conversationByAddress.get(node.target)?.file
           const want = target && partnerType(project, target)
-          if (want && !assignable({ k: 'ref', castType: want }, t)) emit('type.mismatch', `partner must be a ${want}, found ${tyName(t)}`)
+          if (want && !assignable({ k: 'ref', entityType: want }, t)) emit('type.mismatch', `partner must be a ${want}, found ${tyName(t)}`)
           return
         }
         case 'call_arg': {
@@ -295,12 +295,12 @@ function bindingType(project: Project, target: ConversationFile, name: string): 
   return undefined
 }
 
-function isWritable(r: Resolution): r is Extract<Resolution, { k: 'variable' | 'actor_variable' }> {
-  return (r.k === 'variable' || r.k === 'actor_variable') && r.writable
+function isWritable(r: Resolution): r is Extract<Resolution, { k: 'variable' | 'entity_variable' }> {
+  return (r.k === 'variable' || r.k === 'entity_variable') && r.writable
 }
 
 function describeTarget(r: Resolution): string {
-  if (r.k === 'variable' || r.k === 'actor_variable') return 'a game variable with read access'
+  if (r.k === 'variable' || r.k === 'entity_variable') return 'a game variable with read access'
   return describeResolution(r.k)
 }
 

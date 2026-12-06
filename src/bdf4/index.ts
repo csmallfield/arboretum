@@ -29,7 +29,7 @@ export { conversationScopes, type Project, type LoadedConversation, type SourceF
 export type { ProjectIndex, Reference, DispatchCandidate } from './indexes'
 export { validateProject } from './validate'
 export { buildPack, type BuildOptions, type BuildResult } from './build'
-export type { CExpr, CActor, CRoot, CTarget, CText, CTextPart, Memory, NumType } from './compiled'
+export type { CExpr, CEntity, CRoot, CTarget, CText, CTextPart, Memory, NumType } from './compiled'
 export { writePack, filesSource, memorySource, packJson, PACK_FORMAT, PACK_VERSION, type Pack, type PackIndex, type PackChunk, type PackNode, type PackSource } from './pack'
 export { Program, type LoadedChunk } from './program'
 export { Runtime, type RuntimeOptions, type StartOptions, type Frame, type FindResult, type BarkResult } from './runtime'

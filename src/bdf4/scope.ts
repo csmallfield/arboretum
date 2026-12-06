@@ -7,10 +7,10 @@
  *
  *   0. Enum.member            two segments whose head is a declared enum
  *   a. a declared variable    the exact dotted name (flag.met, quest.ledger.stage)
- *   b. an actor reference     head is a cast id, a role, `partner` or `pc`:
- *                               head alone       → the actor (type ref:<CastType>)
- *                               head.var         → a per-actor variable (writable)
- *                               head.field       → a cast-type field (read-only)
+ *   b. an entity reference     head is an entity id, a role, `partner` or `pc`:
+ *                               head alone       → the entity (type ref:<CastType>)
+ *                               head.var         → a per-entity variable (writable)
+ *                               head.field       → an entity-type field (read-only)
  *   c. a param                of the current conversation
  *   d. result                 only where a Call has just returned
  *   (check models also see their locals: roll, input, difficulty)
@@ -21,21 +21,21 @@
  */
 
 import type { LocalDiag } from './diagnostics'
-import { T, tyOf, type CastView, type SchemaView, type Ty } from './ty'
+import { T, tyOf, type EntityView, type SchemaView, type Ty } from './ty'
 import type { VariableDecl } from './types'
 
 export { assignable, isNumeric, parseTypeName, sameTy, T, tyName, tyOf } from './ty'
-export type { CastView, Declared, SchemaView, Ty, TypeSchema } from './ty'
+export type { EntityView, Declared, SchemaView, Ty, TypeSchema } from './ty'
 
 // ───────────────────────── scope ─────────────────────────
 
 export interface Scope {
   schema: SchemaView
-  cast: CastView
-  /** role → cast type */
+  entities: EntityView
+  /** role → entity type */
   roles: ReadonlyMap<string, string>
   params: ReadonlyMap<string, Ty>
-  /** cast type of `partner` (the actor the conversation is with) as the conversation declares it; null: not declared */
+  /** entity type of `partner` (the entity the conversation is with) as the conversation declares it; null: not declared */
   partner: string | null
   /** whether `result` is readable here (directly after a Call) */
   result: boolean
@@ -50,9 +50,9 @@ export interface Scope {
 export type Resolution =
   | { k: 'enum_member'; enumName: string; member: string; type: Ty }
   | { k: 'variable'; name: string; decl: VariableDecl; type: Ty; writable: boolean }
-  | { k: 'actor'; actor: string; castType: string; type: Ty }
-  | { k: 'actor_variable'; actor: string; castType: string; variable: string; decl: VariableDecl; type: Ty; writable: boolean }
-  | { k: 'actor_field'; actor: string; castType: string; field: string; type: Ty }
+  | { k: 'entity'; entity: string; entityType: string; type: Ty }
+  | { k: 'entity_variable'; entity: string; entityType: string; variable: string; decl: VariableDecl; type: Ty; writable: boolean }
+  | { k: 'entity_field'; entity: string; entityType: string; field: string; type: Ty }
   | { k: 'param'; name: string; type: Ty }
   | { k: 'result'; type: Ty }
   | { k: 'local'; name: string; type: Ty }
@@ -63,15 +63,15 @@ export function isWritableVariable(d: VariableDecl): boolean {
 }
 
 /**
- * The cast type an actor head names: a role, a cast id, `pc` or `partner`.
- * undefined when `head` is not an actor; null for `partner` without a known type.
+ * The entity type an entity head names: a role, an entity id, `pc` or `partner`.
+ * undefined when `head` is not an entity; null for `partner` without a known type.
  */
-export function actorType(head: string, scope: Scope): string | null | undefined {
+export function entityHeadType(head: string, scope: Scope): string | null | undefined {
   const role = scope.roles.get(head)
   if (role !== undefined) return role
-  const entry = scope.cast.entries.get(head)
+  const entry = scope.entities.entries.get(head)
   if (entry) return entry.decl.type
-  if (head === 'pc') return scope.cast.player ? scope.cast.entries.get(scope.cast.player)?.decl.type : undefined
+  if (head === 'pc') return scope.entities.player ? scope.entities.entries.get(scope.entities.player)?.decl.type : undefined
   if (head === 'partner') return scope.partner
   return undefined
 }
@@ -97,21 +97,21 @@ export function resolveName(name: string, scope: Scope, opts: ResolveOptions = {
     if (v) return { k: 'variable', name, decl: v.decl, type: tyOf(v.decl.type, scope.schema), writable: isWritableVariable(v.decl) }
   }
 
-  const castType = actorType(head, scope)
-  if (castType === null) return err('name.unknown', `"partner" is unknown here: the conversation declares no "partner": "ref:<CastType>"`)
-  if (castType !== undefined) {
-    if (segs.length === 1) return { k: 'actor', actor: head, castType, type: { k: 'ref', castType } }
-    const ct = scope.schema.types.get(castType)?.decl
-    // an undeclared cast type is reported where the actor is declared; do not cascade
-    if (segs.length === 2 && !ct) return { k: 'actor_field', actor: head, castType, field: segs[1], type: T.unknown }
+  const entityType = entityHeadType(head, scope)
+  if (entityType === null) return err('name.unknown', `"partner" is unknown here: the conversation declares no "partner": "ref:<CastType>"`)
+  if (entityType !== undefined) {
+    if (segs.length === 1) return { k: 'entity', entity: head, entityType, type: { k: 'ref', entityType } }
+    const ct = scope.schema.types.get(entityType)?.decl
+    // an undeclared entity type is reported where the entity is declared; do not cascade
+    if (segs.length === 2 && !ct) return { k: 'entity_field', entity: head, entityType, field: segs[1], type: T.unknown }
     if (segs.length === 2 && ct) {
       const member = segs[1]
       const pv = ct.variables?.[member]
-      if (pv) return { k: 'actor_variable', actor: head, castType, variable: member, decl: pv, type: tyOf(pv.type, scope.schema), writable: isWritableVariable(pv) }
+      if (pv) return { k: 'entity_variable', entity: head, entityType, variable: member, decl: pv, type: tyOf(pv.type, scope.schema), writable: isWritableVariable(pv) }
       const field = ct.fields?.[member]
-      if (field !== undefined) return { k: 'actor_field', actor: head, castType, field: member, type: tyOf(field, scope.schema) }
+      if (field !== undefined) return { k: 'entity_field', entity: head, entityType, field: member, type: tyOf(field, scope.schema) }
     }
-    return err('name.unknown', `${castType} has no variable or field "${segs.slice(1).join('.')}" (in "${name}")`)
+    return err('name.unknown', `${entityType} has no variable or field "${segs.slice(1).join('.')}" (in "${name}")`)
   }
 
   if (segs.length === 1) {

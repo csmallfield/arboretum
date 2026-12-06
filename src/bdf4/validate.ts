@@ -7,7 +7,7 @@
  * otherwise in the order found. It never throws.
  *
  * The checks themselves live in small modules:
- *   validate-schema.ts         declarations, cast, project-wide name clashes
+ *   validate-schema.ts         declarations, entities, project-wide name clashes
  *   validate-conversation.ts   names, expressions, text, calls, checks, actions
  *   validate-flow.ts           routing, soft-locks, reachability, cycles
  *   validate-layout.ts         layout files and scenarios
