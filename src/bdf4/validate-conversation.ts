@@ -7,6 +7,7 @@
  * Routing and flow are validate-flow.ts; layout files validate-layout.ts.
  */
 
+import { variablesWithHead } from './deps'
 import { at, diag, place, type Diagnostic, type Where } from './diagnostics'
 import { conversationScopes, dispatchActorType, partnerType, type LoadedConversation, type Project } from './model'
 import { RESERVED_NAMES } from './names'
@@ -78,9 +79,8 @@ export function validateConversation(project: Project, conv: LoadedConversation)
 
   // variables a role or param would shadow
   const localHeads = new Set([...Object.keys(c.roles ?? {}), ...Object.keys(c.params ?? {})])
-  for (const [name, v] of schema.variables) {
+  for (const [name, v] of [...localHeads].flatMap(h => variablesWithHead(schema.variables, h))) {
     const head = name.split('.')[0]
-    if (!localHeads.has(head)) continue
     const other = resolveName(name, scopes.base, { skipVariables: true })
     const path = c.roles?.[head] !== undefined ? at('roles', head) : at('params', head)
     if (other.k !== 'error') emit('name.ambiguous', `variable "${name}" (${v.file}) also reads as ${describeResolution(other.k)} in this conversation`, path)

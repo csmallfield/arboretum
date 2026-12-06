@@ -27,6 +27,11 @@
  * order found; after an incremental update a conversation's entries come
  * last, so readers that show lists sort them.
  *
+ * Each conversation's and rule's contribution is remembered (by index), so it
+ * is withdrawn by exactly the keys it added even when a declaration changed
+ * how its names resolve; buildIndex() and the reindexing functions can record
+ * which declarations each part read (deps.ts) for the workspace.
+ *
  * Uses are found by walking sites.ts (and each rule's expression) and
  * resolving names in the same scopes the validator uses, so "find every use
  * of X" agrees with what the validator checks. Speaker uses are indexed by
@@ -40,6 +45,7 @@ import { parseExpr, walkExpr, type Expr } from './expr'
 import { conversationScopes, dispatchActorType, ruleScope, type LoadedConversation, type Project } from './model'
 import { resolveName, type Resolution, type Scope } from './scope'
 import { conversationRefsOf, linesOf, nodePath, sitesOf, tagListsOf } from './sites'
+import { trackDeps, untrackedEntries } from './deps'
 import { at } from './diagnostics'
 import { forEachTextExpr, parseText } from './text'
 import type { Node, Option, Scenario, Variant } from './types'
@@ -115,6 +121,32 @@ export interface RuleUses {
   rules: string[]
 }
 
+/** Where buildIndex() and the reindexing functions record the declarations each part read (deps.ts). */
+export interface IndexDeps {
+  /** conversation address → declaration keys its index part read */
+  conversations: Map<string, Set<string>>
+  /** rule name → declaration keys its expression's part read */
+  rules: Map<string, Set<string>>
+}
+
+/** What each conversation and rule added to an index's reference maps, so it can be withdrawn by exactly those keys. */
+interface Applied { conversations: Map<string, Contribution[]>; rules: Map<string, Contribution[]> }
+const APPLIED = new WeakMap<ProjectIndex, Applied>()
+
+function applied(index: ProjectIndex): Applied {
+  let a = APPLIED.get(index)
+  if (!a) APPLIED.set(index, (a = { conversations: new Map(), rules: new Map() }))
+  return a
+}
+
+/** Run f, recording its declaration reads into deps[key] (replacing what was recorded) when deps are given. */
+function tracked<T>(deps: Map<string, Set<string>> | undefined, key: string, f: () => T): T {
+  if (!deps) return f()
+  const into = new Set<string>()
+  deps.set(key, into)
+  return trackDeps(into, f)
+}
+
 function push<K, V>(m: Map<K, V[]>, k: K, v: V): void {
   const list = m.get(k)
   if (list) list.push(v)
@@ -123,7 +155,7 @@ function push<K, V>(m: Map<K, V[]>, k: K, v: V): void {
 
 const SPECIFICITY_RANK = { entity: 2, type: 1, any: 0 } as const
 
-export function buildIndex(project: Omit<Project, 'index'>): ProjectIndex {
+export function buildIndex(project: Omit<Project, 'index'>, deps?: IndexDeps): ProjectIndex {
   const index: ProjectIndex = {
     conversationByAddress: new Map(), conversationByUid: new Map(),
     nodeByUid: new Map(), lineByUid: new Map(), scenarioByUid: new Map(), rowByUid: new Map(),
@@ -166,31 +198,53 @@ export function buildIndex(project: Omit<Project, 'index'>): ProjectIndex {
 
   // references and uses (needs the identities above for scopes)
   const withIndex = { ...project, index }
+  const done = applied(index)
   for (const conv of project.conversations) {
-    const part = conversationPart(withIndex, conv, conv)
+    const part = tracked(deps?.conversations, conv.address, () => conversationPart(withIndex, conv, conv))
     applyRefs(index, part.refs)
+    done.conversations.set(conv.address, part.refs)
     if (part.dispatch) for (const tag of part.dispatch.tags) push(index.dispatch, tag, part.dispatch)
   }
-  // rules: their expressions, in the rule scope; what each one uses
-  for (const [name, d] of project.schema.rules) {
+  indexRules(withIndex, deps)
+  for (const list of index.dispatch.values()) sortCandidates(list)
+  return index
+}
+
+/** Rules: their expressions' uses, in the rule scope, and what each one uses (ruleUses). */
+function indexRules(project: Project, deps?: IndexDeps): void {
+  const { index } = project
+  const done = applied(index)
+  for (const [name, d] of untrackedEntries(project.schema.rules)) {
     const where: Reference = { rule: name, file: d.file, path: at(d.path, 'expr') }
     const found = { variables: new Set<string>(), entityVariables: new Set<string>(), functions: new Set<string>(), entities: new Set<string>(), rules: new Set<string>() }
-    const p = parseExpr(d.decl.expr)
-    if (p.ok) {
-      const refs: Contribution[] = []
-      noteExprUses(project, p.expr, ruleScope(withIndex, d.decl), where, refs)
-      applyRefs(index, refs)
-      for (const c of refs) if (c.map in found) found[c.map as keyof RuleUses].add(c.key)
-    }
+    const refs: Contribution[] = []
+    tracked(deps?.rules, name, () => {
+      const p = parseExpr(d.decl.expr)
+      if (p.ok) noteExprUses(project, p.expr, ruleScope(project, d.decl), where, refs)
+    })
+    applyRefs(index, refs)
+    done.rules.set(name, refs)
+    for (const c of refs) if (c.map in found) found[c.map as keyof RuleUses].add(c.key)
     const sorted = (keys: Set<string>) => [...keys].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
     index.ruleUses.set(name, {
       variables: sorted(found.variables), entityVariables: sorted(found.entityVariables), functions: sorted(found.functions),
       entities: sorted(found.entities), rules: sorted(found.rules),
     })
   }
+}
 
-  for (const list of index.dispatch.values()) sortCandidates(list)
-  return index
+/**
+ * Withdraw every rule's contribution and index the rules again (after a declaration edit: a rule's
+ * expression, or what its names resolve to, may have changed). Cheap: rules are few and short.
+ */
+export function reindexRules(project: Project, deps?: IndexDeps): void {
+  const { index } = project
+  const done = applied(index)
+  for (const [name, refs] of done.rules) unapplyRefs(index, refs, r => r.rule !== name)
+  done.rules.clear()
+  index.ruleUses.clear()
+  deps?.rules.clear()
+  indexRules(project, deps)
 }
 
 function sortCandidates(list: DispatchCandidate[]): void {
@@ -214,18 +268,31 @@ function applyRefs(index: ProjectIndex, refs: readonly Contribution[]): void {
   }
 }
 
-function unapplyRefs(index: ProjectIndex, refs: readonly Contribution[], address: string): void {
-  const drop = <V extends Reference>(m: Map<string, V[]>, key: string) => {
+/**
+ * Withdraw a part's references. When `refs` are the very objects applyRefs added (remembered per part),
+ * they sit in one contiguous run of each list (a part is applied in one go), found by identity and cut
+ * out — a pointer scan and a copy, cheap even for the lists of names used everywhere (pc). Otherwise
+ * (a part recomputed) every reference failing `keep` is dropped.
+ */
+function unapplyRefs(index: ProjectIndex, refs: readonly Contribution[], keep: (r: Reference) => boolean): void {
+  const groups = new Map<string, Contribution[]>()
+  for (const c of refs) {
+    const id = `${c.map}\u0000${c.key}`
+    const g = groups.get(id)
+    if (g) g.push(c)
+    else groups.set(id, [c])
+  }
+  for (const g of groups.values()) {
+    const { map, key } = g[0]
+    const m: Map<string, Reference[]> = map === 'callers' ? index.callers : map === 'uidRefs' ? index.uidRefs : index.uses[map]
     const list = m.get(key)
-    if (!list) return
-    const kept = list.filter(r => r.conversation !== address)
+    if (!list) continue
+    const i = list.indexOf(g[0].ref)
+    let kept: Reference[]
+    if (i >= 0 && g.every((c, j) => list[i + j] === c.ref)) kept = list.slice(0, i).concat(list.slice(i + g.length))
+    else kept = list.filter(keep)
     if (kept.length) m.set(key, kept)
     else m.delete(key)
-  }
-  for (const c of refs) {
-    if (c.map === 'callers') drop(index.callers, c.key)
-    else if (c.map === 'uidRefs') drop(index.uidRefs, c.key)
-    else drop(index.uses[c.map], c.key)
   }
 }
 
@@ -316,7 +383,7 @@ function* rowsOf(view: ConversationView): Generator<{ uid: string; file: string;
  * held). Returns false — leaving the index unusable, so the caller rebuilds it with buildIndex() —
  * when the edit touches a duplicate uid, which only a full build reports correctly.
  */
-export function reindexConversation(project: Project, conv: LoadedConversation, before: ConversationView): boolean {
+export function reindexConversation(project: Project, conv: LoadedConversation, before: ConversationView, deps?: IndexDeps): boolean {
   const { index } = project
   if (index.duplicates.some(d => d.first.conversation === conv.address || d.again.conversation === conv.address)) return false
 
@@ -338,11 +405,13 @@ export function reindexConversation(project: Project, conv: LoadedConversation, 
   conv.layout?.scenarios?.forEach((scenario, i) => index.scenarioByUid.set(scenario.uid, { conversation: conv, path: at('scenarios', i), scenario }))
   for (const r of rowsOf(conv)) index.rowByUid.set(r.uid, { conversation: conv, path: r.path })
 
-  // references and dispatch
-  const old = conversationPart(project, before)
-  unapplyRefs(index, old.refs, conv.address)
-  const part = conversationPart(project, conv, conv)
+  // references and dispatch: withdraw what was added (as remembered), add the new part
+  const done = applied(index)
+  const old = done.conversations.get(conv.address) ?? conversationPart(project, before).refs
+  unapplyRefs(index, old, r => r.conversation !== conv.address)
+  const part = tracked(deps?.conversations, conv.address, () => conversationPart(project, conv, conv))
   applyRefs(index, part.refs)
+  done.conversations.set(conv.address, part.refs)
   for (const tag of before.file.dispatch?.tags ?? []) {
     const list = index.dispatch.get(tag)?.filter(c => c.conversation !== conv)
     if (list?.length) index.dispatch.set(tag, list)
@@ -353,6 +422,32 @@ export function reindexConversation(project: Project, conv: LoadedConversation, 
     for (const tag of part.dispatch.tags) sortCandidates(index.dispatch.get(tag)!)
   }
   return true
+}
+
+/**
+ * A conversation's references again, its file unchanged (a declaration changed how its names may
+ * resolve): the part is recomputed and swapped only when it differs from what was added — usually it
+ * does not (a variable's default or type changes no resolution), and withdrawing from the long lists
+ * of popular names is what costs. Its dispatch candidate is replaced (its specificity reads entities).
+ */
+export function refreshConversationRefs(project: Project, conv: LoadedConversation, deps?: IndexDeps): void {
+  const { index } = project
+  const done = applied(index)
+  const part = tracked(deps?.conversations, conv.address, () => conversationPart(project, conv, conv))
+  const old = done.conversations.get(conv.address)
+  const same = old !== undefined && old.length === part.refs.length && old.every((c, i) => c.map === part.refs[i].map && c.key === part.refs[i].key && c.ref.path === part.refs[i].ref.path)
+  if (!same) {
+    unapplyRefs(index, old ?? [], r => r.conversation !== conv.address)
+    applyRefs(index, part.refs)
+    done.conversations.set(conv.address, part.refs)
+  }
+  for (const tag of conv.file.dispatch?.tags ?? []) {
+    const list = index.dispatch.get(tag)?.filter(c => c.conversation !== conv)
+    if (part.dispatch) list?.push(part.dispatch)
+    if (list?.length) { sortCandidates(list); index.dispatch.set(tag, list) }
+    else if (part.dispatch) index.dispatch.set(tag, [part.dispatch])
+    else index.dispatch.delete(tag)
+  }
 }
 
 type UseKind = keyof ProjectIndex['uses']

@@ -29,7 +29,8 @@ import { at, diag, type Diagnostic } from './diagnostics'
 import { classifyPath, conversationAddress, conversationPathForLayout, FORMAT, PROJECT_FILE, shapeOfKind, stringsTarget, VERSION, type FileKind } from './files'
 import { formatContext, formatFile, type FormatContext } from './format'
 import type { BdfFs } from './fs'
-import { buildIndex } from './indexes'
+import { noteDep, TrackedMap } from './deps'
+import { buildIndex, type IndexDeps } from './indexes'
 import { isJsonObject, parseJson, type JsonValue } from './json'
 import type { LoadedConversation, LocaleStrings, Project, SourceFile } from './model'
 import type { EntityView, Declared, SchemaView } from './scope'
@@ -98,7 +99,7 @@ export function canonicalDiagnostic(p: ParsedFile, ctx: FormatContext): Diagnost
  * build the indexes. `diagnostics` holds what reading reported; the problems found here are
  * appended to it, and it becomes the project's load diagnostics.
  */
-export function assembleProject(parsed: readonly ParsedFile[], diagnostics: Diagnostic[]): Project {
+export function assembleProject(parsed: readonly ParsedFile[], diagnostics: Diagnostic[], deps?: IndexDeps): Project {
   const files = new Map<string, SourceFile>()
   for (const p of parsed) files.set(p.file.path, p.file)
   const readable = parsed.filter(p => p.value !== undefined)
@@ -106,8 +107,7 @@ export function assembleProject(parsed: readonly ParsedFile[], diagnostics: Diag
   const config = (readable.find(p => p.file.kind === 'project')?.value as ProjectFile | undefined) ?? null
   if (!files.has(PROJECT_FILE)) diagnostics.push(diag('file.missing_project', 'the project has no project.json', { file: PROJECT_FILE }))
 
-  const schema = mergeSchema(readable.filter(p => p.file.kind === 'schema'), readable.filter(p => p.file.kind === 'rules'), diagnostics)
-  const entities = mergeEntities(readable.filter(p => p.file.kind === 'entities'), diagnostics)
+  const { schema, entities } = mergeDeclarations(parsed, diagnostics)
 
   const layouts = new Map<string, ParsedFile>()
   for (const p of readable.filter(q => q.file.kind === 'layout')) layouts.set(conversationPathForLayout(p.file.path), p)
@@ -139,7 +139,16 @@ export function assembleProject(parsed: readonly ParsedFile[], diagnostics: Diag
   }
 
   const partial = { files, config, schema, entities, conversations, diagnostics, translations }
-  return { ...partial, index: buildIndex(partial) }
+  return { ...partial, index: buildIndex(partial, deps) }
+}
+
+/** Step 5 alone: the merged schema (with rules) and entities of the readable files; decl.duplicate is appended to `out`. */
+export function mergeDeclarations(parsed: readonly ParsedFile[], out: Diagnostic[]): { schema: SchemaView; entities: EntityView } {
+  const readable = parsed.filter(p => p.value !== undefined)
+  return {
+    schema: mergeSchema(readable.filter(p => p.file.kind === 'schema'), readable.filter(p => p.file.kind === 'rules'), out),
+    entities: mergeEntities(readable.filter(p => p.file.kind === 'entities'), out),
+  }
 }
 
 /**
@@ -189,7 +198,11 @@ const SCHEMA_SECTIONS = [
 ] as const satisfies readonly (readonly [keyof SchemaFile, keyof SchemaView])[]
 
 function mergeSchema(files: readonly ParsedFile[], ruleFiles: readonly ParsedFile[], out: Diagnostic[]): SchemaView {
-  const merged = { enums: new Map(), variables: new Map(), functions: new Map(), commands: new Map(), checkModels: new Map(), types: new Map(), tags: new Map(), rules: new Map() }
+  // tracked maps: the workspace learns which declarations each check reads (deps.ts)
+  const merged = {
+    enums: new TrackedMap('enums'), variables: new TrackedMap('variables'), functions: new TrackedMap('functions'), commands: new TrackedMap('commands'),
+    checkModels: new TrackedMap('checkModels'), types: new TrackedMap('types'), tags: new TrackedMap('tags'), rules: new TrackedMap('rules'),
+  }
   for (const p of ruleFiles) {
     for (const [name, decl] of Object.entries((p.value as RulesFile).rules)) {
       const path = at('rules', name)
@@ -214,7 +227,7 @@ function mergeSchema(files: readonly ParsedFile[], ruleFiles: readonly ParsedFil
 }
 
 function mergeEntities(files: readonly ParsedFile[], out: Diagnostic[]): EntityView {
-  const entries = new Map<string, Declared<EntityDecl>>()
+  const entries = new TrackedMap<Declared<EntityDecl>>('entities')
   let player: string | null = null
   for (const p of files) {
     for (const [id, entry] of Object.entries((p.value as EntitiesFile).entities)) {
@@ -225,5 +238,6 @@ function mergeEntities(files: readonly ParsedFile[], out: Diagnostic[]): EntityV
       if (entry.player && player === null) player = id
     }
   }
-  return { entries, player }
+  // reading the player is a dependency like any lookup (deps.ts)
+  return { entries, get player() { noteDep('entities:#player'); return player } }
 }

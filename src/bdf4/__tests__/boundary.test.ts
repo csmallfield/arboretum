@@ -21,7 +21,7 @@ const RUNTIME_ROOTS = ['runtime', 'program', 'save', 'pack', 'eval', 'render']
 
 /** The authoring side: parser, name resolution, type checker, compiler, loader, validator, build, tooling. */
 const AUTHORING = [
-  'expr', 'typecheck', 'scope', 'text', 'names', 'compile', 'build', 'model', 'indexes', 'load', 'sites',
+  'expr', 'typecheck', 'scope', 'text', 'names', 'compile', 'build', 'model', 'indexes', 'load', 'deps', 'sites',
   'structure', 'shapes', 'format', 'files', 'fs', 'fs-node', 'json', 'values',
   'validate', 'validate-schema', 'validate-conversation', 'validate-flow', 'validate-layout', 'validate-rules',
   'mock-host', 'conformance',

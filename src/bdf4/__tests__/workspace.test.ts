@@ -10,56 +10,11 @@
  * produced and withdrawn incrementally at least once.
  */
 
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { formatContext, formatFile } from '../format'
-import { memoryFs } from '../fs'
-import { nodeFs } from '../fs-node'
-import { loadProject } from '../load'
-import type { Project } from '../model'
 import type { ConversationFile, LayoutFile } from '../types'
-import { validateProject } from '../validate'
 import { Workspace } from '../workspace'
 import { buildCase, NEGATIVE_CASES } from './negative-cases'
-
-const WAYSIDE = join(__dirname, '../../../examples/wayside.bdf')
-
-function readAll(): Record<string, string> {
-  const fs = nodeFs(WAYSIDE)
-  return Object.fromEntries(fs.list().map(p => [p, fs.read(p)]))
-}
-
-/** A canonical text for a changed object, formatted against the schema files in `texts`. */
-function canonical(texts: Record<string, string>, path: string, value: unknown, shape: 'conversation' | 'layout' | 'schema'): string {
-  const ctx = formatContext(Object.entries(texts).filter(([p]) => p.startsWith('schema/')).map(([, t]) => JSON.parse(t)))
-  return formatFile(shape, value, ctx)
-}
-
-const sortRefs = (m: Map<string, { file: string; path: string }[]>) =>
-  [...m.entries()].map(([k, v]) => [k, v.map(r => `${r.file}#${r.path}`).sort()] as const).sort(([a], [b]) => (a < b ? -1 : 1))
-
-/** The index's content, order-insensitive inside entries. */
-function indexDigest(p: Project) {
-  const ix = p.index
-  return {
-    conversations: [...ix.conversationByAddress.keys()].sort(),
-    convUids: [...ix.conversationByUid.keys()].sort(),
-    nodes: [...ix.nodeByUid.entries()].map(([u, h]) => `${u}@${h.conversation.address}#${h.path}`).sort(),
-    lines: [...ix.lineByUid.entries()].map(([u, h]) => `${u}@${h.conversation.address}#${h.path}`).sort(),
-    scenarios: [...ix.scenarioByUid.entries()].map(([u, h]) => `${u}@${h.conversation.address}#${h.path}`).sort(),
-    duplicates: ix.duplicates.map(d => d.uid).sort(),
-    callers: sortRefs(ix.callers),
-    uidRefs: sortRefs(ix.uidRefs),
-    uses: Object.fromEntries(Object.entries(ix.uses).map(([k, m]) => [k, sortRefs(m)])),
-    dispatch: [...ix.dispatch.entries()].map(([t, l]) => [t, l.map(c => c.conversation.address)] as const).sort(([a], [b]) => (a < b ? -1 : 1)),
-  }
-}
-
-function expectSame(ws: Workspace, texts: Record<string, string>, label: string): void {
-  const project = loadProject(memoryFs(texts))
-  expect(ws.diagnostics, label).toEqual(validateProject(project))
-  expect(indexDigest(ws.project), label).toEqual(indexDigest(project))
-}
+import { canonical, expectSame, readAll } from './workspace-helpers'
 
 describe('Workspace', () => {
   it('loads like loadProject + validateProject', () => {
