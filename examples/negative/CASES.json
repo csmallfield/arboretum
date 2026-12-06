@@ -83,6 +83,13 @@
     "description": "A node has type \"say\", which is not a node type."
   },
   {
+    "folder": "struct-wrong-type-scope",
+    "codes": [
+      "struct.wrong_type"
+    ],
+    "description": "A variable has scope \"conversation\", which BDF 0.4 dropped (save or run only)."
+  },
+  {
     "folder": "struct-empty-collection",
     "codes": [
       "struct.empty_collection"

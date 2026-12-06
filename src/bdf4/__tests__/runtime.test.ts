@@ -335,19 +335,36 @@ describe('calls, jumps and ends', () => {
 describe('scopes', () => {
   const p = testProgram({
     schema: { variables: {
-      sv: { type: 'int', default: 0 }, cv: { type: 'int', scope: 'conversation', default: 0 }, rv: { type: 'int', scope: 'run', default: 0 },
+      sv: { type: 'int', default: 0 }, rv: { type: 'int', scope: 'run', default: 0 },
     } },
     convs: {
-      main: { nodes: [line('a', 'sv={sv} cv={cv} rv={rv}', { do: [{ set: 'sv', op: '+=', to: '1' }, { set: 'cv', op: '+=', to: '1' }, { set: 'rv', op: '+=', to: '1' }], next: n('e') }), end('e')] },
-      bark: { kind: 'bark', dispatch: { actor: 'ann', tags: ['bark'] }, nodes: [line('b', 'cv={cv} rv={rv}', { do: [{ set: 'rv', op: '+=', to: '1' }], next: n('b.e') }), end('b.e')] },
+      main: { nodes: [
+        line('a', 'sv={sv} rv={rv}', { do: [{ set: 'sv', op: '+=', to: '1' }, { set: 'rv', op: '+=', to: '1' }], next: n('c') }),
+        { uid: n('c'), type: 'call', target: 'sub', next: n('j') },
+        { uid: n('j'), type: 'jump', target: 'tail' },
+      ] },
+      sub: { kind: 'topic', nodes: [line('s', 'in a call rv={rv}', { do: [{ set: 'rv', op: '+=', to: '1' }], next: n('s.e') }), end('s.e')] },
+      tail: { nodes: [line('t', 'after a jump rv={rv}', { next: n('t.e') }), end('t.e')] },
+      bark: { kind: 'bark', dispatch: { actor: 'ann', tags: ['bark'] }, nodes: [line('b', 'bark rv={rv}', { do: [{ set: 'rv', op: '+=', to: '10' }], next: n('b.e') }), end('b.e')] },
     },
   })
 
-  it('save persists, conversation resets at each top-level start, run resets when the dialogue ends; barks reset neither', () => {
-    const t = playRuns(p, [{ start: { conversation: 'main' } }, { bark: { actor: 'ann', tag: 'bark' } }, { start: { conversation: 'main' } }], undefined, true)
-    // the bark's own write to rv is not reset by the bark, so the next dialogue sees it
-    expect(said(t)).toEqual(['sv=1 cv=1 rv=1', 'cv=1 rv=1', 'sv=2 cv=1 rv=2'])
-    expect(t).toEqual(expect.arrayContaining(['var sv=2', 'var cv=1', 'var rv=0']))
+  it('save persists; one run spans calls and jumps and resets at the next top-level start and at the end', () => {
+    const t = playRuns(p, [{ start: { conversation: 'main' } }, { start: { conversation: 'main' } }], undefined, true)
+    expect(said(t)).toEqual(['sv=1 rv=1', 'in a call rv=2', 'after a jump rv=2', 'sv=2 rv=1', 'in a call rv=2', 'after a jump rv=2'])
+    expect(t).toEqual(expect.arrayContaining(['var sv=2', 'var rv=0']))
+  })
+
+  it('a bark gets a fresh private run scope and leaves a running dialogue\'s run variables untouched', () => {
+    const { rt } = playtest(p)
+    const first = rt.start('main')
+    expect(first.kind === 'line' && first.text).toBe('sv=1 rv=1')
+    const b = rt.bark('ann', 'bark')
+    expect(b?.lines.map(x => x.text)).toEqual(['bark rv=10'])
+    const next = rt.advance()
+    expect(next.kind === 'line' && next.text).toBe('in a call rv=2')
+    // and outside any dialogue: the bark's write is discarded
+    expect(rt.bark('ann', 'bark')?.lines.map(x => x.text)).toEqual(['bark rv=10'])
   })
 })
 

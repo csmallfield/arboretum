@@ -83,7 +83,7 @@
       },
       "inn.rounds": {
         "type": "int",
-        "scope": "conversation",
+        "scope": "run",
         "default": 0
       },
       "inn.last_server": {

@@ -56,7 +56,7 @@ export interface EnumDecl {
 
 export type VariableOwner = 'dialogue' | 'game'
 export type VariableAccess = 'read' | 'read_write'
-export type VariableScope = 'save' | 'conversation' | 'run'
+export type VariableScope = 'save' | 'run'
 
 export interface VariableDecl {
   type: TypeName
@@ -64,7 +64,7 @@ export interface VariableDecl {
   owner?: VariableOwner
   /** game-owned only; default read */
   access?: VariableAccess
-  /** dialogue-owned only; default save */
+  /** dialogue-owned only; default save. run: reset when a dialogue starts at top level and when it closes */
   scope?: VariableScope
   /** dialogue-owned only; falls back to the type's zero value */
   default?: JsonScalar

@@ -407,7 +407,7 @@ An enum is declared once and shared by any number of variables. Only an
   "caps":                { "type": "int",  "owner": "game", "access": "read_write" },
   "special.charisma":    { "type": "int",  "owner": "game", "access": "read" },
   "quest.ledger.stage":  { "type": "Stage", "default": "none", "scope": "save" },
-  "talk.turns":          { "type": "int",  "default": 0, "scope": "conversation" }
+  "talk.turns":          { "type": "int",  "default": 0, "scope": "run" }
 }
 ```
 
@@ -416,9 +416,16 @@ An enum is declared once and shared by any number of variables. Only an
   contract). This is the answer to "format side or engine side" for state:
   the format declares the name and type either way, and `owner` says who
   keeps the value.
-- **`scope`** for dialogue-owned variables: `save` (persists), `conversation`
-  (reset each time that conversation starts at top level), `run` (reset when
-  dialogue ends).
+- **`scope`** for dialogue-owned variables: `save` (persists, the default)
+  or `run` (lives for one run). A **run** is one dialogue session: it begins
+  when `start()` starts a conversation at top level and lasts until that
+  dialogue closes (§10.1) — through every Call, Jump and include it makes,
+  so one run spans them all. Run-scope variables are reset to their starting
+  values when a run begins and again when it closes. A `bark()` gets a
+  fresh, private run scope of its own, discarded when the bark ends, and
+  leaves a running dialogue's run variables untouched. (There is no
+  per-conversation scope: state that must outlive a call belongs to the run,
+  state that must survive the dialogue is `save`.)
 - **`access`** for game-owned variables: `read` (the default) or
   `read_write`. A game-owned variable is read-only to dialogue unless it says
   otherwise.
@@ -859,9 +866,11 @@ picks; a Check evaluates input, then difficulty, then resolves.
   `result` (empty string if the End has none) to the node the Call
   continues to, readable there only. A **Jump** to a conversation replaces
   the current frame, so an End there returns to the original caller.
-- **Scopes**: `start()` resets `conversation`-scope variables before the
-  first node; the end of a top-level dialogue resets `run`-scope variables
-  after delivering deferred commands. `bark()` resets neither.
+- **Scopes**: `start()` resets `run`-scope variables before the first node;
+  closing the dialogue (§10.1) resets them again after delivering deferred
+  commands. `bark()` swaps in an empty, private run scope for the bark and
+  restores the dialogue's run values afterwards; `find()` (and so a bark's
+  dispatch `when`) evaluates in the current state, before that swap.
 
 ### 10.8 Randomness
 
@@ -1260,9 +1269,11 @@ mark places where the text above was wrong and has been fixed in place.
     its state survives conditions changing; skipped entries are used up for
     the round. There is no guard against the same entry ending one bag and
     starting the next.
-44. **Scopes** (§10.7): `conversation` resets when any dialogue starts at top
-    level, `run` when it ends. **Awkward:** barks reset neither, so a bark
-    that writes a `run` variable leaks it into the next dialogue.
+44. **Scopes** (§6.2, §10.7). *Superseded 2026-12-06:* there are two
+    scopes, `save` and `run`; `conversation` is gone (`"scope":
+    "conversation"` is now `struct.wrong_type`). The old leak — a bark
+    writing a run variable into the next dialogue — is closed: a bark runs
+    in a private run scope.
 45. **`bark()`** exists in the reference runtime (§10.1); it touches no
     running dialogue, which is why it can be called while one runs.
 46. **`start()` does not default `partner`** from a conversation's dispatch

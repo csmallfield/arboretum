@@ -1,0 +1,90 @@
+{
+  "format": "bdf",
+  "version": "0.4",
+  "enums": {
+    "Rep": {
+      "members": [
+        "low",
+        "mid",
+        "high"
+      ],
+      "ordered": true
+    },
+    "Mood": {
+      "members": [
+        "calm",
+        "cross"
+      ]
+    }
+  },
+  "variables": {
+    "flag.a": {
+      "type": "bool",
+      "scope": "conversation",
+      "default": false
+    },
+    "coins": {
+      "type": "int",
+      "owner": "game",
+      "access": "read_write",
+      "mock": 0
+    },
+    "stat": {
+      "type": "int",
+      "owner": "game",
+      "access": "read",
+      "mock": 1
+    },
+    "mood": {
+      "type": "Mood",
+      "default": "calm"
+    }
+  },
+  "functions": {
+    "has_item": {
+      "args": {
+        "item": "ref:Item"
+      },
+      "returns": "bool"
+    }
+  },
+  "commands": {
+    "wave": {
+      "args": {
+        "who": "ref:Person"
+      },
+      "blocking": true
+    },
+    "ping": {
+      "blocking": false
+    }
+  },
+  "check_models": {
+    "coin": {
+      "compare": "input >= difficulty",
+      "outcomes": [
+        "heads",
+        "tails"
+      ]
+    }
+  },
+  "types": {
+    "Person": {
+      "speaks": true,
+      "fields": {
+        "name": "string"
+      },
+      "variables": {
+        "rep": {
+          "type": "Rep",
+          "default": "mid"
+        }
+      }
+    },
+    "Item": {
+      "fields": {
+        "name": "string"
+      }
+    }
+  }
+}

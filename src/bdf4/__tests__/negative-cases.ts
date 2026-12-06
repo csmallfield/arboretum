@@ -134,6 +134,8 @@ export const NEGATIVE_CASES: NegativeCase[] = [
     build: b => { b.line.pick = 'sometimes' } },
   { folder: 'struct-unknown-node-type', codes: ['struct.unknown_node_type'], description: 'A node has type "say", which is not a node type.',
     build: b => { b.conv.nodes.push({ uid: b.uid('n'), type: 'say' }) } },
+  { folder: 'struct-wrong-type-scope', codes: ['struct.wrong_type'], description: 'A variable has scope "conversation", which BDF 0.4 dropped (save or run only).',
+    build: b => { b.schema.variables['flag.a'] = { type: 'bool', default: false, scope: 'conversation' } } },
   { folder: 'struct-empty-collection', codes: ['struct.empty_collection'], description: 'The dispatch block has an empty tags list.',
     build: b => { b.conv.dispatch = { actor: 'ann', tags: [] } } },
   { folder: 'struct-misplaced-member', codes: ['struct.misplaced_member'], description: 'A set action is deferred with "at": "end"; only commands can be.',

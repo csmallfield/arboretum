@@ -13,10 +13,11 @@
  * none, and reading it fails). Only values that have been set are stored,
  * so a save carries only what play changed.
  *
- * Scopes: reset(scope) forgets every stored value of that scope, so the
- * variables read as their starting values again. The runtime resets
- * `conversation` scope when a dialogue starts at top level and `run` scope
- * when it ends (runtime.ts). `save` scope is never reset.
+ * Scopes (§6.2): `save` is never reset; `run` lives for one run — reset(run)
+ * forgets every stored run-scope value, so those variables read as their
+ * starting values again. The runtime resets it when a dialogue starts at top
+ * level and when it closes; a bark swaps in a fresh, private run scope with
+ * takeRun() / restoreRun() and leaves the dialogue's run values untouched.
  *
  * Failures throw EvalFailure (eval.ts), so a failed read fails its
  * expression and a failed write skips its action.
@@ -105,9 +106,26 @@ export class Variables {
   }
 
   reset(scope: VariableScope): void {
-    for (const key of [...this.values.keys()]) {
-      if ((this.ref(key)?.decl.scope ?? 'save') === scope) this.values.delete(key)
+    this.take(scope)
+  }
+
+  /** Remove the stored run-scope values and return them (a bark's private run scope starts empty). */
+  takeRun(): Map<string, Value> {
+    return this.take('run')
+  }
+
+  /** Forget the bark's run-scope values and put back the ones takeRun() removed. */
+  restoreRun(saved: ReadonlyMap<string, Value>): void {
+    this.take('run')
+    for (const [k, v] of saved) this.values.set(k, v)
+  }
+
+  private take(scope: VariableScope): Map<string, Value> {
+    const out = new Map<string, Value>()
+    for (const [key, v] of [...this.values]) {
+      if ((this.ref(key)?.decl.scope ?? 'save') === scope) { out.set(key, v); this.values.delete(key) }
     }
+    return out
   }
 
   /** Every dialogue-owned variable with its current value (null: no value), sorted by key. */

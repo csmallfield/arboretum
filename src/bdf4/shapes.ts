@@ -187,7 +187,7 @@ export const SHAPES: Record<ShapeName, readonly Member[]> = {
     { name: 'type', field: STRING, required: true },
     { name: 'owner', field: { k: 'oneOf', values: ['dialogue', 'game'] } },
     { name: 'access', field: { k: 'oneOf', values: ['read', 'read_write'] } },
-    { name: 'scope', field: { k: 'oneOf', values: ['save', 'conversation', 'run'] } },
+    { name: 'scope', field: { k: 'oneOf', values: ['save', 'run'] } },
     { name: 'default', field: SCALAR }, { name: 'mock', field: SCALAR }, DOC,
   ]),
   function: members<FunctionDecl>()([

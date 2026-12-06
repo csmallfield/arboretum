@@ -179,7 +179,7 @@ export class Runtime {
       this.error('flow.missing_conversation', `no conversation "${conversation}"`)
       return this.setStep(END)
     }
-    this.vars.reset('conversation')
+    this.vars.reset('run')
     const frame = this.newFrame(conv, opts.partner)
     for (const [role, id] of Object.entries(opts.roles ?? {})) {
       if (!conv.roleNames.has(role)) this.error('input.invalid', `${conv.chunk.address} has no role "${role}"`)
@@ -278,8 +278,8 @@ export class Runtime {
   /**
    * Run a bark (§7): find(actor, tag), then play the conversation to its end
    * without entering dialogue mode, collecting its lines. A running dialogue
-   * is left untouched. Barks do not reset conversation- or run-scope
-   * variables; blocking commands do not wait, checks take their proposed
+   * is left untouched, its run-scope variables included: the bark runs with
+   * a fresh, private run scope that is discarded when it ends. Blocking commands do not wait, checks take their proposed
    * outcome, and options (a bark cannot present them) end the bark.
    */
   bark(actor: string, tag: string, onLine?: (line: LineStep) => void): BarkResult | null {
@@ -288,6 +288,7 @@ export class Runtime {
     const conv = this.program.conversation(found.uid)
     if (!conv) return null
     const saved = { stack: this.stack, step: this.step, deferred: this.deferred }
+    const run = this.vars.takeRun()
     this.stack = [{ ...this.newFrame(conv, actor), node: conv.chunk.entries.start }]
     this.deferred = []
     this.barking = true
@@ -304,6 +305,7 @@ export class Runtime {
       }
     }
     this.barking = false
+    this.vars.restoreRun(run)
     Object.assign(this, saved)
     return { conversation: found.conversation, lines, ...(s.result !== undefined ? { result: s.result } : {}) }
   }
