@@ -62,6 +62,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
     <div
       ref={menuRef}
       className={styles.menu}
+      role="menu"
       style={{ left: x, top: y }}
       onContextMenu={e => e.preventDefault()}
       onPointerDown={e => e.stopPropagation()}
@@ -71,6 +72,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
         <React.Fragment key={i}>
           {item.divider && <div className={styles.divider} />}
           <button
+            role="menuitem"
             className={[
               styles.item,
               item.danger    ? styles.danger    : '',
