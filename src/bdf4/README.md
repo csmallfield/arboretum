@@ -58,12 +58,12 @@ const blob = rt.save()                                    // JSON; rt.restore(bl
 | `routesOf(node, path)`, `defaultRoute(node, path)` | Where each node can go; the single description of routing. |
 | `CATALOG`, `DIAGNOSTIC_CODES` | Every diagnostic code with severity and description. |
 | `newUid`, `uidGenerator`, `seededRandom`, `isUid` | Uids, with an injectable random source. |
-| `project.index` | Conversations by address/uid, nodes and lines by uid, callers, uses of variables/functions/commands/speakers, dispatch candidates. |
+| `project.index` | Conversations by address/uid, nodes and lines by uid, callers, uses of variables/functions/rules/entities/commands/speakers (in conversations and rules), what each rule uses (`ruleUses`), dispatch candidates. |
 | `buildPack(project, { debug? })`, `writePack(pack)` | Compile to the JSON pack (refused with diagnostics on errors), every expression and text compiled (spec §10.3.1); `debug: true` keeps each one's source as `src` for Playtest. The pack as path → text. |
 | `Program(source)`, `memorySource`, `filesSource` | A loaded pack, shared by runtimes; chunks load on first use. Nothing is parsed at run time. |
 | `Runtime(program, { host, seed, locale, plural, trace })` | The state machine. Steps: `advance`, `choose`, `commandDone`, `checkDone`. Dialogue: `start` (closes a running dialogue first, as abandoned — refused over an `interrupt: never` one), `stop()` / `stop('parked')`, `interrupt`, `resume`, `find`. Beside a dialogue: `bark`, `run(logic, { entry, args, roles, partner })` → `{ result, commands, errors }`, `evaluate(rule, args)` → `{ ok, value }` / `{ ok: false, error }`. Entities: `register(id, type, fields, variables?, { ephemeral? })`, `unregister(id)` → `{ ok }` / `{ ok: false, error }`; `entities` is the registry. `save`, `restore`; `running`, `parked`, `errors`. |
 | `HostProvider`, `Step` (`host.ts`) | The engine contract: game-owned globals (`getVariable` / `setVariable`) and per-entity variables (`getEntityVariable(entity, name)` / `setEntityVariable`), `callFunction`, `command`, optional `resolveCheck` and `ended(end)` told of every close (result, or `abandoned`). Steps: line, options, command, check, end, suspended. `MockHost` (strict, with the host interaction log), `playtest(program, setup)` stand in for a game. |
-| `runScript`, `explore`, `Runner` | Conformance transcripts (spec §17, format version 4). |
+| `runScript`, `explore`, `Runner` | Conformance transcripts (spec §17, format version 5: the final `var` lines list only variables that changed during the case). |
 
 ## Where things are
 
@@ -83,9 +83,15 @@ porting contract · `pack.ts` / `program.ts` the pack · `value.ts` values ·
 `eval.ts` expressions and the failure rule · `render.ts` text · `rng.ts`
 randomness and draw accounting · `pick.ts` pick modes · `check.ts` check
 models · `vars.ts` variable storage, routed by compiled kind ·
-`entities.ts` the entity registry (authored + registered) · `runtime.ts` the
-state machine (dialogues, interruptions, barks, `run()`, `evaluate()`) ·
-`host.ts` the contract · `runtime-errors.ts` error codes · `save.ts` save and
+`entities.ts` the entity registry (authored + registered) ·
+`registration.ts` `register()` / `unregister()` · `core.ts` runtime state,
+frames, memory keys, errors · `env.ts` the evaluation environment (names,
+rules, text) · `machine.ts` entering nodes, actions, Call / Jump / End ·
+`steps.ts` `start()`, resting steps, menus and includes, the host's answers ·
+`closing.ts` closing a dialogue and the deferred queue · `interrupts.ts`
+`interrupt()` / `resume()` / `stop('parked')` · `asides.ts` `bark()` and
+`run()` · `dispatch.ts` `find()` · `evaluate.ts` `evaluate()` ·
+`runtime.ts` the public facade over all of them · `host.ts` the contract · `runtime-errors.ts` error codes · `save.ts` save and
 restore · `mock-host.ts` mocks and setups · `conformance.ts` transcripts ·
 `sha256.ts`.
 

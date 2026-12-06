@@ -856,7 +856,8 @@ in BDF requires engine code.
 | 4 | **read or write a game-owned variable** — a global one by name, a per-entity one by entity id and name; **call a function** | the value |
 | 5 | **resolve a check** (optional) — model, input, difficulty | an outcome name; if not implemented the runtime rolls |
 
-The reference implementation is `src/bdf4/runtime.ts`, with the contract as
+The reference implementation is `src/bdf4/runtime.ts` (a facade over one
+module per concern, §19), with the contract as
 types in `src/bdf4/host.ts`.
 
 Plus what the host calls: **start**, **stop** and **find** (§10.1),
@@ -2053,7 +2054,7 @@ sub-decision the rulings left open.
 
 A conformance case is a starting state, one or more runs on that state, and
 the transcript the reference runtime prints. Reference: `src/bdf4/conformance.ts`;
-cases: `examples/wayside.expected.json` (`format: "bdf-conformance", version: 4`,
+cases: `examples/wayside.expected.json` (`format: "bdf-conformance", version: 5`,
 with the SHA-256 of the pack index it was made with). Version 3 (2026-12-06)
 added the `stop` and `leave` inputs, the `@ stop`, `@ leave` and
 `= ABANDONED` lines, and memory keys (`uid@<entity id>`) in `seen` and the
@@ -2061,7 +2062,9 @@ final dump. Version 4 (2026-12-06, game integration) adds the `evaluate`,
 `run`, `register`, `unregister`, `resume` and `stop: "parked"` runs, the
 `interrupt` input, the lines for them, `% auto` and `!!>` lines, `entity`
 for `actor` in `find` / `bark`, and the **host interaction log** (`read`,
-`call`, `write`) in place of the final `game` lines.
+`call`, `write`) in place of the final `game` lines. Version 5 (2026-12-06)
+makes the final `var` lines list only the variables that **changed** during
+the case (the rule below), instead of every variable of every entity.
 
 ```jsonc
 {
@@ -2156,7 +2159,8 @@ After the last run (or a cut):
 ```
 errors=<number of # lines>
 var <name>=<value>        every dialogue-owned variable, global and per entity (registered entities
-                          included), sorted; "-" for no value
+                          included), whose value CHANGED during the case (the rule below), sorted;
+                          "-" for no value
 seen <key>=<count>        every non-zero count, by memory key (uid, or uid@<entity id> for
                           per-partner memory, so each partner's entries are distinct), sorted
 check <key>=<outcome>     every remembered check, by memory key, sorted
@@ -2166,6 +2170,15 @@ call <key>=<count>        every function call through the host, by canonical key
                           number of calls, sorted
 write <name>=<value>      every variable write through the host, in the order written
 ```
+
+**Which variables print.** A `var` line is printed for a dialogue-owned
+variable, global or per-entity, exactly when its value at the end of the case
+differs from its value at the start of the case — after the setup, which may
+set it. A per-entity variable of an entity registered during the case starts
+at its starting value (the entity's override, else the declared default).
+Values are compared as printed (`-` for no value), so a variable set and
+later set back, or a setup value play never changed, is not printed. The
+reference states this rule once, in `conformance.ts` (`changedVariables`).
 
 **The host interaction log** (`read`, `call`, `write`) is what makes
 conformance see *where* state lives. The reference mock host is strict: it
@@ -2226,19 +2239,19 @@ reference TypeScript, as a rough guide.
 |---|---|---|---|---|
 | 1 | **Pack loading**: `index.json` (schema subset, entities, conversations, dispatch, uids, rules), chunks and string tables on first use; SHA-256 of `index.json` for saves | §10.3 | `pack.ts`, `program.ts`, `sha256.ts` (an engine has SHA-256) | ~200 |
 | 2 | **Values**: int / float / bool / string / enum / ref, kept apart as declared; JSON conversion against a declared type; number printing | §10.6 | `value.ts` | ~120 |
-| 3 | **Evaluator** for every compiled kind, with the one failure rule and site fallbacks; `rule` evaluated in its own scope with a depth limit | §10.3.1, §10.5, §9.3 | `eval.ts` + the `env()` / `callRule()` part of `runtime.ts` | ~300 |
+| 3 | **Evaluator** for every compiled kind, with the one failure rule and site fallbacks; `rule` evaluated in its own scope with a depth limit | §10.3.1, §10.5, §9.3 | `eval.ts`, `env.ts` | ~360 |
 | 4 | **Text rendering**: literal, value, `#`, plural (exact, category, other), select | §9.2, §10.3.1 | `render.ts` | ~100 |
 | 5 | **Randomness**: the LCG, draw accounting, Fisher–Yates; **pick modes** | §10.7, §10.8 | `rng.ts`, `pick.ts` | ~150 |
-| 6 | **Check models**: dice, auto, compare, pass/fail; retry rules; host `resolve_check` | §5.6, §6.5, §10.1 | `check.ts` + runtime | ~120 |
+| 6 | **Check models**: dice, auto, compare, pass/fail; retry rules; host `resolve_check` | §5.6, §6.5, §10.1 | `check.ts` | ~90 |
 | 7 | **Variable storage** routed by compiled kind; run scope reset, swap (bark, run, parked) | §6.2, §10.7 | `vars.ts` | ~160 |
-| 8 | **Entity registry**: authored + registered, runtime id rule, register / unregister with refusal and cleanup | §6.6, §10.10 | `entities.ts` + runtime | ~180 |
-| 9 | **State machine**: frames and phases, entering nodes in order, menus and includes, Call / Jump / End, results, dead ends, loop guard, per-partner memory keys | §5, §7, §10.1, §10.7, §10.9 | `runtime.ts` | ~700 |
-| 10 | **Closing**: deferred queue, blocking deferred awaited at a normal End (`closing`), abandonment, `ended` | §10.1, §10.2 | `runtime.ts` | ~80 |
-| 11 | **Interruptions**: policy of the bottom frame, park, `suspended` step, resume with `on_resume` and re-presentation, `stop('parked')`, `start()` vs `never` | §10.11 | `runtime.ts` | ~150 |
-| 12 | **Asides**: `bark()` and `run()` with private stack / deferred / run scope, auto-resolved checks, `run()` returning commands; `find()`; `evaluate()` | §8, §10.1, §10.12 | `runtime.ts` | ~180 |
+| 8 | **Entity registry**: authored + registered, runtime id rule, register / unregister with refusal and cleanup | §6.6, §10.10 | `entities.ts`, `registration.ts` | ~130 |
+| 9 | **State machine**: frames and phases, entering nodes in order, menus and includes, Call / Jump / End, results, dead ends, loop guard, per-partner memory keys | §5, §7, §10.1, §10.7, §10.9 | `core.ts`, `machine.ts`, `steps.ts` | ~870 |
+| 10 | **Closing**: deferred queue, blocking deferred awaited at a normal End (`closing`), abandonment, `ended` | §10.1, §10.2 | `closing.ts` | ~90 |
+| 11 | **Interruptions**: policy of the bottom frame, park, `suspended` step, resume with `on_resume` and re-presentation, `stop('parked')`, `start()` vs `never` | §10.11 | `interrupts.ts` | ~100 |
+| 12 | **Asides**: `bark()` and `run()` with private stack / deferred / run scope, auto-resolved checks, `run()` returning commands; `find()`; `evaluate()` | §8, §10.1, §10.12 | `asides.ts`, `dispatch.ts`, `evaluate.ts` | ~170 |
 | 13 | **Save / restore**: blob v2 (entities, variables, memory, picks, random, deferred, stack, parked, closing), ephemeral exclusion, tolerant restore in the stated order | §10.4 | `save.ts` | ~350 |
-| 14 | **Host contract**: line, options, command, check steps; variables (global and per-entity), functions, commands, `resolve_check`, `ended` | §10, §10.2 | `host.ts` | ~150 (types) |
-| 15 | **Conformance runner + strict mock host**: setup, runs and inputs, every transcript line, the host interaction log | §17 | `conformance.ts`, `mock-host.ts` | ~600 (test-side) |
+| 14 | **Host contract**: line, options, command, check steps; variables (global and per-entity), functions, commands, `resolve_check`, `ended` | §10, §10.2 | `host.ts` (types), `runtime.ts` (the facade) | ~300 |
+| 15 | **Conformance runner + strict mock host**: setup, runs and inputs, every transcript line, the host interaction log | §17 | `conformance.ts`, `mock-host.ts` | ~750 (test-side) |
 
 Order that works: 1–5, then 9 with 6–7 (enough for the first Wayside
 cases), then 10, 13, 12, 8, 11, and 15 alongside from the start (it is how
