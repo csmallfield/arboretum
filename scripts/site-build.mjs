@@ -32,7 +32,7 @@ const SITE = join(root, 'site')
 const OUT = join(root, 'site-dist')
 const BASE = (process.env.SITE_BASE ?? '/arboretum/').replace(/\/?$/, '/')
 const REPO = 'https://github.com/csmallfield/arboretum'
-const REPO_BLOB = `${REPO}/blob/bdf-0.4/`
+const REPO_BLOB = `${REPO}/blob/main/`
 const problems = []
 const fail = msg => problems.push(msg)
 
