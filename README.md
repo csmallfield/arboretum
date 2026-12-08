@@ -178,6 +178,7 @@ points in `godot/data/`; a test fails if those copies drift.
 
 ## License
 
-[Apache License 2.0](LICENSE). This covers everything in the repository: the editor, the
+Copyright 2026 Christopher Smallfield. Licensed under the
+[Apache License 2.0](LICENSE); see [NOTICE](NOTICE). This covers everything in the repository: the editor, the
 BDF library and runtime, the Godot port and sample game, the example projects
 and the documentation.
