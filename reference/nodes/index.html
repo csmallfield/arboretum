@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The eight nodes — Arboretum</title>
+<meta name="description" content="Every node type on one page — what it does, its members, its outputs.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/" aria-current="page">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Reference</p>
+<h1>The eight nodes</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#line">Line</a></li><li class="d2"><a href="#choice">Choice</a></li><li class="d2"><a href="#do">Do</a></li><li class="d2"><a href="#select">Select</a></li><li class="d2"><a href="#check">Check</a></li><li class="d2"><a href="#call">Call</a></li><li class="d2"><a href="#jump">Jump</a></li><li class="d2"><a href="#end">End</a></li><li class="d2"><a href="#editor-only-items">Editor-only items</a></li></ul></details></nav><p>BDF has eight node types in two groups. <strong>Content</strong> nodes say something or do something: Line, Choice, Do. <strong>Flow</strong> nodes decide where to go: Select, Check, Call, Jump, End. A node either speaks or routes, never both.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/reference/nodes/all.png" aria-label="Open the image full size: A conversation using all eight node types, laid out by Auto-layout"><img src="/arboretum/img/reference/nodes/all.png" alt="A conversation using all eight node types, laid out by Auto-layout" width="1070" height="236" loading="lazy" decoding="async"></a></figure></p>
+<p>Every node may also have a <strong>when</strong> (if false, the node is skipped and flow continues through its default output), a <strong>do</strong> list (actions run when it is entered), <strong>tags</strong> and a <strong>note</strong> (never shipped). Wires carry no conditions: to branch, use a Choice, Select or Check. A node with an open output is an error — every path must reach an End.</p>
+<h2 id="line"><a class="anchor" href="#line" aria-hidden="true" tabindex="-1">#</a>Line</h2>
+<p>A speaker says one of the Line&#39;s variants.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/reference/nodes/line.png" aria-label="Open the image full size: A Line node: header, speaker, first variant with its when, and its next port"><img src="/arboretum/img/reference/nodes/line.png" alt="A Line node: header, speaker, first variant with its when, and its next port" width="540" height="308" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The header: type, pick mode, problem count.</li><li value="2">The <strong>speaker</strong>.</li><li value="3">The first <strong>variant</strong>, with its <strong>when</strong>.</li><li value="4">The <strong>next</strong> port.</li></ol></figure></p>
+<div class="table-wrap"><table><thead><tr><th>Member</th><th></th></tr></thead><tbody><tr><td><strong>speaker</strong></td><td>an entity id, <code>pc</code>, <code>partner</code>, a role, or a ref-typed param</td></tr>
+<tr><td><strong>variants</strong></td><td>the alternatives: each has a <strong>text</strong>, an optional <strong>when</strong>, <strong>direction</strong> (for the actor), <strong>context</strong> (for the translator), <strong>tags</strong> and its own uid</td></tr>
+<tr><td><strong>pick</strong></td><td><strong>first</strong> (default), <strong>sequence</strong>, <strong>cycle</strong>, <strong>shuffle</strong> or <strong>random</strong> among the variants whose when passes</td></tr>
+<tr><td><strong>next</strong></td><td>where to go after it is said</td></tr></tbody></table></div>
+<p>If no variant passes, the Line is skipped. Variants are chosen before the node&#39;s actions run; the text is rendered after. See <a href="/arboretum/patterns/reactive-lines/">Reactive lines</a>.</p>
+<h2 id="choice"><a class="anchor" href="#choice" aria-hidden="true" tabindex="-1">#</a>Choice</h2>
+<p>The player picks one option.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/reference/nodes/choice.png" aria-label="Open the image full size: A Choice node: an option row with its port, and the otherwise port"><img src="/arboretum/img/reference/nodes/choice.png" alt="A Choice node: an option row with its port, and the otherwise port" width="572" height="258" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">An <strong>option</strong> row; its port on the right is its output.</li><li value="2">The <strong>otherwise</strong> port: taken when no option is open.</li></ol></figure></p>
+<div class="table-wrap"><table><thead><tr><th>Member</th><th></th></tr></thead><tbody><tr><td><strong>options</strong></td><td>each has <strong>text</strong>, an optional <strong>when</strong>, <strong>if unavailable</strong> (<strong>hide</strong>, or <strong>show locked</strong>), <strong>once</strong>, its own <strong>do</strong> actions, <strong>tags</strong> and <strong>next</strong></td></tr>
+<tr><td>include rows</td><td>splice in the options of a topic&#39;s start Choice (<a href="/arboretum/kinds/topic/">Topic</a>)</td></tr>
+<tr><td><strong>otherwise</strong></td><td>taken when no option is open; required unless an option has no when and no once</td></tr></tbody></table></div>
+<p>A Choice you return to is a hub (<a href="/arboretum/patterns/hub/">Hub and spoke</a>).</p>
+<h2 id="do"><a class="anchor" href="#do" aria-hidden="true" tabindex="-1">#</a>Do</h2>
+<p>Runs actions and says nothing.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/reference/nodes/do.png" aria-label="Open the image full size: A Do node with a set action and its next port"><img src="/arboretum/img/reference/nodes/do.png" alt="A Do node with a set action and its next port" width="524" height="199" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">An action: a <strong>set</strong> (or a command).</li><li value="2">The <strong>next</strong> port.</li></ol></figure></p>
+<div class="table-wrap"><table><thead><tr><th>Member</th><th></th></tr></thead><tbody><tr><td><strong>do</strong></td><td>actions in order: <strong>set</strong> a variable (<code>=</code>, <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code>) or run a <strong>command</strong> (blocking or not, optionally <strong>at end</strong>)</td></tr>
+<tr><td><strong>next</strong></td><td>where to go after</td></tr></tbody></table></div>
+<p>Every node can carry actions; Do is for actions that stand alone. See <a href="/arboretum/features/commands/">Commands</a>.</p>
+<h2 id="select"><a class="anchor" href="#select" aria-hidden="true" tabindex="-1">#</a>Select</h2>
+<p>Takes one output by condition, at random, or in sequence.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/reference/nodes/select.png" aria-label="Open the image full size: A Select node: a case with its when and port, and the default case"><img src="/arboretum/img/reference/nodes/select.png" alt="A Select node: a case with its when and port, and the default case" width="540" height="220" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">A <strong>case</strong> with its <strong>when</strong>, and its port.</li><li value="2">The default case (<strong>else</strong>).</li></ol></figure></p>
+<div class="table-wrap"><table><thead><tr><th>Member</th><th></th></tr></thead><tbody><tr><td><strong>cases</strong></td><td>each has an optional <strong>when</strong> and a <strong>next</strong>; a case without a when is the default; random cases may have a <strong>weight</strong></td></tr>
+<tr><td><strong>pick</strong></td><td><strong>first</strong> (if / else if / else, the default), <strong>random</strong>, <strong>sequence</strong>, <strong>cycle</strong>, <strong>shuffle</strong></td></tr></tbody></table></div>
+<p>See <a href="/arboretum/patterns/select/">Routing with Select</a>.</p>
+<h2 id="check"><a class="anchor" href="#check" aria-hidden="true" tabindex="-1">#</a>Check</h2>
+<p>Resolves a test and takes the output for its outcome.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/reference/nodes/check.png" aria-label="Open the image full size: A Check node: model, input versus difficulty, retry mode, and one port per outcome"><img src="/arboretum/img/reference/nodes/check.png" alt="A Check node: model, input versus difficulty, retry mode, and one port per outcome" width="524" height="297" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The <strong>model</strong>, <strong>input</strong> and <strong>difficulty</strong>, and the <strong>retry</strong> mode.</li><li value="2">One port per <strong>outcome</strong> of the model.</li></ol></figure></p>
+<div class="table-wrap"><table><thead><tr><th>Member</th><th></th></tr></thead><tbody><tr><td><strong>model</strong></td><td>a check model from the schema (dice, compare, outcomes)</td></tr>
+<tr><td><strong>input</strong>, <strong>difficulty</strong></td><td>expressions the model reads</td></tr>
+<tr><td><strong>retry</strong></td><td><strong>never</strong> (default: the first result is remembered), <strong>always</strong>, <strong>after_change</strong></td></tr>
+<tr><td><strong>outcomes</strong></td><td>one output per outcome of the model</td></tr></tbody></table></div>
+<p>See <a href="/arboretum/patterns/checks/">Checks</a>.</p>
+<h2 id="call"><a class="anchor" href="#call" aria-hidden="true" tabindex="-1">#</a>Call</h2>
+<p>Runs another conversation, then continues.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/reference/nodes/call.png" aria-label="Open the image full size: A Call node: its target conversation and its next port"><img src="/arboretum/img/reference/nodes/call.png" alt="A Call node: its target conversation and its next port" width="508" height="243" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The <strong>target</strong> conversation (click to open it).</li><li value="2"><strong>next</strong>: where the conversation continues after the call returns.</li></ol></figure></p>
+<div class="table-wrap"><table><thead><tr><th>Member</th><th></th></tr></thead><tbody><tr><td><strong>target</strong></td><td>the conversation to run; <strong>entry</strong> to start at (default <strong>start</strong>)</td></tr>
+<tr><td><strong>args</strong></td><td>expressions for the target&#39;s params and roles</td></tr>
+<tr><td><strong>partner</strong></td><td>optionally, another entity to hand over as the callee&#39;s partner</td></tr>
+<tr><td><strong>next</strong></td><td>where to continue when it ends; <code>result</code> there is the callee&#39;s End result</td></tr></tbody></table></div>
+<p>See <a href="/arboretum/patterns/call-jump/">Call and Jump</a>.</p>
+<h2 id="jump"><a class="anchor" href="#jump" aria-hidden="true" tabindex="-1">#</a>Jump</h2>
+<p>Goes to another conversation (or a node in this one, <code>#uid</code>) and does not come back.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/reference/nodes/jump.png" aria-label="Open the image full size: A Jump node: its target and no output"><img src="/arboretum/img/reference/nodes/jump.png" alt="A Jump node: its target and no output" width="492" height="243" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The <strong>target</strong>. No output: a Jump does not come back.</li></ol></figure></p>
+<div class="table-wrap"><table><thead><tr><th>Member</th><th></th></tr></thead><tbody><tr><td><strong>target</strong></td><td>a conversation (with <strong>entry</strong> and <strong>args</strong>, as a Call) or <code>#node</code></td></tr></tbody></table></div>
+<h2 id="end"><a class="anchor" href="#end" aria-hidden="true" tabindex="-1">#</a>End</h2>
+<p>Ends the conversation.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/reference/nodes/end.png" aria-label="Open the image full size: An End node with its result"><img src="/arboretum/img/reference/nodes/end.png" alt="An End node with its result" width="412" height="207" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The <strong>result</strong> (optional): reported to the game, or to the caller as <code>result</code>.</li></ol></figure></p>
+<div class="table-wrap"><table><thead><tr><th>Member</th><th></th></tr></thead><tbody><tr><td><strong>result</strong></td><td>optional name: reported to the game at the top level, or readable as <code>result</code> by the caller of a Call</td></tr></tbody></table></div>
+<p>Endings are always explicit: a node with nowhere to go is an error, not an implicit end.</p>
+<h2 id="editor-only-items"><a class="anchor" href="#editor-only-items" aria-hidden="true" tabindex="-1">#</a>Editor-only items</h2>
+<p><strong>Notes</strong>, <strong>backdrops</strong> and <strong>scenarios</strong> are added from the palette too. They live in the conversation&#39;s layout file and are never built into the game.</p>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/features/godot/"><span>Previous</span>Using it in Godot</a><a class="next" href="/arboretum/reference/expressions/"><span>Next</span>Expressions and text</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

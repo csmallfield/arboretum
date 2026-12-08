@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One conversation, many NPCs — Arboretum</title>
+<meta name="description" content="Write a conversation once for every character — partner, roles, per-partner memory, dispatch priorities, and NPCs the game generates while it runs.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/" aria-current="page">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Features</p>
+<h1>One conversation, many NPCs</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#three-tools">Three tools</a></li><li class="d2"><a href="#a-greeting-for-anyone">A greeting for anyone</a></li><li class="d2"><a href="#a-greeting-for-odile">A greeting for Odile</a></li><li class="d2"><a href="#who-says-what">Who says what</a></li><li class="d2"><a href="#npcs-the-game-makes-up">NPCs the game makes up</a></li><li class="d2"><a href="#when-to-use-what">When to use what</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li></ul></details></nav><div class="fact fact-learn"><p class="k">What you will learn</p><p>How one greeting serves every passenger: it speaks through <strong>partner</strong>, remembers each one separately, and is found by dispatch for anyone without a greeting of their own. Odile&#39;s own greeting outranks it, and a traveller the game makes up at run time is greeted by it too.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>The Lantern Ferry project with Odile in it (<a href="/arboretum/patterns/#set-up-the-project">set it up</a> if you are starting here), plus a second character, <em>pim</em> (name <em>Pim</em>). <a href="/arboretum/kinds/scene/">Scene</a> introduces partner and dispatch; this page puts them to work.</p>
+</div>
+<h2 id="three-tools"><a class="anchor" href="#three-tools" aria-hidden="true" tabindex="-1">#</a>Three tools</h2>
+<ul>
+<li><strong>partner</strong> — the entity a conversation is with. Declare its type, and <code>partner</code> reads like any entity: <code>partner.name</code> in text, <code>partner.mood</code> in a condition, <strong>partner</strong> as a Line&#39;s speaker.</li>
+<li><strong>roles</strong> — named speaker slots a caller or the game fills (<code>helper</code>, <code>guard</code>), for conversations with more than one other person. See <a href="/arboretum/kinds/topic/#a-generic-exchange-with-a-role">Topic</a>.</li>
+<li><strong>memory: per_partner</strong> — everything the conversation remembers about its own lines (<code>seen</code>, <code>once</code>, check results, picks) is kept per partner, so a shared conversation does not get used up by the first person you meet.</li>
+</ul>
+<h2 id="a-greeting-for-anyone"><a class="anchor" href="#a-greeting-for-anyone" aria-hidden="true" tabindex="-1">#</a>A greeting for anyone</h2>
+<ol>
+<li>Create <em>ferry/passenger</em> (title <em>Any passenger</em>). With nothing selected, set <strong>partner</strong> to <strong>ref:Character</strong> and <strong>memory</strong> to <strong>per_partner</strong>.</li>
+<li>First Line, speaker <strong>partner</strong>: <em>{partner.name}, at your service. Crossing?</em></li>
+<li>A <strong>Choice</strong>: <em>Have we met?</em> (tick <strong>once</strong>) → a Line by <strong>partner</strong>, <em>Once, I think. You were wetter.</em>, wired back to the Choice; <em>Not today.</em> → an <strong>End</strong>.</li>
+<li>Click empty canvas and add a dispatch block. Leave its <strong>entity</strong> empty: it is a candidate for any Character, at priority 0.</li>
+</ol>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/many-npcs/generic-inspector.png" aria-label="Open the image full size: The generic greeting's inspector: partner ref:Character, memory per_partner, a dispatch block with no entity"><img src="/arboretum/img/features/many-npcs/generic-inspector.png" alt="The generic greeting's inspector: partner ref:Character, memory per_partner, a dispatch block with no entity" width="380" height="563" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>partner: ref:Character</strong> — whoever it is, <code>partner</code> is a Character.</li><li value="2"><strong>memory: per_partner</strong> — every <em>once</em> and <em>seen</em> is kept per character.</li><li value="3">Dispatch with no entity: a candidate for <strong>any</strong> Character, priority 0.</li></ol></figure></p>
+<h2 id="a-greeting-for-odile"><a class="anchor" href="#a-greeting-for-odile" aria-hidden="true" tabindex="-1">#</a>A greeting for Odile</h2>
+<p>Create <em>ferry/odile_hello</em> (title <em>Odile says hello</em>), <strong>partner</strong> <strong>ref:Character</strong>, a Line by <strong>partner</strong>: <em>You know me. Odile. Get in.</em>, an <strong>End</strong>, and a dispatch block for entity <strong>odile</strong> with priority <em>10</em>.</p>
+<h2 id="who-says-what"><a class="anchor" href="#who-says-what" aria-hidden="true" tabindex="-1">#</a>Who says what</h2>
+<ol>
+<li><p>Open Playtest (<strong>▶ Play</strong>). Under <strong>Talk to</strong>, pick <strong>Pim</strong> and click <strong>Talk</strong>:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/many-npcs/talk-pim.png" aria-label="Open the image full size: Talk to pim: odile_hello is for another entity; ferry/passenger plays, with Pim speaking"><img src="/arboretum/img/features/many-npcs/talk-pim.png" alt="Talk to pim: odile_hello is for another entity; ferry/passenger plays, with Pim speaking" width="387" height="217" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">For Pim only the generic greeting matches; it plays with Pim as <strong>partner</strong>.</li></ol></figure></p>
+</li>
+<li><p>Choose <strong>Have we met?</strong>, then <strong>Not today.</strong></p>
+</li>
+<li><p><strong>Talk to</strong> <strong>Odile</strong>:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/many-npcs/talk-odile.png" aria-label="Open the image full size: Talk to odile: ferry/odile_hello plays at priority 10; ferry/passenger matches but a better candidate won"><img src="/arboretum/img/features/many-npcs/talk-odile.png" alt="Talk to odile: ferry/odile_hello plays at priority 10; ferry/passenger matches but a better candidate won" width="383" height="128" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">Odile’s own greeting wins: priority 10, and it names her.</li><li value="2">The generic one matches but loses.</li></ol></figure></p>
+</li>
+</ol>
+<p>Dispatch takes every candidate whose entity and <strong>when</strong> match, then the highest <strong>priority</strong>; on a tie, the more specific (an entity id beats a type beats <em>any</em>), then the address. Each candidate shows its verdict, so &quot;why did she say <em>that</em>?&quot; has an answer.</p>
+<h2 id="npcs-the-game-makes-up"><a class="anchor" href="#npcs-the-game-makes-up" aria-hidden="true" tabindex="-1">#</a>NPCs the game makes up</h2>
+<p>A game that generates passengers has no entity file for them. It <strong>registers</strong> them while it runs, and generic conversations reach them through <code>partner</code>, roles and params.</p>
+<ol>
+<li><p>Tick <strong>Keep state between runs</strong> (so the run remembers that Pim asked <em>Have we met?</em>).</p>
+</li>
+<li><p>On the <strong>State</strong> tab, under <strong>Registered entities</strong>, type the id <em>gen:traveller_1</em>, keep the type <strong>Character</strong>, type <em>Wren</em> as the <strong>name</strong>, and click <strong>Register</strong>:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/many-npcs/register.png" aria-label="Open the image full size: The register form: id gen:traveller_1, type Character, name Wren, ephemeral, Register"><img src="/arboretum/img/features/many-npcs/register.png" alt="The register form: id gen:traveller_1, type Character, name Wren, ephemeral, Register" width="400" height="169" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">A runtime id has a colon: <em>gen:traveller_1</em>. Authored ids never do.</li><li value="2"><strong>Register</strong>: what a game does when it generates an NPC.</li></ol></figure></p>
+<p>A runtime id always contains a colon, so it can never clash with an authored one. <strong>ephemeral</strong> (ticked by default) means the game re-creates it rather than saving it; unticked, it is part of the save.</p>
+</li>
+<li><p>Back on <strong>Dialogue</strong>, <strong>Talk to</strong> <strong>Wren (gen:traveller_1)</strong>. The generic greeting plays with Wren as partner:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/many-npcs/talk-wren.png" aria-label="Open the image full size: The transcript: dispatch picks ferry/passenger for gen:traveller_1, and Wren greets you"><img src="/arboretum/img/features/many-npcs/talk-wren.png" alt="The transcript: dispatch picks ferry/passenger for gen:traveller_1, and Wren greets you" width="387" height="217" loading="lazy" decoding="async"></a></figure></p>
+</li>
+<li><p><em>Have we met?</em> is offered again: Pim used it up only for Pim.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/many-npcs/wren-menu.png" aria-label="Open the image full size: The options for Wren, Have we met? still there"><img src="/arboretum/img/features/many-npcs/wren-menu.png" alt="The options for Wren, Have we met? still there" width="407" height="122" loading="lazy" decoding="async"></a></figure></p>
+</li>
+</ol>
+<h2 id="when-to-use-what"><a class="anchor" href="#when-to-use-what" aria-hidden="true" tabindex="-1">#</a>When to use what</h2>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Use</th></tr></thead><tbody><tr><td>One conversation for every merchant, guard or passenger</td><td>a generic conversation with <strong>partner</strong> and a dispatch block with no entity</td></tr>
+<tr><td>A special greeting for one character</td><td>a second conversation with that <strong>entity</strong> and a higher <strong>priority</strong></td></tr>
+<tr><td>A different greeting once something has happened</td><td>a dispatch <strong>when</strong> (<code>quest.stage == Stage.done</code>)</td></tr>
+<tr><td>Two other speakers in one exchange</td><td><strong>roles</strong>, bound by the caller (<code>helper = partner</code>)</td></tr>
+<tr><td>A <code>once</code> topic that each character answers once</td><td><strong>memory: per_partner</strong></td></tr>
+<tr><td>Characters generated by the game</td><td>registered entities; nothing to author</td></tr></tbody></table></div>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li>A generic conversation spoke through <strong>partner</strong> and kept <strong>per_partner</strong> memory.</li>
+<li>Dispatch chose by priority and specificity, and <strong>Talk to</strong> explained it.</li>
+<li>A character registered at run time was greeted by the same conversation, with its own memory.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/features/playtest/"><span>Previous</span>Playtest and scenarios</a><a class="next" href="/arboretum/features/interruptions/"><span>Next</span>Interruptions</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

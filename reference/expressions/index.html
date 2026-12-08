@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expressions and text — Arboretum</title>
+<meta name="description" content="A cheat sheet for conditions, values and line text — operators, names, functions, placeholders, plural and select.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/" aria-current="page">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Reference</p>
+<h1>Expressions and text</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#conditions">Conditions</a></li><li class="d2"><a href="#values">Values</a></li><li class="d2"><a href="#names">Names</a></li><li class="d2"><a href="#strictly-typed">Strictly typed</a></li><li class="d2"><a href="#text">Text</a></li><li class="d2"><a href="#in-the-editor">In the editor</a></li></ul></details></nav><p>Expressions appear wherever the editor wants a condition or a value: a <strong>when</strong>, the value of a <strong>set</strong>, a command&#39;s arguments, a Check&#39;s input and difficulty, a Call&#39;s arguments, a rule. Text appears in Line variants and options. Every example on this page was typed into the editor and checked; the declarations they use are: <code>coins</code> (game-owned int), <code>ferry.trips</code> (int), <code>ferry.has_token</code> (bool), <code>river.weather</code> (enum <code>Weather</code>: calm, fog, storm), the per-entity <code>mood</code> (ordered enum <code>Mood</code>: cold, wary, warm), a function <code>has_item(item: string) → bool</code>, and a conversation whose <strong>partner</strong> is a Character.</p>
+<h2 id="conditions"><a class="anchor" href="#conditions" aria-hidden="true" tabindex="-1">#</a>Conditions</h2>
+<div class="table-wrap"><table><thead><tr><th>Write</th><th>Means</th></tr></thead><tbody><tr><td><code>ferry.has_token</code></td><td>a bool variable</td></tr>
+<tr><td><code>not ferry.has_token</code></td><td>not</td></tr>
+<tr><td><code>coins &gt;= 2 and ferry.trips &gt; 0</code></td><td>both</td></tr>
+<tr><td><code>coins &lt; 2 or ferry.has_token</code></td><td>either</td></tr>
+<tr><td><code>river.weather == Weather.fog</code></td><td>an enum member, written <code>Enum.member</code></td></tr>
+<tr><td><code>river.weather != Weather.storm</code></td><td>not equal</td></tr>
+<tr><td><code>odile.mood &gt;= Mood.warm</code></td><td>an <strong>ordered</strong> enum compares by member order</td></tr>
+<tr><td><code>partner.mood == Mood.cold</code></td><td>a per-entity variable of the partner</td></tr>
+<tr><td><code>partner.name == &#39;Odile&#39;</code></td><td>an entity field; strings in single quotes</td></tr>
+<tr><td><code>partner == odile</code></td><td>is the partner this entity?</td></tr>
+<tr><td><code>seen(l_…)</code></td><td>has this line been said, or this option picked? (type <code>seen(</code> and search by text)</td></tr>
+<tr><td><code>count(l_…) &gt;= 2</code></td><td>how many times</td></tr>
+<tr><td><code>random() &lt; 0.25</code></td><td>a float in [0, 1), from the saved generator</td></tr>
+<tr><td><code>random(1, 6) == 6</code></td><td>an int from 1 to 6</td></tr>
+<tr><td><code>has_item(&#39;lantern&#39;)</code></td><td>a declared function, answered by the game (mocked in Playtest)</td></tr>
+<tr><td><code>(coins + 1) * 2 &gt; 5</code></td><td>arithmetic, with parentheses</td></tr>
+<tr><td><code>coins % 2 == 0</code></td><td>remainder</td></tr></tbody></table></div>
+<p>Operators, from lowest to highest precedence: <code>c ? a : b</code>, <code>or</code>, <code>and</code>, <code>not</code>, comparisons (<code>==</code> <code>!=</code> <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code>), <code>+</code> <code>-</code>, <code>*</code> <code>/</code> <code>%</code>, unary <code>-</code>. Comparisons do not chain.</p>
+<h2 id="values"><a class="anchor" href="#values" aria-hidden="true" tabindex="-1">#</a>Values</h2>
+<div class="table-wrap"><table><thead><tr><th>Write</th><th>Means</th></tr></thead><tbody><tr><td><code>coins - 2</code></td><td>arithmetic</td></tr>
+<tr><td><code>ferry.trips + 1</code></td><td>a variable&#39;s value plus one</td></tr>
+<tr><td><code>coins &gt;= 5 ? 1 : 2</code></td><td>if / else, as a value</td></tr>
+<tr><td><code>(coins + 7) / 2</code></td><td>int divided by int stays int (truncated); any float makes it float</td></tr></tbody></table></div>
+<p>Compound sets are chosen in the action&#39;s operator menu (<code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code>), not written in the expression.</p>
+<h2 id="names"><a class="anchor" href="#names" aria-hidden="true" tabindex="-1">#</a>Names</h2>
+<ul>
+<li>A <strong>variable</strong>: <code>coins</code>, <code>quest.ledger.stage</code>. Every name must be declared.</li>
+<li>An <strong>entity</strong> by id: <code>odile</code>. Its fields and per-entity variables: <code>odile.name</code>, <code>odile.mood</code>.</li>
+<li><code>pc</code> — the player; <code>partner</code> — who the conversation is with (when declared); a <strong>role</strong> or a ref-typed <strong>param</strong> — <code>helper.name</code>.</li>
+<li>A <strong>param</strong> of the conversation or rule: <code>asking</code>.</li>
+<li><code>result</code> — right after a Call, the callee&#39;s End result.</li>
+<li>In a check model: <code>roll</code>, <code>input</code>, <code>difficulty</code>.</li>
+<li><strong>Rules</strong> are called like functions: <code>ferry.fare(ferry.trips)</code>.</li>
+</ul>
+<h2 id="strictly-typed"><a class="anchor" href="#strictly-typed" aria-hidden="true" tabindex="-1">#</a>Strictly typed</h2>
+<p>Types are <code>bool</code>, <code>int</code>, <code>float</code>, <code>string</code>, enums and entity refs. Nothing converts silently: comparing an enum with a string, adding a number to text or using an undeclared name is an error the moment you type it.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/reference/expressions/mistake.png" aria-label="Open the image full size: A when field holding river.weather == 'fog', underlined, with type.mismatch below"><img src="/arboretum/img/reference/expressions/mistake.png" alt="A when field holding river.weather == 'fog', underlined, with type.mismatch below" width="363" height="277" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">A string compared with an enum: <strong>type.mismatch</strong>, shown under the field as you type.</li></ol></figure></p>
+<ul>
+<li><code>&amp;&amp;</code>, <code>||</code>, <code>!</code> and double quotes are not BDF: write <code>and</code>, <code>or</code>, <code>not</code> and <code>&#39;single quotes&#39;</code>.</li>
+<li>Only an <strong>ordered</strong> enum may use <code>&lt;</code> and <code>&gt;</code>.</li>
+<li>Expressions have no side effects; changes happen only in <strong>set</strong> actions.</li>
+</ul>
+<h2 id="text"><a class="anchor" href="#text" aria-hidden="true" tabindex="-1">#</a>Text</h2>
+<div class="table-wrap"><table><thead><tr><th>Write</th><th>Shows</th></tr></thead><tbody><tr><td><code>Evening, {pc.name}.</code></td><td>a value: any expression in braces</td></tr>
+<tr><td><code>That is {coins} coins.</code></td><td>numbers print plainly (floats with at most four decimals)</td></tr>
+<tr><td><code>Price: {coins * 2 - 1}.</code></td><td>a whole expression</td></tr>
+<tr><td><code>That makes {ferry.trips, plural, one {# crossing} other {# crossings}}.</code></td><td><strong>plural</strong>: a form by number; <code>#</code> is the number</td></tr>
+<tr><td><code>{ferry.trips, plural, =0 {Your first crossing!} other {Crossing number {ferry.trips}.}}</code></td><td><code>=N</code> matches an exact number; forms nest</td></tr>
+<tr><td><code>The river is {river.weather, select, calm {calm} fog {foggy} other {wild}}.</code></td><td><strong>select</strong>: a form by enum member (or string)</td></tr>
+<tr><td><code>A brace: \{ and a hash: \#.</code></td><td>escapes: <code>\{</code> <code>\}</code> <code>\#</code> <code>\\</code></td></tr></tbody></table></div>
+<p>Plural and select need an <code>other</code> form. Plural categories are <code>zero one two few many other</code> (English uses <code>one</code> and <code>other</code>). An entity in text prints its <strong>name</strong> field.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/reference/expressions/preview.png" aria-label="Open the image full size: A text field with a plural, and its preview: That makes 0 crossings."><img src="/arboretum/img/reference/expressions/preview.png" alt="A text field with a plural, and its preview: That makes 0 crossings." width="363" height="258" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">A text with a plural, and its preview with every name at its default.</li></ol></figure></p>
+<p>Use text forms for grammar; when <em>what is said</em> changes, use <a href="/arboretum/patterns/reactive-lines/">variants</a> so each alternative is its own line for translation and recording.</p>
+<h2 id="in-the-editor"><a class="anchor" href="#in-the-editor" aria-hidden="true" tabindex="-1">#</a>In the editor</h2>
+<ul>
+<li>Fields colour the expression, complete names as you type (variables, enum members, entity fields and variables, functions with their arguments, rules, uids inside <code>seen(</code>), and show errors under the field.</li>
+<li>Text fields have a <strong>{…}</strong> button that inserts a value, plural or select.</li>
+<li>A text field previews the line with every name at its default.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/reference/nodes/"><span>Previous</span>The eight nodes</a><a class="next" href="/arboretum/reference/shortcuts/"><span>Next</span>Keyboard shortcuts</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

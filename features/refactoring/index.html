@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Refactoring and search — Arboretum</title>
+<meta name="description" content="Rename anything and have every use follow, find usages, search and replace in line text, and extract nodes into a conversation of their own.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/" aria-current="page">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Features</p>
+<h1>Refactoring and search</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#rename-and-every-use-follows">Rename, and every use follows</a></li><li class="d2"><a href="#find-usages">Find usages</a></li><li class="d2"><a href="#search-and-replace">Search and replace</a></li><li class="d2"><a href="#extract-to-a-conversation">Extract to a conversation</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li></ul></details></nav><div class="fact fact-learn"><p class="k">What you will learn</p><p>How to change a project safely as it grows: a variable renamed with every use rewritten, its usages listed, a search and replace across line text with a preview, and two Lines moved into a new conversation that the old one calls.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>The Lantern Ferry project with Odile in it (<a href="/arboretum/patterns/#set-up-the-project">set it up</a> if you are starting here). Build <em>ferry/small_talk</em>: a dialogue-owned <strong>int</strong> variable <em>ferry.trips</em>; Lines by Odile — <em>That is {ferry.trips} crossings this week.</em> (with a <strong>set</strong> <code>ferry.trips += 1</code> in its actions), <em>The river is quiet tonight.</em>, <em>Quiet rivers keep their secrets.</em>, <em>Here we are. Mind the step.</em> — and an End.</p>
+</div>
+<h2 id="rename-and-every-use-follows"><a class="anchor" href="#rename-and-every-use-follows" aria-hidden="true" tabindex="-1">#</a>Rename, and every use follows</h2>
+<ol>
+<li><p>Under <strong>SCHEMA</strong>, click <strong>Variables</strong>, then <strong>ferry.trips</strong>. Its form lists where it is used:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/refactoring/usages.png" aria-label="Open the image full size: The variable's form with USED BY listing a text placeholder and a set action"><img src="/arboretum/img/features/refactoring/usages.png" alt="The variable's form with USED BY listing a text placeholder and a set action" width="788" height="312" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">Every use of the variable, as links: a text placeholder and a set action.</li></ol></figure></p>
+</li>
+<li><p>Click the <strong>name</strong> field, change it to <em>ferry.crossings</em> and press <kbd>Enter</kbd>. The placeholder in the text and the <strong>set</strong> action are rewritten in the same step (one undo).</p>
+</li>
+</ol>
+<p>Renames work the same way for enums and their members, entities, entity types and fields, functions, commands and their arguments, check models and outcomes, tags, rules and their params, conversations (moving a file), entries, roles and params. They rewrite names by their exact position in each expression and text — translations included — never by searching text, so a similar word elsewhere is left alone.</p>
+<h2 id="find-usages"><a class="anchor" href="#find-usages" aria-hidden="true" tabindex="-1">#</a>Find usages</h2>
+<p>Right-click a name in the project tree:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/refactoring/tree-menu.png" aria-label="Open the image full size: The project tree's context menu on ferry.crossings: Find usages and Rename…"><img src="/arboretum/img/features/refactoring/tree-menu.png" alt="The project tree's context menu on ferry.crossings: Find usages and Rename…" width="196" height="101" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>Find usages</strong></li><li value="2"><strong>Rename…</strong>: the same refactoring, from anywhere a name appears.</li></ol></figure></p>
+<p><strong>Find usages</strong> lists every place it is used, each a link to the node and field:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/refactoring/find-usages.png" aria-label="Open the image full size: The Usages tab of the search panel: two usages of ferry.crossings"><img src="/arboretum/img/features/refactoring/find-usages.png" alt="The Usages tab of the search panel: two usages of ferry.crossings" width="1340" height="92" loading="lazy" decoding="async"></a></figure></p>
+<h2 id="search-and-replace"><a class="anchor" href="#search-and-replace" aria-hidden="true" tabindex="-1">#</a>Search and replace</h2>
+<ol>
+<li><p>Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>. The search panel opens under the canvas.</p>
+</li>
+<li><p>Type <em>quiet</em> and turn on <strong>Aa</strong> (match case), so <em>Quiet</em> at the start of a sentence is left alone. Type <em>still</em> in <strong>replace with…</strong>:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/refactoring/search.png" aria-label="Open the image full size: The search panel: quiet with match case on, one result, still as the replacement and the Replace… button"><img src="/arboretum/img/features/refactoring/search.png" alt="The search panel: quiet with match case on, one result, still as the replacement and the Replace… button" width="960" height="139" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">Search line text, names, expressions, notes and uids; filter by kind, folder, speaker and tag.</li><li value="2"><strong>Aa</strong>, match case: only <em>quiet</em>, not <em>Quiet</em>.</li><li value="3"><strong>Replace</strong> in line text, with a preview first.</li></ol></figure></p>
+</li>
+<li><p>Click <strong>Replace…</strong>. Nothing changes until you confirm the preview:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/refactoring/replace-preview.png" aria-label="Open the image full size: The Replace in 1 line? dialog: The river is quiet tonight. → The river is still tonight."><img src="/arboretum/img/features/refactoring/replace-preview.png" alt="The Replace in 1 line? dialog: The river is quiet tonight. → The river is still tonight." width="476" height="237" loading="lazy" decoding="async"></a></figure></p>
+</li>
+<li><p>Click <strong>Replace all</strong>. Replacing touches line and option text only, never expressions, and is one undo step.</p>
+</li>
+</ol>
+<h2 id="extract-to-a-conversation"><a class="anchor" href="#extract-to-a-conversation" aria-hidden="true" tabindex="-1">#</a>Extract to a conversation</h2>
+<ol>
+<li><p>Click the header of <em>The river is still tonight.</em>, then <kbd>Shift</kbd>-click the header of <em>Quiet rivers keep their secrets.</em></p>
+</li>
+<li><p>Right-click one of them and choose <strong>Extract to topic/scene…</strong>:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/refactoring/extract-menu.png" aria-label="Open the image full size: The node context menu with Extract to topic/scene… highlighted"><img src="/arboretum/img/features/refactoring/extract-menu.png" alt="The node context menu with Extract to topic/scene… highlighted" width="427" height="408" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>Extract to topic/scene…</strong> on the two selected Lines.</li></ol></figure></p>
+</li>
+<li><p>Name it <em>ferry/river_musings</em>, title <em>River musings</em>, and confirm.</p>
+</li>
+</ol>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/refactoring/extracted.png" aria-label="Open the image full size: The conversation after extracting: the first Line, a Call to ferry/river_musings, the last Line and the End"><img src="/arboretum/img/features/refactoring/extracted.png" alt="The conversation after extracting: the first Line, a Call to ferry/river_musings, the last Line and the End" width="1070" height="120" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The two Lines moved to <em>ferry/river_musings</em>; a Call to it took their place.</li></ol></figure></p>
+<p>The two Lines moved — uids, translations and all — into the new conversation, and a Call took their place. Play it: it says exactly what it said before. Extract refuses, and says why, when moving the nodes would change what happens (more than one way in or out, an End inside, a name the new conversation would not know).</p>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li>A <strong>rename</strong> rewrote every use of a variable in one undo step.</li>
+<li><strong>Find usages</strong> and the variable&#39;s <strong>USED BY</strong> list showed where it is used.</li>
+<li><strong>Search and replace</strong> changed line text after a preview.</li>
+<li><strong>Extract to topic/scene…</strong> moved two Lines into a new conversation called from the old one.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/features/files-git/"><span>Previous</span>Working with files and git</a><a class="next" href="/arboretum/features/godot/"><span>Next</span>Using it in Godot</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

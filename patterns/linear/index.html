@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linear — Arboretum</title>
+<meta name="description" content="Lines in sequence — the simplest shape, and the building block of every other pattern.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/" aria-current="page">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Branching patterns</p>
+<h1>Linear</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#the-finished-graph">The finished graph</a></li><li class="d2"><a href="#build-it">Build it</a></li><li class="d2"><a href="#play-it">Play it</a></li><li class="d2"><a href="#when-to-use-it">When to use it</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li></ul></details></nav><div class="fact fact-make"><p class="k">What you will make</p><p>Odile&#39;s boarding instructions: three lines one after another, then an End. You build them from the node palette, so each new Line is wired as you add it.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>The Lantern Ferry project with Odile in it. If you are starting here, <a href="/arboretum/patterns/#set-up-the-project">set it up</a> first: it takes a minute.</p>
+</div>
+<h2 id="the-finished-graph"><a class="anchor" href="#the-finished-graph" aria-hidden="true" tabindex="-1">#</a>The finished graph</h2>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/linear/finished.png" aria-label="Open the image full size: Three Lines spoken by Odile in a row, wired left to right, ending in an End node"><img src="/arboretum/img/patterns/linear/finished.png" alt="Three Lines spoken by Odile in a row, wired left to right, ending in an End node" width="820" height="136" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The <strong>start</strong> entry: where the conversation begins.</li><li value="2">Each Line has one output, its <strong>next</strong>.</li><li value="3">The <strong>End</strong>: every path must reach one.</li></ol></figure></p>
+<p>A <a href="/arboretum/reference/glossary/#line">Line</a> has one output, <strong>next</strong>. Wire Lines one after another and they are said in that order. The last one leads to an <a href="/arboretum/reference/glossary/#end">End</a>.</p>
+<h2 id="build-it"><a class="anchor" href="#build-it" aria-hidden="true" tabindex="-1">#</a>Build it</h2>
+<ol>
+<li><p>In the project tree, click <strong>+</strong> beside <strong>DIALOGUE</strong>. Type <em>ferry/boarding</em> as the address and <em>Boarding the ferry</em> as the title, keep the kind <strong>scene</strong>, and click <strong>Create</strong>.</p>
+<p>The new conversation has one empty Line with an error badge: it has no text and no next yet.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/linear/new-conversation.png" aria-label="Open the image full size: The new conversation's single empty Line, spoken by You (PC)"><img src="/arboretum/img/patterns/linear/new-conversation.png" alt="The new conversation's single empty Line, spoken by You (PC)" width="380" height="212" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">A new conversation starts with one empty <strong>Line</strong>, spoken by <strong>pc</strong> until you change it.</li></ol></figure></p>
+</li>
+<li><p>Click the Line&#39;s header to select it. In the inspector, click <strong>speaker</strong>, type <em>odile</em> and press <kbd>Enter</kbd>.</p>
+</li>
+<li><p>Double-click the Line&#39;s text on the canvas, type <em>Step aboard. Mind the gap between the boat and the jetty.</em> and press <kbd>Enter</kbd>.</p>
+</li>
+<li><p>With the Line still selected, click <strong>Line</strong> in the node palette.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/linear/palette.png" aria-label="Open the image full size: The node palette with Line highlighted"><img src="/arboretum/img/patterns/linear/palette.png" alt="The node palette with Line highlighted" width="114" height="263" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>Line</strong> in the palette. With a node selected, the new Line is wired after it.</li></ol></figure></p>
+<p>A new Line appears to the right, wired from the first, and is selected.</p>
+</li>
+<li><p>Set its speaker to <em>odile</em> and its text to <em>Sit on the left. The boat lists to starboard when it is full.</em></p>
+</li>
+<li><p>Do the same once more: <strong>Line</strong> from the palette, speaker <em>odile</em>, text <em>Hold the rail. We push off now.</em></p>
+</li>
+<li><p>With the third Line selected, click <strong>End</strong> in the palette.</p>
+</li>
+</ol>
+<p>The error badges are gone, and the status line reads <strong>0 errors</strong>.</p>
+<h2 id="play-it"><a class="anchor" href="#play-it" aria-hidden="true" tabindex="-1">#</a>Play it</h2>
+<ol>
+<li>Click <strong>▶ Play</strong> in the toolbar.</li>
+<li>Press <kbd>Enter</kbd> after each line.</li>
+</ol>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/linear/played.png" aria-label="Open the image full size: The Playtest transcript: Odile's three lines in order, then the end"><img src="/arboretum/img/patterns/linear/played.png" alt="The Playtest transcript: Odile's three lines in order, then the end" width="395" height="236" loading="lazy" decoding="async"></a></figure></p>
+<h2 id="when-to-use-it"><a class="anchor" href="#when-to-use-it" aria-hidden="true" tabindex="-1">#</a>When to use it</h2>
+<p>Use it for anything said without the player deciding: an introduction, instructions, a reply. Most of every other pattern is short linear runs between decisions.</p>
+<p>Keep runs short. Three or four Lines between decisions reads well; a long run is a monologue, and players skip monologues.</p>
+<aside class="callout tip"><p class="callout-title">Tip</p><p>A Line can hold several <strong>variants</strong> — different ways of saying the same thing, picked by condition or in turn. You do not need a second path for a second wording. See <a href="/arboretum/patterns/reactive-lines/">Reactive lines</a>.</p>
+</aside>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li>A new conversation starts with one Line and a <strong>start</strong> entry.</li>
+<li>With a node selected, the palette adds the new node <em>after</em> it and wires it.</li>
+<li>A Line without a <strong>next</strong> is an error until it leads somewhere; an <strong>End</strong> finishes the path.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/patterns/"><span>Previous</span>Branching patterns</a><a class="next" href="/arboretum/patterns/fork-rejoin/"><span>Next</span>Fork and rejoin</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

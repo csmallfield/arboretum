@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remembering — Arboretum</title>
+<meta name="description" content="A variable set by an action, read later in the same conversation and in a different one.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/" aria-current="page">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Branching patterns</p>
+<h1>Remembering</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#the-finished-graph">The finished graph</a></li><li class="d2"><a href="#declare-the-variable">Declare the variable</a></li><li class="d2"><a href="#set-it-with-a-do-node">Set it with a Do node</a></li><li class="d2"><a href="#react-to-it-in-the-same-conversation">React to it in the same conversation</a></li><li class="d2"><a href="#react-to-it-in-another-conversation">React to it in another conversation</a></li><li class="d2"><a href="#play-both">Play both</a></li><li class="d2"><a href="#when-to-use-it">When to use it</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li></ul></details></nav><div class="fact fact-make"><p class="k">What you will make</p><p>If you ask Odile her name, the conversation remembers it: her next line changes, and so does what she says in a second conversation, at the landing.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>The Lantern Ferry project with Odile in it (<a href="/arboretum/patterns/#set-up-the-project">set it up</a> if you are starting here).</p>
+</div>
+<h2 id="the-finished-graph"><a class="anchor" href="#the-finished-graph" aria-hidden="true" tabindex="-1">#</a>The finished graph</h2>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/remembering/finished.png" aria-label="Open the image full size: The Introductions conversation: a Choice, a Do node after the first option, two replies meeting at a Line with two variants, then an End"><img src="/arboretum/img/patterns/remembering/finished.png" alt="The Introductions conversation: a Choice, a Do node after the first option, two replies meeting at a Line with two variants, then an End" width="1074" height="159" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">A <strong>Do</strong> node: it sets <code>ferry.knows_name</code> to true.</li><li value="2">A Line with two variants: which one is said depends on the variable.</li></ol></figure></p>
+<p><code>seen()</code> (see <a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a>) remembers that a line was said. A <a href="/arboretum/reference/glossary/#variable">variable</a> remembers anything you decide, under a name you choose, and any conversation can read it.</p>
+<h2 id="declare-the-variable"><a class="anchor" href="#declare-the-variable" aria-hidden="true" tabindex="-1">#</a>Declare the variable</h2>
+<ol>
+<li>Under <strong>SCHEMA</strong>, click <strong>Variables</strong>, then <strong>+ Variable</strong>.</li>
+<li>Name <em>ferry.knows_name</em>, type <strong>bool</strong>, owner <strong>dialogue</strong>. Click <strong>Add</strong>.</li>
+</ol>
+<p>Dialogue-owned variables are stored by the dialogue runtime and saved with the game. They start at their default — <strong>false</strong> for a bool. The dot in the name is only a naming convention; the tree groups variables by it.</p>
+<h2 id="set-it-with-a-do-node"><a class="anchor" href="#set-it-with-a-do-node" aria-hidden="true" tabindex="-1">#</a>Set it with a Do node</h2>
+<ol>
+<li><p>Go back to the canvas and create <em>ferry/introductions</em> (title <em>Introductions</em>). First Line, speaker <em>odile</em>: <em>You look lost.</em></p>
+</li>
+<li><p>Add a <strong>Choice</strong> with two options: <em>What is your name?</em> and <em>Say nothing.</em></p>
+</li>
+<li><p>Select the first option&#39;s row and click <strong>Do</strong> in the palette. A <a href="/arboretum/reference/glossary/#do">Do</a> node runs actions and says nothing.</p>
+</li>
+<li><p>In the inspector, click <strong>+ set</strong>. Pick <strong>ferry.knows_name</strong> as the variable and type <code>true</code> as the value.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/remembering/do-set.png" aria-label="Open the image full size: The Do node's set action: the variable ferry.knows_name, the value true"><img src="/arboretum/img/patterns/remembering/do-set.png" alt="The Do node's set action: the variable ferry.knows_name, the value true" width="367" height="160" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The variable to <strong>set</strong>.</li><li value="2">The value: an expression, here <code>true</code>.</li></ol></figure></p>
+</li>
+<li><p>After the Do node add a Line: <em>Odile. Now you know.</em></p>
+</li>
+<li><p>After the second option add a Line: <em>Suit yourself.</em></p>
+</li>
+</ol>
+<h2 id="react-to-it-in-the-same-conversation"><a class="anchor" href="#react-to-it-in-the-same-conversation" aria-hidden="true" tabindex="-1">#</a>React to it in the same conversation</h2>
+<ol>
+<li><p>Select <em>Odile. Now you know.</em> and add one more Line after it. Set its speaker to <em>odile</em>.</p>
+</li>
+<li><p>In the inspector, type its text in <strong>variant 1</strong>: <em>Hold tight. Odile has never lost a passenger.</em>, and type <code>ferry.knows_name</code> in that variant&#39;s <strong>when</strong>.</p>
+</li>
+<li><p>Click <strong>+ variant</strong> and type the second variant&#39;s text: <em>Hold tight.</em> Leave its <strong>when</strong> empty.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/remembering/variants.png" aria-label="Open the image full size: The two variants in the inspector: the first gated on ferry.knows_name, the second always"><img src="/arboretum/img/patterns/remembering/variants.png" alt="The two variants in the inspector: the first gated on ferry.knows_name, the second always" width="363" height="434" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">Variant 1 is said only when she has told you her name.</li><li value="2">Variant 2 has no condition: it is said otherwise.</li></ol></figure></p>
+</li>
+<li><p>Wire <em>Suit yourself.</em> into this Line too, and add an <strong>End</strong> after it.</p>
+</li>
+</ol>
+<p>A Line says the first <a href="/arboretum/reference/glossary/#variant">variant</a> whose <strong>when</strong> passes. Put the conditional ones first and the plain one last.</p>
+<h2 id="react-to-it-in-another-conversation"><a class="anchor" href="#react-to-it-in-another-conversation" aria-hidden="true" tabindex="-1">#</a>React to it in another conversation</h2>
+<ol>
+<li>Create <em>ferry/landing</em> (title <em>The landing</em>). On its Line set speaker <em>odile</em>, variant 1 <em>Safe ashore. Ask for Odile when you come back.</em> with <strong>when</strong> <code>ferry.knows_name</code>, and variant 2 <em>Safe ashore. Off you go.</em></li>
+<li>Add an <strong>End</strong> after it.</li>
+</ol>
+<h2 id="play-both"><a class="anchor" href="#play-both" aria-hidden="true" tabindex="-1">#</a>Play both</h2>
+<ol>
+<li><p>Open <em>ferry/introductions</em>, click <strong>▶ Play</strong> and choose <strong>What is your name?</strong></p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/remembering/played-first.png" aria-label="Open the image full size: The transcript: Odile tells her name, then the longer Hold tight line"><img src="/arboretum/img/patterns/remembering/played-first.png" alt="The transcript: Odile tells her name, then the longer Hold tight line" width="391" height="269" loading="lazy" decoding="async"></a></figure></p>
+</li>
+<li><p>Open <em>ferry/landing</em> in the project tree. At the bottom of Playtest, tick <strong>Keep state between runs</strong>:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/remembering/keep-state.png" aria-label="Open the image full size: Playtest's footer with Keep state between runs ticked"><img src="/arboretum/img/patterns/remembering/keep-state.png" alt="Playtest's footer with Keep state between runs ticked" width="403" height="71" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>Keep state between runs</strong>: the next run starts with the variables as the last run left them.</li></ol></figure></p>
+</li>
+<li><p>Click Playtest&#39;s <strong>▶ Play</strong>. The landing remembers:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/remembering/played-second.png" aria-label="Open the image full size: The landing's transcript: Safe ashore. Ask for Odile when you come back."><img src="/arboretum/img/patterns/remembering/played-second.png" alt="The landing's transcript: Safe ashore. Ask for Odile when you come back." width="391" height="101" loading="lazy" decoding="async"></a></figure></p>
+</li>
+</ol>
+<p>Without <strong>Keep state between runs</strong>, every run starts from the defaults, so the landing would say <em>Off you go.</em> A game keeps the variable in its save; Playtest&#39;s checkbox is how you test that in the editor.</p>
+<h2 id="when-to-use-it"><a class="anchor" href="#when-to-use-it" aria-hidden="true" tabindex="-1">#</a>When to use it</h2>
+<p>Use a variable when a fact must outlive the moment: a promise made, a name learned, a door opened. Set it where it happens, read it wherever it matters.</p>
+<ul>
+<li>A <strong>bool</strong> is a flag; an <strong>int</strong> counts; an <strong>enum</strong> names a stage (<code>Stage.active</code>).</li>
+<li>Variables have a <strong>scope</strong>: <strong>save</strong> (the default, kept in the save game) or <strong>run</strong> (reset when a dialogue starts and when it ends). See <a href="/arboretum/features/variables/">Variables and conditions</a>.</li>
+<li>Prefer a variable over <code>seen()</code> when the fact has a meaning of its own; <code>seen()</code> is best for &quot;has this exact line been said&quot;.</li>
+</ul>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li>You declared a dialogue-owned variable and set it in a <strong>Do</strong> node.</li>
+<li>A Line&#39;s <strong>variants</strong> reacted to it in the same conversation.</li>
+<li>A second conversation read the same variable; <strong>Keep state between runs</strong> carried it over in Playtest.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/patterns/gated/"><span>Previous</span>Gated options</a><a class="next" href="/arboretum/patterns/reactive-lines/"><span>Next</span>Reactive lines</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

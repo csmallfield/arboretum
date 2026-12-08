@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuickStart — Arboretum</title>
+<meta name="description" content="Open the editor, write a first conversation with two lines, a choice and two endings, play it, fix a mistake with a quick fix, and save it into a folder.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/" aria-current="page">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Start</p>
+<h1>QuickStart</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#open-the-editor">Open the editor</a></li><li class="d2"><a href="#the-screen">The screen</a></li><li class="d2"><a href="#start-a-new-project">Start a new project</a></li><li class="d2"><a href="#write-the-first-line">Write the first line</a></li><li class="d2"><a href="#add-a-second-line">Add a second line</a></li><li class="d2"><a href="#write-the-two-answers">Write the two answers</a></li><li class="d2"><a href="#make-a-deliberate-mistake">Make a deliberate mistake</a></li><li class="d2"><a href="#fix-it-with-a-quick-fix">Fix it with a quick fix</a></li><li class="d2"><a href="#play-it">Play it</a></li><li class="d2"><a href="#save-it-into-a-folder">Save it into a folder</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li><li class="d2"><a href="#where-to-go-next">Where to go next</a></li></ul></details></nav><div class="fact fact-make"><p class="k">What you will make</p><p>A short conversation at a river ferry: the ferrywoman speaks twice, you pick one of two answers, and each answer has its own ending. You play it in the editor, fix a mistake the editor points out, and save the project into a folder.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>A desktop browser. Chrome or Edge can save into a folder; other browsers keep the project in browser storage. No account, no install.</p>
+</div>
+<div class="fact fact-time"><p class="k">Time</p><p>About ten minutes.</p>
+</div>
+<h2 id="open-the-editor"><a class="anchor" href="#open-the-editor" aria-hidden="true" tabindex="-1">#</a>Open the editor</h2>
+<ol>
+<li>Open <strong><a href="/arboretum/app/">the editor</a></strong> in a new tab.</li>
+<li>You should see a project called <strong>Wayside Inn</strong>. It is the built-in example, and it opens the first time you visit.</li>
+</ol>
+<p>Nothing you do in the example can break anything: it lives in your browser, and <strong>File ▸ Reset example</strong> puts it back.</p>
+<h2 id="the-screen"><a class="anchor" href="#the-screen" aria-hidden="true" tabindex="-1">#</a>The screen</h2>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/quickstart/tour.png" aria-label="Open the image full size: The editor's whole window with the example conversation open: toolbar on top, the project tree on the left, the canvas in the middle, the inspector on the right"><img src="/arboretum/img/quickstart/tour.png" alt="The editor's whole window with the example conversation open: toolbar on top, the project tree on the left, the canvas in the middle, the inspector on the right" width="1440" height="900" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The <strong>toolbar</strong>: back and forward, undo and redo, zoom, frame all, auto-layout, return wires, minimap, theme.</li><li value="2">The <strong>project tree</strong>: conversations by folder, then entities, the schema and the rules.</li><li value="3">The <strong>node palette</strong>: click a node type to add one.</li><li value="4">The <strong>canvas</strong>: the open conversation as a graph of nodes and wires.</li><li value="5">The <strong>inspector</strong>: every member of what is selected. Nothing is selected, so it shows the conversation.</li><li value="6">The <strong>status line</strong>: the file, its error and warning counts, undo and redo.</li><li value="7"><strong>Problems</strong>: opens the list of every problem in the project.</li><li value="8"><strong>▶ Play</strong>: opens Playtest, where the conversation runs with no game.</li></ol></figure></p>
+<p>Take a moment to find each part. You use all of them in the next ten minutes.</p>
+<p>The editor follows your system&#39;s light or dark setting. The theme button in the toolbar switches it; here is the same window in the light theme:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/quickstart/tour-light.png" aria-label="Open the image full size: The same editor window in the light theme, with the theme button in the toolbar marked"><img src="/arboretum/img/quickstart/tour-light.png" alt="The same editor window in the light theme, with the theme button in the toolbar marked" width="1440" height="900" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The <strong>theme</strong> button switches between dark and light.</li></ol></figure></p>
+<h2 id="start-a-new-project"><a class="anchor" href="#start-a-new-project" aria-hidden="true" tabindex="-1">#</a>Start a new project</h2>
+<ol>
+<li><p>Click <strong>File ▾</strong> at the top right, then <strong>New project…</strong>.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/quickstart/file-menu.png" aria-label="Open the image full size: The File menu with New project… highlighted"><img src="/arboretum/img/quickstart/file-menu.png" alt="The File menu with New project… highlighted" width="282" height="270" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>New project…</strong></li></ol></figure></p>
+</li>
+<li><p>In the dialog, type <strong>Lantern Ferry</strong> as the name. Leave the other two fields as they are and click <strong>Create</strong>.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/quickstart/new-project.png" aria-label="Open the image full size: The New project dialog with the name Lantern Ferry typed in"><img src="/arboretum/img/quickstart/new-project.png" alt="The New project dialog with the name Lantern Ferry typed in" width="476" height="316" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The project’s <strong>name</strong>.</li><li value="2"><strong>start from</strong>: leave it on <strong>Empty</strong>.</li><li value="3"><strong>where</strong>: leave it on <strong>In browser storage</strong>. You save into a folder at the end.</li><li value="4"><strong>Create</strong>.</li></ol></figure></p>
+</li>
+</ol>
+<p>You should now see a small conversation on the canvas. Every new project starts with one, so you never face an empty screen.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/quickstart/starter.png" aria-label="Open the image full size: The starter conversation: a Line, a Choice with two options, and an End, with the start marker on the Line"><img src="/arboretum/img/quickstart/starter.png" alt="The starter conversation: a Line, a Choice with two options, and an End, with the start marker on the Line" width="670" height="161" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">A <strong>Line</strong>: the Stranger says one sentence.</li><li value="2">A <strong>Choice</strong>: the player picks one of two options.</li><li value="3">An <strong>End</strong>: the conversation is over.</li><li value="4">The <strong>start</strong> marker: where the conversation begins.</li></ol></figure></p>
+<p>Three of the eight <a href="/arboretum/reference/glossary/#node">node</a> types are here. A node is one step of a conversation; a wire leads from each node to the one that comes next.</p>
+<h2 id="write-the-first-line"><a class="anchor" href="#write-the-first-line" aria-hidden="true" tabindex="-1">#</a>Write the first line</h2>
+<ol>
+<li><p>Double-click the text of the <strong>Line</strong>: <em>Hello, {pc.name}. Write your first line here.</em></p>
+</li>
+<li><p>A text box opens over the node. Select all of its text (<kbd>Ctrl</kbd>+<kbd>A</kbd>) and type:
+<em>Evening. The ferry leaves when the lantern is lit.</em></p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/quickstart/edit-in-place.png" aria-label="Open the image full size: The text box open over the Line, holding the new sentence"><img src="/arboretum/img/quickstart/edit-in-place.png" alt="The text box open over the Line, holding the new sentence" width="414" height="115" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The text editor that opens on a double-click. <strong>Enter</strong> keeps the text; <strong>Esc</strong> cancels.</li></ol></figure></p>
+</li>
+<li><p>Press <kbd>Enter</kbd>. The Line now shows your sentence.</p>
+</li>
+</ol>
+<h2 id="add-a-second-line"><a class="anchor" href="#add-a-second-line" aria-hidden="true" tabindex="-1">#</a>Add a second line</h2>
+<p>The ferrywoman should say a second thing before you answer. You add it on the wire between the Line and the Choice.</p>
+<ol>
+<li><p>Click the wire between the <strong>Line</strong> and the <strong>Choice</strong>. The inspector on the right now describes the wire.</p>
+</li>
+<li><p>Under <strong>Insert a node here</strong>, click <strong>Line</strong>.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/quickstart/wire-selected.png" aria-label="Open the image full size: The wire's inspector, with Line under Insert a node here highlighted"><img src="/arboretum/img/quickstart/wire-selected.png" alt="The wire's inspector, with Line under Insert a node here highlighted" width="375" height="363" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>Line</strong> under <strong>Insert a node here</strong>: a new Line goes between the two nodes, wired to both.</li></ol></figure></p>
+</li>
+<li><p>A new Line appears between the two nodes, already wired to both. Its speaker is <strong>pc</strong>, the player. In the inspector, click the <strong>speaker</strong> field, type <strong>stranger</strong> and press <kbd>Enter</kbd>.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/quickstart/speaker.png" aria-label="Open the image full size: The speaker field in the inspector, set to stranger"><img src="/arboretum/img/quickstart/speaker.png" alt="The speaker field in the inspector, set to stranger" width="380" height="157" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>speaker</strong>: who says the line. Type to filter, <strong>Enter</strong> to pick.</li></ol></figure></p>
+</li>
+<li><p>Double-click the new Line&#39;s text area on the canvas, type <em>Two coins to cross. Are you coming?</em> and press <kbd>Enter</kbd>.</p>
+</li>
+</ol>
+<aside class="callout note"><p class="callout-title">Note</p><p>A new Line is spoken by the conversation&#39;s partner if it declares one, else by <strong>pc</strong>. This conversation declares none, so you pick the speaker yourself. You meet partners in <a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a>.</p>
+</aside>
+<h2 id="write-the-two-answers"><a class="anchor" href="#write-the-two-answers" aria-hidden="true" tabindex="-1">#</a>Write the two answers</h2>
+<ol>
+<li><p>Double-click the first option of the <strong>Choice</strong>, <em>Hello.</em>, select its text and type <em>Here are my coins.</em></p>
+</li>
+<li><p>Press <kbd>Tab</kbd>. The editor moves to the second option. Select its text and type <em>Not tonight.</em></p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/quickstart/options-tab.png" aria-label="Open the image full size: The Choice with the second option being edited after Tab"><img src="/arboretum/img/quickstart/options-tab.png" alt="The Choice with the second option being edited after Tab" width="414" height="146" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">Editing the second option after pressing <strong>Tab</strong> in the first.</li><li class="key"><span class="keys"><kbd>Tab</kbd></span> moves to the next option</li></ol></figure></p>
+</li>
+<li><p>Press <kbd>Enter</kbd> to keep the text, then <kbd>Esc</kbd> to close the editor. The hint under the options says the same: <em>Enter keeps · Tab next option · Esc closes</em>.</p>
+</li>
+</ol>
+<p>Both options still lead to the same End. Next you give <em>Not tonight.</em> a reply of its own.</p>
+<h2 id="make-a-deliberate-mistake"><a class="anchor" href="#make-a-deliberate-mistake" aria-hidden="true" tabindex="-1">#</a>Make a deliberate mistake</h2>
+<ol>
+<li>Click the second option, <strong>Not tonight.</strong>, on the canvas. Clicking a row selects its output.</li>
+<li>In the node palette on the left of the canvas, click <strong>Line</strong>. A new Line appears to the right, wired from <em>Not tonight.</em></li>
+<li>Set its <strong>speaker</strong> to <strong>stranger</strong> as before, and give it the text <em>Suit yourself. The river keeps its own hours.</em></li>
+</ol>
+<p>Now look at the new Line. It has a red badge in its header, and the status line at the bottom counts one error.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/quickstart/mistake.png" aria-label="Open the image full size: The new Line after Not tonight., with an error badge in its header"><img src="/arboretum/img/quickstart/mistake.png" alt="The new Line after Not tonight., with an error badge in its header" width="350" height="166" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The new Line, wired from <strong>Not tonight.</strong> No wire leaves it.</li><li value="2">Its problem badge: one error.</li></ol></figure></p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/quickstart/status-error.png" aria-label="Open the image full size: The status line showing 1 error"><img src="/arboretum/img/quickstart/status-error.png" alt="The status line showing 1 error" width="808" height="66" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The status line counts <strong>1 error</strong>.</li></ol></figure></p>
+<p>The Line has no wire going out of it. In BDF a node never ends a conversation by accident: every path must reach an <strong>End</strong> node, so a forgotten wire is always caught.</p>
+<h2 id="fix-it-with-a-quick-fix"><a class="anchor" href="#fix-it-with-a-quick-fix" aria-hidden="true" tabindex="-1">#</a>Fix it with a quick fix</h2>
+<ol>
+<li><p>Click <strong>▶ Play</strong> in the toolbar. Playtest opens on the right, but it does not start. It names the error that stops it:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/quickstart/play-blocked.png" aria-label="Open the image full size: Playtest refusing to start, naming the error flow.missing_next"><img src="/arboretum/img/quickstart/play-blocked.png" alt="Playtest refusing to start, naming the error flow.missing_next" width="387" height="81" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">Playtest names the error that stops it: <code>flow.missing_next</code>, a node with no next.</li></ol></figure></p>
+</li>
+<li><p>Click <strong>Problems</strong> in the toolbar. The Problems panel opens under the canvas and lists the same error, with a button that fixes it.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/quickstart/problems.png" aria-label="Open the image full size: The Problems panel with the flow.missing_next error and its End here button"><img src="/arboretum/img/quickstart/problems.png" alt="The Problems panel with the flow.missing_next error and its End here button" width="408" height="228" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>End here</strong>: the quick fix. It adds an End and wires the Line to it.</li></ol></figure></p>
+</li>
+<li><p>Click <strong>End here</strong>. The editor adds an End after the Line and wires the Line to it. The error count drops to zero.</p>
+</li>
+<li><p>Click <strong>Problems</strong> again to close the panel.</p>
+</li>
+</ol>
+<p>The conversation is finished:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/quickstart/finished.png" aria-label="Open the image full size: The finished conversation: two Lines, the Choice, and two Ends, one per option"><img src="/arboretum/img/quickstart/finished.png" alt="The finished conversation: two Lines, the Choice, and two Ends, one per option" width="670" height="137" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The second Line, inserted on the wire.</li><li value="2">The Choice with its two options.</li><li value="3">The first ending.</li><li value="4">The second ending, added by the quick fix.</li></ol></figure></p>
+<h2 id="play-it"><a class="anchor" href="#play-it" aria-hidden="true" tabindex="-1">#</a>Play it</h2>
+<ol>
+<li><p>In Playtest, check that the start point says <strong>▶ entry start</strong>, and click <strong>▶ Play</strong>.</p>
+</li>
+<li><p>Click <strong>Continue</strong> (or press <kbd>Enter</kbd>) after each line. When the options appear, they look like this:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/quickstart/play-choice.png" aria-label="Open the image full size: Playtest with the two lines in its transcript and the two options waiting"><img src="/arboretum/img/quickstart/play-choice.png" alt="Playtest with the two lines in its transcript and the two options waiting" width="400" height="852" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">Where the run starts: the <strong>start</strong> entry.</li><li value="2">The transcript: each line as it is said.</li><li value="3">The options. Click one, or press its number.</li></ol></figure></p>
+</li>
+<li><p>Click <strong>Not tonight.</strong> The ferrywoman answers and the run ends.</p>
+</li>
+<li><p>Click <strong>↻ Restart</strong> and play again, this time choosing <strong>Here are my coins.</strong> The run goes straight to the other End.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/quickstart/play-end.png" aria-label="Open the image full size: Playtest at the end of the second run"><img src="/arboretum/img/quickstart/play-end.png" alt="Playtest at the end of the second run" width="400" height="852" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The second run: the other option, to the other End.</li></ol></figure></p>
+</li>
+</ol>
+<p>Playtest runs the project as it is right now. You never save or build anything first.</p>
+<h2 id="save-it-into-a-folder"><a class="anchor" href="#save-it-into-a-folder" aria-hidden="true" tabindex="-1">#</a>Save it into a folder</h2>
+<ol>
+<li><p>Press <kbd>Ctrl</kbd>+<kbd>S</kbd> (<kbd>⌘</kbd>+<kbd>S</kbd> on a Mac). The project is in browser storage, so the editor offers to save it into a folder:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/quickstart/save-dialog.png" aria-label="Open the image full size: The Save into a folder? dialog with its Choose folder… button"><img src="/arboretum/img/quickstart/save-dialog.png" alt="The Save into a folder? dialog with its Choose folder… button" width="476" height="177" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>Choose folder…</strong> opens your browser’s folder picker. Pick an empty folder.</li></ol></figure></p>
+</li>
+<li><p>Click <strong>Choose folder…</strong>, make a new empty folder called <em>lantern-ferry</em> and pick it. Allow the browser to edit files in it when it asks.</p>
+</li>
+<li><p>The toolbar now says the project is saved:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/quickstart/saved.png" aria-label="Open the image full size: The toolbar's project name with its saved state"><img src="/arboretum/img/quickstart/saved.png" alt="The toolbar's project name with its saved state" width="497" height="42" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">Saved: nothing is waiting to be written.</li></ol></figure></p>
+</li>
+</ol>
+<p>The folder now holds five small text files: <code>project.json</code> (the project&#39;s name and languages), <code>schema/core.schema.json</code> (the declarations: character types, check models, tags), <code>entities/cast.entities.json</code> (the characters), <code>dialogue/start.conv.json</code> (your conversation) and <code>dialogue/start.layout.json</code> (where its nodes sit on the canvas). They are plain JSON, written the same way every time, so they work well in git. <a href="/arboretum/features/files-git/">Working with files and git</a> explains each one.</p>
+<aside class="callout tip"><p class="callout-title">Tip</p><p>In a browser without folder access (Firefox, Safari), the project stays in browser storage and survives a reload. The toolbar says <strong>browser storage only</strong>.</p>
+</aside>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li>You wrote a conversation as a graph: two <strong>Line</strong> nodes, a <strong>Choice</strong> with two options, and two <strong>End</strong> nodes.</li>
+<li>You edited text right on the canvas: double-click to edit, <kbd>Tab</kbd> to the next option, <kbd>Enter</kbd> to keep, <kbd>Esc</kbd> to close.</li>
+<li>The editor checked the conversation as you worked. A node with no way out is an error, and some errors have a <strong>quick fix</strong>.</li>
+<li><strong>Playtest</strong> ran the conversation with no game, from the project as it was.</li>
+<li><strong>Save</strong> wrote the project as a folder of plain JSON files.</li>
+</ul>
+<h2 id="where-to-go-next"><a class="anchor" href="#where-to-go-next" aria-hidden="true" tabindex="-1">#</a>Where to go next</h2>
+<ul>
+<li><a href="/arboretum/patterns/">Branching patterns</a>: the ten shapes most conversations are made of, one short tutorial each.</li>
+<li><a href="/arboretum/kinds/scene/">Conversation kinds</a>: scenes, topics, barks and logic graphs.</li>
+<li><a href="/arboretum/features/variables/">Variables and conditions</a>: make a conversation remember and react.</li>
+<li><a href="/arboretum/reference/nodes/">The eight nodes</a>: every node type on one page.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/"><span>Previous</span>Arboretum</a><a class="next" href="/arboretum/patterns/"><span>Next</span>Branching patterns</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

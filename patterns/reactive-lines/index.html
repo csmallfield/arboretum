@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reactive lines — Arboretum</title>
+<meta name="description" content="Variants with conditions and pick modes, {…} placeholders, plural and select — why one reactive Line beats parallel branches.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/" aria-current="page">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Branching patterns</p>
+<h1>Reactive lines</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#the-finished-graph">The finished graph</a></li><li class="d2"><a href="#declare-what-the-lines-read">Declare what the lines read</a></li><li class="d2"><a href="#variants-in-a-pick-mode">Variants in a pick mode</a></li><li class="d2"><a href="#a-placeholder-with-a-plural">A placeholder with a plural</a></li><li class="d2"><a href="#a-select-on-an-enum">A select on an enum</a></li><li class="d2"><a href="#play-it">Play it</a></li><li class="d2"><a href="#why-variants-beat-parallel-branches">Why variants beat parallel branches</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li></ul></details></nav><div class="fact fact-make"><p class="k">What you will make</p><p>Three lines of small talk that change on their own: Odile says something different each crossing, counts the crossings in the text (<em>1 crossing</em>, <em>2 crossings</em>), and describes the river by the weather.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>The Lantern Ferry project with Odile in it (<a href="/arboretum/patterns/#set-up-the-project">set it up</a> if you are starting here).</p>
+</div>
+<h2 id="the-finished-graph"><a class="anchor" href="#the-finished-graph" aria-hidden="true" tabindex="-1">#</a>The finished graph</h2>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/reactive-lines/finished.png" aria-label="Open the image full size: Three Lines and an End: the first marked cycle with 2 more variants, the second with a plural placeholder and a do that counts, the third with a select on the weather"><img src="/arboretum/img/patterns/reactive-lines/finished.png" alt="Three Lines and an End: the first marked cycle with 2 more variants, the second with a plural placeholder and a do that counts, the third with a select on the weather" width="1076" height="169" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">Three variants, <strong>cycle</strong>: the canvas shows the first and how many more.</li><li value="2">A <code>{…}</code> placeholder with a plural, and a <strong>do</strong> that counts the crossing.</li><li value="3">A <strong>select</strong> on the weather enum.</li></ol></figure></p>
+<p>No Choice, no Select — and still the conversation is different every time. The variation lives <em>inside</em> the Lines.</p>
+<h2 id="declare-what-the-lines-read"><a class="anchor" href="#declare-what-the-lines-read" aria-hidden="true" tabindex="-1">#</a>Declare what the lines read</h2>
+<p>Under <strong>SCHEMA</strong>:</p>
+<ol>
+<li><strong>Variables</strong> ▸ <strong>+ Variable</strong>: <em>ferry.crossings</em>, <strong>int</strong>, owner <strong>dialogue</strong>.</li>
+<li><strong>Enums</strong> ▸ <strong>+ Enum</strong>: name <em>Weather</em>, members <em>calm, fog, storm</em>. An <a href="/arboretum/reference/glossary/#enum">enum</a> is a named list of values.</li>
+<li><strong>Variables</strong> ▸ <strong>+ Variable</strong>: <em>river.weather</em>, type <strong>Weather</strong>, owner <strong>game</strong> (the game knows the weather).</li>
+</ol>
+<h2 id="variants-in-a-pick-mode"><a class="anchor" href="#variants-in-a-pick-mode" aria-hidden="true" tabindex="-1">#</a>Variants in a pick mode</h2>
+<ol>
+<li><p>Create <em>ferry/small_talk</em> (title <em>Small talk</em>). Select its Line and set the speaker to <em>odile</em>.</p>
+</li>
+<li><p>In the inspector type variant 1: <em>Quiet tonight.</em> Click <strong>+ variant</strong> twice and type <em>Listen to the oars.</em> and <em>Nearly halfway now.</em></p>
+</li>
+<li><p>Set <strong>pick</strong> to <strong>cycle</strong>.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/reactive-lines/pick.png" aria-label="Open the image full size: The Line's speaker and pick fields, pick set to cycle"><img src="/arboretum/img/patterns/reactive-lines/pick.png" alt="The Line's speaker and pick fields, pick set to cycle" width="380" height="90" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>pick: cycle</strong> — each run says the next variant, then starts over.</li></ol></figure></p>
+</li>
+</ol>
+<p>The <strong>pick</strong> mode decides which of the passing variants is said:</p>
+<div class="table-wrap"><table><thead><tr><th>pick</th><th>says</th></tr></thead><tbody><tr><td><strong>first</strong> (default)</td><td>the top-most variant whose <strong>when</strong> passes</td></tr>
+<tr><td><strong>sequence</strong></td><td>each in turn, then keeps saying the last</td></tr>
+<tr><td><strong>cycle</strong></td><td>each in turn, then starts over</td></tr>
+<tr><td><strong>shuffle</strong></td><td>each once in random order, then reshuffles</td></tr>
+<tr><td><strong>random</strong></td><td>any, at random, every time</td></tr></tbody></table></div>
+<h2 id="a-placeholder-with-a-plural"><a class="anchor" href="#a-placeholder-with-a-plural" aria-hidden="true" tabindex="-1">#</a>A placeholder with a plural</h2>
+<ol>
+<li><p>With the first Line selected, add a <strong>Line</strong> after it and set its speaker to <em>odile</em>.</p>
+</li>
+<li><p>In its <strong>ACTIONS (DO)</strong> section, click <strong>+ set</strong>: <strong>ferry.crossings</strong>, operator <strong>+=</strong>, value <code>1</code>. A Line&#39;s own actions run before its text is shown.</p>
+</li>
+<li><p>Click its variant&#39;s text field and type <em>That makes</em> . Then click the <strong>{…}</strong> button at the right of the field:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/reactive-lines/insert-menu.png" aria-label="Open the image full size: The insert menu of the text field: Value, Plural, Select"><img src="/arboretum/img/patterns/reactive-lines/insert-menu.png" alt="The insert menu of the text field: Value, Plural, Select" width="349" height="119" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>Plural</strong>: inserts <code>{n, plural, one {# thing} other {# things}}</code> with <code>n</code> selected.</li></ol></figure></p>
+</li>
+<li><p>Click <strong>Plural</strong> and replace the inserted form, so the whole text reads:</p>
+<p><code>That makes {ferry.crossings, plural, one {# crossing} other {# crossings}} with me.</code></p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/reactive-lines/plural.png" aria-label="Open the image full size: The text field with the plural, and its preview below: That makes 0 crossings with me."><img src="/arboretum/img/patterns/reactive-lines/plural.png" alt="The text field with the plural, and its preview below: That makes 0 crossings with me." width="363" height="258" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The text with its plural. Below it, a preview with the variable at its default.</li></ol></figure></p>
+<p><code>{ferry.crossings}</code> alone would insert the number. With <code>plural</code>, the text picks a form by the number: <code>one</code> for 1, <code>other</code> for anything else, and <code>#</code> prints the number. The preview under the field shows the text with every name at its default.</p>
+</li>
+</ol>
+<h2 id="a-select-on-an-enum"><a class="anchor" href="#a-select-on-an-enum" aria-hidden="true" tabindex="-1">#</a>A select on an enum</h2>
+<p>Add a third Line (speaker <em>odile</em>) with the text:</p>
+<p><code>The river is {river.weather, select, calm {glass tonight} fog {hiding its banks} other {in a temper}}.</code></p>
+<p><code>select</code> picks a form by an enum member (or a string); <code>other</code> is required and covers the rest. Then add an <strong>End</strong>.</p>
+<h2 id="play-it"><a class="anchor" href="#play-it" aria-hidden="true" tabindex="-1">#</a>Play it</h2>
+<ol>
+<li><p>Click <strong>▶ Play</strong>, tick <strong>Keep state between runs</strong>, and play to the end:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/reactive-lines/played-1.png" aria-label="Open the image full size: First run: Quiet tonight. That makes 1 crossing with me. The river is glass tonight."><img src="/arboretum/img/patterns/reactive-lines/played-1.png" alt="First run: Quiet tonight. That makes 1 crossing with me. The river is glass tonight." width="391" height="232" loading="lazy" decoding="async"></a></figure></p>
+</li>
+<li><p>Click Playtest&#39;s <strong>▶ Play</strong> again. On the <strong>State</strong> tab, set <strong>river.weather</strong> to <strong>fog</strong>, go back to <strong>Dialogue</strong> and play to the end:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/reactive-lines/played-2.png" aria-label="Open the image full size: Second run: Listen to the oars. That makes 2 crossings with me. The river is hiding its banks."><img src="/arboretum/img/patterns/reactive-lines/played-2.png" alt="Second run: Listen to the oars. That makes 2 crossings with me. The river is hiding its banks." width="391" height="232" loading="lazy" decoding="async"></a></figure></p>
+</li>
+</ol>
+<h2 id="why-variants-beat-parallel-branches"><a class="anchor" href="#why-variants-beat-parallel-branches" aria-hidden="true" tabindex="-1">#</a>Why variants beat parallel branches</h2>
+<p>You could write the same thing with a <a href="/arboretum/patterns/select/">Select</a> and three separate Lines for every weather. Don&#39;t:</p>
+<ul>
+<li><strong>One node, one place to look.</strong> Variants keep alternatives for the <em>same moment</em> together; the graph shows the flow, not every wording.</li>
+<li><strong>Each variant is still its own line</strong> with its own uid, translation and voice recording. Nothing is lost for localization or VO.</li>
+<li><strong>Conditions compose.</strong> A variant&#39;s <strong>when</strong> can read anything; put the specific ones first and a plain one last.</li>
+<li><strong>Text forms are for grammar, variants for meaning.</strong> Plural and select fix a word or two, and translators know them (they are ICU MessageFormat). Anything that changes <em>what is said</em> belongs in a variant, so each alternative can be translated and recorded whole.</li>
+</ul>
+<p>Use a Select when the alternatives lead to <em>different next steps</em>. Use variants when only the words change.</p>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li>A Line held three variants and said them in turn (<strong>cycle</strong>).</li>
+<li><code>{expression}</code> inserted a value; <code>plural</code> and <code>select</code> chose a form of a word.</li>
+<li>A Line&#39;s own <strong>do</strong> ran before its text, so the count it showed was already updated.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/patterns/remembering/"><span>Previous</span>Remembering</a><a class="next" href="/arboretum/patterns/select/"><span>Next</span>Routing with Select</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

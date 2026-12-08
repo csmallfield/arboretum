@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Translations and the line sheet — Arboretum</title>
+<meta name="description" content="Add a locale, translate in the line sheet, keep track of stale and missing lines, exchange CSV files with translators, and play in another language.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/" aria-current="page">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Features</p>
+<h1>Translations and the line sheet</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#every-line-has-an-id">Every line has an id</a></li><li class="d2"><a href="#add-a-locale">Add a locale</a></li><li class="d2"><a href="#translate-in-the-line-sheet">Translate in the line sheet</a></li><li class="d2"><a href="#exchange-a-csv-with-a-translator">Exchange a CSV with a translator</a></li><li class="d2"><a href="#play-in-french">Play in French</a></li><li class="d2"><a href="#good-to-know">Good to know</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li></ul></details></nav><div class="fact fact-learn"><p class="k">What you will learn</p><p>How lines are translated: a locale added in Project settings, translations typed into the line sheet, a source edit that flags a translation <strong>stale</strong>, a CSV round trip for the missing line, and the conversation played in French.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>The Lantern Ferry project with Odile in it (<a href="/arboretum/patterns/#set-up-the-project">set it up</a> if you are starting here), and a short conversation to translate: <em>ferry/boarding</em> with three Lines by Odile — <em>Step aboard. Mind the gap.</em>, <em>Sit on the left.</em>, <em>Hold the rail. We push off now.</em> — and an End (<a href="/arboretum/patterns/linear/">Linear</a>).</p>
+</div>
+<h2 id="every-line-has-an-id"><a class="anchor" href="#every-line-has-an-id" aria-hidden="true" tabindex="-1">#</a>Every line has an id</h2>
+<p>Every Line variant and every option is a <a href="/arboretum/reference/glossary/#line-id">line</a> with a permanent uid. Translations, voice files (<code>&lt;locale&gt;/&lt;line uid&gt;.&lt;ext&gt;</code>) and <code>seen()</code> all hang off that uid, so moving or rewording a node never loses them. Source text stays in the conversation file; translations live in <code>locales/&lt;locale&gt;/…strings.json</code>, mirroring the conversation&#39;s path.</p>
+<h2 id="add-a-locale"><a class="anchor" href="#add-a-locale" aria-hidden="true" tabindex="-1">#</a>Add a locale</h2>
+<p>At the bottom of the project tree, click <strong>⚙ Project settings</strong> and type <em>fr</em> in <strong>locales</strong>:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/translations/locales.png" aria-label="Open the image full size: Project settings: name, source locale en, locales fr"><img src="/arboretum/img/features/translations/locales.png" alt="Project settings: name, source locale en, locales fr" width="788" height="124" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>locales</strong>: the languages to translate into, besides the <strong>source locale</strong>.</li></ol></figure></p>
+<h2 id="translate-in-the-line-sheet"><a class="anchor" href="#translate-in-the-line-sheet" aria-hidden="true" tabindex="-1">#</a>Translate in the line sheet</h2>
+<ol>
+<li>Click <strong>☰ Line sheet</strong> at the bottom of the project tree. Every line of the project is a row; filter by speaker, folder, tag, text or status. Pick <strong>ferry</strong> in the folder filter.</li>
+<li>Click the <strong>fr</strong> cell of the first line, type <em>Montez à bord. Attention à la marche.</em> and press <kbd>Enter</kbd>. Do the same for the second: <em>Asseyez-vous à gauche.</em></li>
+<li>Now change the <em>source</em> of the first line: click its <strong>text</strong> cell and add <em>And the ropes.</em></li>
+</ol>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/translations/sheet.png" aria-label="Open the image full size: The line sheet filtered to ferry: three lines, their French statuses stale, ok and missing, and the Export shown button"><img src="/arboretum/img/features/translations/sheet.png" alt="The line sheet filtered to ferry: three lines, their French statuses stale, ok and missing, and the Export shown button" width="1158" height="207" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">Each line’s status in French: <strong>stale</strong>, <strong>ok</strong>, <strong>missing</strong>.</li><li value="2"><strong>Export shown</strong>: the lines as CSV, for a translator or a recording session.</li></ol></figure></p>
+<div class="table-wrap"><table><thead><tr><th>status</th><th>means</th></tr></thead><tbody><tr><td><strong>ok</strong></td><td>translated, and the source has not changed since</td></tr>
+<tr><td><strong>stale</strong></td><td>the source changed after it was translated — check it (the translation and any recording)</td></tr>
+<tr><td><strong>missing</strong></td><td>no translation yet; the source text is used</td></tr></tbody></table></div>
+<p>The editor knows a translation is stale because each one stores a short hash of the source it was made from. Fixing the translation, or clicking <strong>reviewed</strong> beside it, makes it current again.</p>
+<h2 id="exchange-a-csv-with-a-translator"><a class="anchor" href="#exchange-a-csv-with-a-translator" aria-hidden="true" tabindex="-1">#</a>Exchange a CSV with a translator</h2>
+<ol>
+<li><p>Click <strong>Export shown</strong>. A CSV downloads with each line&#39;s uid, speaker, text, direction, context, status and word count, plus a column per locale.</p>
+</li>
+<li><p>The translator fills the empty <strong>fr</strong> cell of the third line (<em>Tenez la rampe. On pousse.</em>) and sends the file back.</p>
+</li>
+<li><p>Pick <strong>fr</strong> beside <strong>Import translations…</strong>, click it and choose the file. The editor shows exactly what will change before applying it:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/translations/import-preview.png" aria-label="Open the image full size: The import preview: two fr translations, one previously stale, one previously missing"><img src="/arboretum/img/features/translations/import-preview.png" alt="The import preview: two fr translations, one previously stale, one previously missing" width="476" height="257" loading="lazy" decoding="async"></a></figure></p>
+</li>
+<li><p>Click <strong>Import</strong>.</p>
+</li>
+</ol>
+<aside class="callout warning"><p class="callout-title">Warning</p><p>Every imported translation is marked as made from the <em>current</em> source. A stale row that comes back unchanged in the CSV — as the first one does here — is marked current too. Fix stale lines before exporting, or untick them in your translator&#39;s file, so a round trip does not hide them.</p>
+</aside>
+<ol start="5">
+<li>Fix the first line&#39;s French to match its new source: <em>Montez à bord. Attention à la marche, et aux cordes.</em> All three are <strong>ok</strong>.</li>
+</ol>
+<h2 id="play-in-french"><a class="anchor" href="#play-in-french" aria-hidden="true" tabindex="-1">#</a>Play in French</h2>
+<p>Open the conversation and click <strong>▶ Play</strong>. Playtest now has a locale menu; pick <strong>fr</strong>:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/translations/played-fr.png" aria-label="Open the image full size: Playtest with the locale fr selected, playing the three lines in French"><img src="/arboretum/img/features/translations/played-fr.png" alt="Playtest with the locale fr selected, playing the three lines in French" width="400" height="407" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The <strong>locale</strong> Playtest shows lines in.</li></ol></figure></p>
+<p>A line with no translation falls back to the source, so a half-translated project still plays.</p>
+<h2 id="good-to-know"><a class="anchor" href="#good-to-know" aria-hidden="true" tabindex="-1">#</a>Good to know</h2>
+<ul>
+<li>Placeholders, plural and select work in translations exactly as in the source (<code>{ferry.trips, plural, one {# traversée} other {# traversées}}</code>), and are checked the same way.</li>
+<li>Use a line&#39;s <strong>direction</strong> (for the actor) and <strong>context</strong> (for the translator) fields in the inspector; both travel with the line in the CSV.</li>
+<li>Renaming a variable rewrites it inside translations too.</li>
+</ul>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li>A locale was added, and lines translated in the <strong>line sheet</strong>.</li>
+<li>Editing the source made one translation <strong>stale</strong>; one was <strong>missing</strong>.</li>
+<li>A CSV export and import filled the missing line; Playtest played the result in <strong>fr</strong>.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/features/rules/"><span>Previous</span>Rules</a><a class="next" href="/arboretum/features/files-git/"><span>Next</span>Working with files and git</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

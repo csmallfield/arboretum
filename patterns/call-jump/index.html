@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reuse with Call and Jump — Arboretum</title>
+<meta name="description" content="Write a piece of conversation once and run it from anywhere — with parameters, reading its result — or jump into another conversation for good.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/" aria-current="page">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Branching patterns</p>
+<h1>Reuse with Call and Jump</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#the-finished-graph">The finished graph</a></li><li class="d2"><a href="#write-the-shared-part">Write the shared part</a></li><li class="d2"><a href="#write-where-the-scene-jumps-to">Write where the scene jumps to</a></li><li class="d2"><a href="#call-it-from-a-scene">Call it from a scene</a></li><li class="d2"><a href="#play-it">Play it</a></li><li class="d2"><a href="#when-to-use-which">When to use which</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li></ul></details></nav><div class="fact fact-make"><p class="k">What you will make</p><p>A haggling exchange written once, as its own conversation with a parameter for the asking price. Odile&#39;s bargaining scene calls it with a price of 3, reads how it ended, and either settles or jumps into a separate <em>casting off</em> conversation.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>The Lantern Ferry project with Odile in it (<a href="/arboretum/patterns/#set-up-the-project">set it up</a> if you are starting here).</p>
+</div>
+<h2 id="the-finished-graph"><a class="anchor" href="#the-finished-graph" aria-hidden="true" tabindex="-1">#</a>The finished graph</h2>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/call-jump/finished.png" aria-label="Open the image full size: The bargaining scene: a Line, a Call to ferry/haggle with asking 3, a Select on result == 'deal', two Lines, an End and a Jump to ferry/departure"><img src="/arboretum/img/patterns/call-jump/finished.png" alt="The bargaining scene: a Line, a Call to ferry/haggle with asking 3, a Select on result == 'deal', two Lines, an End and a Jump to ferry/departure" width="1072" height="204" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">A <strong>Call</strong>: runs <em>ferry/haggle</em> with <code>asking = 3</code>, then continues here.</li><li value="2">Right after the Call, <code>result</code> holds the End’s result.</li><li value="3">A <strong>Jump</strong>: goes on in <em>ferry/departure</em> and never comes back.</li></ol></figure></p>
+<p>A <a href="/arboretum/reference/glossary/#call">Call</a> runs another conversation and then continues at its own <strong>next</strong>, like a function call. A <a href="/arboretum/reference/glossary/#jump">Jump</a> goes to another conversation (or another node) and does not come back.</p>
+<h2 id="write-the-shared-part"><a class="anchor" href="#write-the-shared-part" aria-hidden="true" tabindex="-1">#</a>Write the shared part</h2>
+<ol>
+<li><p>Click <strong>+</strong> beside <strong>DIALOGUE</strong>. Address <em>ferry/haggle</em>, kind <strong>topic</strong>, title <em>Haggling over the fare</em>. A <a href="/arboretum/kinds/topic/">topic</a> is a conversation that is only ever called or included, never started on its own; it starts with a Choice.</p>
+</li>
+<li><p>In the conversation&#39;s inspector (click empty canvas to see it), under <strong>ROLES AND PARAMS</strong>, type <em>asking</em> in <strong>new param</strong> and click <strong>Add</strong>. Set its default to <em>2</em>.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/call-jump/param.png" aria-label="Open the image full size: The param asking in the conversation inspector: type int, default 2"><img src="/arboretum/img/patterns/call-jump/param.png" alt="The param asking in the conversation inspector: type int, default 2" width="380" height="125" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">A <strong>param</strong> named <em>asking</em>: an <strong>int</strong> with the default <strong>2</strong>.</li></ol></figure></p>
+</li>
+<li><p>Write the Choice&#39;s options: <em>That is too much.</em> and, after <kbd>Tab</kbd>, <em>Fine, {asking} coins.</em> — a param reads like a variable, in text and in conditions.</p>
+</li>
+<li><p>After <em>That is too much.</em> add a Line (speaker <em>odile</em>): <em>{asking - 1}, then. Not a coin less.</em> Then an <strong>End</strong>, and set its <strong>result</strong> to <em>deal</em>.</p>
+</li>
+<li><p>After <em>Fine, {asking} coins.</em> add an <strong>End</strong> with the <strong>result</strong> <em>paid</em>.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/call-jump/result.png" aria-label="Open the image full size: The End's result field holding paid"><img src="/arboretum/img/patterns/call-jump/result.png" alt="The End's result field holding paid" width="380" height="56" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The End’s <strong>result</strong>: what the caller reads as <code>result</code>.</li></ol></figure></p>
+</li>
+</ol>
+<h2 id="write-where-the-scene-jumps-to"><a class="anchor" href="#write-where-the-scene-jumps-to" aria-hidden="true" tabindex="-1">#</a>Write where the scene jumps to</h2>
+<p>Create <em>ferry/departure</em> (title <em>Casting off</em>) with one Line by Odile, <em>Hold on to something. We cast off.</em>, and an <strong>End</strong>.</p>
+<h2 id="call-it-from-a-scene"><a class="anchor" href="#call-it-from-a-scene" aria-hidden="true" tabindex="-1">#</a>Call it from a scene</h2>
+<ol>
+<li><p>Create <em>ferry/bargain</em> (title <em>Bargaining</em>). First Line, speaker <em>odile</em>: <em>Three coins tonight. The fog costs extra.</em></p>
+</li>
+<li><p>With the Line selected, click <strong>Call</strong> in the palette. Before anything is added, the editor asks for the target:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/call-jump/target-prompt.png" aria-label="Open the image full size: The prompt Call which conversation? with its target picker"><img src="/arboretum/img/patterns/call-jump/target-prompt.png" alt="The prompt Call which conversation? with its target picker" width="380" height="66" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">A new Call asks for its target first: type to filter, <strong>Enter</strong> to pick.</li></ol></figure></p>
+</li>
+<li><p>Type <em>haggle</em> and press <kbd>Enter</kbd>. The Call appears, wired after the Line.</p>
+</li>
+<li><p>In the inspector, set <strong>param asking</strong> to <code>3</code>.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/call-jump/call-inspector.png" aria-label="Open the image full size: The Call's inspector: target ferry/haggle, entry start, param asking 3"><img src="/arboretum/img/patterns/call-jump/call-inspector.png" alt="The Call's inspector: target ferry/haggle, entry start, param asking 3" width="380" height="126" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>target</strong>: the conversation to run.</li><li value="2">The argument for its param <em>asking</em>: an expression, here <code>3</code>.</li></ol></figure></p>
+</li>
+<li><p>With the Call selected, add a <strong>Select</strong>. Set case 1&#39;s <strong>when</strong> to <code>result == &#39;deal&#39;</code>. <code>result</code> is the <a href="/arboretum/reference/glossary/#end">End</a>&#39;s result of the conversation just called, readable in the node right after the Call.</p>
+</li>
+<li><p>After case 1 add a Line <em>A deal is a deal. Sit down.</em> and an <strong>End</strong>. After the default case add a Line <em>Generous of you.</em></p>
+</li>
+<li><p>With that Line selected, click <strong>Jump</strong> in the palette, type <em>departure</em> and press <kbd>Enter</kbd>.</p>
+</li>
+</ol>
+<h2 id="play-it"><a class="anchor" href="#play-it" aria-hidden="true" tabindex="-1">#</a>Play it</h2>
+<ol>
+<li><p>Click <strong>▶ Play</strong> and choose <strong>That is too much.</strong> The transcript marks where the call starts and returns, with the result:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/call-jump/played-deal.png" aria-label="Open the image full size: The transcript: the call into ferry/haggle, the counter-offer of 2, the return with deal, and A deal is a deal."><img src="/arboretum/img/patterns/call-jump/played-deal.png" alt="The transcript: the call into ferry/haggle, the counter-offer of 2, the return with deal, and A deal is a deal." width="391" height="316" loading="lazy" decoding="async"></a></figure></p>
+</li>
+<li><p>Click <strong>↻ Restart</strong> and choose <strong>Fine, 3 coins.</strong> — the option shows the argument, not the default. The scene thanks you and jumps:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/call-jump/played-paid.png" aria-label="Open the image full size: The transcript: the paid return, Generous of you., the jump to ferry/departure, and the casting-off line"><img src="/arboretum/img/patterns/call-jump/played-paid.png" alt="The transcript: the paid return, Generous of you., the jump to ferry/departure, and the casting-off line" width="391" height="339" loading="lazy" decoding="async"></a></figure></p>
+</li>
+</ol>
+<h2 id="when-to-use-which"><a class="anchor" href="#when-to-use-which" aria-hidden="true" tabindex="-1">#</a>When to use which</h2>
+<ul>
+<li><strong>Call</strong> a conversation for anything said in more than one place: haggling, a <em>who are you?</em> exchange, a companion&#39;s standard reaction. Write it once, fix it once.</li>
+<li><strong>Params</strong> let the caller fill in the details (a price, an item, a character — see <a href="/arboretum/features/many-npcs/">roles</a>); <strong>result</strong> tells the caller how it went.</li>
+<li><strong>Jump</strong> when the conversation should <em>become</em> another one: a scene handing over to the next. A Jump to <code>#node</code> stays in the same conversation and saves drawing a long wire.</li>
+<li>Calls nest; a called conversation can call others.</li>
+</ul>
+<aside class="callout tip"><p class="callout-title">Tip</p><p>Click the target name on a Call or Jump node to open that conversation; <strong>Alt+←</strong> comes back.</p>
+</aside>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li>A <strong>topic</strong> with a <strong>param</strong> ended with a <strong>result</strong>.</li>
+<li>A <strong>Call</strong> ran it with an argument and continued; a <strong>Select</strong> branched on <code>result</code>.</li>
+<li>A <strong>Jump</strong> moved to another conversation and did not return.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/patterns/checks/"><span>Previous</span>Checks</a><a class="next" href="/arboretum/patterns/player-opened/"><span>Next</span>Player-opened conversations</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

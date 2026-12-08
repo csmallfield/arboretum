@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interruptions — Arboretum</title>
+<meta name="description" content="What happens when the game cuts into a conversation — abandon, suspend and resume with on_resume, or never — and how to try it in Playtest.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/" aria-current="page">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Features</p>
+<h1>Interruptions</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#three-policies">Three policies</a></li><li class="d2"><a href="#build-it">Build it</a></li><li class="d2"><a href="#try-it-in-playtest">Try it in Playtest</a></li><li class="d2"><a href="#good-to-know">Good to know</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li></ul></details></nav><div class="fact fact-learn"><p class="k">What you will learn</p><p>How a conversation says what an interruption does to it. Odile&#39;s flood story is <strong>suspended</strong> when the game cuts in and comes back with <em>Now, where was I?</em>; a scene that must not be cut says <strong>never</strong>.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>The Lantern Ferry project with Odile in it (<a href="/arboretum/patterns/#set-up-the-project">set it up</a> if you are starting here).</p>
+</div>
+<h2 id="three-policies"><a class="anchor" href="#three-policies" aria-hidden="true" tabindex="-1">#</a>Three policies</h2>
+<p>A raid arrives mid-conversation; a fight breaks out; a cut-scene must play. The game calls <strong>interrupt</strong>, and the conversation&#39;s <strong>interrupt</strong> setting decides:</p>
+<div class="table-wrap"><table><thead><tr><th>interrupt</th><th>what interrupt() does</th></tr></thead><tbody><tr><td><strong>abandon</strong> (default)</td><td>the dialogue ends as abandoned; its deferred commands still run</td></tr>
+<tr><td><strong>suspend</strong></td><td>the dialogue is parked — where it was, its run-scope variables, its queued commands — and comes back on <strong>resume</strong>, through the <strong>on resume</strong> entry if it has one</td></tr>
+<tr><td><strong>never</strong></td><td>refused; the dialogue goes on. For scenes that must not be cut</td></tr></tbody></table></div>
+<p>The policy of the <em>outermost</em> conversation counts: a conversation it calls does not change it. Only one dialogue can be parked at a time; others may play while it waits.</p>
+<h2 id="build-it"><a class="anchor" href="#build-it" aria-hidden="true" tabindex="-1">#</a>Build it</h2>
+<ol>
+<li><p>Create <em>ferry/flood_story</em> (title <em>The flood story</em>). Three Lines by <em>odile</em>, wired in a row, then an <strong>End</strong>: <em>Did I ever tell you about the great flood?</em>, <em>The water came up to the lantern hook. The lantern hook!</em>, <em>And I rowed the miller’s goat across. Twice.</em></p>
+</li>
+<li><p>Click empty canvas, add a <strong>Line</strong> on its own: <em>Now, where was I? Ah, yes.</em>, then an <strong>End</strong> after it.</p>
+</li>
+<li><p>With nothing selected, add an entry <em>where_were_we</em> under <strong>ENTRIES</strong> and point it at that Line with its <strong>→ node</strong> picker (type <em>where was I</em> and press <kbd>Enter</kbd>).</p>
+</li>
+<li><p>Set <strong>interrupt</strong> to <strong>suspend</strong>. An <strong>on resume</strong> field appears; pick <strong>where_were_we</strong>.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/interruptions/policy.png" aria-label="Open the image full size: The conversation inspector: interrupt suspend, on resume where_were_we"><img src="/arboretum/img/features/interruptions/policy.png" alt="The conversation inspector: interrupt suspend, on resume where_were_we" width="380" height="82" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>interrupt: suspend</strong> — an interruption parks this conversation instead of ending it.</li><li value="2"><strong>on resume</strong>: an entry played when it comes back.</li></ol></figure></p>
+</li>
+</ol>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/interruptions/finished.png" aria-label="Open the image full size: The flood story: the strip reads INTERRUPT suspend, on resume where_were_we; three Lines and an End, and the resume Line on its own with its entry marker"><img src="/arboretum/img/features/interruptions/finished.png" alt="The flood story: the strip reads INTERRUPT suspend, on resume where_were_we; three Lines and an End, and the resume Line on its own with its entry marker" width="1220" height="362" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The strip shows the policy: <strong>INTERRUPT suspend · on resume where_were_we</strong>.</li><li value="2">The <em>where_were_we</em> entry, not wired from the story: it is reached only on resume.</li></ol></figure></p>
+<p>The resume Line is not wired from the story. It is reached only on resume, played as a call: when it ends, the story picks up where it stopped.</p>
+<h2 id="try-it-in-playtest"><a class="anchor" href="#try-it-in-playtest" aria-hidden="true" tabindex="-1">#</a>Try it in Playtest</h2>
+<ol>
+<li><p>Click <strong>▶ Play</strong> and <strong>Continue</strong> past the first line. The run controls offer <strong>⏸ Interrupt (suspend)</strong>:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/interruptions/interrupt-button.png" aria-label="Open the image full size: The run controls with Interrupt (suspend)"><img src="/arboretum/img/features/interruptions/interrupt-button.png" alt="The run controls with Interrupt (suspend)" width="400" height="87" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>⏸ Interrupt (suspend)</strong>: what the game does when a raid, a fight or a cut-scene cuts in.</li></ol></figure></p>
+</li>
+<li><p>Click it. The dialogue is parked:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/interruptions/suspended.png" aria-label="Open the image full size: The transcript ending with suspended (interrupted; resume to continue)"><img src="/arboretum/img/features/interruptions/suspended.png" alt="The transcript ending with suspended (interrupted; resume to continue)" width="387" height="184" loading="lazy" decoding="async"></a></figure></p>
+</li>
+<li><p>Click <strong>Resume</strong>, then play to the end. <em>Where was I?</em> plays first, then the line that was on screen is said again, and the story goes on:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/interruptions/resumed.png" aria-label="Open the image full size: The transcript after Resume: the call to where_were_we, the return, the second line again, the third line, the end"><img src="/arboretum/img/features/interruptions/resumed.png" alt="The transcript after Resume: the call to where_were_we, the return, the second line again, the third line, the end" width="391" height="411" loading="lazy" decoding="async"></a></figure></p>
+</li>
+<li><p>Now set <strong>interrupt</strong> to <strong>never</strong> (and clear <strong>on resume</strong>, which only applies to <strong>suspend</strong>). Play again: the button is disabled.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/interruptions/never.png" aria-label="Open the image full size: The run controls with Interrupt (never) disabled"><img src="/arboretum/img/features/interruptions/never.png" alt="The run controls with Interrupt (never) disabled" width="400" height="87" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>never</strong>: the button is disabled; the game’s interrupt() is refused and the scene goes on.</li></ol></figure></p>
+</li>
+</ol>
+<p><strong>■ Stop</strong> always ends the dialogue, whatever the policy: that is the game&#39;s own decision (the player quit, the NPC died), not an interruption.</p>
+<h2 id="good-to-know"><a class="anchor" href="#good-to-know" aria-hidden="true" tabindex="-1">#</a>Good to know</h2>
+<ul>
+<li>On resume, a menu is rebuilt from the current state — options that no longer apply are gone; a line is shown again; a check keeps its rolled result; a blocking command being waited for is not sent again.</li>
+<li>An abandoned dialogue still delivers its <strong>at end</strong> commands (see <a href="/arboretum/features/commands/">Commands</a>), so &quot;they attack when it is over&quot; happens even if it is cut short.</li>
+<li>A parked dialogue is part of the save game.</li>
+</ul>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li><strong>interrupt: suspend</strong> parked the story on <strong>⏸ Interrupt</strong>; <strong>Resume</strong> played the <strong>on resume</strong> entry and continued.</li>
+<li><strong>interrupt: never</strong> made the conversation refuse interruptions.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/features/many-npcs/"><span>Previous</span>One conversation, many NPCs</a><a class="next" href="/arboretum/features/rules/"><span>Next</span>Rules</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

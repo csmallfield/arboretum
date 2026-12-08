@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playtest and scenarios — Arboretum</title>
+<meta name="description" content="Play any conversation from any point with no game — start points, step back, the State tab, scenarios saved from a run, and replay after an edit.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/" aria-current="page">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Features</p>
+<h1>Playtest and scenarios</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#no-game-needed">No game needed</a></li><li class="d2"><a href="#start-points">Start points</a></li><li class="d2"><a href="#step-back">Step back</a></li><li class="d2"><a href="#change-the-state">Change the state</a></li><li class="d2"><a href="#keep-a-state-as-a-scenario">Keep a state as a scenario</a></li><li class="d2"><a href="#replay-after-an-edit">Replay after an edit</a></li><li class="d2"><a href="#also-in-playtest">Also in Playtest</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li></ul></details></nav><div class="fact fact-learn"><p class="k">What you will learn</p><p>Everything Playtest can do while you write: start anywhere, go back a decision, change the state the game would supply, keep a state as a <strong>scenario</strong> on the canvas, and replay to the same point after editing a line.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>The Lantern Ferry project with Odile in it (<a href="/arboretum/patterns/#set-up-the-project">set it up</a> if you are starting here). Build <em>ferry/tickets</em> as in <a href="/arboretum/patterns/gated/">Gated options</a>: a game-owned <em>coins</em> variable, Odile&#39;s <em>Two coins to cross.</em>, and a Choice with <em>Here you are.</em> (gated on <code>coins &gt;= 2</code>, <strong>show locked</strong>, leading to <em>Climb in, then.</em>) and <em>I will walk.</em> (leading to <em>It is a long way round.</em>), each ending in an End.</p>
+</div>
+<h2 id="no-game-needed"><a class="anchor" href="#no-game-needed" aria-hidden="true" tabindex="-1">#</a>No game needed</h2>
+<p>Playtest runs the project <strong>as it is now</strong> — unsaved edits included — on the same runtime a game uses. Anything the game would supply (game-owned variables, function results, command handling) comes from a <strong>mock host</strong> you can edit. Click <strong>▶ Play</strong> in the toolbar to open it.</p>
+<h2 id="start-points"><a class="anchor" href="#start-points" aria-hidden="true" tabindex="-1">#</a>Start points</h2>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/playtest/start-bar.png" aria-label="Open the image full size: Playtest's start bar: the start point list, Play, From node, and Talk to with an entity and a tag"><img src="/arboretum/img/features/playtest/start-bar.png" alt="Playtest's start bar: the start point list, Play, From node, and Talk to with an entity and a tag" width="400" height="95" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">Start at an <strong>entry</strong> (or a scenario, once there is one).</li><li value="2"><strong>From node</strong>: start at the node selected on the canvas.</li><li value="3"><strong>Talk to</strong>: ask dispatch what an entity says, as the game does.</li></ol></figure></p>
+<ul>
+<li><strong>Start point</strong> lists the open conversation&#39;s entries and its scenarios; <strong>▶ Play</strong> starts there.</li>
+<li><strong>From node</strong> starts at the node selected on the canvas — handy in the middle of a long scene.</li>
+<li><strong>Talk to</strong> asks dispatch which conversation an entity would say, as the game does (see <a href="/arboretum/kinds/scene/">Scene</a>).</li>
+<li>Every node&#39;s inspector also has <strong>▶ Play from here</strong>, and each scenario card a <strong>▶</strong>.</li>
+</ul>
+<h2 id="step-back"><a class="anchor" href="#step-back" aria-hidden="true" tabindex="-1">#</a>Step back</h2>
+<ol>
+<li><p>Play <em>ferry/tickets</em> and choose <strong>I will walk.</strong></p>
+</li>
+<li><p>Click <strong>⟲ Step back</strong>. The run is back at the options, as it was:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/playtest/step-back.png" aria-label="Open the image full size: The run controls: Restart, Step back, Interrupt, Stop, and the seed"><img src="/arboretum/img/features/playtest/step-back.png" alt="The run controls: Restart, Step back, Interrupt, Stop, and the seed" width="400" height="87" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>Step back</strong>: back to the last decision, replayed with the same seed.</li></ol></figure></p>
+</li>
+</ol>
+<p>Step back replays the run from its start with the same seed and every input but the last, so random results come out the same.</p>
+<h2 id="change-the-state"><a class="anchor" href="#change-the-state" aria-hidden="true" tabindex="-1">#</a>Change the state</h2>
+<p>Open the <strong>State</strong> tab. It lists every dialogue-owned variable (editable), the game-owned ones from the mock host, function results, memory (what has been seen) and registered entities. Set <strong>coins</strong> to <em>5</em>:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/playtest/state.png" aria-label="Open the image full size: The State tab: dialogue-owned and game-owned variables, coins set to 5"><img src="/arboretum/img/features/playtest/state.png" alt="The State tab: dialogue-owned and game-owned variables, coins set to 5" width="400" height="128" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">Game-owned values come from a <strong>mock host</strong>; set them here.</li></ol></figure></p>
+<p>Changes apply from the next step on; a menu already on screen is not rebuilt.</p>
+<h2 id="keep-a-state-as-a-scenario"><a class="anchor" href="#keep-a-state-as-a-scenario" aria-hidden="true" tabindex="-1">#</a>Keep a state as a scenario</h2>
+<ol>
+<li><p>Open the <strong>Tools</strong> tab. Under <strong>Save state as scenario</strong>, name it <em>Five coins in the purse</em> and click <strong>Save as scenario</strong>:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/playtest/save-scenario.png" aria-label="Open the image full size: Save state as scenario with its title field and button"><img src="/arboretum/img/features/playtest/save-scenario.png" alt="Save state as scenario with its title field and button" width="400" height="70" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>Save as scenario</strong>: the run’s start point and current state, kept in the conversation’s layout file.</li></ol></figure></p>
+</li>
+<li><p>The scenario appears on the canvas as a card wired to where it starts:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/playtest/scenario-card.png" aria-label="Open the image full size: The scenario card on the canvas, wired to the first Line, with its play button"><img src="/arboretum/img/features/playtest/scenario-card.png" alt="The scenario card on the canvas, wired to the first Line, with its play button" width="505" height="151" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The <strong>scenario</strong> card, wired to where it starts.</li><li value="2"><strong>▶</strong>: play from this scenario.</li></ol></figure></p>
+</li>
+<li><p>Click the card to edit it in the inspector — start, seed, variables, mocked function results, what has been seen, entities to register:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/playtest/scenario-inspector.png" aria-label="Open the image full size: The scenario inspector: start, seed, the variable coins = 5, seen lines"><img src="/arboretum/img/features/playtest/scenario-inspector.png" alt="The scenario inspector: start, seed, the variable coins = 5, seen lines" width="347" height="619" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">Its state, edited with the same controls as the State tab.</li></ol></figure></p>
+</li>
+<li><p>Click the card&#39;s <strong>▶</strong>. The run starts in that state: <em>Here you are.</em> is open. Choose it.</p>
+</li>
+</ol>
+<p>A <a href="/arboretum/reference/glossary/#scenario">scenario</a> is a named starting state: <em>the night of the storm, with the ledger found, Odile friendly</em>. It is stored in the conversation&#39;s layout file — editor data, never built into the game.</p>
+<h2 id="replay-after-an-edit"><a class="anchor" href="#replay-after-an-edit" aria-hidden="true" tabindex="-1">#</a>Replay after an edit</h2>
+<ol>
+<li><p>While the run is past <em>Climb in, then.</em>, double-click that Line and change it to <em>Climb in, then. Mind your head.</em></p>
+</li>
+<li><p>Playtest notices the project changed:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/playtest/stale.png" aria-label="Open the image full size: The notice The project changed since this run started, with Replay to the same point and Restart"><img src="/arboretum/img/features/playtest/stale.png" alt="The notice The project changed since this run started, with Replay to the same point and Restart" width="401" height="102" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>Replay to the same point</strong>: the same start, seed and choices, on the edited project.</li></ol></figure></p>
+</li>
+<li><p>Click <strong>Replay to the same point</strong>. The run is rebuilt on the edited project with the same start, seed and choices:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/playtest/replayed.png" aria-label="Open the image full size: The replayed transcript ending with Climb in, then. Mind your head."><img src="/arboretum/img/features/playtest/replayed.png" alt="The replayed transcript ending with Climb in, then. Mind your head." width="391" height="182" loading="lazy" decoding="async"></a></figure></p>
+</li>
+</ol>
+<p>This is the writing loop: play to the line, fix it, replay, read it in place.</p>
+<h2 id="also-in-playtest"><a class="anchor" href="#also-in-playtest" aria-hidden="true" tabindex="-1">#</a>Also in Playtest</h2>
+<ul>
+<li><strong>Restart</strong> runs again from the same start and seed; the <strong>seed</strong> field changes it.</li>
+<li><strong>Keep state between runs</strong> carries variables and memory into the next run, to play scenes in sequence.</li>
+<li><strong>Finish commands automatically</strong> skips the <strong>Done</strong> clicks for blocking commands.</li>
+<li><strong>Follow on canvas</strong> keeps the node being played in view; click a line in the transcript to jump to its node.</li>
+<li><strong>Tools</strong>: evaluate a <a href="/arboretum/features/rules/">rule</a>, run a <a href="/arboretum/kinds/logic/">logic graph</a>, play a <a href="/arboretum/kinds/bark/">bark</a>, save and restore the runtime mid-conversation.</li>
+<li><strong>Interrupt</strong>, <strong>Resume</strong> and <strong>Stop</strong>: see <a href="/arboretum/features/interruptions/">Interruptions</a>.</li>
+</ul>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li>Playtest started from an entry, stepped back a decision and took a mocked value from the State tab.</li>
+<li><strong>Save as scenario</strong> kept that state on the canvas, and the card played from it.</li>
+<li><strong>Replay to the same point</strong> showed an edit where it happens.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/features/commands/"><span>Previous</span>&quot;Commands: telling the game to do things&quot;</a><a class="next" href="/arboretum/features/many-npcs/"><span>Next</span>One conversation, many NPCs</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

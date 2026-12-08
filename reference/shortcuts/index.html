@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keyboard shortcuts — Arboretum</title>
+<meta name="description" content="Every keyboard shortcut of the editor, each one checked in the editor by the docs' test script.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/" aria-current="page">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Reference</p>
+<h1>Keyboard shortcuts</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#anywhere">Anywhere</a></li><li class="d2"><a href="#on-the-canvas">On the canvas</a></li><li class="d2"><a href="#editing-text-in-place">Editing text in place</a></li><li class="d2"><a href="#in-playtest">In Playtest</a></li></ul></details></nav><p>Every shortcut here was pressed in the editor by this page&#39;s test script and its effect checked. On a Mac, <kbd>⌘</kbd> works wherever <kbd>Ctrl</kbd> is listed.</p>
+<h2 id="anywhere"><a class="anchor" href="#anywhere" aria-hidden="true" tabindex="-1">#</a>Anywhere</h2>
+<div class="table-wrap"><table><thead><tr><th>Keys</th><th>Does</th></tr></thead><tbody><tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>undo</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>redo</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>save (a project in browser storage first asks for a folder)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>quick open: conversations, lines, declarations, entities</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></td><td>search the project</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>Alt</kbd>+<kbd>→</kbd></td><td>back / forward between places you have been</td></tr></tbody></table></div>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/reference/shortcuts/quick-open.png" aria-label="Open the image full size: Quick open: a search box over every conversation, line, declaration and entity"><img src="/arboretum/img/reference/shortcuts/quick-open.png" alt="Quick open: a search box over every conversation, line, declaration and entity" width="636" height="361" loading="lazy" decoding="async"></a></figure></p>
+<h2 id="on-the-canvas"><a class="anchor" href="#on-the-canvas" aria-hidden="true" tabindex="-1">#</a>On the canvas</h2>
+<div class="table-wrap"><table><thead><tr><th>Keys</th><th>Does</th></tr></thead><tbody><tr><td><kbd>Tab</kbd>, or a double-click on empty canvas</td><td>open the add-node menu where the pointer is</td></tr>
+<tr><td><kbd>→</kbd> / <kbd>←</kbd></td><td>select the next node in the flow / the one before</td></tr>
+<tr><td><kbd>Enter</kbd></td><td>edit the selected Line&#39;s text in place</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>clear the selection</td></tr>
+<tr><td><kbd>Delete</kbd></td><td>delete the selection (the toast offers <strong>Undo</strong>)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>X</kbd> / <kbd>Ctrl</kbd>+<kbd>V</kbd></td><td>copy / cut / paste nodes (with fresh ids, also into another conversation)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>duplicate the selection</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>select everything</td></tr>
+<tr><td><kbd>Ctrl</kbd>+arrows</td><td>nudge the selection by 10 (with <kbd>Shift</kbd>: 100)</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>Alt</kbd>+<kbd>↓</kbd></td><td>move the selected option, case or variant row up / down</td></tr>
+<tr><td><kbd>F</kbd></td><td>frame the whole conversation</td></tr></tbody></table></div>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/reference/shortcuts/add-menu.png" aria-label="Open the image full size: The add-node menu opened with Tab"><img src="/arboretum/img/reference/shortcuts/add-menu.png" alt="The add-node menu opened with Tab" width="360" height="426" loading="lazy" decoding="async"></a></figure></p>
+<p>With the mouse, drag from a node&#39;s output port onto another node to wire them (<a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a>), and drag an entry marker onto a node to move the entry (<a href="/arboretum/patterns/player-opened/">Player-opened</a>).</p>
+<h2 id="editing-text-in-place"><a class="anchor" href="#editing-text-in-place" aria-hidden="true" tabindex="-1">#</a>Editing text in place</h2>
+<div class="table-wrap"><table><thead><tr><th>Keys</th><th>Does</th></tr></thead><tbody><tr><td><kbd>Enter</kbd></td><td>keep the text (a Line&#39;s editor closes; an option&#39;s stays open)</td></tr>
+<tr><td><kbd>Tab</kbd></td><td>next option (on the last one, add a new option)</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>close the editor</td></tr></tbody></table></div>
+<h2 id="in-playtest"><a class="anchor" href="#in-playtest" aria-hidden="true" tabindex="-1">#</a>In Playtest</h2>
+<div class="table-wrap"><table><thead><tr><th>Keys</th><th>Does</th></tr></thead><tbody><tr><td><kbd>Enter</kbd> or <kbd>Space</kbd></td><td>continue after a line</td></tr>
+<tr><td><kbd>1</kbd> … <kbd>9</kbd></td><td>pick that option</td></tr></tbody></table></div>
+<p><kbd>Space</kbd> on a focused button presses the button instead — right after clicking <strong>▶ Play</strong>, that restarts the run. Click the transcript first, or use <kbd>Enter</kbd>.</p>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/reference/expressions/"><span>Previous</span>Expressions and text</a><a class="next" href="/arboretum/reference/diagnostics/"><span>Next</span>Diagnostics</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

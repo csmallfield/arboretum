@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Using it in Godot — Arboretum</title>
+<meta name="description" content="Build a pack from your project, load it with the Godot runtime, and implement the host — lines, options, commands, game-owned state, save and load.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/" aria-current="page">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Features</p>
+<h1>Using it in Godot</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#the-shape-of-it">The shape of it</a></li><li class="d2"><a href="#build-a-pack">Build a pack</a></li><li class="d2"><a href="#load-it-and-play-it">Load it and play it</a></li><li class="d2"><a href="#implement-the-host">Implement the host</a></li><li class="d2"><a href="#the-sample-game">The sample game</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li></ul></details></nav><div class="fact fact-learn"><p class="k">What you will learn</p><p>How a project leaves the editor and runs in a game: built into a <strong>pack</strong>, loaded by the Godot 4.5 port of the BDF runtime, and played by a <strong>host</strong> you write. You build a small Lantern Ferry conversation and play it in Godot headless with a twenty-line host, then look at the sample game that implements the whole contract.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>A checkout of the <a href="https://github.com/csmallfield/arboretum/blob/main/README.md" rel="noopener">repository</a> with <code>npm install</code> done, Godot 4.5 or newer, and a Lantern Ferry project saved into a folder (<a href="/arboretum/quickstart/#save-it-into-a-folder">QuickStart</a>).</p>
+</div>
+<h2 id="the-shape-of-it"><a class="anchor" href="#the-shape-of-it" aria-hidden="true" tabindex="-1">#</a>The shape of it</h2>
+<p>The project folder is the <strong>source</strong>: what you edit and commit. A <strong>build</strong> compiles it one way into a <strong>pack</strong> — JSON the game loads, with every expression already parsed and type-checked, so the runtime never parses anything. Playtest runs the same build in memory, so what you test is what ships.</p>
+<pre class="code" data-lang="text"><code>lantern-ferry/          the source (editor, git)
+lantern-ferry.bdfpack/  the build (the game)
+  index.json            schema subset, entities, dispatch index, rules
+  chunks/c_….json       one compiled conversation each, loaded on first use
+  strings/en/c_….json   line text per locale</code></pre>
+<h2 id="build-a-pack"><a class="anchor" href="#build-a-pack" aria-hidden="true" tabindex="-1">#</a>Build a pack</h2>
+<p>From the repository folder:</p>
+<pre class="code" data-lang="bash"><code>npm run bdf:pack -- path/to/lantern-ferry path/to/lantern-ferry.bdfpack</code></pre>
+<p>It prints <code>built 5 files into …</code> for a small project. A project with errors is refused, with the errors listed — fix them in the editor first (the Problems panel shows the same ones). There is no build button in the editor yet; this script is the library&#39;s <code>buildPack</code> and <code>writePack</code>.</p>
+<h2 id="load-it-and-play-it"><a class="anchor" href="#load-it-and-play-it" aria-hidden="true" tabindex="-1">#</a>Load it and play it</h2>
+<p>Copy <code>godot/addons/bdf/</code> from the repository into your Godot project and put the pack folder under <code>res://</code> (or anywhere readable). The runtime is a <strong>pull state machine</strong>: you start a conversation, it stops on a <strong>step</strong>, you handle the step and call back.</p>
+<pre class="code" data-lang="gdscript"><code>extends SceneTree
+# A minimal host: loads the pack in BDF_PACK, plays BDF_CONV, picks option BDF_PICK at every menu.
+const BdfProgramScript = preload(&quot;res://addons/bdf/bdf_program.gd&quot;)
+const BdfRuntimeScript = preload(&quot;res://addons/bdf/bdf_runtime.gd&quot;)
+const BdfHostScript = preload(&quot;res://addons/bdf/bdf_host.gd&quot;)
+func _init() -&gt; void:
+	var program := BdfProgramScript.new()
+	if not program.load_dir(OS.get_environment(&quot;BDF_PACK&quot;)):
+		print(&quot;could not load the pack&quot;); quit(1); return
+	var rt = BdfRuntimeScript.new(program, BdfHostScript.new(), {&quot;seed&quot;: 1})
+	var step: Dictionary = rt.start(OS.get_environment(&quot;BDF_CONV&quot;))
+	var pick := int(OS.get_environment(&quot;BDF_PICK&quot;))
+	var n := 0
+	while step.kind != &quot;end&quot; and n &lt; 100:
+		n += 1
+		match step.kind:
+			&quot;line&quot;: print(&quot;LINE &quot;, step.speaker, &quot;: &quot;, step.text); step = rt.advance()
+			&quot;options&quot;: print(&quot;OPTIONS &quot;, step.options.size()); step = rt.choose(pick)
+			&quot;command&quot;: step = rt.command_done()
+			&quot;check&quot;: step = rt.check_done()
+	print(&quot;END &quot;, step.get(&quot;result&quot;, &quot;&quot;))
+	quit(0 if step.kind == &quot;end&quot; else 1)</code></pre>
+<p>Run headless against the pack (here <em>ferry/boarding</em>: Odile&#39;s line, a Choice, the second option&#39;s reply, an End with the result <em>boarded</em>):</p>
+<pre class="code" data-lang="bash"><code>BDF_PACK=/path/to/lantern-ferry.bdfpack BDF_CONV=ferry/boarding BDF_PICK=1 \
+  godot --headless --path my_game -s play_pack.gd</code></pre>
+<pre class="code" data-lang="text"><code>LINE odile: Step aboard. Mind the gap.
+OPTIONS 2
+LINE odile: Far enough to need a lantern.
+END boarded</code></pre>
+<h2 id="implement-the-host"><a class="anchor" href="#implement-the-host" aria-hidden="true" tabindex="-1">#</a>Implement the host</h2>
+<p>A real game replaces the loop&#39;s <code>print</code>s with its UI and gives the runtime a host: a class that extends <code>bdf_host.gd</code> and overrides what the pack needs.</p>
+<div class="table-wrap"><table><thead><tr><th>The runtime asks the host to…</th><th>You implement</th></tr></thead><tbody><tr><td>present a <strong>line</strong> (speaker, text, tags, direction)</td><td>show it; call <code>advance()</code> when the player continues</td></tr>
+<tr><td>present <strong>options</strong> (text, locked flag, tags)</td><td>show them; call <code>choose(index)</code></td></tr>
+<tr><td>run a <strong>command</strong> (name, arguments in declaration order)</td><td><code>command(call)</code>; for a blocking one, call <code>command_done()</code> when finished</td></tr>
+<tr><td>read or write <strong>game-owned state</strong></td><td><code>get_variable</code> / <code>set_variable</code>, <code>get_entity_variable</code> / <code>set_entity_variable</code>, <code>call_function</code></td></tr>
+<tr><td>resolve a <strong>check</strong> (optional)</td><td><code>resolve_check</code>, or let the runtime roll; then <code>check_done()</code></td></tr></tbody></table></div>
+<p>And the calls the game makes: <code>find(entity, tag)</code> for dispatch (&quot;what does Marta say?&quot;), <code>bark</code>, <code>register</code> / <code>unregister</code> for generated NPCs, <code>interrupt</code> / <code>resume</code>, <code>evaluate</code> for rules, <code>run</code> for logic graphs, and <code>save()</code> / <code>restore()</code>, which work between any two steps — mid-conversation included. A save holds only dialogue-owned state; the game saves its own.</p>
+<p>The repository&#39;s <a href="https://github.com/csmallfield/arboretum/blob/main/godot/README.md" rel="noopener">godot/README.md</a> has a complete host in a few dozen lines, the porting notes, and the full API.</p>
+<h2 id="the-sample-game"><a class="anchor" href="#the-sample-game" aria-hidden="true" tabindex="-1">#</a>The sample game</h2>
+<p><code>godot/</code> is also a small sample game that implements the whole contract on the Wayside example — every part of the engine contract is used somewhere, and <code>game/main.gd</code> says where:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/godot/sample-game.png" aria-label="Open the image full size: The Godot sample game: the Talk list with dispatch results, the dialogue with Marta's line, numbered options with one locked, and the game-owned world state"><img src="/arboretum/img/features/godot/sample-game.png" alt="The Godot sample game: the Talk list with dispatch results, the dialogue with Marta's line, numbered options with one locked, and the game-owned world state" width="1100" height="720" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>Talk</strong>: every character, with what dispatch would play for them (<code>find(entity, &quot;talk&quot;)</code>).</li><li value="2">The dialogue: each <strong>line</strong> step with its speaker.</li><li value="3">The <strong>options</strong> step: numbered buttons; a locked option is shown disabled.</li><li value="4">Game-owned state the runtime reads through the host (coins, time, weather…).</li></ol></figure></p>
+<p>Open <code>godot/project.godot</code> in Godot and press <strong>Run</strong>. It verifies itself: <strong>Run all permutations</strong> replays every reference case (199 of them) in-engine.</p>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li><code>npm run bdf:pack</code> built the project into a pack.</li>
+<li>A short GDScript host loaded the pack with the Godot runtime and played a conversation to its End.</li>
+<li>The sample game shows a complete host: lines, options, commands with handlers, game-owned state, dispatch, barks, generated NPCs, interruptions and save/load.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/features/refactoring/"><span>Previous</span>Refactoring and search</a><a class="next" href="/arboretum/reference/nodes/"><span>Next</span>The eight nodes</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

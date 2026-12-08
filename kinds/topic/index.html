@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Topic — Arboretum</title>
+<meta name="description" content="Conversations that are only called or included — a shared set of options mixed into several characters' menus, and a generic exchange with a role.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/" aria-current="page">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Conversation kinds</p>
+<h1>Topic</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#what-a-topic-is">What a topic is</a></li><li class="d2"><a href="#a-topic-set">A topic set</a></li><li class="d2"><a href="#include-it-in-two-menus">Include it in two menus</a></li><li class="d2"><a href="#a-generic-exchange-with-a-role">A generic exchange with a role</a></li><li class="d2"><a href="#play-both">Play both</a></li><li class="d2"><a href="#rules-worth-knowing">Rules worth knowing</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li></ul></details></nav><div class="fact fact-make"><p class="k">What you will make</p><p>Questions about the river that both Odile and Pim the deckhand can answer, written once and included in each one&#39;s menu. Plus a generic <em>thank you</em> exchange with a speaker slot, called from Odile&#39;s menu with Odile in the slot.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>The Lantern Ferry project with Odile in it (<a href="/arboretum/patterns/#set-up-the-project">set it up</a> if you are starting here). Add a second character the same way: id <em>pim</em>, name <em>Pim</em>.</p>
+</div>
+<h2 id="what-a-topic-is"><a class="anchor" href="#what-a-topic-is" aria-hidden="true" tabindex="-1">#</a>What a topic is</h2>
+<p>A <strong>topic</strong> is a conversation that is never started on its own: it is reached by a <a href="/arboretum/patterns/call-jump/">Call</a>, a Jump, or an <strong>include</strong>. Its start is a Choice. Two uses:</p>
+<ul>
+<li>a <strong>topic set</strong>: options that other menus include, so shared questions are written once;</li>
+<li>a <strong>generic exchange</strong> with <a href="/arboretum/reference/glossary/#role">roles</a> or params, called wherever it fits.</li>
+</ul>
+<h2 id="a-topic-set"><a class="anchor" href="#a-topic-set" aria-hidden="true" tabindex="-1">#</a>A topic set</h2>
+<ol>
+<li>Click <strong>+</strong> beside <strong>DIALOGUE</strong>: <em>ferry/river_talk</em>, kind <strong>topic</strong>, title <em>Talk about the river</em>. A new topic starts with a Choice.</li>
+<li>With nothing selected, set the conversation&#39;s <strong>partner</strong> to <strong>ref:Character</strong> and <strong>memory</strong> to <strong>per_partner</strong> in the inspector.</li>
+<li>Write its options: <em>Where does the river go?</em> and <em>Is it deep?</em> Tick <strong>once</strong> on the second.</li>
+<li>After each option add a Line spoken by <strong>partner</strong> and an <strong>End</strong>: <em>To the sea, in the end. Everything does.</em> and <em>Deeper than you would like.</em></li>
+</ol>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/kinds/topic/topic-set.png" aria-label="Open the image full size: The topic set: the strip says TOPIC, its start Choice has two options, each leading to a partner Line and an End"><img src="/arboretum/img/kinds/topic/topic-set.png" alt="The topic set: the strip says TOPIC, its start Choice has two options, each leading to a partner Line and an End" width="960" height="395" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>TOPIC</strong>, with partner <strong>ref:Character</strong> and memory <strong>per_partner</strong>.</li><li value="2">Its start is a Choice: these options are what other menus include. No <strong>otherwise</strong> is needed here.</li></ol></figure></p>
+<p>Its Choice needs no <strong>otherwise</strong>: the options are meant to be mixed into other menus. When an included option&#39;s End is reached, play goes back to the menu that included it.</p>
+<h2 id="include-it-in-two-menus"><a class="anchor" href="#include-it-in-two-menus" aria-hidden="true" tabindex="-1">#</a>Include it in two menus</h2>
+<ol>
+<li><p>Create <em>ferry/odile_menu</em> (title <em>Odile’s questions</em>), <strong>partner</strong> <strong>ref:Character</strong>. First Line by <strong>partner</strong>: <em>Something on your mind?</em>, then a <strong>Choice</strong>.</p>
+</li>
+<li><p>Write its first option, <em>Goodbye.</em> In the inspector, remove option 2 with its <strong>×</strong>.</p>
+</li>
+<li><p>Click <strong>+ include</strong>. In the new row&#39;s <strong>topic</strong> field, pick <strong>ferry/river_talk</strong>. The row lists the options it brings in:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/kinds/topic/include.png" aria-label="Open the image full size: The include row in the inspector: topic ferry/river_talk, with its two options listed"><img src="/arboretum/img/kinds/topic/include.png" alt="The include row in the inspector: topic ferry/river_talk, with its two options listed" width="380" height="176" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">An <strong>include</strong> row: the options of <em>ferry/river_talk</em> join this menu.</li></ol></figure></p>
+</li>
+<li><p>Do the same for Pim: <em>ferry/pim_menu</em> (title <em>Pim’s questions</em>), <em>Need something? I am busy.</em>, <em>Goodbye.</em> → an <strong>End</strong>, and the same include.</p>
+</li>
+</ol>
+<h2 id="a-generic-exchange-with-a-role"><a class="anchor" href="#a-generic-exchange-with-a-role" aria-hidden="true" tabindex="-1">#</a>A generic exchange with a role</h2>
+<ol>
+<li><p>Create <em>ferry/thanks</em>, kind <strong>topic</strong>, title <em>Thanks</em>. Under <strong>ROLES AND PARAMS</strong>, type <em>helper</em> in <strong>new role</strong> and click <strong>Add</strong>. It is a <strong>ref:Character</strong> slot.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/kinds/topic/role.png" aria-label="Open the image full size: The role helper in the conversation inspector, type ref:Character"><img src="/arboretum/img/kinds/topic/role.png" alt="The role helper in the conversation inspector, type ref:Character" width="380" height="91" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">A <strong>role</strong>, <em>helper</em>, of type <strong>ref:Character</strong>: a speaker slot the caller fills.</li></ol></figure></p>
+</li>
+<li><p>Delete its Choice, add a Line from the palette with the speaker <strong>helper</strong> and the text <em>Any time. Mind the step.</em>, and an <strong>End</strong>. Point the <strong>start</strong> entry at the Line (drag its marker, or use <strong>→ node</strong> under <strong>ENTRIES</strong>).</p>
+</li>
+<li><p>In <em>ferry/odile_menu</em>, select the <em>Goodbye.</em> row, add a <strong>Call</strong> to <em>ferry/thanks</em>, and set its <strong>helper</strong> argument to <code>partner</code>. Add an <strong>End</strong> after it.</p>
+</li>
+</ol>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/kinds/topic/menu.png" aria-label="Open the image full size: Odile's menu: the Choice with Goodbye. and its include row, the Call to ferry/thanks with helper = partner, and an End"><img src="/arboretum/img/kinds/topic/menu.png" alt="Odile's menu: the Choice with Goodbye. and its include row, the Call to ferry/thanks with helper = partner, and an End" width="1072" height="156" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The include row on the canvas.</li><li value="2">A Call to <em>ferry/thanks</em> with <code>helper = partner</code>.</li></ol></figure></p>
+<h2 id="play-both"><a class="anchor" href="#play-both" aria-hidden="true" tabindex="-1">#</a>Play both</h2>
+<ol>
+<li><p>Open <em>ferry/odile_menu</em>, click <strong>▶ Play</strong> (Odile is picked as the partner). The menu mixes the local option and the included ones:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/kinds/topic/played-menu.png" aria-label="Open the image full size: Playtest offering Goodbye., Where does the river go? and Is it deep?"><img src="/arboretum/img/kinds/topic/played-menu.png" alt="Playtest offering Goodbye., Where does the river go? and Is it deep?" width="407" height="165" loading="lazy" decoding="async"></a></figure></p>
+</li>
+<li><p>Choose <strong>Is it deep?</strong>, then <strong>Goodbye.</strong> Odile answers, the menu comes back without the asked question, and <em>Thanks</em> is spoken by Odile through the role:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/kinds/topic/played-odile.png" aria-label="Open the image full size: The transcript: the included answer, the return to the menu, and Any time. Mind the step. spoken by Odile"><img src="/arboretum/img/kinds/topic/played-odile.png" alt="The transcript: the included answer, the return to the menu, and Any time. Mind the step. spoken by Odile" width="391" height="399" loading="lazy" decoding="async"></a></figure></p>
+</li>
+<li><p>Open <em>ferry/pim_menu</em>, tick <strong>Keep state between runs</strong>, choose <strong>Pim</strong> as the <strong>partner</strong> and click <strong>▶ Play</strong>. <em>Is it deep?</em> is still offered — the topic&#39;s memory is <strong>per_partner</strong>, so asking Odile did not use it up for Pim:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/kinds/topic/played-pim.png" aria-label="Open the image full size: Pim's menu still offering Is it deep?"><img src="/arboretum/img/kinds/topic/played-pim.png" alt="Pim's menu still offering Is it deep?" width="407" height="165" loading="lazy" decoding="async"></a></figure></p>
+</li>
+<li><p>Choose <strong>Goodbye.</strong></p>
+</li>
+</ol>
+<h2 id="rules-worth-knowing"><a class="anchor" href="#rules-worth-knowing" aria-hidden="true" tabindex="-1">#</a>Rules worth knowing</h2>
+<ul>
+<li>A topic cannot have a dispatch block and cannot be started at top level; Playtest&#39;s <strong>▶ Play</strong> is disabled for one (use <strong>From node</strong>, or play a caller).</li>
+<li>An include targets a topic whose start is a Choice; includes do not nest, and the topic may not need roles or params without defaults (an include binds nothing).</li>
+<li>Included options are evaluated in the topic&#39;s own scope, with the including conversation&#39;s partner.</li>
+<li>With <strong>memory: per_partner</strong>, every <code>once</code>, <code>seen</code>, check result and pick in the topic is remembered separately for each partner. See <a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a>.</li>
+</ul>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li>A <strong>topic set</strong> was included in two menus, so its options were written once.</li>
+<li><strong>per_partner</strong> memory kept each character&#39;s <em>once</em> separate.</li>
+<li>A topic with a <strong>role</strong> was called with the role bound to the caller&#39;s partner.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/kinds/scene/"><span>Previous</span>Scene</a><a class="next" href="/arboretum/kinds/bark/"><span>Next</span>Bark</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scene — Arboretum</title>
+<meta name="description" content="The normal conversation — with a declared partner, several entries, and a dispatch block so the game can find it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/" aria-current="page">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Conversation kinds</p>
+<h1>Scene</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#the-finished-scene">The finished scene</a></li><li class="d2"><a href="#a-generic-greeting-first">A generic greeting first</a></li><li class="d2"><a href="#odiles-scene">Odile's scene</a></li><li class="d2"><a href="#ask-what-odile-says">Ask what Odile says</a></li><li class="d2"><a href="#what-a-scene-can-have">What a scene can have</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li></ul></details></nav><div class="fact fact-make"><p class="k">What you will make</p><p>Odile&#39;s greeting as the game would use it: a scene that speaks through <strong>partner</strong> (whoever the conversation is with), has a second entry for a return trip, and registers itself with <strong>dispatch</strong>, so &quot;the player talks to Odile&quot; finds it. A generic greeting for anyone else loses to it, and Playtest shows why.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>The Lantern Ferry project with Odile in it (<a href="/arboretum/patterns/#set-up-the-project">set it up</a> if you are starting here). <a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a> shows the canvas steps used here.</p>
+</div>
+<h2 id="the-finished-scene"><a class="anchor" href="#the-finished-scene" aria-hidden="true" tabindex="-1">#</a>The finished scene</h2>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/kinds/scene/finished.png" aria-label="Open the image full size: Odile's greeting: the conversation strip says SCENE with its partner and dispatch, two entry markers, Lines spoken by partner, a Choice and Ends"><img src="/arboretum/img/kinds/scene/finished.png" alt="Odile's greeting: the conversation strip says SCENE with its partner and dispatch, two entry markers, Lines spoken by partner, a Choice and Ends" width="1220" height="372" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The conversation strip: <strong>SCENE</strong>, the partner type and the dispatch block at a glance.</li><li value="2">The <em>return_trip</em> entry.</li><li value="3">Lines spoken by <strong>partner</strong> — whoever the conversation is with.</li></ol></figure></p>
+<p>A <strong>scene</strong> is the default <a href="/arboretum/reference/glossary/#kind">kind</a>: a conversation the game starts, either by name or by asking dispatch. The other kinds are <a href="/arboretum/kinds/topic/">topics</a>, <a href="/arboretum/kinds/bark/">barks</a> and <a href="/arboretum/kinds/logic/">logic graphs</a>.</p>
+<h2 id="a-generic-greeting-first"><a class="anchor" href="#a-generic-greeting-first" aria-hidden="true" tabindex="-1">#</a>A generic greeting first</h2>
+<ol>
+<li>Create <em>ferry/anyone</em> (title <em>Anyone, greeting</em>), kind <strong>scene</strong>.</li>
+<li>Click empty canvas to show the conversation in the inspector and set <strong>partner</strong> to <strong>ref:Character</strong>. The conversation is now <em>with</em> a Character, and <code>partner</code> may be used in it.</li>
+<li>Give the Line the speaker <strong>partner</strong> and the text <em>Hm? Can I help you?</em> Add an <strong>End</strong>.</li>
+<li>In the inspector, under <strong>DISPATCH</strong>, click <strong>+ dispatch block</strong>. It starts with the tag <strong>talk</strong> and no entity: <em>any</em> Character.</li>
+</ol>
+<h2 id="odiles-scene"><a class="anchor" href="#odiles-scene" aria-hidden="true" tabindex="-1">#</a>Odile&#39;s scene</h2>
+<ol>
+<li>Create <em>ferry/greeting</em> (title <em>Odile’s greeting</em>) and set its <strong>partner</strong> to <strong>ref:Character</strong> too.</li>
+<li>First Line, speaker <strong>partner</strong>: <em>Evening. Crossing tonight?</em> Add a <strong>Choice</strong>: <em>Yes, please.</em> → a Line by <strong>partner</strong>, <em>Then step aboard.</em>, and an <strong>End</strong>; <em>Not yet.</em> → an <strong>End</strong>.</li>
+<li>Click empty canvas, then <strong>Line</strong> in the palette for a Line on its own: speaker <strong>partner</strong>, text <em>Back again? The river missed you.</em> Wire it into the Choice.</li>
+<li>With nothing selected, type <em>return_trip</em> in <strong>new entry name</strong> under <strong>ENTRIES</strong> and click <strong>Add</strong>. A second marker, <strong>▷ return_trip</strong>, appears on the start node; drag it onto the <em>Back again?</em> Line.</li>
+<li>Under <strong>DISPATCH</strong>, click <strong>+ dispatch block</strong>, pick <strong>odile</strong> as its <strong>entity</strong>, and set <strong>priority</strong> to <em>10</em>.</li>
+</ol>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/kinds/scene/conversation-inspector.png" aria-label="Open the image full size: The conversation inspector: partner ref:Character, the return_trip entry, a dispatch block for odile with priority 10"><img src="/arboretum/img/kinds/scene/conversation-inspector.png" alt="The conversation inspector: partner ref:Character, the return_trip entry, a dispatch block for odile with priority 10" width="380" height="629" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>partner</strong>: the type of who the conversation is with. Required to use <code>partner</code>.</li><li value="2">A second <strong>entry</strong>, <em>return_trip</em>, pointing at its own Line.</li><li value="3">The <strong>dispatch</strong> block: offered when the game asks what Odile says…</li><li value="4">…with <strong>priority</strong> 10, so it beats generic greetings.</li></ol></figure></p>
+<h2 id="ask-what-odile-says"><a class="anchor" href="#ask-what-odile-says" aria-hidden="true" tabindex="-1">#</a>Ask what Odile says</h2>
+<ol>
+<li><p>Click <strong>▶ Play</strong>. In Playtest, pick <strong>Odile</strong> under <strong>Talk to</strong>, keep the tag <strong>talk</strong>, and click <strong>Talk</strong>.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/kinds/scene/talk-to.png" aria-label="Open the image full size: Talk to Odile: the dispatch result lists ferry/greeting as chosen (priority 10) and ferry/anyone as matching but beaten, then the scene plays with Odile"><img src="/arboretum/img/kinds/scene/talk-to.png" alt="Talk to Odile: the dispatch result lists ferry/greeting as chosen (priority 10) and ferry/anyone as matching but beaten, then the scene plays with Odile" width="400" height="345" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>Talk to</strong> Odile with the dispatch tag <strong>talk</strong>: what the game asks when the player talks to her.</li><li value="2">The conversation that won, and why.</li><li value="3">The one that lost: lower priority, less specific.</li></ol></figure></p>
+<p>This is the game&#39;s question — <em>the player talked to Odile; what plays?</em> — answered by the format. Both scenes match: <em>ferry/greeting</em> names Odile and has priority 10; <em>ferry/anyone</em> matches any Character at priority 0. The highest priority wins; a tie goes to the more specific entity. The winner plays with Odile as its partner, so <strong>partner</strong> lines are hers.</p>
+</li>
+<li><p>Choose <strong>Yes, please.</strong> to finish.</p>
+</li>
+<li><p>Open the <strong>start point</strong> list at the top of Playtest and pick <strong>▶ entry return_trip</strong>, then click <strong>▶ Play</strong>:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/kinds/scene/entry-start.png" aria-label="Open the image full size: Playtest started at the return_trip entry with Odile as partner"><img src="/arboretum/img/kinds/scene/entry-start.png" alt="Playtest started at the return_trip entry with Odile as partner" width="400" height="303" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">Start the run at any <strong>entry</strong>.</li></ol></figure></p>
+<p>Because the scene declares a partner, Playtest picks one for the run (the <strong>partner</strong> list under the start point).</p>
+</li>
+</ol>
+<h2 id="what-a-scene-can-have"><a class="anchor" href="#what-a-scene-can-have" aria-hidden="true" tabindex="-1">#</a>What a scene can have</h2>
+<ul>
+<li><strong>partner</strong>: the type of who the conversation is with. Required to use <code>partner</code> anywhere in it; dispatch, Calls and Playtest check it.</li>
+<li><strong>entries</strong>: named starting nodes. The game starts at <strong>start</strong> unless it names another; Calls may name one too.</li>
+<li><strong>dispatch</strong>: entity (an id, or nothing for any of the partner&#39;s type), bare tags from the <strong>dispatch</strong> namespace, an optional <strong>when</strong>, and a <strong>priority</strong>. See <a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a>.</li>
+<li><strong>memory</strong>, <strong>interrupt</strong>, roles and params: see <a href="/arboretum/features/many-npcs/">many NPCs</a>, <a href="/arboretum/features/interruptions/">Interruptions</a> and <a href="/arboretum/patterns/call-jump/">Call and Jump</a>.</li>
+</ul>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li>Two scenes declared <strong>partner</strong> and spoke through it.</li>
+<li>A second <strong>entry</strong> gave Odile&#39;s scene another way in.</li>
+<li><strong>Dispatch</strong> chose between the scenes by priority and specificity, and Playtest&#39;s <strong>Talk to</strong> showed the reasoning.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/patterns/player-opened/"><span>Previous</span>Player-opened conversations</a><a class="next" href="/arboretum/kinds/topic/"><span>Next</span>Topic</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>&quot;Commands: telling the game to do things&quot; — Arboretum</title>
+<meta name="description" content="Declare a command with typed arguments, use it in a Do node, choose blocking, non-blocking or at the end, and see how Playtest stands in for the game.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/" aria-current="page">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Features</p>
+<h1>Commands: telling the game to do things</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#what-a-command-is">What a command is</a></li><li class="d2"><a href="#declare-commands">Declare commands</a></li><li class="d2"><a href="#use-them">Use them</a></li><li class="d2"><a href="#play-it">Play it</a></li><li class="d2"><a href="#what-the-game-implements">What the game implements</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li></ul></details></nav><div class="fact fact-learn"><p class="k">What you will learn</p><p>How a conversation asks the game for things it cannot do itself — ring a bell, play an animation, fade the screen. You declare three commands, use them in a Do node, and play them in Playtest, where they are logged as stubs and the blocking one waits for you.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>The Lantern Ferry project with Odile in it (<a href="/arboretum/patterns/#set-up-the-project">set it up</a> if you are starting here).</p>
+</div>
+<h2 id="what-a-command-is"><a class="anchor" href="#what-a-command-is" aria-hidden="true" tabindex="-1">#</a>What a command is</h2>
+<p>BDF owns <em>what happens and in what order</em>; the game owns <em>how it looks and sounds</em>. A <a href="/arboretum/reference/glossary/#command">command</a> is the hook between them: a name and typed arguments, declared once. The conversation says when to run it; the game registers a handler for the name. Commands return nothing — to learn something from the game, read a game-owned variable or call a function.</p>
+<h2 id="declare-commands"><a class="anchor" href="#declare-commands" aria-hidden="true" tabindex="-1">#</a>Declare commands</h2>
+<ol>
+<li>Under <strong>SCHEMA</strong>, click <strong>Commands</strong>, then <strong>+ Command</strong>. Name it <em>ring_bell</em> and click <strong>Add</strong>. No arguments, not blocking.</li>
+<li><strong>+ Command</strong> <em>fade_out</em>. Click <strong>+ arg</strong>, name it <em>seconds</em>, type <strong>float</strong>, click <strong>Apply (rewrites the uses)</strong>, then tick <strong>blocking</strong>.</li>
+<li><strong>+ Command</strong> <em>play_anim</em>. Add two args: <em>actor</em> (<strong>ref:Character</strong>) and <em>clip</em> (<strong>string</strong>), apply, tick <strong>blocking</strong>, and give it a <strong>doc</strong>: <em>Play a one-shot animation and wait for it.</em></li>
+</ol>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/commands/command.png" aria-label="Open the image full size: The play_anim command: arguments actor (ref:Character) and clip (string), blocking ticked, a doc"><img src="/arboretum/img/features/commands/command.png" alt="The play_anim command: arguments actor (ref:Character) and clip (string), blocking ticked, a doc" width="792" height="276" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">Its <strong>arguments</strong>, typed and in order: who, and which clip.</li><li value="2"><strong>blocking</strong>: the dialogue waits until the game says it is done.</li></ol></figure></p>
+<p>Arguments are a list: their order is the order the game receives them in. Renaming or reordering them later rewrites every use.</p>
+<h2 id="use-them"><a class="anchor" href="#use-them" aria-hidden="true" tabindex="-1">#</a>Use them</h2>
+<ol>
+<li><p>Create <em>ferry/casting_off</em> (title <em>Casting off</em>). First Line by <em>odile</em>: <em>Hold tight.</em></p>
+</li>
+<li><p>With the Line selected, add a <strong>Do</strong> node. In the inspector click <strong>+ command</strong> three times and pick, in order, <strong>ring_bell</strong>, <strong>play_anim</strong> and <strong>fade_out</strong>.</p>
+</li>
+<li><p>Fill the arguments — each is an expression: <strong>actor</strong> <code>odile</code>, <strong>clip</strong> <code>&#39;push_off&#39;</code> (a string, in single quotes), <strong>seconds</strong> <code>2.5</code>.</p>
+</li>
+<li><p>Tick <strong>at end (deferred)</strong> on <strong>fade_out</strong>.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/commands/do-commands.png" aria-label="Open the image full size: The Do node's three commands in the inspector: ring_bell, play_anim with its arguments and wait ticked, fade_out with at end ticked"><img src="/arboretum/img/features/commands/do-commands.png" alt="The Do node's three commands in the inspector: ring_bell, play_anim with its arguments and wait ticked, fade_out with at end ticked" width="363" height="441" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>ring_bell</strong>: not blocking — the dialogue goes straight on.</li><li value="2"><strong>play_anim</strong>: blocking, with its arguments as expressions (<code>odile</code>, <code>&#39;push_off&#39;</code>).</li><li value="3"><strong>at end</strong>: queued now, run when the dialogue closes — however it closes.</li></ol></figure></p>
+</li>
+<li><p>Add a Line <em>And we are off.</em> after the Do node, and an <strong>End</strong>.</p>
+</li>
+</ol>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/commands/finished.png" aria-label="Open the image full size: The conversation: Hold tight., the Do node listing its three commands, And we are off., End"><img src="/arboretum/img/features/commands/finished.png" alt="The conversation: Hold tight., the Do node listing its three commands, And we are off., End" width="810" height="113" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The Do node lists its commands; the deferred one is marked.</li></ol></figure></p>
+<div class="table-wrap"><table><thead><tr><th></th><th>when the dialogue reaches it</th><th>use it for</th></tr></thead><tbody><tr><td><strong>not blocking</strong></td><td>delivered to the game; the dialogue goes straight on</td><td>sounds, camera cuts, anything that may overlap the next line</td></tr>
+<tr><td><strong>blocking</strong></td><td>delivered, and the dialogue waits until the game says it is done</td><td>animations the next line must follow, a fade before a scene change</td></tr>
+<tr><td><strong>wait</strong> unticked on a blocking command</td><td>delivered without waiting, this once</td><td>the rare exception</td></tr>
+<tr><td><strong>at end (deferred)</strong></td><td>queued, delivered when the dialogue closes — at its End, or when it is abandoned</td><td>consequences: <em>start combat when this conversation is over</em>, even if the player walks away</td></tr></tbody></table></div>
+<h2 id="play-it"><a class="anchor" href="#play-it" aria-hidden="true" tabindex="-1">#</a>Play it</h2>
+<ol>
+<li><p>Click <strong>▶ Play</strong> and press <strong>Continue</strong> after <em>Hold tight.</em> Playtest has no game, so it stands in for one: <strong>ring_bell</strong> is logged and play goes on; <strong>play_anim</strong> is blocking, so the run waits:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/commands/waiting.png" aria-label="Open the image full size: Playtest waiting for play_anim, with a Done button"><img src="/arboretum/img/features/commands/waiting.png" alt="Playtest waiting for play_anim, with a Done button" width="407" height="97" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The blocking <strong>play_anim</strong> holds the dialogue: the game would play the animation now. <strong>Done</strong> stands in for the game finishing it.</li></ol></figure></p>
+</li>
+<li><p>Click <strong>Done</strong>, as the game would when the animation finished. Continue to the end:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/commands/played.png" aria-label="Open the image full size: The transcript: ring_bell, play_anim with its arguments marked done, the second line, and fade_out marked at end"><img src="/arboretum/img/features/commands/played.png" alt="The transcript: ring_bell, play_anim with its arguments marked done, the second line, and fade_out marked at end" width="391" height="276" loading="lazy" decoding="async"></a></figure></p>
+<p><strong>fade_out</strong> runs last, when the dialogue closes. Tick <strong>Finish commands automatically</strong> at the bottom of Playtest to skip the <strong>Done</strong> clicks.</p>
+</li>
+</ol>
+<h2 id="what-the-game-implements"><a class="anchor" href="#what-the-game-implements" aria-hidden="true" tabindex="-1">#</a>What the game implements</h2>
+<p>The game registers one handler per command name and is handed each command as it runs, with its arguments in declaration order and two flags: whether the dialogue waits for it, and whether it was deferred. For a blocking command it calls back when finished. A command the game has no handler for is logged and skipped: dialogue never hangs on a missing handler. See <a href="/arboretum/features/godot/">Using it in Godot</a>.</p>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li>Three <strong>commands</strong> were declared with typed arguments.</li>
+<li>A <strong>Do</strong> node used them; one was <strong>blocking</strong>, one <strong>deferred</strong> to the end.</li>
+<li>Playtest logged each as a stub and waited on the blocking one until <strong>Done</strong>.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/features/variables/"><span>Previous</span>Variables and conditions</a><a class="next" href="/arboretum/features/playtest/"><span>Next</span>Playtest and scenarios</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

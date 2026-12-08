@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hub and spoke — Arboretum</title>
+<meta name="description" content="A menu you return to, with topics that disappear once asked and a way out that is always open.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/" aria-current="page">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Branching patterns</p>
+<h1>Hub and spoke</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#the-finished-graph">The finished graph</a></li><li class="d2"><a href="#build-it">Build it</a></li><li class="d2"><a href="#play-it">Play it</a></li><li class="d2"><a href="#when-to-use-it">When to use it</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li></ul></details></nav><div class="fact fact-make"><p class="k">What you will make</p><p>A menu of questions for Odile. Each question leads to her answer and back to the menu, and disappears once it has been asked. <em>Nothing more.</em> is always there and ends the conversation.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>The Lantern Ferry project with Odile in it (<a href="/arboretum/patterns/#set-up-the-project">set it up</a> if you are starting here).</p>
+</div>
+<h2 id="the-finished-graph"><a class="anchor" href="#the-finished-graph" aria-hidden="true" tabindex="-1">#</a>The finished graph</h2>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/hub/finished.png" aria-label="Open the image full size: A Choice with three options; two answers lead back to the Choice through short return stubs, the third leads on to an End"><img src="/arboretum/img/patterns/hub/finished.png" alt="A Choice with three options; two answers lead back to the Choice through short return stubs, the third leads on to an End" width="1078" height="353" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The <strong>hub</strong>: a Choice the topics lead back to.</li><li value="2"><strong>returns: 2</strong> — two wires come back to this menu.</li><li value="3">A <strong>return stub</strong>: the wire back to the hub, drawn short so the graph stays readable.</li><li value="4">The way out, always open, so the menu never traps the player.</li></ol></figure></p>
+<p>A <a href="/arboretum/reference/glossary/#hub">hub</a> is not a special node. It is a Choice whose branches lead back to it.</p>
+<h2 id="build-it"><a class="anchor" href="#build-it" aria-hidden="true" tabindex="-1">#</a>Build it</h2>
+<ol>
+<li><p>Create a conversation <em>ferry/questions</em> (title <em>Questions on the water</em>). Give its first Line the speaker <em>odile</em> and the text <em>Ask, if you must. The crossing is long.</em></p>
+</li>
+<li><p>With the Line selected, add a <strong>Choice</strong> from the palette.</p>
+</li>
+<li><p>Double-click its first option and type the three options, pressing <kbd>Tab</kbd> between them: <em>Who are you?</em>, <em>Is the river safe tonight?</em>, <em>Nothing more.</em> Pressing <kbd>Tab</kbd> on the last option adds a new one. Press <kbd>Enter</kbd> after the third.</p>
+</li>
+<li><p>Click the Choice&#39;s header. In the inspector, tick <strong>once</strong> on option 1 and on option 2.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/hub/once.png" aria-label="Open the image full size: The inspector's first two options, each with its once box ticked"><img src="/arboretum/img/patterns/hub/once.png" alt="The inspector's first two options, each with its once box ticked" width="367" height="450" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>once</strong>: the option disappears after it has been picked.</li><li value="2">The second topic is <strong>once</strong> too.</li></ol></figure></p>
+<p>Each <strong>once</strong> option shows a <em>once</em> tag on the canvas.</p>
+</li>
+<li><p>Select each option&#39;s row in turn and add a <strong>Line</strong> from the palette (speaker <em>odile</em>):</p>
+<ul>
+<li><em>Who are you?</em> → <em>Odile. I have rowed this river for thirty years.</em></li>
+<li><em>Is the river safe tonight?</em> → <em>Safe enough, if you keep your hands inside the boat.</em></li>
+<li><em>Nothing more.</em> → <em>Then hush, and watch the lantern.</em>, then an <strong>End</strong> after it.</li>
+</ul>
+</li>
+<li><p>Drag from the output port of each of the first two answers back onto the Choice.</p>
+</li>
+</ol>
+<p>As soon as an answer is wired back, the canvas draws the wire as a short <strong>return stub</strong> labelled with its target, and the Choice shows <strong>returns: 2</strong>. Hover the badge to see the wires in full, or click <strong>Show return wires</strong> in the toolbar:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/hub/toggle.png" aria-label="Open the image full size: The toolbar's centre group with Show return wires highlighted"><img src="/arboretum/img/patterns/hub/toggle.png" alt="The toolbar's centre group with Show return wires highlighted" width="438" height="38" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>Show return wires</strong></li></ol></figure></p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/hub/full-wires.png" aria-label="Open the image full size: The same conversation with the return wires drawn in full, looping back under the nodes"><img src="/arboretum/img/patterns/hub/full-wires.png" alt="The same conversation with the return wires drawn in full, looping back under the nodes" width="1078" height="353" loading="lazy" decoding="async"></a></figure></p>
+<h2 id="play-it"><a class="anchor" href="#play-it" aria-hidden="true" tabindex="-1">#</a>Play it</h2>
+<ol>
+<li><p>Click <strong>▶ Play</strong> and choose <strong>Who are you?</strong> After Odile&#39;s answer, the menu comes back without it:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/hub/played-once.png" aria-label="Open the image full size: Playtest offering only Is the river safe tonight? and Nothing more."><img src="/arboretum/img/patterns/hub/played-once.png" alt="Playtest offering only Is the river safe tonight? and Nothing more." width="407" height="122" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><em>Who are you?</em> is gone: it was <strong>once</strong>, and it has been asked.</li></ol></figure></p>
+</li>
+<li><p>Choose <strong>Is the river safe tonight?</strong>, then <strong>Nothing more.</strong></p>
+</li>
+</ol>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/hub/played.png" aria-label="Open the image full size: The whole run in the transcript"><img src="/arboretum/img/patterns/hub/played.png" alt="The whole run in the transcript" width="391" height="386" loading="lazy" decoding="async"></a></figure></p>
+<h2 id="when-to-use-it"><a class="anchor" href="#when-to-use-it" aria-hidden="true" tabindex="-1">#</a>When to use it</h2>
+<p>Use a hub for questions the player may ask in any order: a shopkeeper, an informant, a companion at camp. It replaces a tree of every possible order with one menu.</p>
+<ul>
+<li><strong>once</strong> is sugar for &quot;not picked yet&quot; — <code>when: not seen(&lt;its uid&gt;)</code> — so a topic you have asked stays gone for the rest of the save.</li>
+<li>Keep one option without a <strong>when</strong> and without <strong>once</strong>. If every option could disappear, the menu could be empty; the editor then requires an <strong>otherwise</strong> (<a href="/arboretum/patterns/gated/">Gated options</a> shows it).</li>
+<li>Topics shared by several characters do not need copying: a menu can include another conversation&#39;s options (<a href="/arboretum/kinds/topic/">Topic</a>).</li>
+</ul>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li>A wire may lead back to an earlier node; a Choice reached again builds its menu again.</li>
+<li><strong>once</strong> removes an option after it is picked.</li>
+<li>Wires back to a menu are drawn as <strong>return stubs</strong>; the toolbar draws them in full on demand. Nothing in the file changes.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/patterns/fork-rejoin/"><span>Previous</span>Fork and rejoin</a><a class="next" href="/arboretum/patterns/gated/"><span>Next</span>Gated options</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

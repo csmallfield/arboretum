@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Logic — Arboretum</title>
+<meta name="description" content="A decision graph with no speech — run by the game from its own systems, and called from a scene.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/" aria-current="page">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Conversation kinds</p>
+<h1>Logic</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#the-finished-graph">The finished graph</a></li><li class="d2"><a href="#build-it">Build it</a></li><li class="d2"><a href="#call-it-from-a-scene">Call it from a scene</a></li><li class="d2"><a href="#play-it">Play it</a></li><li class="d2"><a href="#the-rules-for-logic-graphs">The rules for logic graphs</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li></ul></details></nav><div class="fact fact-make"><p class="k">What you will make</p><p>A small decision — <em>should the ferry sail?</em> — written as a graph that says nothing and returns <em>sail</em> or <em>wait</em>. A scene calls it to decide what Odile says, and the game could run the same graph from its own code.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>The Lantern Ferry project with Odile in it (<a href="/arboretum/patterns/#set-up-the-project">set it up</a> if you are starting here).</p>
+</div>
+<h2 id="the-finished-graph"><a class="anchor" href="#the-finished-graph" aria-hidden="true" tabindex="-1">#</a>The finished graph</h2>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/kinds/logic/finished.png" aria-label="Open the image full size: A logic graph: the strip says LOGIC, a Select on the weather leads to an End with result wait or an End with result sail"><img src="/arboretum/img/kinds/logic/finished.png" alt="A logic graph: the strip says LOGIC, a Select on the weather leads to an End with result wait or an End with result sail" width="960" height="416" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>LOGIC</strong>: a decision graph, no speech.</li><li value="2">A Select on the weather.</li><li value="3">Each End returns a <strong>result</strong>: <em>wait</em> or <em>sail</em>.</li></ol></figure></p>
+<p>A <strong>logic graph</strong> uses only flow nodes — Select, Check, Do, Call, Jump, End — and returns its End&#39;s result. It is how a game&#39;s own systems (an event, a guard deciding to raise the alarm) share the conditions and state the dialogue uses, written in the same editor and checked by the same validator.</p>
+<h2 id="build-it"><a class="anchor" href="#build-it" aria-hidden="true" tabindex="-1">#</a>Build it</h2>
+<ol>
+<li>Under <strong>SCHEMA</strong>: <strong>Enums</strong> ▸ <strong>+ Enum</strong> <em>Weather</em> (<em>calm, fog, storm</em>); <strong>Variables</strong> ▸ <strong>+ Variable</strong> <em>river.weather</em>, type <strong>Weather</strong>, owner <strong>game</strong>.</li>
+<li>Click <strong>+</strong> beside <strong>DIALOGUE</strong>: <em>ferry/should_sail</em>, kind <strong>logic</strong>, title <em>Should the ferry sail?</em> A new logic graph starts with a single End, since a Line is not allowed in one.</li>
+<li>Click empty canvas and add a <strong>Select</strong> from the palette. Drag the <strong>▶ start</strong> marker from the End onto the Select, then select the old End and press <kbd>Delete</kbd>.</li>
+<li>Set the Select&#39;s case 1 <strong>when</strong> to <code>river.weather == Weather.storm</code>.</li>
+<li>Add an <strong>End</strong> after case 1 with the <strong>result</strong> <em>wait</em>, and an <strong>End</strong> after the default case with the <strong>result</strong> <em>sail</em>.</li>
+</ol>
+<h2 id="call-it-from-a-scene"><a class="anchor" href="#call-it-from-a-scene" aria-hidden="true" tabindex="-1">#</a>Call it from a scene</h2>
+<ol>
+<li>Create <em>ferry/at_the_jetty</em> (title <em>At the jetty</em>). First Line by <em>odile</em>: <em>Let me look at the water.</em></li>
+<li>Add a <strong>Call</strong> after it, targeting <em>should_sail</em>.</li>
+<li>Add a <strong>Select</strong> after the Call with case 1 <strong>when</strong> <code>result == &#39;sail&#39;</code>.</li>
+<li>Case 1 → Line <em>Water is kind tonight. We go.</em> and an <strong>End</strong>; default → Line <em>Not in this. We wait for morning.</em> and an <strong>End</strong>.</li>
+</ol>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/kinds/logic/scene.png" aria-label="Open the image full size: The scene: a Line, the Call to ferry/should_sail, a Select on its result, two Lines and two Ends"><img src="/arboretum/img/kinds/logic/scene.png" alt="The scene: a Line, the Call to ferry/should_sail, a Select on its result, two Lines and two Ends" width="1070" height="202" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The scene <strong>calls</strong> the logic graph and branches on its result.</li></ol></figure></p>
+<h2 id="play-it"><a class="anchor" href="#play-it" aria-hidden="true" tabindex="-1">#</a>Play it</h2>
+<ol>
+<li><p>Click <strong>▶ Play</strong>. Before continuing, set <strong>river.weather</strong> to <strong>storm</strong> on the <strong>State</strong> tab, go back to <strong>Dialogue</strong> and play on:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/kinds/logic/played-storm.png" aria-label="Open the image full size: The transcript: the call into ferry/should_sail returns wait, and Odile refuses to sail"><img src="/arboretum/img/kinds/logic/played-storm.png" alt="The transcript: the call into ferry/should_sail returns wait, and Odile refuses to sail" width="391" height="235" loading="lazy" decoding="async"></a></figure></p>
+</li>
+<li><p>Now run the graph the way the game would, on its own. Open the <strong>Tools</strong> tab; under <strong>Run a logic graph</strong>, pick <strong>ferry/should_sail</strong> and click <strong>Run</strong>:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/kinds/logic/tools-run.png" aria-label="Open the image full size: Tools ▸ Run a logic graph: result wait, the path through two nodes"><img src="/arboretum/img/kinds/logic/tools-run.png" alt="Tools ▸ Run a logic graph: result wait, the path through two nodes" width="400" height="153" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>Run</strong>: plays the graph to its End at once and shows its <strong>result</strong>, the path it took and any commands.</li></ol></figure></p>
+<p>It runs to its End at once, in the current state (the storm you set), and shows the result, the path it took (<strong>show path on canvas</strong> highlights it) and the commands it would have run. Commands are returned to the game rather than performed — the game decides what they mean outside a conversation.</p>
+</li>
+</ol>
+<aside class="callout note"><p class="callout-title">Note</p><p>The <strong>Tools</strong> tab works on the current Playtest run, so it needs one: play any conversation first. A logic graph itself cannot be played with <strong>▶ Play</strong> (it is never started like a scene).</p>
+</aside>
+<h2 id="the-rules-for-logic-graphs"><a class="anchor" href="#the-rules-for-logic-graphs" aria-hidden="true" tabindex="-1">#</a>The rules for logic graphs</h2>
+<ul>
+<li>No Line and no Choice (<code>logic.content</code>): a logic graph never speaks or asks.</li>
+<li>A blocking command needs <strong>wait: false</strong> (<code>logic.blocking</code>): nothing waits in a logic graph.</li>
+<li>It is never dispatched and never started; it is <strong>called</strong> (from a dialogue, where its Checks become check steps) or <strong>run</strong> by the game.</li>
+<li>Its Calls and Jumps may only enter other logic graphs.</li>
+<li>Like any conversation it may declare params, roles and a partner.</li>
+</ul>
+<p>For conditions that are a single expression rather than a graph, use a <a href="/arboretum/features/rules/">rule</a>.</p>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li>A <strong>logic</strong> conversation decided with a Select and returned a <strong>result</strong>.</li>
+<li>A scene <strong>called</strong> it and branched on the result.</li>
+<li>Playtest&#39;s <strong>Tools ▸ Run a logic graph</strong> ran it as a game&#39;s own code would.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/kinds/bark/"><span>Previous</span>Bark</a><a class="next" href="/arboretum/features/variables/"><span>Next</span>Variables and conditions</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

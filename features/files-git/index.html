@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Working with files and git — Arboretum</title>
+<meta name="description" content="The project folder, what each file is, canonical formatting, why layout is separate, opening and saving folders, the working copy, and changes made on disk.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/" aria-current="page">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Features</p>
+<h1>Working with files and git</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#the-files-are-the-project">The files are the project</a></li><li class="d2"><a href="#save-into-a-folder-open-a-folder">Save into a folder, open a folder</a></li><li class="d2"><a href="#the-working-copy">The working copy</a></li><li class="d2"><a href="#changes-made-on-disk">Changes made on disk</a></li><li class="d2"><a href="#working-in-git">Working in git</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li></ul></details></nav><div class="fact fact-learn"><p class="k">What you will learn</p><p>What a BDF project is on disk and how the editor keeps it git-friendly: one small file per conversation, written the same way every time, with editor-only data in separate files. You save a project into a folder, change a file &quot;outside&quot; the editor as a <code>git pull</code> would, and see the editor pick it up.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>Chrome or Edge (folder access), and the Lantern Ferry project (<a href="/arboretum/patterns/#set-up-the-project">set it up</a>) with a small conversation in it, such as <em>ferry/boarding</em> from <a href="/arboretum/patterns/linear/">Linear</a>.</p>
+</div>
+<h2 id="the-files-are-the-project"><a class="anchor" href="#the-files-are-the-project" aria-hidden="true" tabindex="-1">#</a>The files are the project</h2>
+<p>There is no database and no hidden state: the source of truth is a folder of JSON files you can read, diff, review and merge.</p>
+<pre class="code" data-lang="text"><code>lantern-ferry/
+  project.json                     name, source locale, locales
+  schema/core.schema.json          declarations: types, enums, variables, functions, commands, check models, tags
+  entities/cast.entities.json      characters and other entities, with their fields
+  rules/ferry.rules.json           rules (once you add one)
+  dialogue/start.conv.json         one conversation per file; its path is its address
+  dialogue/start.layout.json       where its nodes sit on the canvas, notes, backdrops, scenarios
+  dialogue/ferry/boarding.conv.json
+  dialogue/ferry/boarding.layout.json
+  locales/fr/ferry/boarding.strings.json   translations, mirroring dialogue/ (once you add one)</code></pre>
+<ul>
+<li><strong>One conversation per file</strong>, any folder depth: two writers rarely touch the same file.</li>
+<li><strong>Layout is separate.</strong> Dragging nodes around changes only the <code>.layout.json</code>, so a content diff is about content, and a game build ignores layout files entirely.</li>
+<li><strong>Canonical form.</strong> The editor writes every file with a fixed key order, two-space indent, one element per line and a trailing newline. The same content always gives the same bytes, so diffs show real changes only.</li>
+<li><strong>Permanent ids.</strong> Nodes, lines and conversations carry random uids that never change: nothing renumbers when two people add nodes to the same conversation.</li>
+</ul>
+<p>A conversation file starts like this — readable without the editor:</p>
+<pre class="code" data-lang="json"><code>{
+  &quot;format&quot;: &quot;bdf&quot;,
+  &quot;version&quot;: &quot;0.4&quot;,
+  &quot;uid&quot;: &quot;c_…&quot;,
+  &quot;title&quot;: &quot;Boarding the ferry&quot;,
+  &quot;entries&quot;: {
+    &quot;start&quot;: &quot;n_…&quot;
+  },
+  &quot;nodes&quot;: [
+    {
+      &quot;uid&quot;: &quot;n_…&quot;,
+      &quot;type&quot;: &quot;line&quot;,
+      &quot;speaker&quot;: &quot;odile&quot;,
+      &quot;variants&quot;: [
+        {
+          &quot;uid&quot;: &quot;l_…&quot;,
+          &quot;text&quot;: &quot;Step aboard. Mind the gap.&quot;
+        }
+      ],</code></pre>
+<h2 id="save-into-a-folder-open-a-folder"><a class="anchor" href="#save-into-a-folder-open-a-folder" aria-hidden="true" tabindex="-1">#</a>Save into a folder, open a folder</h2>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/files-git/file-menu.png" aria-label="Open the image full size: The File menu: New project…, Open folder…, Save with Ctrl+S, Save all, Open example, Project settings, Line sheet"><img src="/arboretum/img/features/files-git/file-menu.png" alt="The File menu: New project…, Open folder…, Save with Ctrl+S, Save all, Open example, Project settings, Line sheet" width="280" height="241" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>Save</strong> (<kbd>Ctrl</kbd>+<kbd>S</kbd>): writes the changed files. In browser storage it first asks for a folder.</li><li value="2"><strong>Open folder…</strong>: open a project folder from disk.</li></ol></figure></p>
+<ol>
+<li>A new project lives in browser storage. Press <kbd>Ctrl</kbd>+<kbd>S</kbd>, click <strong>Choose folder…</strong> and pick an empty folder (allow editing when the browser asks). Every file is written.</li>
+<li>From then on <strong>Save</strong> writes only the files that changed. <strong>Save all</strong> rewrites every file canonically — useful once after hand-editing files.</li>
+<li><strong>File ▸ Open folder…</strong> opens an existing project folder (a git checkout, for instance). The browser asks for permission once per folder.</li>
+</ol>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/files-git/saved.png" aria-label="Open the image full size: The toolbar after saving: the project name and Saved"><img src="/arboretum/img/features/files-git/saved.png" alt="The toolbar after saving: the project name and Saved" width="577" height="42" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">Saved: every file is on disk.</li></ol></figure></p>
+<h2 id="the-working-copy"><a class="anchor" href="#the-working-copy" aria-hidden="true" tabindex="-1">#</a>The working copy</h2>
+<p>Unsaved work is kept in the browser as you go and restored after a reload or a crash, so closing the tab loses nothing. The toolbar shows how many files are unsaved; leaving with unsaved changes to a folder asks first.</p>
+<h2 id="changes-made-on-disk"><a class="anchor" href="#changes-made-on-disk" aria-hidden="true" tabindex="-1">#</a>Changes made on disk</h2>
+<p>Pull a branch, check out a file or edit one in another program, then come back to the editor. When the window regains focus, the editor checks the folder:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/files-git/reloaded-from-disk.png" aria-label="Open the image full size: The notification Reloaded 1 file changed on disk"><img src="/arboretum/img/features/files-git/reloaded-from-disk.png" alt="The notification Reloaded 1 file changed on disk" width="273" height="95" loading="lazy" decoding="async"></a></figure></p>
+<ul>
+<li>A file you have <strong>not</strong> changed in the editor is reloaded (one undo step).</li>
+<li>A file you <strong>have</strong> changed is reported, and <strong>Save</strong> asks before overwriting it.</li>
+</ul>
+<h2 id="working-in-git"><a class="anchor" href="#working-in-git" aria-hidden="true" tabindex="-1">#</a>Working in git</h2>
+<ul>
+<li>Commit the whole folder, layout files included (they are small, and they keep everyone&#39;s canvas tidy).</li>
+<li>Git-ignore nothing in it; the editor stores no derived files there.</li>
+<li>Merge conflicts are ordinary JSON conflicts in small files. After resolving one by hand, open the folder: the Problems panel reports anything that no longer validates, and <strong>File ▸ Save all</strong> puts the files back in canonical form.</li>
+<li>The format version is in every file (<code>&quot;format&quot;: &quot;bdf&quot;, &quot;version&quot;: &quot;0.4&quot;</code>).</li>
+</ul>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li>The project was saved as plain JSON files, one conversation per file, with layout kept apart.</li>
+<li>A change made on disk was picked up when the window regained focus.</li>
+<li>The working copy survived a reload.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/features/translations/"><span>Previous</span>Translations and the line sheet</a><a class="next" href="/arboretum/features/refactoring/"><span>Next</span>Refactoring and search</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

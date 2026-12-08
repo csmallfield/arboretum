@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rules — Arboretum</title>
+<meta name="description" content="Named, typed expressions shared by dialogue and the game — declared once, tried in the editor, called like functions.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/" aria-current="page">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Features</p>
+<h1>Rules</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#write-the-rules">Write the rules</a></li><li class="d2"><a href="#use-them-in-a-conversation">Use them in a conversation</a></li><li class="d2"><a href="#play-it-and-ask-as-the-game-would">Play it, and ask as the game would</a></li><li class="d2"><a href="#when-to-use-a-rule">When to use a rule</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li></ul></details></nav><div class="fact fact-learn"><p class="k">What you will learn</p><p>How to write a condition or a calculation once and use it everywhere: in conversations and in the game&#39;s own code. You write two rules — <em>is it safe to sail?</em> and <em>what is the fare?</em> — try them in the rules document, use them in a Line, and evaluate one from Playtest as the game would.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>The Lantern Ferry project with Odile in it (<a href="/arboretum/patterns/#set-up-the-project">set it up</a> if you are starting here). Declare an enum <em>Weather</em> (<em>calm, fog, storm</em>), a game-owned variable <em>river.weather</em> of type <strong>Weather</strong>, and a dialogue-owned <strong>int</strong> <em>ferry.trips</em> (<a href="/arboretum/features/variables/">Variables and conditions</a> shows how).</p>
+</div>
+<h2 id="write-the-rules"><a class="anchor" href="#write-the-rules" aria-hidden="true" tabindex="-1">#</a>Write the rules</h2>
+<ol>
+<li>Click <strong>⧉</strong> on the <strong>RULES</strong> line of the project tree. The rules document opens.</li>
+<li>Click <strong>+ Rule</strong>. Name <em>ferry.safe</em>, returns <strong>bool</strong>, and — since there is no rules file yet — type <em>ferry</em> as the <strong>new file name</strong>. Click <strong>Add</strong>.</li>
+<li>In <strong>expression</strong> type <code>river.weather != Weather.storm</code>.</li>
+<li>Click <strong>+ Rule</strong> again: <em>ferry.fare</em>, returns <strong>int</strong>. Under <strong>PARAMS</strong>, click <strong>+ param</strong>, name it <em>trips</em>, type <strong>int</strong>, and click <strong>Apply</strong>. Its expression: <code>trips &gt;= 5 ? 1 : 2</code> — one coin for regulars.</li>
+<li>Under <strong>TRY IT</strong>, type <em>7</em> for <strong>trips</strong> and click <strong>Evaluate</strong>:</li>
+</ol>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/rules/rule.png" aria-label="Open the image full size: The ferry.fare rule: param trips int, returns int, expression trips &gt;= 5 ? 1 : 2, and try it = 1 against the defaults"><img src="/arboretum/img/features/rules/rule.png" alt="The ferry.fare rule: param trips int, returns int, expression trips &gt;= 5 ? 1 : 2, and try it = 1 against the defaults" width="788" height="452" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">A typed <strong>param</strong>, <em>trips</em>: callers pass it, like a function argument.</li><li value="2">The expression, checked against <strong>returns</strong>.</li><li value="3"><strong>try it</strong>: evaluated with <em>trips = 7</em> against the defaults (or the running Playtest).</li></ol></figure></p>
+<p>A <a href="/arboretum/reference/glossary/#rule">rule</a> is a named expression with typed params and a return type, stored in <code>rules/*.rules.json</code>. It sees the schema&#39;s variables and entities and its own params — nothing of any one conversation (no <code>partner</code>, no roles), which is what lets the game use it too. A rule may call other rules, but not itself.</p>
+<h2 id="use-them-in-a-conversation"><a class="anchor" href="#use-them-in-a-conversation" aria-hidden="true" tabindex="-1">#</a>Use them in a conversation</h2>
+<ol>
+<li>Create <em>ferry/fare_board</em> (title <em>The fare board</em>). Its Line, by <em>odile</em>: <em>That will be {ferry.fare(ferry.trips)} coins tonight.</em></li>
+<li>Set the node&#39;s <strong>when</strong> to <code>ferry.safe()</code>, and add an <strong>End</strong>.</li>
+</ol>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/rules/used.png" aria-label="Open the image full size: The Line: text with ferry.fare(ferry.trips), gated by when ferry.safe()"><img src="/arboretum/img/features/rules/used.png" alt="The Line: text with ferry.fare(ferry.trips), gated by when ferry.safe()" width="667" height="186" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The rules called like functions: <code>ferry.safe()</code> gates the Line, <code>ferry.fare(ferry.trips)</code> fills its text.</li></ol></figure></p>
+<p>Rules are called like functions, with their params in order. Change the fare once in the rule and every conversation (and the game) follows.</p>
+<h2 id="play-it-and-ask-as-the-game-would"><a class="anchor" href="#play-it-and-ask-as-the-game-would" aria-hidden="true" tabindex="-1">#</a>Play it, and ask as the game would</h2>
+<ol>
+<li><p>Click <strong>▶ Play</strong>:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/rules/played.png" aria-label="Open the image full size: The transcript: That will be 2 coins tonight."><img src="/arboretum/img/features/rules/played.png" alt="The transcript: That will be 2 coins tonight." width="391" height="101" loading="lazy" decoding="async"></a></figure></p>
+</li>
+<li><p>On the <strong>State</strong> tab set <strong>river.weather</strong> to <strong>storm</strong>. Then on the <strong>Tools</strong> tab, pick <strong>ferry.safe</strong> under <strong>Evaluate a rule</strong> and click <strong>Evaluate</strong>:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/features/rules/tools-evaluate.png" aria-label="Open the image full size: Evaluate a rule: ferry.safe = false"><img src="/arboretum/img/features/rules/tools-evaluate.png" alt="Evaluate a rule: ferry.safe = false" width="400" height="98" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>Evaluate</strong>: what the game’s own systems would get — <code>false</code> in the storm set on the State tab.</li></ol></figure></p>
+<p>That is the call a game&#39;s systems make — an event deciding whether the ferry runs, a vendor computing a price — against the same state the dialogue sees.</p>
+</li>
+</ol>
+<h2 id="when-to-use-a-rule"><a class="anchor" href="#when-to-use-a-rule" aria-hidden="true" tabindex="-1">#</a>When to use a rule</h2>
+<ul>
+<li>A condition used in more than one place (<em>the raid has started</em>, <em>the player is trusted</em>).</li>
+<li>A value computed the same way everywhere (a price, a bonus).</li>
+<li>Logic the game must agree with the dialogue on.</li>
+</ul>
+<p>For a decision with several steps, use a <a href="/arboretum/kinds/logic/">logic graph</a> instead.</p>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li>Two <strong>rules</strong> were declared, one with a param, and tried in the rules document.</li>
+<li>A Line called them for its gate and its text.</li>
+<li>Playtest&#39;s <strong>Tools ▸ Evaluate a rule</strong> evaluated one as a game would.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/features/interruptions/"><span>Previous</span>Interruptions</a><a class="next" href="/arboretum/features/translations/"><span>Next</span>Translations and the line sheet</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

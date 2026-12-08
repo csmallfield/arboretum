@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gated options — Arboretum</title>
+<meta name="description" content="Options that are hidden or shown locked until a condition holds, an option that costs something, and the otherwise every gated menu needs.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/" aria-current="page">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Branching patterns</p>
+<h1>Gated options</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#the-finished-graph">The finished graph</a></li><li class="d2"><a href="#declare-what-the-options-test">Declare what the options test</a></li><li class="d2"><a href="#build-the-menu">Build the menu</a></li><li class="d2"><a href="#gate-the-options">Gate the options</a></li><li class="d2"><a href="#play-it">Play it</a></li><li class="d2"><a href="#when-to-use-it">When to use it</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li></ul></details></nav><div class="fact fact-make"><p class="k">What you will make</p><p>Odile&#39;s fare. Paying is offered only if you have two coins — shown locked when you do not — and it takes them. A token option stays hidden unless you have a token. A third option appears only when you cannot pay. Because every option is gated, the menu also gets an <strong>otherwise</strong>.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>The Lantern Ferry project with Odile in it (<a href="/arboretum/patterns/#set-up-the-project">set it up</a> if you are starting here).</p>
+</div>
+<h2 id="the-finished-graph"><a class="anchor" href="#the-finished-graph" aria-hidden="true" tabindex="-1">#</a>The finished graph</h2>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/gated/finished.png" aria-label="Open the image full size: The Choice with three gated options — the first tagged when, lock and do — each leading to a reply and an End, and a dashed otherwise wire to a fourth End"><img src="/arboretum/img/patterns/gated/finished.png" alt="The Choice with three gated options — the first tagged when, lock and do — each leading to a reply and an End, and a dashed otherwise wire to a fourth End" width="1074" height="457" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">Gated and <strong>locked</strong>: the canvas shows <strong>when</strong> and <strong>lock</strong> on the row.</li><li value="2">Gated and hidden.</li><li value="3"><strong>otherwise</strong>: taken when no option is open.</li></ol></figure></p>
+<h2 id="declare-what-the-options-test"><a class="anchor" href="#declare-what-the-options-test" aria-hidden="true" tabindex="-1">#</a>Declare what the options test</h2>
+<p>Conditions may only name things that are declared. You need two <a href="/arboretum/reference/glossary/#variable">variables</a>.</p>
+<ol>
+<li><p>In the project tree, under <strong>SCHEMA</strong>, click <strong>Variables</strong>. The variables document opens in the centre.</p>
+</li>
+<li><p>Click <strong>+ Variable</strong>. Name it <em>coins</em>, type <strong>int</strong>, owner <strong>game</strong>, and click <strong>Add</strong>.</p>
+</li>
+<li><p>In the form on the right, set <strong>access</strong> to <strong>read_write</strong>.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/gated/variable-coins.png" aria-label="Open the image full size: The coins variable's form: owner game, access read_write"><img src="/arboretum/img/patterns/gated/variable-coins.png" alt="The coins variable's form: owner game, access read_write" width="792" height="230" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>owner: game</strong> — the game keeps the value; dialogue asks for it.</li><li value="2"><strong>access: read_write</strong> — dialogue may change it (spend coins).</li></ol></figure></p>
+<p>The game keeps the player&#39;s coins; dialogue reads them through the game and, with <strong>read_write</strong>, may change them. In Playtest there is no game, so the <strong>mock</strong> value (0) stands in.</p>
+</li>
+<li><p>Click <strong>+ Variable</strong> again: <em>ferry.has_token</em>, type <strong>bool</strong>, owner <strong>dialogue</strong>. Dialogue keeps this one itself, starting at <strong>false</strong>.</p>
+</li>
+<li><p>Click the conversation&#39;s tab (left of the document tabs) to go back to the canvas.</p>
+</li>
+</ol>
+<h2 id="build-the-menu"><a class="anchor" href="#build-the-menu" aria-hidden="true" tabindex="-1">#</a>Build the menu</h2>
+<ol>
+<li>Create a conversation <em>ferry/gate</em> (title <em>At the gate</em>). First Line, speaker <em>odile</em>: <em>Two coins to cross. No coins, no crossing.</em></li>
+<li>Add a <strong>Choice</strong> after it with three options: <em>Here, two coins.</em>, <em>I have a ferryman’s token.</em>, <em>Could I cross for a story?</em></li>
+<li>Give each option a reply Line (speaker <em>odile</em>) and an <strong>End</strong> after the reply: <em>Two coins. Climb in.</em>, <em>A token. Free passage, then.</em>, <em>A story, then. Make it a long one.</em></li>
+</ol>
+<h2 id="gate-the-options"><a class="anchor" href="#gate-the-options" aria-hidden="true" tabindex="-1">#</a>Gate the options</h2>
+<p>Select the Choice. In the inspector, each option has its own <strong>when</strong>.</p>
+<ol>
+<li><p>Option 1: type <code>coins &gt;= 2</code> in its <strong>when</strong>. A second field appears below it; set it to <strong>show locked</strong>.</p>
+</li>
+<li><p>Still on option 1, open <strong>do (0)</strong> and click <strong>+ set</strong>. Pick <strong>coins</strong> as the variable, the operator <strong>-=</strong>, and type <code>2</code> as the value.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/gated/option-gated.png" aria-label="Open the image full size: Option 1 in the inspector: its when, show locked, and a set action taking two coins"><img src="/arboretum/img/patterns/gated/option-gated.png" alt="Option 1 in the inspector: its when, show locked, and a set action taking two coins" width="363" height="454" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>when</strong>: offered only while this is true.</li><li value="2"><strong>show locked</strong>: offered but not selectable while the condition is false. The default leaves the option out.</li><li value="3">The option’s <strong>do</strong>: picking it takes two coins.</li></ol></figure></p>
+</li>
+<li><p>Option 2: <strong>when</strong> <code>ferry.has_token</code>. Leave the second field on <strong>hide when unavailable</strong>.</p>
+</li>
+<li><p>Option 3: <strong>when</strong> <code>coins &lt; 2</code>.</p>
+</li>
+</ol>
+<p>Now every option has a condition, and the inspector reports an error at the top: if all three were false, the menu would be empty and the player stuck.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/gated/soft-lock.png" aria-label="Open the image full size: The flow.soft_lock error in the inspector with its Add an otherwise that ends button"><img src="/arboretum/img/patterns/gated/soft-lock.png" alt="The flow.soft_lock error in the inspector with its Add an otherwise that ends button" width="363" height="98" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The quick fix: an <strong>otherwise</strong> that ends.</li></ol></figure></p>
+<ol start="5">
+<li>Click <strong>Add an otherwise that ends</strong>. The Choice gets an <a href="/arboretum/reference/glossary/#otherwise">otherwise</a> output wired to a new End, and the error is gone.</li>
+</ol>
+<h2 id="play-it"><a class="anchor" href="#play-it" aria-hidden="true" tabindex="-1">#</a>Play it</h2>
+<ol>
+<li><p>Click <strong>▶ Play</strong> and continue past the first line. With 0 coins the paid option is there but locked, and the token option is hidden:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/gated/played-locked.png" aria-label="Open the image full size: Playtest showing Here, two coins. locked and Could I cross for a story? open"><img src="/arboretum/img/patterns/gated/played-locked.png" alt="Playtest showing Here, two coins. locked and Could I cross for a story? open" width="407" height="122" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">No coins: the paid option is shown <strong>locked</strong>. The token option is hidden.</li></ol></figure></p>
+</li>
+<li><p>Choose <strong>Could I cross for a story?</strong> to finish the run.</p>
+</li>
+<li><p>Click <strong>↻ Restart</strong>. Before continuing, open Playtest&#39;s <strong>State</strong> tab and set <strong>coins</strong> to <em>5</em> under <strong>Game-owned variables (mock host)</strong>:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/gated/state-coins.png" aria-label="Open the image full size: The State tab with coins set to 5"><img src="/arboretum/img/patterns/gated/state-coins.png" alt="The State tab with coins set to 5" width="391" height="70" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The <strong>coins</strong> the game would supply, set to 5 for this run.</li></ol></figure></p>
+</li>
+<li><p>Back on the <strong>Dialogue</strong> tab, continue. Now only the paid option is offered — the story option needed fewer than two coins:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/gated/played-paid.png" aria-label="Open the image full size: Playtest offering only Here, two coins."><img src="/arboretum/img/patterns/gated/played-paid.png" alt="Playtest offering only Here, two coins." width="407" height="80" loading="lazy" decoding="async"></a></figure></p>
+</li>
+<li><p>Choose it. Open the <strong>State</strong> tab again: <strong>coins</strong> is now 3.</p>
+</li>
+</ol>
+<h2 id="when-to-use-it"><a class="anchor" href="#when-to-use-it" aria-hidden="true" tabindex="-1">#</a>When to use it</h2>
+<ul>
+<li><strong>show locked</strong> tells the player an option exists and what it needs — good for skill and money options (<em>[Strength 6]</em>). <strong>hide</strong> keeps the menu clean for options the player should not know about yet.</li>
+<li>An option&#39;s <strong>do</strong> runs only when it is picked, so a price is paid exactly once.</li>
+<li>Gating several options on one fact, as here, replaces a separate branch per situation.</li>
+<li><strong>otherwise</strong> is the safety net. The editor requires it unless at least one option has no <strong>when</strong> and no <strong>once</strong>.</li>
+</ul>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li>A condition can only name declared things; you declared one game-owned and one dialogue-owned variable.</li>
+<li>An option&#39;s <strong>when</strong> hides it, or shows it locked, while false.</li>
+<li>An option&#39;s <strong>do</strong> changes state when it is picked.</li>
+<li>A menu that could be empty needs an <strong>otherwise</strong>; the quick fix adds one.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/patterns/hub/"><span>Previous</span>Hub and spoke</a><a class="next" href="/arboretum/patterns/remembering/"><span>Next</span>Remembering</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

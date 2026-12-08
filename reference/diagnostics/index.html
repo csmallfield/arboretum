@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnostics — Arboretum</title>
+<meta name="description" content="Every problem the editor can report, with its severity, what it means, and the quick fix when there is one — generated from the library's catalog.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/" aria-current="page">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Reference</p>
+<h1>Diagnostics</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d3"><a href="#json">json</a></li><li class="d3"><a href="#file">file</a></li><li class="d3"><a href="#format">format</a></li><li class="d3"><a href="#struct">struct</a></li><li class="d3"><a href="#uid">uid</a></li><li class="d3"><a href="#entry">entry</a></li><li class="d3"><a href="#decl">decl</a></li><li class="d3"><a href="#name">name</a></li><li class="d3"><a href="#enum">enum</a></li><li class="d3"><a href="#ref">ref</a></li><li class="d3"><a href="#entity">entity</a></li><li class="d3"><a href="#type">type</a></li><li class="d3"><a href="#literal">literal</a></li><li class="d3"><a href="#expr">expr</a></li><li class="d3"><a href="#binding">binding</a></li><li class="d3"><a href="#check">check</a></li><li class="d3"><a href="#action">action</a></li><li class="d3"><a href="#include">include</a></li><li class="d3"><a href="#partner">partner</a></li><li class="d3"><a href="#dispatch">dispatch</a></li><li class="d3"><a href="#logic">logic</a></li><li class="d3"><a href="#memory">memory</a></li><li class="d3"><a href="#flow">flow</a></li><li class="d3"><a href="#option">option</a></li><li class="d3"><a href="#text">text</a></li><li class="d3"><a href="#interrupt">interrupt</a></li><li class="d3"><a href="#rule">rule</a></li><li class="d3"><a href="#tag">tag</a></li><li class="d3"><a href="#layout">layout</a></li><li class="d3"><a href="#locale">locale</a></li><li class="d3"><a href="#scenario">scenario</a></li></ul></details></nav><p>The editor checks the whole project as you type. Each problem has a stable <strong>code</strong>, a <strong>severity</strong> and a message; the Problems panel lists them all, the status line counts them, and a node with a problem shows a badge. <strong>Errors</strong> stop the project from being built (Playtest says which); <strong>warnings</strong> are probably mistakes; <strong>info</strong> is advice.</p>
+<p>Where a fix is obvious, the editor offers it as a button — in the Problems panel and in the inspector. The quick fixes below are the labels the editor shows, found by opening the library&#39;s broken example project for each code.</p>
+<p>This table is generated from the library&#39;s catalog when the site is built, so it always matches the editor. 93 codes: 73 errors, 16 warnings, 4 info.</p>
+<h3 id="json"><a class="anchor" href="#json" aria-hidden="true" tabindex="-1">#</a>json</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="json-duplicate_key"><td><code>json.duplicate_key</code></td><td><span class="sev sev-error">error</span></td><td>An object names the same key twice; all but the last are lost.</td><td>—</td></tr>
+<tr id="json-syntax"><td><code>json.syntax</code></td><td><span class="sev sev-error">error</span></td><td>The file is not valid JSON.</td><td>—</td></tr>
+</tbody></table></div><h3 id="file"><a class="anchor" href="#file" aria-hidden="true" tabindex="-1">#</a>file</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="file-missing_project"><td><code>file.missing_project</code></td><td><span class="sev sev-error">error</span></td><td>The project has no project.json at its root.</td><td>—</td></tr>
+<tr id="file-misplaced"><td><code>file.misplaced</code></td><td><span class="sev sev-warning">warning</span></td><td>A BDF file sits outside the folder its kind belongs in, so it is not loaded.</td><td>—</td></tr>
+<tr id="file-orphan_layout"><td><code>file.orphan_layout</code></td><td><span class="sev sev-warning">warning</span></td><td>A layout file has no sibling conversation file.</td><td>—</td></tr>
+</tbody></table></div><h3 id="format"><a class="anchor" href="#format" aria-hidden="true" tabindex="-1">#</a>format</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="format-version"><td><code>format.version</code></td><td><span class="sev sev-error">error</span></td><td>A file does not declare &quot;format&quot;: &quot;bdf&quot; and &quot;version&quot;: &quot;0.4&quot;.</td><td>—</td></tr>
+<tr id="format-not_canonical"><td><code>format.not_canonical</code></td><td><span class="sev sev-info">info</span></td><td>A file is valid but not in canonical form; formatting it would change its bytes.</td><td><strong>Reformat the file</strong></td></tr>
+</tbody></table></div><h3 id="struct"><a class="anchor" href="#struct" aria-hidden="true" tabindex="-1">#</a>struct</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="struct-empty_collection"><td><code>struct.empty_collection</code></td><td><span class="sev sev-error">error</span></td><td>A collection that must have at least one element is empty.</td><td>—</td></tr>
+<tr id="struct-misplaced_member"><td><code>struct.misplaced_member</code></td><td><span class="sev sev-error">error</span></td><td>A member is valid on this object kind but not in this combination.</td><td>—</td></tr>
+<tr id="struct-missing_member"><td><code>struct.missing_member</code></td><td><span class="sev sev-error">error</span></td><td>A required member is absent.</td><td>—</td></tr>
+<tr id="struct-unknown_member"><td><code>struct.unknown_member</code></td><td><span class="sev sev-error">error</span></td><td>A member is not part of this object kind.</td><td><strong>Remove &quot;…&quot;</strong></td></tr>
+<tr id="struct-unknown_node_type"><td><code>struct.unknown_node_type</code></td><td><span class="sev sev-error">error</span></td><td>A node has a type that is not one of the eight node types.</td><td>—</td></tr>
+<tr id="struct-wrong_type"><td><code>struct.wrong_type</code></td><td><span class="sev sev-error">error</span></td><td>A member has the wrong JSON type or a value outside its allowed set.</td><td>—</td></tr>
+</tbody></table></div><h3 id="uid"><a class="anchor" href="#uid" aria-hidden="true" tabindex="-1">#</a>uid</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="uid-bad_format"><td><code>uid.bad_format</code></td><td><span class="sev sev-error">error</span></td><td>A uid does not have the right prefix and 10 Crockford base32 characters.</td><td>—</td></tr>
+<tr id="uid-duplicate"><td><code>uid.duplicate</code></td><td><span class="sev sev-error">error</span></td><td>A uid is used more than once in the project.</td><td><strong>Give this one a fresh uid</strong></td></tr>
+</tbody></table></div><h3 id="entry"><a class="anchor" href="#entry" aria-hidden="true" tabindex="-1">#</a>entry</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="entry-missing_start"><td><code>entry.missing_start</code></td><td><span class="sev sev-error">error</span></td><td>A conversation has no &quot;start&quot; entry.</td><td>—</td></tr>
+</tbody></table></div><h3 id="decl"><a class="anchor" href="#decl" aria-hidden="true" tabindex="-1">#</a>decl</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="decl-bad_name"><td><code>decl.bad_name</code></td><td><span class="sev sev-error">error</span></td><td>A declared name is not a valid identifier (or dotted identifier, for variables).</td><td>—</td></tr>
+<tr id="decl-duplicate"><td><code>decl.duplicate</code></td><td><span class="sev sev-error">error</span></td><td>A name is declared twice (across schema or entities files, or within one list).</td><td>—</td></tr>
+</tbody></table></div><h3 id="name"><a class="anchor" href="#name" aria-hidden="true" tabindex="-1">#</a>name</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="name-ambiguous"><td><code>name.ambiguous</code></td><td><span class="sev sev-error">error</span></td><td>Two declarations make the same name resolvable in two ways.</td><td>—</td></tr>
+<tr id="name-reserved"><td><code>name.reserved</code></td><td><span class="sev sev-error">error</span></td><td>A declaration uses a reserved name (pc, partner, result, or a builtin function).</td><td>—</td></tr>
+<tr id="name-unknown"><td><code>name.unknown</code></td><td><span class="sev sev-error">error</span></td><td>A name in an expression, text or set target does not resolve.</td><td>—</td></tr>
+</tbody></table></div><h3 id="enum"><a class="anchor" href="#enum" aria-hidden="true" tabindex="-1">#</a>enum</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="enum-unknown_member"><td><code>enum.unknown_member</code></td><td><span class="sev sev-error">error</span></td><td>A value names a member its enum does not have.</td><td>—</td></tr>
+</tbody></table></div><h3 id="ref"><a class="anchor" href="#ref" aria-hidden="true" tabindex="-1">#</a>ref</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="ref-not_a_speaker"><td><code>ref.not_a_speaker</code></td><td><span class="sev sev-error">error</span></td><td>A Line speaker resolves to an entity whose entity type cannot speak.</td><td>—</td></tr>
+<tr id="ref-unknown_check_model"><td><code>ref.unknown_check_model</code></td><td><span class="sev sev-error">error</span></td><td>A Check names a model the schema does not declare.</td><td>—</td></tr>
+<tr id="ref-unknown_command"><td><code>ref.unknown_command</code></td><td><span class="sev sev-error">error</span></td><td>An action runs a command the schema does not declare.</td><td>—</td></tr>
+<tr id="ref-unknown_conversation"><td><code>ref.unknown_conversation</code></td><td><span class="sev sev-error">error</span></td><td>A call, jump or include target is not a conversation address.</td><td>—</td></tr>
+<tr id="ref-unknown_entity"><td><code>ref.unknown_entity</code></td><td><span class="sev sev-error">error</span></td><td>A dispatch entity, scenario role or ref value is not an entity id (or entity type, for dispatch).</td><td>—</td></tr>
+<tr id="ref-unknown_entry"><td><code>ref.unknown_entry</code></td><td><span class="sev sev-error">error</span></td><td>A call or jump names an entry its target does not declare.</td><td>—</td></tr>
+<tr id="ref-unknown_function"><td><code>ref.unknown_function</code></td><td><span class="sev sev-error">error</span></td><td>An expression calls a function that is neither declared nor builtin.</td><td>—</td></tr>
+<tr id="ref-unknown_node"><td><code>ref.unknown_node</code></td><td><span class="sev sev-error">error</span></td><td>A node reference does not resolve within the conversation.</td><td>—</td></tr>
+<tr id="ref-unknown_speaker"><td><code>ref.unknown_speaker</code></td><td><span class="sev sev-error">error</span></td><td>A Line speaker is not an entity id, a role, partner or pc.</td><td>—</td></tr>
+<tr id="ref-unknown_type"><td><code>ref.unknown_type</code></td><td><span class="sev sev-error">error</span></td><td>A type name is not bool, int, float, string, a declared enum, or ref:&lt;declared entity type&gt;.</td><td>—</td></tr>
+<tr id="ref-unknown_uid"><td><code>ref.unknown_uid</code></td><td><span class="sev sev-error">error</span></td><td>seen()/count() or a scenario names a line or node uid that does not exist.</td><td>—</td></tr>
+</tbody></table></div><h3 id="entity"><a class="anchor" href="#entity" aria-hidden="true" tabindex="-1">#</a>entity</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="entity-bad_id"><td><code>entity.bad_id</code></td><td><span class="sev sev-error">error</span></td><td>An authored entity id contains &quot;:&quot;, which is reserved for entities registered at runtime; or an entity a scenario registers has an id without one.</td><td>—</td></tr>
+<tr id="entity-player_count"><td><code>entity.player_count</code></td><td><span class="sev sev-error">error</span></td><td>Exactly one entity must be flagged as the player.</td><td>—</td></tr>
+<tr id="entity-unknown_variable"><td><code>entity.unknown_variable</code></td><td><span class="sev sev-error">error</span></td><td>An entity overrides a variable its entity type does not declare per entity.</td><td>—</td></tr>
+</tbody></table></div><h3 id="type"><a class="anchor" href="#type" aria-hidden="true" tabindex="-1">#</a>type</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="type-arity"><td><code>type.arity</code></td><td><span class="sev sev-error">error</span></td><td>A function is called with the wrong number of arguments.</td><td>—</td></tr>
+<tr id="type-bad_operator"><td><code>type.bad_operator</code></td><td><span class="sev sev-error">error</span></td><td>A set operator is not valid for the target type.</td><td>—</td></tr>
+<tr id="type-mismatch"><td><code>type.mismatch</code></td><td><span class="sev sev-error">error</span></td><td>A value or expression has a type that does not fit where it is used.</td><td>—</td></tr>
+<tr id="type-not_bool"><td><code>type.not_bool</code></td><td><span class="sev sev-error">error</span></td><td>A when, dispatch when or check-model condition is not bool.</td><td>—</td></tr>
+<tr id="type-not_writable"><td><code>type.not_writable</code></td><td><span class="sev sev-error">error</span></td><td>A set target is read-only (game variable with read access, entity field, param, result).</td><td>—</td></tr>
+<tr id="type-unordered_compare"><td><code>type.unordered_compare</code></td><td><span class="sev sev-error">error</span></td><td>&lt; &lt;= &gt; &gt;= used on something other than numbers or an ordered enum.</td><td>—</td></tr>
+</tbody></table></div><h3 id="literal"><a class="anchor" href="#literal" aria-hidden="true" tabindex="-1">#</a>literal</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="literal-out_of_range"><td><code>literal.out_of_range</code></td><td><span class="sev sev-error">error</span></td><td>An int literal (in an expression, a JSON value or an integer member) is outside ±(2^53 − 1), or a number literal is not finite.</td><td>—</td></tr>
+</tbody></table></div><h3 id="expr"><a class="anchor" href="#expr" aria-hidden="true" tabindex="-1">#</a>expr</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="expr-assignment"><td><code>expr.assignment</code></td><td><span class="sev sev-error">error</span></td><td>An expression contains an assignment operator; assignments belong in set actions.</td><td>—</td></tr>
+<tr id="expr-syntax"><td><code>expr.syntax</code></td><td><span class="sev sev-error">error</span></td><td>An expression does not parse.</td><td>—</td></tr>
+</tbody></table></div><h3 id="binding"><a class="anchor" href="#binding" aria-hidden="true" tabindex="-1">#</a>binding</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="binding-missing"><td><code>binding.missing</code></td><td><span class="sev sev-error">error</span></td><td>A required command argument, call parameter or role, or entity field is not given.</td><td>—</td></tr>
+<tr id="binding-unknown"><td><code>binding.unknown</code></td><td><span class="sev sev-error">error</span></td><td>A command argument, call argument, entity field or scenario role is not declared.</td><td>—</td></tr>
+</tbody></table></div><h3 id="check"><a class="anchor" href="#check" aria-hidden="true" tabindex="-1">#</a>check</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="check-bad_roll"><td><code>check.bad_roll</code></td><td><span class="sev sev-error">error</span></td><td>A check model's roll is not dice notation like 1d20 or 2d6+1.</td><td>—</td></tr>
+<tr id="check-outcomes_mismatch"><td><code>check.outcomes_mismatch</code></td><td><span class="sev sev-error">error</span></td><td>A Check node's outcomes are not exactly its model's outcomes.</td><td>—</td></tr>
+<tr id="check-unknown_outcome"><td><code>check.unknown_outcome</code></td><td><span class="sev sev-error">error</span></td><td>A check model's auto, pass or fail names an outcome it does not list.</td><td>—</td></tr>
+</tbody></table></div><h3 id="action"><a class="anchor" href="#action" aria-hidden="true" tabindex="-1">#</a>action</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="action-kind"><td><code>action.kind</code></td><td><span class="sev sev-error">error</span></td><td>An action must have exactly one of set or cmd.</td><td>—</td></tr>
+<tr id="action-wait_ignored"><td><code>action.wait_ignored</code></td><td><span class="sev sev-warning">warning</span></td><td>wait is given on a command that is not blocking, so it has no effect.</td><td><strong>Remove &quot;…&quot;</strong></td></tr>
+</tbody></table></div><h3 id="include"><a class="anchor" href="#include" aria-hidden="true" tabindex="-1">#</a>include</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="include-nested"><td><code>include.nested</code></td><td><span class="sev sev-error">error</span></td><td>An included Choice itself contains include rows.</td><td>—</td></tr>
+<tr id="include-not_choice"><td><code>include.not_choice</code></td><td><span class="sev sev-error">error</span></td><td>An include target's start entry is not a Choice node.</td><td>—</td></tr>
+<tr id="include-not_topic"><td><code>include.not_topic</code></td><td><span class="sev sev-error">error</span></td><td>An include targets a conversation that is not of kind topic.</td><td>—</td></tr>
+<tr id="include-unbindable"><td><code>include.unbindable</code></td><td><span class="sev sev-error">error</span></td><td>An include target has roles or required params, which an include cannot bind.</td><td>—</td></tr>
+</tbody></table></div><h3 id="partner"><a class="anchor" href="#partner" aria-hidden="true" tabindex="-1">#</a>partner</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="partner-mismatch"><td><code>partner.mismatch</code></td><td><span class="sev sev-error">error</span></td><td>A dispatch entity, or a partner passed on by a Call, Jump or include, is not of the declared partner type.</td><td>—</td></tr>
+<tr id="partner-missing"><td><code>partner.missing</code></td><td><span class="sev sev-error">error</span></td><td>A Call, Jump or include enters a conversation that declares a partner from one that declares none to pass on.</td><td>—</td></tr>
+</tbody></table></div><h3 id="dispatch"><a class="anchor" href="#dispatch" aria-hidden="true" tabindex="-1">#</a>dispatch</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="dispatch-kind"><td><code>dispatch.kind</code></td><td><span class="sev sev-error">error</span></td><td>A topic or logic conversation has a dispatch block; only scenes and barks are dispatched.</td><td>—</td></tr>
+</tbody></table></div><h3 id="logic"><a class="anchor" href="#logic" aria-hidden="true" tabindex="-1">#</a>logic</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="logic-blocking"><td><code>logic.blocking</code></td><td><span class="sev sev-error">error</span></td><td>A logic conversation runs a blocking command without wait: false; a logic graph has no one to wait for.</td><td>—</td></tr>
+<tr id="logic-content"><td><code>logic.content</code></td><td><span class="sev sev-error">error</span></td><td>A logic conversation contains a Line or a Choice; a logic graph has no content.</td><td>—</td></tr>
+<tr id="logic-target"><td><code>logic.target</code></td><td><span class="sev sev-error">error</span></td><td>A logic conversation calls or jumps to a conversation that is not a logic graph.</td><td>—</td></tr>
+</tbody></table></div><h3 id="memory"><a class="anchor" href="#memory" aria-hidden="true" tabindex="-1">#</a>memory</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="memory-bad_key"><td><code>memory.bad_key</code></td><td><span class="sev sev-error">error</span></td><td>A scenario seen key does not fit its uid's memory: uid@&lt;entity id&gt; is only for a uid of a per_partner conversation, which needs it.</td><td>—</td></tr>
+<tr id="memory-needs_partner"><td><code>memory.needs_partner</code></td><td><span class="sev sev-error">error</span></td><td>Per-partner memory is used with no partner declared: a per_partner conversation without a partner, or seen()/count() of a per-partner uid where no partner is declared.</td><td>—</td></tr>
+</tbody></table></div><h3 id="flow"><a class="anchor" href="#flow" aria-hidden="true" tabindex="-1">#</a>flow</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="flow-contentless_cycle"><td><code>flow.contentless_cycle</code></td><td><span class="sev sev-error">error</span></td><td>A cycle passes through no Line, Choice or Call, so it would spin forever.</td><td>—</td></tr>
+<tr id="flow-gate_without_default"><td><code>flow.gate_without_default</code></td><td><span class="sev sev-error">error</span></td><td>A node has a when but no default output to continue through when skipped.</td><td>—</td></tr>
+<tr id="flow-missing_next"><td><code>flow.missing_next</code></td><td><span class="sev sev-error">error</span></td><td>A node or row lacks the routing it needs; endings must be explicit.</td><td><strong>End here</strong></td></tr>
+<tr id="flow-soft_lock"><td><code>flow.soft_lock</code></td><td><span class="sev sev-error">error</span></td><td>A Choice has no otherwise and no option that is always open.</td><td><strong>Add an otherwise that ends</strong></td></tr>
+<tr id="flow-blocking_in_bark"><td><code>flow.blocking_in_bark</code></td><td><span class="sev sev-warning">warning</span></td><td>A bark conversation runs a blocking command (without wait: false), which a bark cannot wait for (the bark ends there).</td><td>—</td></tr>
+<tr id="flow-choice_in_bark"><td><code>flow.choice_in_bark</code></td><td><span class="sev sev-warning">warning</span></td><td>A bark conversation contains a Choice, which a bark cannot present (the bark ends there).</td><td>—</td></tr>
+<tr id="flow-empty_do"><td><code>flow.empty_do</code></td><td><span class="sev sev-warning">warning</span></td><td>A Do node has no actions, so it only passes flow on (an editor creates one empty; add an action or remove it).</td><td>—</td></tr>
+<tr id="flow-empty_when"><td><code>flow.empty_when</code></td><td><span class="sev sev-warning">warning</span></td><td>A Select case has an empty condition (an editor creates the first case of a new Select this way): the case is never taken until a condition is written.</td><td>—</td></tr>
+<tr id="flow-no_default_case"><td><code>flow.no_default_case</code></td><td><span class="sev sev-warning">warning</span></td><td>A first-pick Select has no case without a when.</td><td><strong>Add a default case that ends</strong></td></tr>
+<tr id="flow-unreachable"><td><code>flow.unreachable</code></td><td><span class="sev sev-warning">warning</span></td><td>A node cannot be reached from any entry.</td><td>—</td></tr>
+<tr id="flow-weight_ignored"><td><code>flow.weight_ignored</code></td><td><span class="sev sev-warning">warning</span></td><td>A case has a weight but its Select does not pick at random.</td><td>—</td></tr>
+</tbody></table></div><h3 id="option"><a class="anchor" href="#option" aria-hidden="true" tabindex="-1">#</a>option</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="option-redundant_once"><td><code>option.redundant_once</code></td><td><span class="sev sev-info">info</span></td><td>A once option also gates on seen() of itself, which once already implies.</td><td>—</td></tr>
+</tbody></table></div><h3 id="text"><a class="anchor" href="#text" aria-hidden="true" tabindex="-1">#</a>text</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="text-missing_other"><td><code>text.missing_other</code></td><td><span class="sev sev-error">error</span></td><td>A plural or select placeholder has no other case.</td><td>—</td></tr>
+<tr id="text-plural_not_numeric"><td><code>text.plural_not_numeric</code></td><td><span class="sev sev-error">error</span></td><td>A plural placeholder's expression is not a number.</td><td>—</td></tr>
+<tr id="text-select_bad_type"><td><code>text.select_bad_type</code></td><td><span class="sev sev-error">error</span></td><td>A select placeholder's expression is not an enum or a string.</td><td>—</td></tr>
+<tr id="text-syntax"><td><code>text.syntax</code></td><td><span class="sev sev-error">error</span></td><td>A text placeholder is malformed (empty, or an unknown form). A bad expression inside one is expr.syntax.</td><td>—</td></tr>
+<tr id="text-unbalanced"><td><code>text.unbalanced</code></td><td><span class="sev sev-error">error</span></td><td>Text has an unmatched { or }.</td><td>—</td></tr>
+<tr id="text-unknown_select_key"><td><code>text.unknown_select_key</code></td><td><span class="sev sev-error">error</span></td><td>A select key is not a member of the value's enum.</td><td>—</td></tr>
+</tbody></table></div><h3 id="interrupt"><a class="anchor" href="#interrupt" aria-hidden="true" tabindex="-1">#</a>interrupt</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="interrupt-resume_ignored"><td><code>interrupt.resume_ignored</code></td><td><span class="sev sev-warning">warning</span></td><td>A conversation names an on_resume entry, but its interrupt policy is not suspend, so it is never played.</td><td>—</td></tr>
+</tbody></table></div><h3 id="rule"><a class="anchor" href="#rule" aria-hidden="true" tabindex="-1">#</a>rule</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="rule-recursive"><td><code>rule.recursive</code></td><td><span class="sev sev-error">error</span></td><td>A rule calls itself, directly or through other rules.</td><td>—</td></tr>
+</tbody></table></div><h3 id="tag"><a class="anchor" href="#tag" aria-hidden="true" tabindex="-1">#</a>tag</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="tag-unknown"><td><code>tag.unknown</code></td><td><span class="sev sev-error">error</span></td><td>A tag is not declared: dispatch tags must be bare members of the dispatch namespace; every other tag must be &lt;namespace&gt;:&lt;tag&gt; with both declared.</td><td>—</td></tr>
+</tbody></table></div><h3 id="layout"><a class="anchor" href="#layout" aria-hidden="true" tabindex="-1">#</a>layout</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="layout-bad_color"><td><code>layout.bad_color</code></td><td><span class="sev sev-error">error</span></td><td>A backdrop's color is not one of the swatch names (a name, never a CSS colour).</td><td>—</td></tr>
+<tr id="layout-unknown_uid"><td><code>layout.unknown_uid</code></td><td><span class="sev sev-warning">warning</span></td><td>A layout file refers to a node or scenario uid the conversation does not have.</td><td><strong>Remove the stale entry</strong></td></tr>
+</tbody></table></div><h3 id="locale"><a class="anchor" href="#locale" aria-hidden="true" tabindex="-1">#</a>locale</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="locale-orphan"><td><code>locale.orphan</code></td><td><span class="sev sev-warning">warning</span></td><td>A translation names a uid that is not a line of its conversation (the line was deleted).</td><td>—</td></tr>
+<tr id="locale-orphan_file"><td><code>locale.orphan_file</code></td><td><span class="sev sev-warning">warning</span></td><td>A strings file mirrors no conversation (it was renamed or deleted without its translations).</td><td>—</td></tr>
+<tr id="locale-unknown"><td><code>locale.unknown</code></td><td><span class="sev sev-warning">warning</span></td><td>A strings file is in a locale folder that project.json does not list in `locales`.</td><td>—</td></tr>
+<tr id="locale-missing"><td><code>locale.missing</code></td><td><span class="sev sev-info">info</span></td><td>A strings file lacks translations of some of its conversation's lines (one diagnostic per file, with the count; a conversation with no strings file in a locale is simply untranslated).</td><td>—</td></tr>
+<tr id="locale-stale"><td><code>locale.stale</code></td><td><span class="sev sev-info">info</span></td><td>The source text of a line changed since it was translated (its source_rev no longer matches): the translation and any recording need review.</td><td>—</td></tr>
+</tbody></table></div><h3 id="scenario"><a class="anchor" href="#scenario" aria-hidden="true" tabindex="-1">#</a>scenario</h3>
+<div class="table-wrap"><table class="diag"><thead><tr><th>Code</th><th>Severity</th><th>Meaning</th><th>Quick fix</th></tr></thead><tbody>
+<tr id="scenario-no_partner"><td><code>scenario.no_partner</code></td><td><span class="sev sev-warning">warning</span></td><td>A scenario of a conversation that declares a partner names none, so it cannot be played as written.</td><td>—</td></tr>
+</tbody></table></div>
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/reference/shortcuts/"><span>Previous</span>Keyboard shortcuts</a><a class="next" href="/arboretum/reference/glossary/"><span>Next</span>Glossary</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

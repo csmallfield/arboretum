@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Player-opened conversations — Arboretum</title>
+<meta name="description" content="A conversation that starts on a Choice, so the player speaks first.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/" aria-current="page">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Branching patterns</p>
+<h1>Player-opened conversations</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#the-finished-graph">The finished graph</a></li><li class="d2"><a href="#build-it">Build it</a></li><li class="d2"><a href="#play-it">Play it</a></li><li class="d2"><a href="#when-to-use-it">When to use it</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li></ul></details></nav><div class="fact fact-make"><p class="k">What you will make</p><p>A conversation that opens straight on the player&#39;s options — <em>When is the next crossing?</em> or <em>Never mind.</em> — with no line from Odile first.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>The Lantern Ferry project with Odile in it (<a href="/arboretum/patterns/#set-up-the-project">set it up</a> if you are starting here).</p>
+</div>
+<h2 id="the-finished-graph"><a class="anchor" href="#the-finished-graph" aria-hidden="true" tabindex="-1">#</a>The finished graph</h2>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/player-opened/finished.png" aria-label="Open the image full size: A Choice carrying the start marker, one option leading to Odile's answer and an End, the other straight to an End"><img src="/arboretum/img/patterns/player-opened/finished.png" alt="A Choice carrying the start marker, one option leading to Odile's answer and an End, the other straight to an End" width="816" height="263" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The <strong>start</strong> entry is on the Choice: the conversation opens with the player’s options.</li></ol></figure></p>
+<p>Where a conversation begins is its <strong>start</strong> <a href="/arboretum/reference/glossary/#entry">entry</a>, shown as the <strong>▶ start</strong> marker above a node. Put it on a Choice and the player speaks first.</p>
+<h2 id="build-it"><a class="anchor" href="#build-it" aria-hidden="true" tabindex="-1">#</a>Build it</h2>
+<ol>
+<li><p>Create <em>ferry/ask_odile</em> (title <em>Asking Odile</em>).</p>
+</li>
+<li><p>Click empty canvas so nothing is selected, then click <strong>Choice</strong> in the palette. With nothing selected, the new node is not wired to anything; it is placed in a free spot near the middle of the view.</p>
+</li>
+<li><p>Drag the <strong>▶ start</strong> marker from the empty Line onto the Choice:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/player-opened/drag-entry.png" aria-label="Open the image full size: An arrow from the start marker on the Line to the Choice below it"><img src="/arboretum/img/patterns/player-opened/drag-entry.png" alt="An arrow from the start marker on the Line to the Choice below it" width="395" height="325" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">Drag the <strong>start</strong> marker onto the Choice.</li></ol></figure></p>
+<p>The marker now sits on the Choice.</p>
+</li>
+<li><p>Click the empty Line&#39;s header and press <kbd>Delete</kbd>. A toast confirms it and offers <strong>Undo</strong>:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/player-opened/deleted-toast.png" aria-label="Open the image full size: The toast Deleted 1 item with its Undo button"><img src="/arboretum/img/patterns/player-opened/deleted-toast.png" alt="The toast Deleted 1 item with its Undo button" width="219" height="52" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">Every delete can be undone from the toast (or <kbd>Ctrl</kbd>+<kbd>Z</kbd>).</li></ol></figure></p>
+</li>
+<li><p>Write the options: <em>When is the next crossing?</em> and, after <kbd>Tab</kbd>, <em>Never mind.</em></p>
+</li>
+<li><p>After the first option add a Line (speaker <em>odile</em>): <em>When the lantern is lit. Same as every night.</em>, then an <strong>End</strong>. After <em>Never mind.</em> add an <strong>End</strong>.</p>
+</li>
+</ol>
+<h2 id="play-it"><a class="anchor" href="#play-it" aria-hidden="true" tabindex="-1">#</a>Play it</h2>
+<p>Click <strong>▶ Play</strong>. The run opens on the options:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/player-opened/played-menu.png" aria-label="Open the image full size: Playtest opening on the two options, with nothing said before them"><img src="/arboretum/img/patterns/player-opened/played-menu.png" alt="Playtest opening on the two options, with nothing said before them" width="407" height="122" loading="lazy" decoding="async"></a></figure></p>
+<p>Choose <strong>When is the next crossing?</strong> to hear the answer and finish.</p>
+<h2 id="when-to-use-it"><a class="anchor" href="#when-to-use-it" aria-hidden="true" tabindex="-1">#</a>When to use it</h2>
+<ul>
+<li><strong>Questions the player brings</strong>: asking a character about something specific, from a journal or a map marker.</li>
+<li><strong>Examining things</strong>: a notice board, a locked chest — the options are what the player can do with it.</li>
+<li><strong>Re-entering a hub</strong>: a second entry on a hub&#39;s Choice lets the game resume a conversation at the menu (add one in the conversation&#39;s inspector under <strong>ENTRIES</strong>).</li>
+</ul>
+<p>A conversation may have several entries; <strong>start</strong> is the one played by default. A <a href="/arboretum/kinds/topic/">topic</a> always starts on a Choice, because its options are mixed into other menus.</p>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li>The <strong>start</strong> entry marks where a conversation begins; dragging its marker moves it.</li>
+<li>A conversation that starts on a Choice opens with the player&#39;s options.</li>
+<li><strong>Delete</strong> removes the selection, and the toast&#39;s <strong>Undo</strong> brings it back.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/patterns/call-jump/"><span>Previous</span>Reuse with Call and Jump</a><a class="next" href="/arboretum/kinds/scene/"><span>Next</span>Scene</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>

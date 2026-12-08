@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checks — Arboretum</title>
+<meta name="description" content="A skill check with success and failure, results that are remembered, and a model with four outcomes.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 18 18%27%3E%3Cpath d=%27M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5%27 stroke=%27%234f8e62%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('arboretum_docs_theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="stylesheet" href="/arboretum/assets/site.css">
+</head>
+<body data-base="/arboretum/">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <button class="menu-btn" aria-label="Open the navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="/arboretum/"><svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path d="M9 16C9 10 5 7 3 4c5-1 11 1 12 7 0 2-1 4-3 5-1-1-2-3-3-5" stroke="#4f8e62" stroke-width="1.6" fill="none"/></svg><span>Arboretum</span><span class="brand-sub">docs</span></a>
+  <div class="search" role="search"><input type="search" id="search" placeholder="Search" aria-label="Search the docs" autocomplete="off" spellcheck="false"><ul class="results" id="results" role="listbox" hidden></ul></div>
+  <button class="theme-btn" aria-label="Switch between dark and light" title="Dark / light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <a class="open-app" href="/arboretum/app/">Open the editor</a>
+</header>
+<div class="shell">
+<aside class="sidebar" id="sidebar" aria-label="Documentation"><div class="nav-section"><p class="nav-title">Start</p><ul><li><a href="/arboretum/">Arboretum</a></li><li><a href="/arboretum/quickstart/">QuickStart</a></li></ul></div><div class="nav-section"><p class="nav-title">Branching patterns</p><ul><li><a href="/arboretum/patterns/">Overview</a></li><li><a href="/arboretum/patterns/linear/">Linear</a></li><li><a href="/arboretum/patterns/fork-rejoin/">Fork and rejoin</a></li><li><a href="/arboretum/patterns/hub/">Hub and spoke</a></li><li><a href="/arboretum/patterns/gated/">Gated options</a></li><li><a href="/arboretum/patterns/remembering/">Remembering</a></li><li><a href="/arboretum/patterns/reactive-lines/">Reactive lines</a></li><li><a href="/arboretum/patterns/select/">Routing with Select</a></li><li><a href="/arboretum/patterns/checks/" aria-current="page">Checks</a></li><li><a href="/arboretum/patterns/call-jump/">Reuse with Call and Jump</a></li><li><a href="/arboretum/patterns/player-opened/">Player-opened conversations</a></li></ul></div><div class="nav-section"><p class="nav-title">Conversation kinds</p><ul><li><a href="/arboretum/kinds/scene/">Scene</a></li><li><a href="/arboretum/kinds/topic/">Topic</a></li><li><a href="/arboretum/kinds/bark/">Bark</a></li><li><a href="/arboretum/kinds/logic/">Logic</a></li></ul></div><div class="nav-section"><p class="nav-title">Features</p><ul><li><a href="/arboretum/features/variables/">Variables and conditions</a></li><li><a href="/arboretum/features/commands/">Commands</a></li><li><a href="/arboretum/features/playtest/">Playtest and scenarios</a></li><li><a href="/arboretum/features/many-npcs/">One conversation, many NPCs</a></li><li><a href="/arboretum/features/interruptions/">Interruptions</a></li><li><a href="/arboretum/features/rules/">Rules</a></li><li><a href="/arboretum/features/translations/">Translations and the line sheet</a></li><li><a href="/arboretum/features/files-git/">Working with files and git</a></li><li><a href="/arboretum/features/refactoring/">Refactoring and search</a></li><li><a href="/arboretum/features/godot/">Using it in Godot</a></li></ul></div><div class="nav-section"><p class="nav-title">Reference</p><ul><li><a href="/arboretum/reference/nodes/">The eight nodes</a></li><li><a href="/arboretum/reference/expressions/">Expressions and text</a></li><li><a href="/arboretum/reference/shortcuts/">Keyboard shortcuts</a></li><li><a href="/arboretum/reference/diagnostics/">Diagnostics</a></li><li><a href="/arboretum/reference/glossary/">Glossary</a></li><li><a href="/arboretum/reference/spec/">BDF 0.4 specification</a></li></ul></div></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="">
+<article>
+<p class="crumb">Branching patterns</p>
+<h1>Checks</h1>
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul><li class="d2"><a href="#the-finished-graph">The finished graph</a></li><li class="d2"><a href="#declare-the-skill">Declare the skill</a></li><li class="d2"><a href="#a-two-outcome-check">A two-outcome check</a></li><li class="d2"><a href="#play-it-and-see-a-result-remembered">Play it, and see a result remembered</a></li><li class="d2"><a href="#a-model-with-four-outcomes">A model with four outcomes</a></li><li class="d2"><a href="#play-the-new-branch">Play the new branch</a></li><li class="d2"><a href="#when-to-use-it">When to use it</a></li><li class="d2"><a href="#what-just-happened">What just happened</a></li></ul></details></nav><div class="fact fact-make"><p class="k">What you will make</p><p>Odile hands you an oar in a strong current. A rowing check decides what she says. Then you give the check two more outcomes — a critical success and a fumble — without rebuilding anything.</p>
+</div>
+<div class="fact fact-need"><p class="k">You need</p><p>The Lantern Ferry project with Odile in it (<a href="/arboretum/patterns/#set-up-the-project">set it up</a> if you are starting here).</p>
+</div>
+<h2 id="the-finished-graph"><a class="anchor" href="#the-finished-graph" aria-hidden="true" tabindex="-1">#</a>The finished graph</h2>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/checks/finished-four.png" aria-label="Open the image full size: A Line, then a Check on the oar_crit model with four outputs — critical, success, failure, fumble — each leading to a reply and an End"><img src="/arboretum/img/patterns/checks/finished-four.png" alt="A Line, then a Check on the oar_crit model with four outputs — critical, success, failure, fumble — each leading to a reply and an End" width="672" height="333" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">The same Check on the four-outcome model: four outputs. The <strong>success</strong> and <strong>failure</strong> wires stayed.</li></ol></figure></p>
+<p>A <a href="/arboretum/reference/glossary/#check">Check</a> is a flow node that resolves a test and takes the output named by its outcome. How it is resolved — dice, a threshold — is a <strong>check model</strong> declared once in the schema.</p>
+<h2 id="declare-the-skill"><a class="anchor" href="#declare-the-skill" aria-hidden="true" tabindex="-1">#</a>Declare the skill</h2>
+<ol>
+<li>Under <strong>SCHEMA</strong>, click <strong>Variables</strong> ▸ <strong>+ Variable</strong>: <em>skill.rowing</em>, type <strong>int</strong>, owner <strong>game</strong>.</li>
+<li>In its form, set <strong>mock</strong> to <em>4</em>. Playtest uses the mock as the value the game would give.</li>
+</ol>
+<h2 id="a-two-outcome-check"><a class="anchor" href="#a-two-outcome-check" aria-hidden="true" tabindex="-1">#</a>A two-outcome check</h2>
+<ol>
+<li><p>Create <em>ferry/current</em> (title <em>The strong current</em>). First Line, speaker <em>odile</em>: <em>The current is strong here. Take an oar, would you?</em></p>
+</li>
+<li><p>With the Line selected, click <strong>Check</strong> in the palette. The new Check uses the first model in the project, <strong>skill</strong> — the new project&#39;s d20 model.</p>
+</li>
+<li><p>In the inspector, set <strong>input</strong> to <code>skill.rowing</code> and <strong>difficulty</strong> to <code>12</code>.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/checks/check-inspector.png" aria-label="Open the image full size: The Check's inspector: model skill, input skill.rowing, difficulty 12, retry never"><img src="/arboretum/img/patterns/checks/check-inspector.png" alt="The Check's inspector: model skill, input skill.rowing, difficulty 12, retry never" width="380" height="158" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>model</strong>: how the check is resolved — here the starter’s <strong>skill</strong>: a d20 roll plus the input against the difficulty.</li><li value="2"><strong>input</strong>: the skill, an expression.</li><li value="3"><strong>difficulty</strong>: what the roll plus input must reach.</li><li value="4"><strong>retry</strong>: may it be rolled again later?</li></ol></figure></p>
+</li>
+<li><p>Click the <strong>success</strong> row on the canvas and add a Line: <em>Nicely pulled. You have done this before.</em>, then an <strong>End</strong>. Do the same for <strong>failure</strong>: <em>Oof. Give it here, I will do it.</em> and an <strong>End</strong>.</p>
+</li>
+</ol>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/checks/finished-two.png" aria-label="Open the image full size: The two-outcome Check with its success and failure branches"><img src="/arboretum/img/patterns/checks/finished-two.png" alt="The two-outcome Check with its success and failure branches" width="1072" height="289" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">A <strong>Check</strong> with one output per outcome of its model: <strong>success</strong> and <strong>failure</strong>.</li></ol></figure></p>
+<p>The <strong>skill</strong> model rolls <code>1d20</code> and succeeds when <code>roll + input &gt;= difficulty</code>: here a 4 needs an 8 or better.</p>
+<h2 id="play-it-and-see-a-result-remembered"><a class="anchor" href="#play-it-and-see-a-result-remembered" aria-hidden="true" tabindex="-1">#</a>Play it, and see a result remembered</h2>
+<ol>
+<li><p>Click <strong>▶ Play</strong> and tick <strong>Keep state between runs</strong>. Continue past the first line. Playtest stops at the check and shows the roll:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/checks/check-step.png" aria-label="Open the image full size: The check step: input 4 vs difficulty 12, the roll, the proposed outcome, Accept and Force buttons"><img src="/arboretum/img/patterns/checks/check-step.png" alt="The check step: input 4 vs difficulty 12, the roll, the proposed outcome, Accept and Force buttons" width="407" height="97" loading="lazy" decoding="async"></a><ol class="legend"><li value="1"><strong>Accept</strong> the outcome the roll proposes.</li><li value="2"><strong>Force</strong> the other outcome, to test that branch.</li></ol></figure></p>
+</li>
+<li><p>Make it fail: click <strong>Accept failure</strong> if the roll failed, or <strong>Force failure</strong> if it succeeded. Forcing lets you test every branch without re-rolling.</p>
+</li>
+<li><p>Click Playtest&#39;s <strong>▶ Play</strong> again. This time the check says <strong>remembered from before</strong> and proposes the same failure without rolling:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/checks/remembered.png" aria-label="Open the image full size: The check step a second time: remembered from before, failure"><img src="/arboretum/img/patterns/checks/remembered.png" alt="The check step a second time: remembered from before, failure" width="407" height="117" loading="lazy" decoding="async"></a></figure></p>
+</li>
+</ol>
+<p>That is <strong>retry: never</strong>, the default: the first result sticks for the rest of the save, so the player cannot reload the conversation until the dice agree. The other settings:</p>
+<div class="table-wrap"><table><thead><tr><th>retry</th><th>the next time the Check is reached</th></tr></thead><tbody><tr><td><strong>never</strong> (default)</td><td>the first result is remembered</td></tr>
+<tr><td><strong>always</strong></td><td>it is rolled again</td></tr>
+<tr><td><strong>after_change</strong></td><td>it is rolled again only if the input or difficulty is different now (the player trained, the price changed)</td></tr></tbody></table></div>
+<h2 id="a-model-with-four-outcomes"><a class="anchor" href="#a-model-with-four-outcomes" aria-hidden="true" tabindex="-1">#</a>A model with four outcomes</h2>
+<ol>
+<li><p>Untick <strong>Keep state between runs</strong>.</p>
+</li>
+<li><p>Under <strong>SCHEMA</strong>, click <strong>Check models</strong>, then <strong>+ Check model</strong>. Name it <em>oar_crit</em> and click <strong>Add</strong>. It starts with a <code>1d20</code> roll, the usual compare and two outcomes.</p>
+</li>
+<li><p>Under <strong>Outcomes</strong>, click <strong>+ Outcome</strong> twice, then rename the four rows <em>critical</em>, <em>success</em>, <em>failure</em>, <em>fumble</em> and click <strong>Apply (renames Checks&#39; outcomes)</strong>.</p>
+</li>
+<li><p>Set <strong>pass</strong> to <strong>success</strong> and <strong>fail</strong> to <strong>failure</strong>.</p>
+</li>
+<li><p>Under <strong>Auto</strong>, type <code>roll == 20</code> for <strong>critical</strong> and <code>roll == 1</code> for <strong>fumble</strong>.</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/checks/model.png" aria-label="Open the image full size: The oar_crit model: roll 1d20, compare, four outcomes, pass success, fail failure, auto rules for critical and fumble"><img src="/arboretum/img/patterns/checks/model.png" alt="The oar_crit model: roll 1d20, compare, four outcomes, pass success, fail failure, auto rules for critical and fumble" width="660" height="569" loading="lazy" decoding="async"></a><ol class="legend"><li value="1">Four outcomes, in order.</li><li value="2"><strong>pass</strong> and <strong>fail</strong>: where <strong>compare</strong> leads when it is true or false. Required with more than two outcomes.</li><li value="3"><strong>auto</strong>: tried first, in outcome order — a natural 20 is critical whatever the numbers…</li><li value="4">…and a natural 1 is a fumble.</li></ol></figure></p>
+<p>An outcome is found by trying <strong>auto</strong> in outcome order, then <strong>compare</strong>: true leads to <strong>pass</strong>, false to <strong>fail</strong>.</p>
+</li>
+<li><p>Back on the canvas, select the Check and pick <strong>oar_crit</strong> as its <strong>model</strong>. The Check now has four outputs. <strong>success</strong> and <strong>failure</strong> keep their wires; <strong>critical</strong> and <strong>fumble</strong> are open, which is an error until you wire them.</p>
+</li>
+<li><p>Add a Line and an End after <strong>critical</strong> (<em>Ha! You could row this boat alone.</em>) and after <strong>fumble</strong> (<em>The oar! Grab it before the river does!</em>).</p>
+</li>
+</ol>
+<h2 id="play-the-new-branch"><a class="anchor" href="#play-the-new-branch" aria-hidden="true" tabindex="-1">#</a>Play the new branch</h2>
+<p>Click <strong>▶ Play</strong>, continue, and force <strong>fumble</strong>:</p>
+<p><figure class="shot"><a class="zoom" href="/arboretum/img/patterns/checks/played-fumble.png" aria-label="Open the image full size: The transcript after forcing fumble: Odile shouts about the oar"><img src="/arboretum/img/patterns/checks/played-fumble.png" alt="The transcript after forcing fumble: Odile shouts about the oar" width="391" height="237" loading="lazy" decoding="async"></a></figure></p>
+<h2 id="when-to-use-it"><a class="anchor" href="#when-to-use-it" aria-hidden="true" tabindex="-1">#</a>When to use it</h2>
+<ul>
+<li>Put a Check anywhere a test decides the path — after an option (<em>[Rowing] Take the oar</em>), after a line, even before anything is said.</li>
+<li>To show the requirement on the option itself, combine it with a locked option (<a href="/arboretum/patterns/gated/">Gated options</a>).</li>
+<li>A model with more outcomes needs no new nodes: change the model and wire the new outputs.</li>
+<li>A game may resolve checks itself (to animate dice, apply perks); Playtest rolls, or lets you force.</li>
+</ul>
+<h2 id="what-just-happened"><a class="anchor" href="#what-just-happened" aria-hidden="true" tabindex="-1">#</a>What just happened</h2>
+<ul>
+<li>A <strong>Check</strong> node resolved a test with a <strong>check model</strong> and took the output of its outcome.</li>
+<li><strong>retry: never</strong> remembered the result; Playtest proposed it again.</li>
+<li>A four-outcome model with <strong>auto</strong> rules and <strong>pass</strong> / <strong>fail</strong> gave the same Check two more branches.</li>
+</ul>
+
+</article>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="/arboretum/patterns/select/"><span>Previous</span>Routing with Select</a><a class="next" href="/arboretum/patterns/call-jump/"><span>Next</span>Reuse with Call and Jump</a></nav>
+<footer class="foot"><p>Arboretum and BDF 0.4. <a href="https://github.com/csmallfield/arboretum" rel="noopener">Source on GitHub</a>. No cookies, no trackers.</p></footer>
+</main>
+</div>
+<div class="lightbox" hidden><button class="lb-close" aria-label="Close the image">×</button><img alt=""></div>
+<script src="/arboretum/assets/site.js" defer></script>
+</body>
+</html>
