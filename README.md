@@ -178,4 +178,6 @@ points in `godot/data/`; a test fails if those copies drift.
 
 ## License
 
-Not yet chosen.
+[Apache License 2.0](LICENSE). This covers everything in the repository: the editor, the
+BDF library and runtime, the Godot port and sample game, the example projects
+and the documentation.
